@@ -14,7 +14,7 @@ describe("legacy public redirects", () => {
   });
   it("keeps the original Sender.net campaign destination", () => {
     expect(getLegacyPublicRedirect(origin + "/sn")).toEqual({ status: 302, location: LEGACY_SENDER_TARGET });
-    const config = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"));
+    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
     expect(config.redirects.find((r: { source: string }) => r.source === "/sn").destination).toBe(LEGACY_SENDER_TARGET);
   });
   it("restores the Toldos collection and attribution without unsafe query parameters", () => {
@@ -38,7 +38,7 @@ describe("legacy public redirects", () => {
     expect(getSenderNetRedirectTarget("/sn-deeper")).toContain("utm_content=deeper");
   });
   it("retains both request middleware handlers in their original order", () => {
-    const source = readFileSync(new URL("../start.ts", import.meta.url), "utf8");
+    const source = readFileSync("src/start.ts", "utf8");
     expect(source).toContain("countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate");
     expect(source).toContain("getLegacyPublicRedirect(request.url, request.method)");
   });

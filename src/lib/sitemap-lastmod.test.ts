@@ -18,7 +18,7 @@ describe("sitemap reading identities", () => {
     const { canonicalLibraryReading } = await import("./reading-library");
     const { readingSlug, readingPagePath, isYomTovReading } = await import("./reading-page");
     const { readFileSync } = await import("node:fs");
-    const source = readFileSync(new URL("../routes/sitemap[.]xml.ts", import.meta.url), "utf8");
+    const source = readFileSync("src/routes/sitemap[.]xml.ts", "utf8");
     expect(source).toContain("canonicalLibraryReading(row.parsha_key)");
     expect(source).toContain("canonical && !isYomTovReading(reading)");
     expect(source).toContain("readingPagePath(reading, row.jewish_year)");
