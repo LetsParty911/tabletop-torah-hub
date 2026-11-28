@@ -31,6 +31,8 @@ on:
       - "src/pwa-register*.ts"
       - "src/routes/sitemap*.ts"
       - "src/lib/sitemap-lastmod*.ts"
+      - "src/lib/legacy-public-redirects*.ts"
+      - "src/start.ts"
       - "src/lib/publication-slug*.ts"
       - "src/integrations/supabase/publication-pages.functions.ts"
       - "src/integrations/supabase/item-page.functions.ts"
@@ -113,8 +115,10 @@ jobs:
         run: bunx vitest run --config vitest.ux.config.ts src/lib/publication-thumbnail-fit.test.ts
       - name: Verify accepted mobile typography improvements
         run: bunx vitest run --config vitest.ux.config.ts src/lib/public-label-sizing.test.ts src/lib/public-filter-styles.test.ts
-      - name: Verify sitemap modification dates
+      - name: Verify sitemap modification dates and canonical reading identities
         run: bunx vitest run --config vitest.ux.config.ts src/lib/sitemap-lastmod.test.ts src/lib/publication-slug.test.ts
+      - name: Verify historical campaign and public link redirects
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/legacy-public-redirects.test.ts
       - name: Verify emergency PWA cache reset
         run: bunx vitest run --config vitest.ux.config.ts src/pwa-register.test.ts
       - name: Verify individual PDF titles

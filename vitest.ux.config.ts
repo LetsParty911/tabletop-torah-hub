@@ -5,7 +5,7 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   test: { environment: "jsdom", include: [
     "src/lib/length-filter.test.ts", "src/lib/weekly-navigation.test.ts", "src/lib/reading-library.test.ts",
-    "src/lib/sitemap-lastmod.test.ts",
+    "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts",
     "src/lib/public-label-sizing.test.ts",
     "src/lib/publication-thumbnail-fit.test.ts",
     "src/lib/view-description.test.ts", "src/components/SmallPdfImage.test.tsx",

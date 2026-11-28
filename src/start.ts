@@ -1,5 +1,5 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
-import { K_REDIRECT_TARGET } from "@/lib/k-redirect";
+import { getLegacyPublicRedirect } from "@/lib/legacy-public-redirects";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
@@ -119,23 +119,21 @@ const maintenanceTraffic = createMiddleware().server(async ({ next, request }) =
   return result;
 });
 
-// Short OurKehilla announcement link. Handle it at the request boundary,
-// independent of generated file-route registration, to avoid a /k 404.
-const ourKehillaShortLink = createMiddleware().server(async ({ next, request }) => {
-  const url = new URL(request.url);
-  if (request.method === "GET" && url.pathname === "/k") {
-    return {
-      response: new Response(null, {
-        status: 302,
-        headers: {
-          Location: K_REDIRECT_TARGET,
-          "Cache-Control": "no-store",
-          "X-Robots-Tag": "noindex",
-        },
-      }),
-    } as never;
-  }
-  return next();
+// Recover explicitly known public URLs before rendering or analytics.
+// Existing Sender.net bundle links retain their own middleware and targets.
+const legacyPublicLinks = createMiddleware().server(async ({ next, request }) => {
+  const redirect = getLegacyPublicRedirect(request.url, request.method);
+  if (!redirect) return next();
+  return {
+    response: new Response(null, {
+      status: redirect.status,
+      headers: {
+        Location: redirect.location,
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+      },
+    }),
+  } as never;
 });
 
 // Sender.net email links redirect before rendering; only the tagged homepage
@@ -162,5 +160,5 @@ const senderNetShortLinks = createMiddleware().server(async ({ next, request }) 
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [countryGate, dotOrgRedirect, ourKehillaShortLink, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, cacheControl],
+  requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, cacheControl],
 }));

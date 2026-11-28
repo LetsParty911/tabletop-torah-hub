@@ -22,14 +22,19 @@ describe("homepage weekly email signup", () => {
     expect(html).toContain("You can unsubscribe at any time.");
   });
 
-  it("renders exactly one homepage signup after the PDF collection", () => {
+  it("renders exactly one compact homepage signup before the PDF collection filters", () => {
     const homepage = readFileSync("src/routes/index.tsx", "utf8");
     const countdown = readFileSync("src/components/UpdateCountdown.tsx", "utf8");
     expect((homepage.match(/<WeeklyEmailSignup\b/g) ?? []).length).toBe(1);
     expect(homepage).not.toContain('sourceId="homepage-top"');
     expect(homepage).toContain('sourceId="homepage"');
-    expect(homepage).toContain('heading="Receive the Weekly Shabbos Collection"');
-    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(homepage.indexOf("filteredResources.map"));
+    const signup = homepage.match(/<WeeklyEmailSignup\b[\s\S]*?\/>/)?.[0];
+    expect(signup).toBeDefined();
+    expect(signup).toContain('variant="compact"');
+    expect(signup).toContain('ctaLabel="Get next week\'s Divrei Torah in your inbox."');
+    const filters = homepage.indexOf('id="filters"');
+    expect(filters).toBeGreaterThan(-1);
+    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeLessThan(filters);
     expect(homepage).toContain("Browse This Week's Printables");
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
@@ -38,7 +43,7 @@ describe("homepage weekly email signup", () => {
   });
 
   it("keeps a single email field, explicit consent, and the stable signup anchor", () => {
-    const html = renderToStaticMarkup(<WeeklyEmailSignup sourceId="homepage" />);
+    const html = renderToStaticMarkup(<WeeklyEmailSignup sourceId="homepage" variant="compact" />);
     expect((html.match(/type="email"/g) ?? []).length).toBe(1);
     expect((html.match(/type="checkbox"/g) ?? []).length).toBe(1);
     expect(html).toContain('id="weekly-email-signup"');
