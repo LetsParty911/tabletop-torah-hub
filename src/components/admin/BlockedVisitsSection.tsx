@@ -67,7 +67,7 @@ export default function BlockedVisitsSection({ accessToken }: { accessToken: str
         </p>
         <p className="text-xs text-muted-foreground">Requests, not unique visitors. Excluded from visitor analytics.</p>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>
+      {error && <p className="text-sm text-destructive">{error}</p>}
       {!loading && !error && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">No blocked attempts yet.</p>
       )}
