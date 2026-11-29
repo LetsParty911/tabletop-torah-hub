@@ -149,7 +149,16 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
       }
     }
 
-    if (!shouldCheck(request, path)) return null;
+    // Keep the ordinary geo gate unchanged, but cover public document
+    // requests regardless of Accept and the two visitor-analytics POST routes.
+    // Otherwise a listed client can bypass the temporary gate at ingest.
+    const isDocument = shouldCheck(request, path);
+    const isPublicRead = (request.method === "GET" || request.method === "HEAD") &&
+      shouldCheckBlockedIp(path) && !path.startsWith("/api/") &&
+      (path.startsWith("/view/") || !/\.[a-z0-9]{2,5}$/i.test(path));
+    const isAnalyticsPost = request.method === "POST" &&
+      (path === "/api/events" || path === "/api/track-view");
+    if (!isDocument && !isPublicRead && !isAnalyticsPost) return null;
 
     // The owner's admin-marked device (signed HttpOnly cookie) is never blocked.
     const { isInternalRequest } = await import("./internal-marker.server");
@@ -157,43 +166,70 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
 
     const t = getRequestTelemetry(request);
 
-    // Temporary owner-authorized denylist: match BOTH the observed browser
-    // signature and a privately stored, unexpired exact IP. Never deny a
-    // request solely because of its city, network or Chrome version.
+    // Temporary owner-authorized rule requires BOTH an exact observed browser
+    // signature and an unexpired IP from the private database. The same
+    // edge-supplied IP headers used by analytics are used here. Do not trust a
+    // request-body address or arbitrary forwarded-for value.
     const knownBotUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
-    if (t.userAgent === knownBotUA && t.ipAddress && request.headers.get("cf-connecting-ip") === t.ipAddress) {
+    const edgeIp = request.headers.get("cf-connecting-ip")?.trim() ||
+      request.headers.get("x-real-ip")?.trim();
+    if (t.userAgent === knownBotUA && t.ipAddress && edgeIp === t.ipAddress) {
+      const ip = t.ipAddress;
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 800);
+      const timeout = setTimeout(() => controller.abort(), 1500);
       let denied = false;
       try {
         const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
         const { data, error } = await getSupabaseAdmin()
           .from("temporary_known_bot_denials").select("expires_at")
-          .eq("ip_address", t.ipAddress).gt("expires_at", new Date().toISOString())
+          .eq("ip_address", ip).gt("expires_at", new Date().toISOString())
           .abortSignal(controller.signal).maybeSingle();
+        if (error) console.warn("[geo-block] temporary bot lookup failed");
         denied = !error && !!data && Date.parse(data.expires_at) > Date.now();
       } catch {
+        console.warn("[geo-block] temporary bot lookup failed");
         // Fail open for a transient lookup failure.
       } finally {
         clearTimeout(timeout);
       }
       if (denied) {
-        // Use the existing admin-only security audit, never visitor analytics.
-        // Bound the additional write and retain the 403 even if auditing fails.
+        // Record one event in the dedicated external database log and preserve
+        // the existing admin audit. Neither write can cancel the 403. Log the
+        // pathname only, never query parameters, cookies or request bodies.
         const auditController = new AbortController();
-        const auditTimeout = setTimeout(() => auditController.abort(), 500);
+        const auditTimeout = setTimeout(() => auditController.abort(), 1000);
         try {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { error } = await supabaseAdmin.from("blocked_visits").insert({
-            ip_address: t.ipAddress,
-            country: t.country,
-            path: path.slice(0, 500),
-            user_agent: t.userAgent,
-            blocked: true,
-            block_reason: "temporary known bot",
-            action: "HTTP 403",
-          }).abortSignal(auditController.signal);
-          if (error) console.error("[geo-block] temporary bot audit failed");
+          const results = await Promise.allSettled([
+            (async () => {
+              const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
+              const { error } = await getSupabaseAdmin().from("temporary_bot_block_events").insert({
+                ip_address: ip,
+                request_path: path.slice(0, 500),
+                http_method: request.method,
+                status_code: 403,
+                rule_key: "temporary-known-bot",
+                edge_country: t.country,
+                edge_asn: t.asn,
+                edge_network: t.asOrganization,
+              }).abortSignal(auditController.signal);
+              if (error) throw new Error("dedicated bot audit failed");
+            })(),
+            (async () => {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { error } = await supabaseAdmin.from("blocked_visits").insert({
+                ip_address: ip,
+                country: t.country,
+                path: path.slice(0, 500),
+                user_agent: t.userAgent,
+                blocked: true,
+                block_reason: "temporary known bot",
+                action: "HTTP 403",
+              }).abortSignal(auditController.signal);
+              if (error) throw new Error("admin bot audit failed");
+            })(),
+          ]);
+          if (results.some((result) => result.status === "rejected"))
+            console.error("[geo-block] temporary bot audit failed");
         } catch {
           console.error("[geo-block] temporary bot audit failed");
         } finally {
@@ -209,6 +245,8 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
         });
       }
     }
+    // Do not apply the older location-based rule to any new paths.
+    if (!isDocument) return null;
     const { memoizedLookup, withBudget, blockedCountries, NEGATIVE_MEMO_TTL_MS, BLOCK_MEMO_TTL_MS } = await import("./geo-block-memo");
 
     // Fast path 1: the hosting edge already knows the country. No blocked city
