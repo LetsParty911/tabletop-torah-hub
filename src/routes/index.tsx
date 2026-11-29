@@ -740,7 +740,7 @@ function Index() {
               <div className="mt-2 sm:mt-3">
                 <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
                   {isFallback
-                    ? `Browse Latest Collection: ${availableEditionLabel}`
+                    ? `Browse ${displayedLabel.replace(/^Parshas\s+/i, "")} Printables`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
@@ -767,47 +767,6 @@ function Index() {
             collectionComplete={false}
             initialNow={loaderData.renderedAt}
           />
-        )}
-
-        {showBundleChooser && (
-          <section
-            ref={originalsRef}
-            id="our-originals"
-            tabIndex={-1}
-            aria-labelledby="starter-selections-heading"
-            className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#b99a5b] bg-[#fbefda] px-4 py-4 text-center text-[#17304d] shadow-sm sm:px-6 sm:py-5"
-          >
-            <div className="mx-auto flex max-w-2xl items-center justify-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#b99a5b]/70 text-[#8d6b30]" aria-hidden="true">
-                <BookOpen className="h-4 w-4" />
-              </span>
-              <h2 id="starter-selections-heading" className="font-serif text-xl font-bold leading-tight text-[#17304d] sm:text-3xl">Choose Your Shabbos Bundle</h2>
-            </div>
-            <p className="mx-auto mt-2 max-w-xl font-serif text-sm italic leading-relaxed text-[#17304d]">
-              {hasAvailableFallback
-                ? `Available bundles from ${availableEditionLabel}. Open any publication on its own, or combine a bundle to print.`
-                : "Choose an audience bundle, or open any publication on its own."}
-            </p>
-            <OriginalBundleChooser
-              bundles={originalBundles}
-              collectionLabel={availableEditionLabel}
-              parshaKey={displayedParshaKey}
-              editionIsFallback={hasAvailableFallback}
-            />
-            <Link
-              to="/originals"
-              className="mt-3 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-[#17304d] underline decoration-[#b99a5b] underline-offset-4 hover:text-[#284b73] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17304d]"
-            >
-              Explore Our Original Series
-            </Link>
-            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
-              <aside aria-label="New original series" className="mx-auto mt-4 max-w-xl border-t border-[#d9b875]/40 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#8d6b30]">Introducing Three New Weekly Series</p>
-                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
-                <p className="mt-1 text-sm text-[#17304d]">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
-              </aside>
-            )}
-          </section>
         )}
 
         {starterSelections.length > 0 && (
@@ -856,6 +815,47 @@ function Index() {
           </section>
         )}
 
+        {showBundleChooser && (
+          <section
+            ref={originalsRef}
+            id="our-originals"
+            tabIndex={-1}
+            aria-labelledby="starter-selections-heading"
+            className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#b99a5b] bg-[#fbefda] px-4 py-4 text-center text-[#17304d] shadow-sm sm:px-6 sm:py-5"
+          >
+            <div className="mx-auto flex max-w-2xl items-center justify-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#b99a5b]/70 text-[#8d6b30]" aria-hidden="true">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <h2 id="starter-selections-heading" className="font-serif text-xl font-bold leading-tight text-[#17304d] sm:text-3xl">Choose Your Shabbos Bundle</h2>
+            </div>
+            <p className="mx-auto mt-2 max-w-xl font-serif text-sm italic leading-relaxed text-[#17304d]">
+              {hasAvailableFallback
+                ? `Available bundles from ${availableEditionLabel}. Open any publication on its own, or combine a bundle to print.`
+                : "Choose an audience bundle, or open any publication on its own."}
+            </p>
+            <OriginalBundleChooser
+              bundles={originalBundles}
+              collectionLabel={availableEditionLabel}
+              parshaKey={displayedParshaKey}
+              editionIsFallback={hasAvailableFallback}
+            />
+            <Link
+              to="/originals"
+              className="mt-3 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-[#17304d] underline decoration-[#b99a5b] underline-offset-4 hover:text-[#284b73] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17304d]"
+            >
+              Explore Our Original Series
+            </Link>
+            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
+              <aside aria-label="New original series" className="mx-auto mt-4 max-w-xl border-t border-[#d9b875]/40 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#8d6b30]">Introducing Three New Weekly Series</p>
+                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
+                <p className="mt-1 text-sm text-[#17304d]">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
+              </aside>
+            )}
+          </section>
+        )}
+
         <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/30 bg-card/60 px-3 py-3 sm:px-5">
           <WeeklyEmailSignup
             sourceId="homepage"
@@ -877,7 +877,9 @@ function Index() {
             {(isFallback || !isCurrentYomKippur) && (
               <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
                 {isFallback
-                  ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
+                  ? hasAvailableFallback
+                    ? `${resources.length} ${resources.length === 1 ? "selection" : "selections"} from ${availableEditionLabel}. ${currentLabel.replace(/^Parshas\s+/i, "")} will be available once published.`
+                    : `New Divrei Torah for ${currentLabel} will be available once published.`
                   : "Choose any publication to read, download or print."}
               </p>
             )}
