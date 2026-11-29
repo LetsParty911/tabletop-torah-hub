@@ -1153,7 +1153,15 @@ function Index() {
                           jewishYear={r.jewish_year ?? null}
                           className="w-full px-3 py-2.5 lg:py-2"
                         />
-                        <div className="mt-0.5 flex flex-wrap items-center justify-center gap-2 sm:mt-2">
+                        <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:mt-2">
+                          <Link
+                            to="/view/$id"
+                            params={{ id: r.id }}
+                            aria-label={`View details: ${displayTitle(r)}`}
+                            className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm"
+                          >
+                            View Details
+                          </Link>
                           <SharePublicationButton
                             pdfId={r.id}
                             title={r.title}

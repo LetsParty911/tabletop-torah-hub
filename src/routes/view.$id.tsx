@@ -407,7 +407,7 @@ function ViewPdf() {
                 />
               ) : (
                 <p className="mt-3 text-sm text-foreground/80">
-                  Tap Read Now above to read in your browser. You can save or print from your PDF viewer.
+                  Tap Open PDF above to read in your browser, or Download PDF to save a copy. You can also print from your PDF viewer.
                 </p>
               )}
             </div>

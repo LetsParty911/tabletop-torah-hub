@@ -79,8 +79,8 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
                       rel="nofollow noopener noreferrer"
                       onClick={(event) => trackOpen(event, latest, latestGroup, "button")}
                       className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-accent hover:text-accent-foreground"
-                      aria-label={`Read latest: ${series.title}, ${latestGroup.label}`}
-                    >Read Latest</a>
+                      aria-label={`Open latest PDF: ${series.title}, ${latestGroup.label}`}
+                    >Open Latest PDF</a>
                   )}
                   {hasPublished && series.archiveQuery && (
                     <Link to="/archive" search={{ q: series.archiveQuery }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent">Browse Archive</Link>
@@ -204,11 +204,11 @@ function EditionGroup({ group, historical = false }: { group: OriginalEditionGro
               target="_blank"
               rel="nofollow noopener noreferrer"
               onClick={(event) => trackOpen(event, edition, group, "button")}
-              aria-label={`Read Now in a new tab: ${promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle}, ${group.label}`}
+              aria-label={`Open PDF in a new tab: ${promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle}, ${group.label}`}
               className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Read Now</span>
+              <span>Open PDF</span>
             </a>
           </li>
         ))}
