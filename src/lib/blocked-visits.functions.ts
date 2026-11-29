@@ -15,5 +15,12 @@ export const adminListBlockedVisits = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return { rows: rows ?? [] };
+    const { count, error: countError } = await supabaseAdmin
+      .from("blocked_visits")
+      .select("id", { count: "exact", head: true })
+      .eq("blocked", true)
+      .eq("block_reason", "temporary known bot")
+      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+    // An unavailable count must not masquerade as zero rejected requests.
+    return { rows: rows ?? [], temporaryBotBlocks24h: countError ? null : count };
   });
