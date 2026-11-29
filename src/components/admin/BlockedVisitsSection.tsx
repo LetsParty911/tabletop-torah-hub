@@ -21,6 +21,7 @@ type Row = {
 export default function BlockedVisitsSection({ accessToken }: { accessToken: string | null }) {
   const list = useServerFn(adminListBlockedVisits);
   const [rows, setRows] = useState<Row[]>([]);
+  const [temporaryBotBlocks24h, setTemporaryBotBlocks24h] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +32,9 @@ export default function BlockedVisitsSection({ accessToken }: { accessToken: str
     try {
       const r = await list({ data: { accessToken } });
       setRows(r.rows as Row[]);
+      setTemporaryBotBlocks24h(r.temporaryBotBlocks24h);
     } catch (e) {
+      setTemporaryBotBlocks24h(null);
       setError(e instanceof Error ? e.message : "Failed to load");
     } finally {
       setLoading(false);
@@ -49,15 +52,22 @@ export default function BlockedVisitsSection({ accessToken }: { accessToken: str
         <div>
           <h2 className="font-serif text-2xl font-bold text-primary">Blocked Visits</h2>
           <p className="text-sm text-muted-foreground">
-            Denied location visits only. VPN/proxy/Tor detections and decisions appear in
-            the separate VPN Tracking tab. Latest 200 location blocks.
+            Location, exact-IP and temporary bot rejections. VPN/proxy/Tor decisions appear in
+            the separate VPN Tracking tab. Latest 200 recorded blocks.
           </p>
         </div>
         <button onClick={load} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted" disabled={loading}>
           {loading ? "Loading…" : "Refresh"}
         </button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="rounded-md border p-3">
+        <p className="text-sm text-muted-foreground">Recorded temporary bot rejections (last 24 hours)</p>
+        <p className="text-2xl font-semibold tabular-nums">
+          {loading ? "Loading…" : temporaryBotBlocks24h ?? "Unavailable"}
+        </p>
+        <p className="text-xs text-muted-foreground">Requests, not unique visitors. Excluded from visitor analytics.</p>
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>
       {!loading && !error && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">No blocked attempts yet.</p>
       )}
