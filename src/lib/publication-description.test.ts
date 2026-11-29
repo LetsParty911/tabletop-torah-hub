@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle, homepageCardDescription } from "./publication-description";
+import { leadWithPublicationTitle, homepageCardDescription, homepageCardExcerpt, wordSafeExcerpt } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("title-first publication descriptions", () => {
@@ -88,5 +88,27 @@ describe("homepage publication card copy", () => {
     expect(homepageCardDescription({ summary_quick: "  ", subtitle: "Publisher subtitle." })).toBe("Publisher subtitle.");
     expect(homepageCardDescription({ summary_quick: null, subtitle: " ", description: "Publisher description." })).toBe("Publisher description.");
     expect(homepageCardDescription({})).toBeNull();
+  });
+});
+
+describe("word-safe homepage excerpts", () => {
+  it("leaves short text and exact-limit text unchanged", () => {
+    expect(wordSafeExcerpt("A complete sentence.", 30)).toBe("A complete sentence.");
+    expect(wordSafeExcerpt("Hello world", 11)).toBe("Hello world");
+  });
+  it("ends on complete words rather than arbitrary characters", () => {
+    expect(wordSafeExcerpt("One meaningful insight for the Shabbos table.", 18)).toBe("One meaningful…");
+    expect(wordSafeExcerpt("One meaningful insight for the Shabbos table.", 14)).toBe("One meaningful…");
+  });
+  it("does not cut an unusually long first word", () => {
+    expect(wordSafeExcerpt("extraordinary", 5)).toBe("extraordinary");
+    expect(wordSafeExcerpt("extraordinary insight", 5)).toBe("extraordinary…");
+  });
+  it("retains Unicode characters and the underlying description", () => {
+    expect(wordSafeExcerpt("תורה שלום שבת", 8)).toBe("תורה…");
+    const resource = { summary_quick: "A meaningful Torah insight for the Shabbos table. ".repeat(10).trim() };
+    expect(homepageCardExcerpt(resource)).toMatch(/…$/);
+    expect(homepageCardDescription(resource)).toBe(resource.summary_quick);
+    expect(homepageCardExcerpt({})).toBeNull();
   });
 });
