@@ -1,6 +1,9 @@
 import { LENGTH_OPTIONS, matchesPageLength, type LengthFilter } from "@/lib/length-filter";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { ReaderOriginLink } from "@/components/ReaderOriginLink";
+import { useReaderListRestore } from "@/hooks/use-reader-list-restore";
+import type { ReaderListState } from "@/lib/reader-origin";
 import { ArrowLeft } from "lucide-react";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
 import { publicFilterTone } from "@/lib/public-filter-styles";
@@ -26,6 +29,8 @@ export function ReadingCollectionView({
   const [audience, setAudience] = useState<"All" | "Children" | "Families" | "Adults">("All");
   const [length, setLength] = useState<LengthFilter>("All");
   const [type, setType] = useState("All");
+  useReaderListRestore("collection", (list) => { setAudience(list.audience); setLength(list.length); setType(list.type); });
+  const readerList: ReaderListState = { kind: "collection", audience, length, type };
 
   const resourceType = (r: ReadingResource) =>
     r.content_type === "Questions & Answers"
@@ -120,10 +125,10 @@ export function ReadingCollectionView({
             </p>
             <div className="mx-auto mt-3 grid max-w-3xl gap-3 sm:grid-cols-3">
               {quickPicks.map(({ label, resource }) => (
-                <Link
+                <ReaderOriginLink
                   key={`${label}-${resource.id}`}
-                  to="/view/$id"
-                  params={{ id: resource.id }}
+                  id={resource.id}
+                  list={readerList}
                   className="rounded-xl border border-accent/30 bg-background/70 p-3 text-center transition-colors hover:border-accent/70 hover:bg-background"
                 >
                   <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-readable">
@@ -132,7 +137,7 @@ export function ReadingCollectionView({
                   <p className="mt-1 font-serif font-bold leading-snug text-primary">
                     {resource.publication_name || resource.title}
                   </p>
-                </Link>
+                </ReaderOriginLink>
               ))}
             </div>
           </section>
@@ -220,9 +225,9 @@ export function ReadingCollectionView({
                   <PdfCoverThumbnail pdfId={resource.id} seriesPublicationId={resource.publication_id} thumbnailUrl={resource.thumb_url} title={resource.title} publicationName={resource.publication_name} publisher={resource.publisher} parsha={resource.parsha_key} jewishYear={resource.jewish_year} />
                   <div className="min-w-0 flex-1">
                     <h2 className="font-serif text-lg font-bold leading-snug text-primary">
-                      <Link to="/view/$id" params={{ id: resource.id }} className="hover:text-accent hover:underline">
+                      <ReaderOriginLink id={resource.id} list={readerList} className="hover:text-accent hover:underline">
                         {resource.title}
-                      </Link>
+                      </ReaderOriginLink>
                     </h2>
                     {resource.publication_name && resource.publication_slug && resource.publication_name !== resource.title && (
                       <p className="mt-0.5 text-xs text-muted-foreground">
