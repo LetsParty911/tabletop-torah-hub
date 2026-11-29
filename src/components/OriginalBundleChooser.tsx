@@ -139,12 +139,12 @@ export function OriginalBundleChooser({
           return (
             <li key={bundle.key} className="flex min-w-0 flex-col rounded-xl border border-accent/40 bg-card/75 p-3 shadow-sm">
               <div className="-mx-3 -mt-3 overflow-hidden rounded-t-xl text-center">
-                <h3 className={`border-b-2 border-gold-decorative px-3 py-3 font-serif text-2xl font-bold leading-tight text-balance md:flex md:min-h-20 md:items-center md:justify-center md:text-xl lg:text-2xl ${BUNDLE_TITLE_CLASSES[bundle.key]}`}>{bundle.title}</h3>
-                <p className="px-3 pb-1 pt-3 text-sm leading-relaxed text-foreground md:min-h-24 lg:min-h-20">{bundle.description}</p>
+                <h3 className={`border-b-2 border-gold-decorative px-3 py-2.5 font-serif text-xl font-bold leading-tight text-balance sm:py-3 sm:text-2xl md:flex md:min-h-20 md:items-center md:justify-center md:text-xl lg:text-2xl ${BUNDLE_TITLE_CLASSES[bundle.key]}`}>{bundle.title}</h3>
+                <p className="px-3 pb-1 pt-2 text-sm leading-snug text-foreground sm:pt-3 sm:leading-relaxed md:min-h-24 lg:min-h-20">{bundle.description}</p>
               </div>
-              <ul aria-label={`${bundle.title} publications`} className="mt-3 flex flex-wrap items-start justify-center gap-2">
+              <ul aria-label={`${bundle.title} publications`} className="mt-2 flex items-start justify-center gap-2 sm:mt-3">
                 {bundle.items.map(({ series, resource }) => (
-                  <li key={series.key} className="min-w-0 w-[calc(50%-0.25rem)] max-w-36 md:w-auto md:max-w-none md:flex-1">
+                  <li key={series.key} className="min-w-0 flex-1 max-w-36 md:max-w-none">
                     {resource ? (
                       <Link
                         to="/view/$id"
@@ -152,8 +152,10 @@ export function OriginalBundleChooser({
                         aria-label={`View ${series.title} for ${collectionLabel}`}
                         className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
-                        <OriginalSeriesCover series={series} />
-                        <span className="mt-2 block break-words text-center font-serif text-sm font-semibold leading-snug text-primary">{series.title}</span>
+                        <div className="mx-auto w-20 max-w-full sm:w-24 md:w-full" data-bundle-cover-frame>
+                          <OriginalSeriesCover series={series} />
+                        </div>
+                        <span className="mt-1.5 block break-words text-center font-serif text-xs font-semibold leading-snug text-primary sm:mt-2 sm:text-sm">{series.title}</span>
                       </Link>
                     ) : (
                       <Link
@@ -162,8 +164,10 @@ export function OriginalBundleChooser({
                         aria-label={`View ${series.title} series archive`}
                         className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
-                        <OriginalSeriesCover series={series} />
-                        <span className="mt-2 block break-words text-center font-serif text-sm font-semibold leading-snug text-primary">{series.title}</span>
+                        <div className="mx-auto w-20 max-w-full sm:w-24 md:w-full" data-bundle-cover-frame>
+                          <OriginalSeriesCover series={series} />
+                        </div>
+                        <span className="mt-1.5 block break-words text-center font-serif text-xs font-semibold leading-snug text-primary sm:mt-2 sm:text-sm">{series.title}</span>
                       </Link>
                     )}
                   </li>
