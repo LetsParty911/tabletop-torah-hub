@@ -229,6 +229,24 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByText("Sample Parsha Audio Book")).toBeNull();
   });
 
+  it("distinguishes the PDF action from the secondary publication details link", () => {
+    setHomepage(false);
+    render(<Homepage />);
+    const collection = within(document.getElementById("this-weeks-collection")!);
+    const openLinks = collection.getAllByRole("link", { name: "Open PDF" });
+    const detailLinks = collection.getAllByRole("link", { name: /^View details:/i });
+    expect(openLinks).toHaveLength(4);
+    expect(detailLinks).toHaveLength(4);
+    expect(openLinks[0]!.getAttribute("href")).toBe("/view/example-1/pdf");
+    expect(detailLinks[0]!.getAttribute("href")).toBe("/view/example-1");
+    expect(detailLinks[0]!.textContent?.trim()).toBe("View Details");
+    expect(collection.getByRole("link", { name: "Sample Torah Sheet 1" }).getAttribute("href")).toBe("/view/example-1");
+    vi.mocked(trackFp).mockClear();
+    detailLinks[0]!.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(detailLinks[0]!);
+    expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
+  });
+
   it("shows every PDF and one stable collection anchor for small weekly releases", () => {
     setHomepage(false);
     state.loader.resources = [1, 2].map((n) => example(n, "Lech-Lecha"));
