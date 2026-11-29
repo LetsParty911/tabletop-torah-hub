@@ -495,7 +495,18 @@ function Index() {
   // third-party substitute for an absent series.
   const starterSelections = isFallback ? [] : pickStarterSelections(sortedResources);
   const starterCardCount = starterSelections.length;
-  const originalBundles = currentOriginalBundles(sortedResources, currentParshaKey, isFallback);
+  // The server returns exactly one published parsha/year group on fallback.
+  // Build bundles from that displayed edition, never from the upcoming reading.
+  const hasAvailableFallback = isFallback && !!fallbackParshaKey && !!fallbackParshaLabel && resources.length > 0;
+  const fallbackYear = hasAvailableFallback ? resources[0]?.jewish_year : null;
+  const availableEditionLabel = hasAvailableFallback && typeof fallbackYear === "number"
+    ? `${displayedLabel} ${fallbackYear}`
+    : displayedLabel;
+  const originalBundles = hasAvailableFallback
+    ? currentOriginalBundles(sortedResources, fallbackParshaKey, false)
+    : currentOriginalBundles(sortedResources, currentParshaKey, isFallback);
+  const showBundleChooser = !isCurrentYomKippur &&
+    (!isFallback || (hasAvailableFallback && originalBundles.some(bundle => bundle.isComplete)));
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
@@ -692,10 +703,12 @@ function Index() {
         <section className="border-b border-accent/30">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
-              {isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
+              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
-              {isCurrentYomKippur
+              {hasAvailableFallback
+                ? `${availableEditionLabel} — Weekly Divrei Torah`
+                : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
                   ? sukkosSeasonTitle
@@ -708,7 +721,7 @@ function Index() {
                 Printable Divrei Torah, stories and questions for your Shabbos table.
               </p>
             )}
-            {(isFallback || postShabbos || resources.length === 0) && (
+            {(!hasAvailableFallback && (isFallback || postShabbos || resources.length === 0)) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
                   ? "This week's Divrei Torah are being prepared. New selections every Thursday."
@@ -717,7 +730,7 @@ function Index() {
                     : "New Divrei Torah will appear here as soon as they are published."}
               </p>
             )}
-            {heroDateLine && (
+            {heroDateLine && !hasAvailableFallback && (
               <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{heroDateLine}</p>
             )}
             {showMoreComingNotice && (
@@ -729,14 +742,14 @@ function Index() {
               <div className="mt-2 sm:mt-3">
                 <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
                   {isFallback
-                    ? `Browse Earlier Collection: ${displayedLabel}`
+                    ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
                 <p className="mt-1.5 text-xs font-medium text-muted-foreground sm:text-sm">No account needed. Browse, read and print.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
-                  {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "in the earlier collection" : "this week"}
+                  {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                 </p>
               </div>
             )}
@@ -758,7 +771,7 @@ function Index() {
           />
         )}
 
-        {!isCurrentYomKippur && (
+        {showBundleChooser && (
           <section
             ref={originalsRef}
             id="our-originals"
@@ -773,12 +786,15 @@ function Index() {
               <h2 id="starter-selections-heading" className="font-serif text-xl font-bold leading-tight text-[#17304d] sm:text-3xl">Choose Your Shabbos Bundle</h2>
             </div>
             <p className="mx-auto mt-2 max-w-xl font-serif text-sm italic leading-relaxed text-[#17304d]">
-              Choose an audience bundle, or open any publication on its own.
+              {hasAvailableFallback
+                ? `Available bundles from ${availableEditionLabel}. Open any publication on its own, or combine a bundle to print.`
+                : "Choose an audience bundle, or open any publication on its own."}
             </p>
             <OriginalBundleChooser
               bundles={originalBundles}
-              collectionLabel={currentLabel}
-              parshaKey={currentParshaKey}
+              collectionLabel={availableEditionLabel}
+              parshaKey={displayedParshaKey}
+              editionIsFallback={hasAvailableFallback}
             />
             <Link
               to="/originals"
@@ -809,7 +825,7 @@ function Index() {
           <div className="px-1 sm:px-2">
             <h2 ref={weeklyHeadingRef} className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-primary text-center">
               {isFallback
-                ? `Previous Collection — ${displayedLabel}`
+                ? `Latest Available Collection — ${availableEditionLabel}`
                 : isCurrentYomKippur
                   ? "Yom Kippur Divrei Torah and preparation"
                   : "Available This Week"}
@@ -1246,7 +1262,7 @@ function Index() {
         </section>
 
         <p className="text-center text-xs text-muted-foreground">Divrei Torah in Hebrew — Coming Soon</p>
-        <BackToTop collectionId={showCompleteCollection ? "this-weeks-collection" : "starter-selections-heading"} />
+        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <SiteFooter />
       </div>
     </div>
