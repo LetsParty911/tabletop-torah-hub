@@ -97,24 +97,22 @@ export function promotionSeriesById(id: string | null | undefined): OriginalProm
 }
 
 /**
- * Permanent public listing artwork policy. Match the canonical publication ID,
- * never a title or the weekly PDF ID. New issue uploads must not change these
- * covers. Historical edition archives and the actual PDF preview are exceptions.
- * Keep this UI selection separate from storage, PDF URLs, and issue thumbnails.
+ * Use the actual edition's first-page thumbnail on every website listing.
+ * Series-level promotional artwork remains available for non-listing branding.
+ * Never substitute another edition or a promotional image for a missing PDF preview.
  */
 export type ListingCoverContext = "listing" | "archive";
 
 export function resolveListingCover(
-  publicationId: string | null | undefined,
+  _publicationId: string | null | undefined,
   thumbnailUrl?: string | null,
   smallThumbnailUrl?: string | null,
-  context: ListingCoverContext = "listing",
-) {
-  const series = context === "listing" ? promotionSeriesById(publicationId) : undefined;
+  _context: ListingCoverContext = "listing",
+): { series: OriginalPromotionSeries | undefined; src: string | null; smallSrc: string | null } {
   return {
-    series,
-    src: series?.coverSrc ?? thumbnailUrl ?? null,
-    smallSrc: series ? null : smallThumbnailUrl ?? null,
+    series: undefined,
+    src: thumbnailUrl ?? null,
+    smallSrc: thumbnailUrl ? smallThumbnailUrl ?? null : null,
   };
 }
 

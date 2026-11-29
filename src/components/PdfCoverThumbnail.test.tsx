@@ -19,17 +19,25 @@ describe("optimized covers preserve deliberate PDF actions", () => {
     expect(record.mock.calls[0][4]).toBe("thumbnail");
   });
 });
-describe("permanent original listing covers", () => {
-  it.each(ORIGINAL_PROMOTION_SERIES)("uses the branded cover even without an issue preview: $title", (series) => {
-    render(<PdfCoverThumbnail pdfId="weekly-issue" seriesPublicationId={series.publicationId} title={series.title} />);
-    const img = screen.getByRole("img", { name: series.title + " permanent cover" });
-    expect(img.getAttribute("src")).toBe(series.coverSrc);
+describe("actual original edition covers", () => {
+  it.each(ORIGINAL_PROMOTION_SERIES)("uses the real issue preview: $title", (series) => {
+    const thumb = "/weekly-first-page.png";
+    render(<PdfCoverThumbnail pdfId="weekly-issue" seriesPublicationId={series.publicationId} title={series.title} thumbnailUrl={thumb} />);
+    const img = screen.getByRole("img", { name: "First page of " + series.title });
+    expect(img.getAttribute("src")).toBe(thumb);
     expect(img.getAttribute("width")).toBe("64");
-    expect(img.getAttribute("height")).toBe("80");
+    expect(img.getAttribute("height")).toBe("83");
     expect(record).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link"));
     expect(record.mock.calls[0][2]).toBe("/view/weekly-issue/pdf");
     expect(record.mock.calls[0][3].publicationId).toBe("weekly-issue");
+  });
+  it("shows a neutral placeholder instead of promotional art when a preview is missing", () => {
+    const series = ORIGINAL_PROMOTION_SERIES[0];
+    render(<PdfCoverThumbnail pdfId="weekly-issue" seriesPublicationId={series.publicationId} title={series.title} />);
+    expect(screen.getByRole("img", { name: "PDF cover unavailable for " + series.title })).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(record).not.toHaveBeenCalled();
   });
   it("uses the actual issue image in historical archives", () => {
     const series = ORIGINAL_PROMOTION_SERIES[0];

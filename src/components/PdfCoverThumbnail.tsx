@@ -6,9 +6,8 @@ import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { resolveListingCover, type ListingCoverContext } from "@/lib/originals-promotion";
 
 /**
- * Public cards for the seven TFTT originals use canonical permanent artwork.
- * Historical archives retain actual issue previews. Existing independent
- * series cover exceptions are preserved.
+ * Public cards for the TFTT originals use actual issue first-page previews.
+ * Existing independent series cover exceptions are preserved.
  * Clicking a cover is the same tracked PDF-open action as the Open PDF button.
  * A missing or failed preview falls back to the existing document icon.
  */

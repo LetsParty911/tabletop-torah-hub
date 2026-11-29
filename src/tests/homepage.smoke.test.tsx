@@ -169,7 +169,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(document.querySelectorAll("#this-weeks-collection")).toHaveLength(1);
     expect(screen.queryByText(/Also Available This Week/)).toBeNull();
     expect(screen.queryByText(/Recommended Picks/)).toBeNull();
-    const promotion = screen.getByRole("region", { name: "Choose Your Shabbos Bundle" });
+    const promotion = screen.getByRole("region", { name: "Our Original Series" });
+    expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
@@ -181,44 +182,35 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getByRole("link", { name: "Explore Our Original Series" }).getAttribute("href")).toBe("/originals");
   });
 
-  it("renders all seven permanent artworks independently of the current weekly issue thumbnails", () => {
+  it("does not render bundle or promotional artwork when no original issues are available", () => {
     setHomepage(false);
     state.loader.resources = [example(1, "Lech-Lecha")];
     render(<Homepage />);
-    const promotion = screen.getByRole("region", { name: "Choose Your Shabbos Bundle" });
-    expect(within(promotion).getAllByRole("img")).toHaveLength(7);
-    for (const series of ORIGINAL_PROMOTION_SERIES) {
-      const image = within(promotion).getByRole("img", { name: "Promotional cover of " + series.title });
-      expect(image.getAttribute("src")).toBe(series.coverSrc);
-      expect(image.getAttribute("width")).toBe("320");
-      expect(image.getAttribute("height")).toBe("400");
-      expect(within(promotion).getByRole("link", { name: "View " + series.title + " series archive" })).toBeTruthy();
-    }
-    expect(within(promotion).queryByText(/Coming Soon/)).toBeNull();
-    expect(within(promotion).queryByText(/Published cover previews/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Our Original Series" })).toBeNull();
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   });
 
-  it("uses permanent artwork for all seven weekly listings including new issues without previews", () => {
+  it("uses each actual issue cover for all seven weekly listings", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
         ...example(index + 1, "Lech-Lecha"),
         title: series.title,
         publication_id: series.publicationId,
-        thumb_url: index % 2 ? "/weekly-issue.png" : null,
-        small_thumb_url: "/weekly-small.webp",
+        thumb_url: `/weekly-issue-${index}.png`,
       })),
       { ...example(8, "Lech-Lecha"), thumb_url: "/external.png" },
     ];
     render(<Homepage />);
     const weekly = within(document.getElementById("this-weeks-collection")!);
-    for (const series of ORIGINAL_PROMOTION_SERIES) {
-      const image = weekly.getByRole("img", { name: series.title + " permanent cover" });
-      expect(image.getAttribute("src")).toBe(series.coverSrc);
-      expect(image.getAttribute("height")).toBe("140");
+    for (const [index, series] of ORIGINAL_PROMOTION_SERIES.entries()) {
+      const image = weekly.getByRole("img", { name: `Cover for ${series.title} for Lech-Lecha` });
+      expect(image.getAttribute("src")).toBe(`/weekly-issue-${index}.png`);
+      expect(image.getAttribute("height")).toBe("145");
     }
     expect(weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ }).getAttribute("src")).toBe("/external.png");
+    expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
   it("uses concise original benefits and one cover frame without rewriting third-party descriptions", () => {
@@ -229,13 +221,14 @@ describe("homepage publication and discovery smoke test with isolated data", () 
         title: series.title,
         publication_id: series.publicationId,
         summary_quick: "Long edition-specific description.",
+        thumb_url: `/original-issue-${index}.png`,
       })),
       { ...example(8, "Lech-Lecha"), thumb_url: "/external.png", summary_quick: "Publisher's own description remains unchanged." },
       { ...example(9, "Lech-Lecha"), summary_quick: "  ", subtitle: "Publisher subtitle." },
     ];
     render(<Homepage />);
     const weekly = within(document.getElementById("this-weeks-collection")!);
-    const originalCover = weekly.getByRole("img", { name: "Parsha Pearls from the Ramban permanent cover" });
+    const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
     const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
     for (const cover of [originalCover, externalCover]) {
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
@@ -398,7 +391,7 @@ it("keeps advanced options available when another filter leaves zero matches", (
   expect(advanced.hidden).toBe(true);
 });
 
-it("keeps all current-week bundles available when audience filters narrow the seven originals", () => {
+it("keeps individual audience filtering after removing all public bundles", () => {
   setHomepage(false);
   state.loader.parshaKey = "Vayishlach";
   state.loader.label = "Parshas Vayishlach";
@@ -409,10 +402,8 @@ it("keeps all current-week bundles available when audience filters narrow the se
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
-  const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
-  const prepareButtons = region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ });
-  expect(prepareButtons).toHaveLength(3);
-  expect(prepareButtons.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
   expect(screen.getAllByText("For Children and Families")).toHaveLength(2);
@@ -420,12 +411,10 @@ it("keeps all current-week bundles available when audience filters narrow the se
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Deeper Learning" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
-  expect(region.getAllByText(/^2 publications · \d+ pages$/)).toHaveLength(2);
-  expect(region.getByText(/^3 publications · \d+ pages$/)).toBeTruthy();
-  expect(prepareButtons.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
 });
 
-it("features complete bundles from the available earlier edition and keeps the next release separate", () => {
+it("keeps the available earlier edition and next release separate without bundles", () => {
   setHomepage(true);
   state.loader.label = "Parshas Vayeishev";
   state.loader.parshaKey = "Vayeishev";
@@ -442,15 +431,11 @@ it("features complete bundles from the available earlier edition and keeps the n
   expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
   expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
-  const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
-  const buttons = region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:.*Parshas Vayishlach 5787/ });
-  expect(buttons).toHaveLength(3);
-  expect(buttons.every(button => !(button as HTMLButtonElement).disabled)).toBe(true);
-  expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
-  expect(region.getByRole("link", { name: "View " + ORIGINAL_PROMOTION_SERIES[0]!.title + " for Parshas Vayishlach 5787" }).getAttribute("href")).toBe("/view/example-1");
+  expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(7);
 });
 
-it("shows only complete bundles when the earlier edition has a missing constituent", () => {
+it("lists only existing individual issues in an earlier edition", () => {
   setHomepage(true);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.filter(series => series.key !== "qa").map((series, index) => ({
     ...example(index + 1, "Noach"),
@@ -458,12 +443,11 @@ it("shows only complete bundles when the earlier edition has a missing constitue
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
-  const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
-  expect(region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toHaveLength(2);
-  expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the three edition-specific Start Here links between bundles and signup, and tracks deliberate PDF opens", () => {
+it("places the three edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -483,9 +467,9 @@ it("places the three edition-specific Start Here links between bundles and signu
   expect(links.map(link => link.getAttribute("href"))).toEqual([
     "/view/example-2/pdf", "/view/example-7/pdf", "/view/example-4/pdf",
   ]);
-  const bundle = screen.getByRole("region", { name: "Choose Your Shabbos Bundle" });
+  const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(bundle.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[0]!.addEventListener("click", event => event.preventDefault());

@@ -64,15 +64,18 @@ it("has a distinct, valid permanent 4:5 WebP asset for every original", () => {
   }
 });
 
-describe("permanent public listing artwork policy", () => {
-  it("always resolves all seven covers by canonical series ID, regardless of weekly previews", () => {
+describe("actual issue artwork policy", () => {
+  it("resolves each of the seven original series to the actual issue preview, never permanent artwork", () => {
     for (const series of ORIGINAL_PROMOTION_SERIES) {
       expect(series.publicationId).toBeTruthy();
-      for (const preview of [null, "/first-week.png", "/new-week.png"]) {
+      for (const preview of ["/first-week.png", "/new-week.png"]) {
         expect(resolveListingCover(series.publicationId, preview, "/weekly.small.webp")).toEqual({
-          series, src: series.coverSrc, smallSrc: null,
+          series: undefined, src: preview, smallSrc: "/weekly.small.webp",
         });
       }
+      expect(resolveListingCover(series.publicationId, null, "/stale.small.webp")).toEqual({
+        series: undefined, src: null, smallSrc: null,
+      });
     }
   });
   it("keeps actual issue previews in the historical archive and preserves independent publishers", () => {
