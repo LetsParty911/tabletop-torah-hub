@@ -3,7 +3,6 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
 import { useState } from "react";
 import { BookOpen } from "lucide-react";
-import { OriginalSeriesCover } from "@/components/OriginalSeriesCover";
 import { listOriginalEditions } from "@/integrations/supabase/api.functions";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
 import { pdfActionHrefs } from "@/lib/collection-status";
@@ -62,7 +61,11 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
           <article key={series.key} id={`series-${series.key}`} className="scroll-mt-24 flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-accent/40 bg-card shadow-sm sm:w-[calc(50%-0.375rem)] xl:w-[calc(25%-0.5625rem)]">
             <div className="flex flex-1 gap-3 p-3 sm:flex-col sm:gap-2 sm:p-4">
               <div className="w-[27%] max-w-[112px] shrink-0 sm:mx-auto sm:w-[72%] sm:max-w-[148px]">
-                <OriginalSeriesCover series={series} />
+                {latest && latestGroup ? <EditionCover edition={latest} group={latestGroup} /> : (
+                  <div role="img" aria-label={`No published cover for ${series.title}`} className="flex aspect-[17/22] w-full items-center justify-center rounded-md border border-accent/40 bg-card text-muted-foreground">
+                    <BookOpen className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                )}
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent">TFTT Original</span>
@@ -150,9 +153,9 @@ function trackOpen(
 
 function EditionCover({ edition, group, historical = false }: { edition: OriginalEditionCard; group: OriginalEditionGroup; historical?: boolean }) {
   const seriesTitle = promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle;
-  const seriesCover = resolveListingCover(edition.seriesId, edition.thumbUrl, null, historical ? "archive" : "listing").series;
+  const cover = resolveListingCover(edition.seriesId, edition.thumbUrl, null, historical ? "archive" : "listing");
   const [failed, setFailed] = useState(false);
-  const showImage = !!edition.thumbUrl && !failed;
+  const showImage = !!cover.src && !failed;
   return (
     <a
       href={pdfActionHrefs(edition.id).open}
@@ -162,10 +165,10 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
       aria-label={`Open PDF in a new tab: ${seriesTitle}, ${group.label}`}
       className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
-      {seriesCover ? <OriginalSeriesCover series={seriesCover} /> : <div className="aspect-[17/22] w-full overflow-hidden rounded-md border border-accent/40 bg-card shadow-sm transition-colors group-hover:border-accent">
+      <div className="aspect-[17/22] w-full overflow-hidden rounded-md border border-accent/40 bg-card shadow-sm transition-colors group-hover:border-accent">
         {showImage ? (
           <img
-            src={edition.thumbUrl ?? undefined}
+            src={cover.src ?? undefined}
             alt={`First page of ${seriesTitle}, ${group.label}`}
             width={340}
             height={440}
@@ -181,7 +184,7 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
             <span className="text-[11px] text-muted-foreground">{group.label}</span>
           </div>
         )}
-      </div>}
+      </div>
     </a>
   );
 }

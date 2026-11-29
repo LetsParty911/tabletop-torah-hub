@@ -23,9 +23,7 @@ import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audien
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
-import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, ORIGINAL_PROMOTION_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
-import { OriginalBundleChooser } from "@/components/OriginalBundleChooser";
-import { currentOriginalBundles } from "@/lib/original-bundles";
+import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
 import { homepageCardDescription } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
@@ -492,25 +490,19 @@ function Index() {
 
   const sortedResources = resources;
   // The server returns exactly one published parsha/year group on fallback.
-  // Build bundles from that displayed edition, never from the upcoming reading.
   const hasAvailableFallback = isFallback && !!fallbackParshaKey && !!fallbackParshaLabel && resources.length > 0;
   const fallbackYear = hasAvailableFallback ? resources[0]?.jewish_year : null;
   const availableEditionLabel = hasAvailableFallback && typeof fallbackYear === "number"
     ? `${displayedLabel} ${fallbackYear}`
     : displayedLabel;
-  const originalBundles = hasAvailableFallback
-    ? currentOriginalBundles(sortedResources, fallbackParshaKey, false)
-    : currentOriginalBundles(sortedResources, currentParshaKey, isFallback);
-  const showBundleChooser = !isCurrentYomKippur &&
-    (!isFallback || (hasAvailableFallback && originalBundles.some(bundle => bundle.isComplete)));
+  const hasOriginals = !isCurrentYomKippur && sortedResources.some(resource => Boolean(promotionSeriesById(resource.publication_id)));
   const starterSelections = !isCurrentYomKippur && (!isFallback || hasAvailableFallback)
     ? pickStartHereSelections(sortedResources)
     : [];
-  const hasOriginals = showBundleChooser && originalBundles.some(bundle => bundle.availableCount > 0);
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
-  const originalsRef = useHomepageSectionImpression<HTMLElement>("originals", showBundleChooser);
+  const originalsRef = useHomepageSectionImpression<HTMLElement>("originals", hasOriginals);
   const weeklyHeadingRef = useHomepageSectionImpression<HTMLHeadingElement>("weekly_collection", resources.length > 0 && showCompleteCollection);
   useEffect(() => {
     if (resources.length > 0) trackHomepageJourneyStart(hasOriginals);
@@ -626,8 +618,7 @@ function Index() {
         { key: "originals", heading: "Our Original Publications", items: filteredResources.filter(isTfttOriginal) },
         { key: "additional", heading: "More Divrei Torah for Your Table", items: filteredResources.filter((r) => !isTfttOriginal(r)) },
       ].filter((group) => group.items.length > 0);
-  // The seven originals keep their series artwork in every homepage listing,
-  // including the previous-collection fallback and issues without PDF previews.
+  // Use each edition's own first-page preview, including previous-week fallback.
   const originalCover = (r: Resource, compactOnMobile = false) => {
     const cover = resolveListingCover(r.publication_id, r.thumb_url, r.small_thumb_url);
     const isMiKaamcha = r.publication_id === "bd544c49-a810-478d-bf5c-38b94a81bc31";
@@ -769,42 +760,27 @@ function Index() {
           />
         )}
 
-        {showBundleChooser && (
+        {hasOriginals && (
           <section
             ref={originalsRef}
             id="our-originals"
             tabIndex={-1}
             aria-labelledby="starter-selections-heading"
-            className="relative scroll-mt-24 overflow-hidden rounded-2xl border border-[#b99a5b] bg-[#fbefda] px-4 py-4 text-center text-[#17304d] shadow-sm sm:px-6 sm:py-5"
+            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
           >
-            <div className="mx-auto flex max-w-2xl items-center justify-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#b99a5b]/70 text-[#8d6b30]" aria-hidden="true">
-                <BookOpen className="h-4 w-4" />
-              </span>
-              <h2 id="starter-selections-heading" className="font-serif text-xl font-bold leading-tight text-[#17304d] sm:text-3xl">Choose Your Shabbos Bundle</h2>
-            </div>
-            <p className="mx-auto mt-2 max-w-xl font-serif text-sm italic leading-relaxed text-[#17304d]">
-              {hasAvailableFallback
-                ? `Available bundles from ${availableEditionLabel}. Open any publication on its own, or combine a bundle to print.`
-                : "Choose an audience bundle, or open any publication on its own."}
-            </p>
-            <OriginalBundleChooser
-              bundles={originalBundles}
-              collectionLabel={availableEditionLabel}
-              parshaKey={displayedParshaKey}
-              editionIsFallback={hasAvailableFallback}
-            />
+            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
             <Link
               to="/originals"
-              className="mt-3 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-[#17304d] underline decoration-[#b99a5b] underline-offset-4 hover:text-[#284b73] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17304d]"
+              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               Explore Our Original Series
             </Link>
             {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
-              <aside aria-label="New original series" className="mx-auto mt-4 max-w-xl border-t border-[#d9b875]/40 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#8d6b30]">Introducing Three New Weekly Series</p>
+              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
                 <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
-                <p className="mt-1 text-sm text-[#17304d]">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
+                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
               </aside>
             )}
           </section>
