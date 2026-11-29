@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/reac
 import { Fragment, useEffect, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
-import { BookOpen, FileText, SlidersHorizontal } from "lucide-react";
+import { BookOpen, ChevronRight, FileText, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -57,7 +57,7 @@ import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { TableChooser } from "@/components/TableChooser";
-import { pickStarterSelections, type ChooserKey } from "@/lib/table-chooser";
+import { pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 
 type Resource = {
   id: string;
@@ -490,11 +490,6 @@ function Index() {
   const [showRecommendationChooser, setShowRecommendationChooser] = useState(false);
 
   const sortedResources = resources;
-  // Start-here showcase: only this week's published TFTT originals (matched by
-  // canonical publication_id). Never last week's fallback PDFs, never a
-  // third-party substitute for an absent series.
-  const starterSelections = isFallback ? [] : pickStarterSelections(sortedResources);
-  const starterCardCount = starterSelections.length;
   // The server returns exactly one published parsha/year group on fallback.
   // Build bundles from that displayed edition, never from the upcoming reading.
   const hasAvailableFallback = isFallback && !!fallbackParshaKey && !!fallbackParshaLabel && resources.length > 0;
@@ -507,14 +502,18 @@ function Index() {
     : currentOriginalBundles(sortedResources, currentParshaKey, isFallback);
   const showBundleChooser = !isCurrentYomKippur &&
     (!isFallback || (hasAvailableFallback && originalBundles.some(bundle => bundle.isComplete)));
+  const starterSelections = !isCurrentYomKippur && (!isFallback || hasAvailableFallback)
+    ? pickStartHereSelections(sortedResources)
+    : [];
+  const hasOriginals = showBundleChooser && originalBundles.some(bundle => bundle.availableCount > 0);
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
-  const originalsRef = useHomepageSectionImpression<HTMLElement>("originals", !isCurrentYomKippur);
+  const originalsRef = useHomepageSectionImpression<HTMLElement>("originals", showBundleChooser);
   const weeklyHeadingRef = useHomepageSectionImpression<HTMLHeadingElement>("weekly_collection", resources.length > 0 && showCompleteCollection);
   useEffect(() => {
-    if (resources.length > 0) trackHomepageJourneyStart(starterCardCount > 0 && !isCurrentYomKippur);
-  }, [resources.length > 0, starterCardCount > 0, isCurrentYomKippur]);
+    if (resources.length > 0) trackHomepageJourneyStart(hasOriginals);
+  }, [resources.length > 0, hasOriginals]);
 
   usePrewarmDownloads(sortedResources.map((r) => r.id));
 
@@ -656,8 +655,6 @@ function Index() {
       />
     );
   };
-  // Only canonical current-week originals belong in the starter row.
-
   const clearFilters = () => {
     setSelectedChooser(null);
     setAudienceFilter("All");
@@ -809,6 +806,52 @@ function Index() {
                 <p className="mt-1 text-sm text-[#17304d]">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
               </aside>
             )}
+          </section>
+        )}
+
+        {starterSelections.length > 0 && (
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
+            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
+              Not Sure Where to Start?
+            </h2>
+            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
+            </p>
+            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
+                const Icon = key === "story" ? BookOpen : key === "discussion" ? MessagesSquare : Lightbulb;
+                const href = pdfActionHrefs(resource.id).open;
+                return (
+                  <li key={key} className="min-w-0">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="nofollow noopener noreferrer"
+                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
+                      onClick={event => recordPdfAction(event, "open_pdf", href, {
+                        publicationId: resource.id,
+                        publicationName: displayPublicationName(resource),
+                        publicationTitle: displayTitle(resource),
+                        publicationSeries: resource.publication,
+                        publisher: resource.publisher,
+                        parsha: resource.parsha_key ?? displayedParshaKey,
+                        jewishYear: resource.jewish_year ?? null,
+                      })}
+                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug">{label}</span>
+                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
 
