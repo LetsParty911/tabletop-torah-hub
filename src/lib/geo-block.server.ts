@@ -178,6 +178,27 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
         clearTimeout(timeout);
       }
       if (denied) {
+        // Use the existing admin-only security audit, never visitor analytics.
+        // Bound the additional write and retain the 403 even if auditing fails.
+        const auditController = new AbortController();
+        const auditTimeout = setTimeout(() => auditController.abort(), 500);
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { error } = await supabaseAdmin.from("blocked_visits").insert({
+            ip_address: t.ipAddress,
+            country: t.country,
+            path: path.slice(0, 500),
+            user_agent: t.userAgent,
+            blocked: true,
+            block_reason: "temporary known bot",
+            action: "HTTP 403",
+          }).abortSignal(auditController.signal);
+          if (error) console.error("[geo-block] temporary bot audit failed");
+        } catch {
+          console.error("[geo-block] temporary bot audit failed");
+        } finally {
+          clearTimeout(auditTimeout);
+        }
         return new Response("Access temporarily restricted.", {
           status: 403,
           headers: {
