@@ -9,7 +9,7 @@ import type {
   ReadingResource,
 } from "@/integrations/supabase/reading-pages.functions";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
-import { formatTypeLabel } from "@/lib/format-labels";
+import { publicationContentType } from "@/lib/collection-status";
 import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
@@ -27,10 +27,7 @@ export function ReadingCollectionView({
   const [length, setLength] = useState<LengthFilter>("All");
   const [type, setType] = useState("All");
 
-  const resourceType = (r: ReadingResource) =>
-    r.content_type === "Questions & Answers"
-      ? "Questions & Answers"
-      : formatTypeLabel(r.format_type) ?? formatTypeLabel(r.content_type) ?? null;
+  const resourceType = (r: ReadingResource) => publicationContentType(r);
 
   const types = useMemo(
     () => [...new Set(resources.map(resourceType).filter((v): v is string => Boolean(v)))].sort(),
@@ -62,7 +59,7 @@ export function ReadingCollectionView({
     quickShort && quickShort.id !== quickKids?.id && quickShort.id !== quickFamily?.id
       ? {
           label:
-            quickShort.content_type === "Questions & Answers"
+            publicationContentType(quickShort) === "Questions & Answers"
               ? "Questions & Answers"
               : `${quickShort.page_count === 1 ? "1-Page Short Vort" : "Short Vorts"}`,
           resource: quickShort,
