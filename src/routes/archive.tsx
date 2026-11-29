@@ -1,5 +1,7 @@
 import { createFileRoute, Link, stripSearchParams, useNavigate, useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { LENGTH_OPTIONS } from "@/lib/length-filter";
+import { ReaderOriginLink } from "@/components/ReaderOriginLink";
+import { useReaderListRestore } from "@/hooks/use-reader-list-restore";
 import { Search, SlidersHorizontal, ChevronDown, Loader2 } from "lucide-react";
 import {
   nextArchiveSearch,
@@ -261,6 +263,7 @@ function ArchivePage() {
     return () => clearTimeout(t);
   }, [queryDraft, query]);
 
+  useReaderListRestore("archive", () => undefined);
   const filteredYears = years as ArchiveYear[];
   const pagedYears = filteredYears;
 
@@ -671,13 +674,13 @@ function ArchivePage() {
                                 <div className="min-w-0 flex-1">
                                   <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:justify-between sm:gap-2">
                                     <h4 className="min-w-0 w-full flex-1 break-words font-serif text-base font-bold leading-snug text-primary sm:text-lg">
-                                      <Link
-                                        to="/view/$id"
-                                        params={{ id: r.id }}
+                                      <ReaderOriginLink
+                                        id={r.id}
+                                        list={{ kind: "archive" }}
                                         className="hover:text-accent hover:underline transition-colors duration-150"
                                       >
                                         {r.title}
-                                      </Link>
+                                      </ReaderOriginLink>
                                     </h4>
 
                                     {r.badge && (
