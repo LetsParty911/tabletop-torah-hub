@@ -27,7 +27,7 @@ import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, ORIGINAL_PROMOTION_SERIES,
 import { OriginalBundleChooser } from "@/components/OriginalBundleChooser";
 import { currentOriginalBundles } from "@/lib/original-bundles";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
-import { homepageCardDescription } from "@/lib/publication-description";
+import { homepageCardExcerpt } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
@@ -1134,9 +1134,9 @@ function Index() {
                             length={pageCountLabel(r)}
                           />
                           {(() => {
-                            const summary = homepageCardDescription(r);
+                            const summary = homepageCardExcerpt(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
+                              <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
                             ) : null;
                           })()}
                         </div>
