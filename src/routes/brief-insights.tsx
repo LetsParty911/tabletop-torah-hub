@@ -10,7 +10,9 @@ import { VORTS, getVortsForParsha, type Vort } from "@/data/vorts";
 import { PARSHIYOS, formatReadingLabel, YOM_TOV_KEYS } from "@/lib/parshiyos";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
-import { currentBriefInsights } from "@/lib/collection-status";
+import { availableBriefInsights } from "@/lib/collection-status";
+import { listArchiveAll } from "@/integrations/supabase/archive-all.functions";
+import { parseArchiveSearch } from "@/lib/archive-search";
 
 type BriefInsightsPdf = {
   id: string;
@@ -26,6 +28,11 @@ type LoaderData = {
   parshaKey: string | null;
   current: Vort[];
   publishedPdfs: BriefInsightsPdf[];
+  displayedParshaKey: string | null;
+  displayedYear: number | null;
+  isFallback: boolean;
+  weeklyLoadFailed: boolean;
+  authoredThroughParshaKey: string | null;
 };
 
 async function loadVortsWeek(): Promise<LoaderData> {
@@ -48,13 +55,25 @@ async function loadVortsWeek(): Promise<LoaderData> {
     label = resolved.label;
   }
 
-  // Reuse the year-scoped weekly collection and the same format filter as the homepage.
-  // Historical fallback PDFs belong in the archive, not under a current-week heading.
+  // The homepage loader already limits this data to published editions.
+  // Keep its fallback identity instead of labeling those PDFs as the next parsha.
   let publishedPdfs: BriefInsightsPdf[] = [];
-  if (parshaKey) {
-    try {
-      const week = await listHomepageWeek({ data: { parshaKey } });
-      publishedPdfs = currentBriefInsights(week).map(r => ({
+  let displayedParshaKey: string | null = parshaKey;
+  let displayedYear: number | null = null;
+  let isFallback = false;
+  let weeklyLoadFailed = false;
+  let authoredThroughParshaKey: string | null = null;
+  let current: Vort[] = [];
+  try {
+    const week = await listHomepageWeek({ data: { parshaKey } });
+    authoredThroughParshaKey = week.isFallback ? week.fallbackParshaKey : parshaKey;
+    if (!week.isFallback) current = getVortsForParsha(parshaKey);
+    const edition = availableBriefInsights(week, parshaKey);
+    if (edition) {
+      displayedParshaKey = edition.parshaKey;
+      displayedYear = edition.year;
+      isFallback = edition.isFallback;
+      publishedPdfs = edition.resources.map(r => ({
         id: r.id,
         title: r.title,
         description: r.description || r.summary_quick || r.subtitle || null,
@@ -62,12 +81,38 @@ async function loadVortsWeek(): Promise<LoaderData> {
         parsha_key: r.parsha_key ?? null,
         publication_name: r.publication_name ?? r.publication ?? null,
       }));
+    }
+  } catch {
+    weeklyLoadFailed = true;
+  }
+
+  // A weekly collection may legitimately have no short insights. In that
+  // case, offer the first published reading group in the filtered archive,
+  // already ordered newest Jewish year and reading first. Never call it current.
+  if (!publishedPdfs.length && !current.length) {
+    try {
+      const archive = await listArchiveAll({ data: parseArchiveSearch({ type: "Brief Insights" }) });
+      const year = archive.years.find(y => y.parshiyos.some(p => p.pdfs.length > 0));
+      const group = year?.parshiyos.find(p => p.pdfs.length > 0);
+      if (year && group) {
+        displayedParshaKey = group.parshaKey;
+        displayedYear = year.year;
+        isFallback = true;
+        publishedPdfs = group.pdfs.map(r => ({
+          id: r.id,
+          title: r.title,
+          description: r.description || r.subtitle || null,
+          publisher: r.publisher ?? null,
+          parsha_key: group.parshaKey,
+          publication_name: r.publication ?? null,
+        }));
+      }
     } catch {
-      // Keep the archive link and existing authored HTML available on a failed load.
+      // The existing archive link remains a recovery path.
     }
   }
 
-  return { label, parshaKey, current: getVortsForParsha(parshaKey), publishedPdfs };
+  return { label, parshaKey, current, publishedPdfs, displayedParshaKey, displayedYear, isFallback, weeklyLoadFailed, authoredThroughParshaKey };
 }
 
 export const Route = createFileRoute("/brief-insights")({
@@ -240,10 +285,12 @@ function sectionId(key: string): string {
 }
 
 function ShortVortsPage() {
-  const { label, parshaKey, current, publishedPdfs } = Route.useLoaderData();
+  const { label, parshaKey, current, publishedPdfs, displayedParshaKey, displayedYear, isFallback, weeklyLoadFailed, authoredThroughParshaKey } = Route.useLoaderData();
+  const hasAvailable = current.length > 0 || publishedPdfs.length > 0;
+  const displayedLabel = displayedParshaKey ? formatReadingLabel(displayedParshaKey) : label;
   const isYomTov =
     !!parshaKey && YOM_TOV_KEYS.includes(parshaKey.replace(/^parshas\s+/i, "").trim());
-  const normalizedCurrent = (parshaKey ?? "")
+  const normalizedCurrent = (displayedParshaKey ?? "")
     .replace(/^parshas\s+/i, "")
     .trim()
     .toLowerCase();
@@ -251,7 +298,7 @@ function ShortVortsPage() {
   // Only show weeks that have already been read, never a future week that
   // happens to be authored ahead of time (same protection as the homepage
   // and Resources page: content should never leak before its release).
-  const liveComparable = parshaKey ? toParshaComparableKey(parshaKey) : null;
+  const liveComparable = authoredThroughParshaKey ? toParshaComparableKey(authoredThroughParshaKey) : null;
   const liveIndex = liveComparable
     ? PARSHIYOS.findIndex((p) => toParshaComparableKey(p) === liveComparable)
     : -1;
@@ -266,17 +313,16 @@ function ShortVortsPage() {
 
   const sections = [
     {
-      key: "current",
-      heading:
-        current.length > 0 || publishedPdfs.length > 0
-          ? isYomTov
-            ? label
-            : `This Week — ${label}`
-          : `${label} — Brief Insights`,
+      key: `available-${displayedParshaKey ?? "archive"}-${displayedYear ?? ""}`,
+      heading: hasAvailable
+        ? isFallback
+          ? `Latest Available — ${displayedLabel}${displayedYear ? ` ${displayedYear}` : ""}`
+          : isYomTov ? label : `This Week — ${label}`
+        : "Browse published Brief Insights",
       publishedPdfs,
       vorts: current,
       defaultOpen: true,
-      emptyLabel: label,
+      emptyLabel: displayedLabel,
     },
     ...others.map((p) => ({
       key: p.parshaKey,
@@ -302,7 +348,7 @@ function ShortVortsPage() {
             Quick Insights for the Table
           </p>
           <h1 className="mt-4 font-serif text-3xl font-bold text-primary sm:text-4xl">
-            {isYomTov ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
+            {isYomTov && !isFallback && hasAvailable ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
@@ -346,6 +392,11 @@ function ShortVortsPage() {
           ))}
         </div>
 
+        {(isFallback || !hasAvailable || weeklyLoadFailed) && (
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            {weeklyLoadFailed ? "The weekly collection could not be confirmed. Browse published editions above." : `Brief Insights for ${label} will appear here once published.`}
+          </p>
+        )}
         <div className="mt-14">
           <WeeklyEmailSignup sourceId="short-vorts" />
         </div>
