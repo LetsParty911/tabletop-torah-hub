@@ -1,5 +1,8 @@
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
+import { ReaderOriginLink } from "@/components/ReaderOriginLink";
+import { useReaderListRestore } from "@/hooks/use-reader-list-restore";
+import { currentListOrigin, type ReaderListState } from "@/lib/reader-origin";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { BookOpen, ChevronRight, FileText, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
@@ -490,6 +493,19 @@ function Index() {
   const [selectedChooser, setSelectedChooser] = useState<ChooserKey | null>(null);
   const [showRecommendationChooser, setShowRecommendationChooser] = useState(false);
 
+  const returnEdition = `${displayedParshaKey ?? ""}:${resources[0]?.jewish_year ?? ""}`;
+  useReaderListRestore("home", (list) => {
+    setAudienceFilter(list.audience);
+    setLengthFilter(list.length);
+    setContentTypeFilter(list.type);
+    setPublicationFilter(list.publication);
+    setFiltersOpen(list.filtersOpen);
+    setShowAllResources(list.showAllResources);
+    setShowRecommendationChooser(list.showRecommendationChooser);
+    setSelectedChooser(list.selectedChooser);
+  }, returnEdition);
+  const readerList: ReaderListState = { kind: "home", edition: returnEdition, audience: audienceFilter, length: lengthFilter, type: contentTypeFilter, publication: publicationFilter, filtersOpen, showAllResources, showRecommendationChooser, selectedChooser };
+
   const sortedResources = resources;
   // The server returns exactly one published parsha/year group on fallback.
   // Build bundles from that displayed edition, never from the upcoming reading.
@@ -673,6 +689,7 @@ function Index() {
   };
   useEffect(() => {
     if (!isWeeklyCollectionHash(collectionHash)) return;
+    if (currentListOrigin("home", returnEdition)) return;
     clearFilters();
     setActiveChooser(null);
     setShowRecommendationChooser(false);
@@ -1123,9 +1140,9 @@ function Index() {
                             ) : null;
                           })()}
                           <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
-                            <Link to="/view/$id" params={{ id: r.id }} className="hover:text-accent hover:underline transition-colors duration-150">
+                            <ReaderOriginLink id={r.id} list={readerList} className="hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
-                            </Link>
+                            </ReaderOriginLink>
                           </h4>
                           {r.publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
                           <PublicationQuickFacts
@@ -1155,14 +1172,14 @@ function Index() {
                           className="w-full"
                         />
                         <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:mt-2">
-                          <Link
-                            to="/view/$id"
-                            params={{ id: r.id }}
+                          <ReaderOriginLink
+                            id={r.id}
+                            list={readerList}
                             aria-label={`View details: ${displayTitle(r)}`}
                             className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm"
                           >
                             View Details
-                          </Link>
+                          </ReaderOriginLink>
                           <SharePublicationButton
                             pdfId={r.id}
                             title={r.title}
