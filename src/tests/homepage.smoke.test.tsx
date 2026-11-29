@@ -140,10 +140,12 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Lech-Lecha", readingDate: "2026-10-24", collectionComplete: false }));
     expect(screen.getByText("Release countdown")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "Parshas Lech-Lecha — This Week's Parsha" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Previous Collection — Parshas Noach" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Parshas Noach — Weekly Divrei Torah" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
     expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
-    expect(screen.getByText(/This week's Divrei Torah are being prepared/)).toBeTruthy();
+    expect(screen.queryByText(/This week's Divrei Torah are being prepared/)).toBeNull();
+    expect(screen.getByText("Latest Available Collection")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Get notification/i })).toBeNull();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
 
@@ -305,8 +307,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(true);
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available in the earlier collection")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Browse Earlier Collection: Parshas Noach" }));
+    expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
     const openLinks = screen.getAllByRole("link", { name: "Open PDF" });
@@ -379,6 +381,44 @@ it("keeps all current-week bundles available when audience filters narrow the se
   expect(region.getAllByText(/^2 publications · \d+ pages$/)).toHaveLength(2);
   expect(region.getByText(/^3 publications · \d+ pages$/)).toBeTruthy();
   expect(prepareButtons.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true);
+});
+
+it("features complete bundles from the available earlier edition and keeps the next release separate", () => {
+  setHomepage(true);
+  state.loader.label = "Parshas Vayeishev";
+  state.loader.parshaKey = "Vayeishev";
+  state.loader.fallbackParshaKey = "Vayishlach";
+  state.loader.fallbackParshaLabel = "Parshas Vayishlach";
+  state.loader.readingDate = "2026-12-05";
+  state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
+    ...example(index + 1, "Vayishlach"),
+    title: series.title,
+    jewish_year: 5787,
+    publication_id: series.publicationId,
+  }));
+  render(<Homepage />);
+  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
+  expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
+  expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
+  const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
+  const buttons = region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:.*Parshas Vayishlach 5787/ });
+  expect(buttons).toHaveLength(3);
+  expect(buttons.every(button => !(button as HTMLButtonElement).disabled)).toBe(true);
+  expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
+  expect(region.getByRole("link", { name: "View " + ORIGINAL_PROMOTION_SERIES[0]!.title + " for Parshas Vayishlach 5787" }).getAttribute("href")).toBe("/view/example-1");
+});
+
+it("shows only complete bundles when the earlier edition has a missing constituent", () => {
+  setHomepage(true);
+  state.loader.resources = ORIGINAL_PROMOTION_SERIES.filter(series => series.key !== "qa").map((series, index) => ({
+    ...example(index + 1, "Noach"),
+    title: series.title,
+    publication_id: series.publicationId,
+  }));
+  render(<Homepage />);
+  const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
+  expect(region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toHaveLength(2);
+  expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
 });
 
 it("polls actual publications and invalidates when the first current PDF goes live", async () => {
