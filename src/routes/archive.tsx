@@ -23,7 +23,7 @@ import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
 import { audienceDisplay, audienceLabel } from "@/lib/audience";
-import { formatTypeLabel } from "@/lib/format-labels";
+import { publicationContentType } from "@/lib/collection-status";
 import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
 import { publicationLabel } from "@/lib/badges";
@@ -31,10 +31,7 @@ import { formatReadingLabel, displayReadingName } from "@/lib/parshiyos";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
 
-const resourceType = (r: ArchivePdf) =>
-  r.content_type === "Questions & Answers"
-    ? "Questions & Answers"
-    : formatTypeLabel(r.format_type);
+const resourceType = (r: ArchivePdf) => publicationContentType(r);
 
 /** Archive data must arrive or fail visibly; never leave the previous results on screen indefinitely. */
 const ARCHIVE_LOAD_TIMEOUT_MS = 20_000;
