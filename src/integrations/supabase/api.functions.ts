@@ -675,6 +675,7 @@ export const listArchive = createServerFn({ method: "GET" }).handler(
 
 // ---------- Public: get a single PDF (signed URL + title) by id ----------
 export type PublicPdf = {
+  publication_id?: string | null;
   jewish_year?: number | null;
   id: string;
   title: string;
@@ -768,6 +769,7 @@ export const getPdfById = createServerFn({ method: "GET" })
       description?: string | null;
       audience?: string | null;
       format_type?: string | null;
+      content_type?: string | null;
       page_count?: number | null;
       badge?: string | null;
       publication?: string | null;
@@ -780,6 +782,7 @@ export const getPdfById = createServerFn({ method: "GET" })
     // legacy column can't drop parsha_key/description from the response.
     // NOTE: updated_at does not exist on this table; keep it out of the base set.
     const selects = [
+      "id, title, subtitle, file_path, published, created_at, week_of, description, audience, format_type, content_type, page_count, badge, publication, parsha_key, jewish_year, summary_quick, summary_full",
       "id, title, subtitle, file_path, published, created_at, week_of, description, audience, format_type, page_count, badge, publication, parsha_key, jewish_year, summary_quick, summary_full",
       "id, title, subtitle, file_path, published, created_at, week_of, description, audience, format_type, page_count, badge, publication, parsha_key, summary_quick, summary_full",
       "id, title, subtitle, file_path, published, created_at, week_of, description, audience, format_type, page_count, badge, publication, parsha_key, summary_quick",
@@ -851,6 +854,8 @@ export const getPdfById = createServerFn({ method: "GET" })
         description: originalDescriptionFallback(publicationId, renameLegacySeriesText(standardizeCopy(row.description ?? null))),
         audience: row.audience ?? null,
         format_type: row.format_type ?? null,
+        content_type: row.content_type ?? null,
+        publication_id: publicationId,
         page_count: typeof row.page_count === "number" ? row.page_count : null,
         badge: row.badge ?? null,
         publication: renameLegacySeriesText(row.publication ?? null),
