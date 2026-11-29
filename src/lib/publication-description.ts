@@ -1,4 +1,5 @@
 import { standardizeCopy } from "@/lib/standardize-copy";
+import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
 
 /**
  * Upload file-name leftover that sometimes follows the title in generated
@@ -59,4 +60,36 @@ export function leadWithPublicationTitle(
   // For a sentence without a safely replaceable subject, use a readable
   // title-first separator instead of forcing potentially incorrect grammar.
   return name + " — " + body;
+}
+
+/** Concise, display-only benefits for the seven active TFTT originals.
+ * Use canonical catalog identity, not title matching. These lines describe
+ * the series, not unverified details of an individual weekly issue.
+ */
+const ORIGINAL_CARD_BENEFITS = [
+  [TFTT_ORIGINAL_SERIES[0].id, "Test your parsha knowledge with questions and answers sourced from Rashi."],
+  [TFTT_ORIGINAL_SERIES[1].id, "Share inspiring Torah stories and spark meaningful family discussions."],
+  [TFTT_ORIGINAL_SERIES[2].id, "Discover overlooked insights from classical meforshim."],
+  [TFTT_ORIGINAL_SERIES[3].id, "One Ramban, fully unpacked."],
+  [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, "Discover distinctive explanations of familiar pesukim."],
+  [FORTHCOMING_TFTT_ORIGINALS.medrash.id, "Explore the remarkable teachings of Chazal behind the parsha."],
+  [FORTHCOMING_TFTT_ORIGINALS.questions.id, "Challenging questions. Classical Torah sources. Surprising answers."],
+] as const;
+
+/** Homepage cards only. Third-party and historical copy remains the supplied
+ * edition text (first nonblank value). Never alter stored descriptions, PDFs,
+ * or the longer edition-specific summaries on reader pages.
+ */
+export function homepageCardDescription(resource: {
+  publication_id?: string | null;
+  summary_quick?: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+}): string | null {
+  const benefit = resource.publication_id
+    ? ORIGINAL_CARD_BENEFITS.find(([id]) => id === resource.publication_id)?.[1]
+    : undefined;
+  if (benefit) return benefit;
+  return [resource.summary_quick, resource.subtitle, resource.description]
+    .find(copy => !!copy?.trim())?.trim() ?? null;
 }
