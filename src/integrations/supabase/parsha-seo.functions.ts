@@ -5,6 +5,7 @@ import { PARSHIYOS, formatReadingLabel } from "@/lib/parshiyos";
 import { readingSlug, isYomTovReading } from "@/lib/reading-page";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
 import { summarizeReadingLibrary } from "@/lib/reading-library";
+import { publicationContentType } from "@/lib/collection-status";
 import { normalizeAudiences, audienceDisplay } from "@/lib/audience";
 import { tfttOriginalSeriesById, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { standardizeCopy } from "@/lib/standardize-copy";
@@ -12,6 +13,7 @@ import { renameLegacySeriesText } from "@/lib/tftt-originals";
 
 export type ParshaSeoResource = {
   id: string;
+  publication_id?: string | null;
   title: string;
   description: string | null;
   summary_quick: string | null;
@@ -92,16 +94,13 @@ export const getParshaSeoPage = createServerFn({ method: "GET" })
       const audiences = normalizeAudiences(row.audience ?? null, row.title, row.publication_id);
       const labels = audiences.length ? audiences : [String(row.audience ?? "").trim()].filter(Boolean);
       for (const audience of labels) audience_counts[audience] = (audience_counts[audience] ?? 0) + 1;
-      const type = String(
-        (row as any).content_type === "Questions & Answers"
-          ? (row as any).content_type
-          : (row as any).format_type ?? (row as any).content_type ?? "",
-      ).trim();
+      const type = publicationContentType(row);
       if (type) type_counts[type] = (type_counts[type] ?? 0) + 1;
     }
 
     const resources: ParshaSeoResource[] = matches.map((row: any) => ({
       id: row.id as string,
+      publication_id: (row.publication_id as string | null) ?? null,
       title: tfttOriginalSeriesById(row.publication_id)?.title ?? renameLegacySeriesText(row.title as string),
       description: originalDescriptionFallback(row.publication_id, renameLegacySeriesText(standardizeCopy((row.description as string | null) ?? null))),
       summary_quick: renameLegacySeriesText(standardizeCopy((row.summary_quick as string | null) ?? null)),
