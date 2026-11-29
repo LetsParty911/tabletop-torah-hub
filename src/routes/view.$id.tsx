@@ -3,7 +3,8 @@ import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { viewDescription } from "@/lib/view-description";
 import { publicationShareImages, publicationShareImageMeta } from "@/lib/publication-share-image";
 import { fitPageTitle } from "@/lib/page-title";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
+import { currentReaderOrigin, type ReaderOrigin } from "@/lib/reader-origin";
 import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -27,7 +28,13 @@ import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { hebrewYearOf, readerBackLink, type ReaderBackLink } from "@/lib/reader-back-link";
 
 /** Contextual "Back" link: this week's homepage list, the PDF's own year collection, or the Archive. */
-function ReaderBack({ link, className, children }: { link: ReaderBackLink; className: string; children: React.ReactNode }) {
+function ReaderBack({ link, origin, readerId, className, children }: { link: ReaderBackLink; origin: ReaderOrigin | null; readerId: string; className: string; children: React.ReactNode }) {
+  if (origin) return <a href={origin.href} className={className} onClick={(event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!currentReaderOrigin(readerId, window.history.state)) return;
+    event.preventDefault();
+    window.history.back();
+  }}>{children}</a>;
   if (link.kind === "current") return <Link to="/" hash="this-weeks-collection" className={className}>{children}</Link>;
   if (link.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: link.slug, year: link.year }} className={className}>{children}</Link>;
   if (link.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: link.slug, year: link.year }} className={className}>{children}</Link>;
@@ -182,6 +189,9 @@ export const Route = createFileRoute("/view/$id")({
 function ViewPdf() {
   const { pdf, isCurrentWeek, currentJewishYear, publicationContext, relatedParsha, originalHtml } = Route.useLoaderData();
   const backLink = readerBackLink({ isCurrentWeek, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
+  const readerEntry = useRouterState({ select: (s) => s.location.state });
+  const [origin, setOrigin] = useState<ReaderOrigin | null>(null);
+  useEffect(() => { setOrigin(currentReaderOrigin(pdf.id, readerEntry)); }, [pdf.id, readerEntry]);
   const publication = publicationContext.publication;
   const displayPublicationName = tfttOriginalSeriesById(publication?.id)?.title ?? publication?.name ?? pdf.publication ?? pdf.title;
   const related = publicationContext.related;
@@ -285,10 +295,12 @@ function ViewPdf() {
       <div className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 sm:py-10">
         <ReaderBack
           link={backLink}
+          origin={origin?.readerId === pdf.id ? origin : null}
+          readerId={pdf.id}
           className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {backLink.label}
+          {origin?.readerId === pdf.id ? "Back to results" : backLink.label}
         </ReaderBack>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -594,10 +606,12 @@ function ViewPdf() {
         <div className="mt-7 flex flex-wrap items-center gap-4">
           <ReaderBack
             link={backLink}
+          origin={origin?.readerId === pdf.id ? origin : null}
+          readerId={pdf.id}
             className="inline-flex min-h-11 items-center gap-2 font-serif italic text-accent hover:text-primary transition-colors"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />{" "}
-            {backLink.label}
+            {origin?.readerId === pdf.id ? "Back to results" : backLink.label}
           </ReaderBack>
         </div>
 
