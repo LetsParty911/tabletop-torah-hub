@@ -6,7 +6,7 @@ import { publicationLabel, PUBLICATION_LABELS } from "@/lib/badges";
 import { readingChronoIndex } from "@/lib/parshiyos";
 import { matchesParshaSearch, toParshaComparableKey } from "@/lib/parsha-normalize";
 import { normalizeAudiences, audienceDisplay, type AudienceKey } from "@/lib/audience";
-import { formatTypeLabel } from "@/lib/format-labels";
+import { publicationContentType } from "@/lib/collection-status";
 import { tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { matchesPageLength, type LengthFilter } from "@/lib/length-filter";
 import { pdfThumbUrl } from "@/integrations/supabase/api.functions";
@@ -25,6 +25,7 @@ export type ArchivePdfAll = {
   audience: string | null;
   format_type: string | null;
   content_type: string | null;
+  publication_id?: string | null;
   page_count: number | null;
   badge: string | null;
   thumb_url: string | null;
@@ -72,9 +73,7 @@ const inputSchema = z.object({
 });
 
 function resourceType(r: ArchivePdfAll): string | null {
-  return r.content_type === "Questions & Answers"
-    ? "Questions & Answers"
-    : formatTypeLabel(r.format_type);
+  return publicationContentType(r);
 }
 
 
@@ -260,7 +259,6 @@ export const listArchiveAll = createServerFn({ method: "GET" })
         parshaKey: _parsha,
         created_at: _created,
         sort_order: _sort,
-        publication_id: _publicationId,
         ...pdf
       } = row;
       parshaMap.get(row.parshaKey)?.push({
