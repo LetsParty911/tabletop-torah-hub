@@ -33,10 +33,12 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.parsha).toBe("Vayishlach");
   });
 
-  it("Read Now stays a separate open_pdf click with its own action ID", () => {
+  it("Open PDF stays a separate open_pdf click with its own action ID", () => {
     renderReader();
     fireEvent.click(screen.getByRole("link", { name: /download/i }));
     const read = screen.getByRole("link", { name: /^Open PDF in a new tab/i }) as HTMLAnchorElement;
+    expect(read.textContent?.trim()).toBe("Open PDF");
+    expect(read.getAttribute("target")).toBe("_blank");
     fireEvent.click(read);
     const [name, payload] = track.mock.calls[1]!;
     expect(name).toBe("publication_click");
@@ -60,9 +62,10 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.metadata).toMatchObject({ action: "open_pdf", entry_point: "save_or_print", action_id: url.searchParams.get("a") });
   });
 
-  it("keeps the collection-card action unchanged", () => {
+  it("shows only the explicit Open PDF action on a collection card", () => {
     render(<DownloadToPrintButton href={`/view/${ID}/pdf`} publicationId={ID} publicationTitle="Against All Odds" />);
     expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /^Open PDF in a new tab/i }).textContent?.trim()).toBe("Open PDF");
     expect(screen.queryByText(/Saving or printing on iPhone or iPad/i)).toBeNull();
   });
 });
