@@ -49,17 +49,6 @@ vi.mock("@/lib/hebcal", () => ({
   nextParshaAfter: vi.fn(() => null),
   isPastReading: vi.fn(() => false),
 }));
-vi.mock("@/lib/table-chooser", () => ({
-  CHOOSERS: [],
-  chooseReason: () => "A good starting point",
-  pickRecommendations: (resources: any[]) => resources.slice(0, 1),
-  pickStarterSelections: (resources: any[]) =>
-    resources.slice(0, 3).map((resource, i) => ({
-      key: ["kids", "family", "quick"][i],
-      label: ["Children", "Family", "Quick read"][i],
-      resource,
-    })),
-}));
 
 vi.mock("@/components/AnnouncementBanner", () => ({ AnnouncementBanner: () => null }));
 vi.mock("@/components/UpdateCountdown", () => ({ UpdateCountdown: (props: unknown) => { state.countdown(props); return <div>Release countdown</div>; } }));
@@ -88,6 +77,7 @@ vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: 
 import { Route } from "../routes/index";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
+import { trackFp } from "@/lib/first-party-analytics";
 
 const example = (index: number, parshaKey: string) => ({
   id: `example-${index}`,
@@ -419,6 +409,61 @@ it("shows only complete bundles when the earlier edition has a missing constitue
   const region = within(screen.getByRole("region", { name: "Choose Your Shabbos Bundle" }));
   expect(region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toHaveLength(2);
   expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
+});
+
+it("places the three edition-specific Start Here links between bundles and signup, and tracks deliberate PDF opens", () => {
+  setHomepage(false);
+  state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
+    ...example(index + 1, "Lech-Lecha"),
+    title: series.title,
+    publication_id: series.publicationId,
+    jewish_year: 5787,
+  }));
+  vi.mocked(trackFp).mockClear();
+  render(<Homepage />);
+  const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
+  const links = within(region).getAllByRole("link");
+  expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
+    "Open PDF: A Story to Share — Stories for the Shabbos Table",
+    "Open PDF: A Question to Discuss — Questions Beneath the Surface",
+    "Open PDF: An Insight to Explore — Parsha Pearls from the Ramban",
+  ]);
+  expect(links.map(link => link.getAttribute("href"))).toEqual([
+    "/view/example-2/pdf", "/view/example-7/pdf", "/view/example-4/pdf",
+  ]);
+  const bundle = screen.getByRole("region", { name: "Choose Your Shabbos Bundle" });
+  const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
+  expect(bundle.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
+  links[0]!.addEventListener("click", event => event.preventDefault());
+  fireEvent.click(links[0]!);
+  expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
+    publication_id: "example-2",
+    parsha: "Lech-Lecha",
+    jewish_year: 5787,
+    metadata: expect.objectContaining({ action: "open_pdf" }),
+  }));
+  expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(1);
+});
+
+it("only recommends available originals in a labeled fallback edition", () => {
+  setHomepage(true);
+  state.loader.resources = [
+    { ...example(1, "Noach"), title: "Older story issue", publication_id: TFTT_ORIGINAL_SERIES[1].id, jewish_year: 5787 },
+    { ...example(2, "Noach"), title: "Questions Beneath the Surface", publication_id: null },
+  ];
+  render(<Homepage />);
+  const region = within(screen.getByRole("region", { name: "Not Sure Where to Start?" }));
+  expect(region.getByText(/Handpicked from Parshas Noach 5787/)).toBeTruthy();
+  expect(region.getAllByRole("link")).toHaveLength(1);
+  expect(region.getByRole("link", { name: /A Story to Share/ }).getAttribute("href")).toBe("/view/example-1/pdf");
+});
+
+it("hides Start Here when no editorial pick is available", () => {
+  setHomepage(false);
+  render(<Homepage />);
+  expect(screen.queryByRole("region", { name: "Not Sure Where to Start?" })).toBeNull();
 });
 
 it("polls actual publications and invalidates when the first current PDF goes live", async () => {
