@@ -156,6 +156,38 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
     if (await isInternalRequest(request)) return null;
 
     const t = getRequestTelemetry(request);
+
+    // Temporary owner-authorized denylist: match BOTH the observed browser
+    // signature and a privately stored, unexpired exact IP. Never deny a
+    // request solely because of its city, network or Chrome version.
+    const knownBotUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
+    if (t.userAgent === knownBotUA && t.ipAddress && request.headers.get("cf-connecting-ip") === t.ipAddress) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 800);
+      let denied = false;
+      try {
+        const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
+        const { data, error } = await getSupabaseAdmin()
+          .from("temporary_known_bot_denials").select("expires_at")
+          .eq("ip_address", t.ipAddress).gt("expires_at", new Date().toISOString())
+          .abortSignal(controller.signal).maybeSingle();
+        denied = !error && !!data && Date.parse(data.expires_at) > Date.now();
+      } catch {
+        // Fail open for a transient lookup failure.
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (denied) {
+        return new Response("Access temporarily restricted.", {
+          status: 403,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "private, no-store",
+            "X-TFTT-Gate": "temporary-known-bot",
+          },
+        });
+      }
+    }
     const { memoizedLookup, withBudget, blockedCountries, NEGATIVE_MEMO_TTL_MS, BLOCK_MEMO_TTL_MS } = await import("./geo-block-memo");
 
     // Fast path 1: the hosting edge already knows the country. No blocked city
