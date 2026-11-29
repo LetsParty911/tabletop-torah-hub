@@ -261,6 +261,12 @@ function ArchivePage() {
     return () => clearTimeout(t);
   }, [queryDraft, query]);
 
+  const clearFilters = () => {
+    setQueryDraft("");
+    lastPushedQuery.current = "";
+    void navigate({ search: {} as never, resetScroll: false });
+  };
+
   const filteredYears = years as ArchiveYear[];
   const pagedYears = filteredYears;
 
@@ -341,7 +347,8 @@ function ArchivePage() {
           </section>
         )}
 
-        {years.length > 0 && (
+        {/* Filters belong to the archive, not to the current result set. */}
+        {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
               <div className="sm:hidden">
@@ -365,11 +372,7 @@ function ArchivePage() {
                   {totalPdfs} {totalPdfs === 1 ? "result" : "results"} available
                 </p>
                 {hasActiveFilters && (
-                  <button type="button" onClick={() => {
-                    setQueryDraft("");
-                    lastPushedQuery.current = "";
-                    void navigate({ search: {} as never, resetScroll: false });
-                  }} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
+                  <button type="button" onClick={clearFilters} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
                     Clear all filters
                   </button>
                 )}
@@ -457,7 +460,6 @@ function ArchivePage() {
                 <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-accent/40 bg-background/70 p-1 shadow-sm">
                   {(["All", "Children", "Families", "Adults"] as const)
                     .map((audience) => ({ audience, count: audienceCounts[audience] }))
-                    .filter(({ audience, count }) => audience === "All" || count > 0)
                     .map(({ audience, count }) => {
                       const active = audienceFilter === audience;
                       return (
@@ -563,11 +565,7 @@ function ArchivePage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setQueryDraft("");
-                      lastPushedQuery.current = "";
-                      void navigate({ search: {} as never, resetScroll: false });
-                    }}
+                    onClick={clearFilters}
                     className="inline-flex min-h-11 items-center text-accent hover:text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Clear filters
@@ -617,6 +615,13 @@ function ArchivePage() {
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
                 Try clearing the search or choosing a different Parshas or year.
               </p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Clear all filters
+              </button>
             </div>
           </section>
         ) : (
