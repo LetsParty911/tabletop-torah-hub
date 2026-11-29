@@ -135,7 +135,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getByText("Release countdown")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Parshas Noach — Weekly Divrei Torah" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
-    expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
+    expect(screen.getByText("4 selections from Parshas Noach. Lech-Lecha will be available once published.")).toBeTruthy();
     expect(screen.queryByText(/This week's Divrei Torah are being prepared/)).toBeNull();
     expect(screen.getByText("Latest Available Collection")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
@@ -350,7 +350,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browse Noach Printables" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
     const openLinks = screen.getAllByRole("link", { name: "Open PDF" });
@@ -446,6 +446,11 @@ it("features complete bundles from the available earlier edition and keeps the n
   const buttons = region.getAllByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:.*Parshas Vayishlach 5787/ });
   expect(buttons).toHaveLength(3);
   expect(buttons.every(button => !(button as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getByRole("button", { name: "Browse Vayishlach Printables" })).toBeTruthy();
+  expect(screen.getByText("7 selections from Parshas Vayishlach 5787. Vayeishev will be available once published.")).toBeTruthy();
+  const coverFrames = region.getAllByRole("img").map(image => image.closest("[data-bundle-cover-frame]"));
+  expect(coverFrames).toHaveLength(7);
+  expect(coverFrames.every(frame => frame?.className.includes("w-20 max-w-full sm:w-24 md:w-full"))).toBe(true);
   expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
   expect(region.getByRole("link", { name: "View " + ORIGINAL_PROMOTION_SERIES[0]!.title + " for Parshas Vayishlach 5787" }).getAttribute("href")).toBe("/view/example-1");
 });
@@ -463,7 +468,7 @@ it("shows only complete bundles when the earlier edition has a missing constitue
   expect(region.queryByRole("button", { name: /unavailable yet/i })).toBeNull();
 });
 
-it("places the three edition-specific Start Here links between bundles and signup, and tracks deliberate PDF opens", () => {
+it("places the three edition-specific Start Here links before bundles and signup, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -485,8 +490,8 @@ it("places the three edition-specific Start Here links between bundles and signu
   ]);
   const bundle = screen.getByRole("region", { name: "Choose Your Shabbos Bundle" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(bundle.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(bundle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(bundle.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[0]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[0]!);
