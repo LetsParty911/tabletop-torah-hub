@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle } from "./publication-description";
-import { originalDescriptionFallback } from "./tftt-originals";
+import { leadWithPublicationTitle, homepageCardDescription } from "./publication-description";
+import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("title-first publication descriptions", () => {
   it("replaces generic subjects while preserving the verb and meaning", () => {
@@ -61,5 +61,32 @@ describe("approved Originals description fallback", () => {
     expect(originalDescriptionFallback(ramban, "Specific edition description.")).toBe("Specific edition description.");
     expect(originalDescriptionFallback(null, null)).toBeNull();
     expect(originalDescriptionFallback("unknown", null)).toBeNull();
+  });
+});
+
+describe("homepage publication card copy", () => {
+  it("uses the seven concise series benefits by verified ID", () => {
+    expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
+      publication_id: series.id, summary_quick: "Edition-specific summary retained on reader page.",
+    }))).toEqual([
+      "Test your parsha knowledge with questions and answers sourced from Rashi.",
+      "Share inspiring Torah stories and spark meaningful family discussions.",
+      "Discover overlooked insights from classical meforshim.",
+      "One Ramban, fully unpacked.",
+      "Discover distinctive explanations of familiar pesukim.",
+      "Explore the remarkable teachings of Chazal behind the parsha.",
+      "Challenging questions. Classical Torah sources. Surprising answers.",
+    ]);
+  });
+  it("retains third-party and historical issue copy without title-based matching", () => {
+    for (const id of [null, "unrelated-id", "Parsha Pearls from the Ramban", PARSHA_DETECTIVE_PUBLICATION_ID]) {
+      expect(homepageCardDescription({ publication_id: id, summary_quick: "Publisher's original summary.", subtitle: "Subtitle", description: "Description" }))
+        .toBe("Publisher's original summary.");
+    }
+  });
+  it("falls through blank values without inventing a description", () => {
+    expect(homepageCardDescription({ summary_quick: "  ", subtitle: "Publisher subtitle." })).toBe("Publisher subtitle.");
+    expect(homepageCardDescription({ summary_quick: null, subtitle: " ", description: "Publisher description." })).toBe("Publisher description.");
+    expect(homepageCardDescription({})).toBeNull();
   });
 });
