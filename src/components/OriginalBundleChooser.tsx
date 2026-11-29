@@ -50,11 +50,16 @@ export function OriginalBundleChooser({
   bundles,
   collectionLabel,
   parshaKey,
+  editionIsFallback = false,
 }: {
   bundles: OriginalBundle[];
   collectionLabel: string;
   parshaKey: string | null;
+  editionIsFallback?: boolean;
 }) {
+  // A previous edition is a usable collection, not a preview of the next week.
+  // Only show complete combined-PDF cards for it; individual series remain below.
+  const visibleBundles = editionIsFallback ? bundles.filter(bundle => bundle.isComplete) : bundles;
   const [expanded, setExpanded] = useState(false);
   const [preparations, setPreparations] = useState<Record<string, Preparation>>({});
   const objectUrls = useRef(new Set<string>());
@@ -120,8 +125,8 @@ export function OriginalBundleChooser({
 
   return (
     <>
-      <ul aria-label="Original publication bundles" className="mt-4 grid gap-3 text-left md:grid-cols-[2fr_2fr_3fr]">
-        {bundles.map((bundle) => {
+      <ul aria-label="Original publication bundles" className={`mt-4 grid gap-3 text-left ${visibleBundles.length === 3 ? "md:grid-cols-[2fr_2fr_3fr]" : visibleBundles.length === 2 ? "md:grid-cols-2" : "mx-auto max-w-md"}`}>
+        {visibleBundles.map((bundle) => {
           const preparation = preparations[bundle.key] ?? { status: "idle" } as Preparation;
           const pageCount = preparation.pageCount ?? originalBundlePageCount(bundle);
           const availability = bundle.isComplete
@@ -294,13 +299,13 @@ export function OriginalBundleChooser({
                   <div className="min-w-0">
                     <p className="break-words font-serif text-sm font-bold text-primary">{series.title}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {resource ? `Available for ${collectionLabel}` : `Not yet published for ${collectionLabel}`}
+                      {resource ? `Available for ${collectionLabel}` : editionIsFallback ? `Not available for ${collectionLabel}` : `Not yet published for ${collectionLabel}`}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
                     {resource && (
                       <Link to="/view/$id" params={{ id: resource.id }} className="inline-flex min-h-11 items-center text-primary underline decoration-accent/60 underline-offset-4">
-                        This week's publication
+                        {editionIsFallback ? "View this edition" : "This week's publication"}
                       </Link>
                     )}
                     <Link to="/originals" hash={`series-${series.key}`} className="inline-flex min-h-11 items-center text-primary underline decoration-accent/60 underline-offset-4">
