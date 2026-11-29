@@ -56,9 +56,12 @@ vi.mock("@/components/ThursdayProgressMeter", () => ({ ThursdayProgressMeter: ()
 vi.mock("@/components/DownloadAndPrintButtons", () => ({
   DownloadAndPrintButtons: ({ href }: { href: string }) => <a href={href}>Open PDF</a>,
 }));
-vi.mock("@/components/PublicationCardTracker", () => ({
-  PublicationCardTracker: ({ children }: { children: React.ReactNode }) => <article>{children}</article>,
-}));
+// Keep real card click handling in the smoke tests; only passive impressions
+// are disabled, so a details click can be distinguished from a PDF action.
+vi.mock("@/hooks/use-publication-impression", async () => {
+  const { useRef } = await import("react");
+  return { usePublicationImpression: () => useRef(null) };
+});
 vi.mock("@/components/SharePublicationButton", () => ({ SharePublicationButton: () => null }));
 vi.mock("@/components/TableChooser", () => ({ TableChooser: () => <div data-testid="table-chooser" /> }));
 vi.mock("@/components/MobileCollectionControlsBar", () => ({ MobileCollectionControlsBar: () => null }));
@@ -218,6 +221,34 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ }).getAttribute("src")).toBe("/external.png");
   });
 
+  it("uses concise original benefits and one cover frame without rewriting third-party descriptions", () => {
+    setHomepage(false);
+    state.loader.resources = [
+      ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
+        ...example(index + 1, "Lech-Lecha"),
+        title: series.title,
+        publication_id: series.publicationId,
+        summary_quick: "Long edition-specific description.",
+      })),
+      { ...example(8, "Lech-Lecha"), thumb_url: "/external.png", summary_quick: "Publisher's own description remains unchanged." },
+      { ...example(9, "Lech-Lecha"), summary_quick: "  ", subtitle: "Publisher subtitle." },
+    ];
+    render(<Homepage />);
+    const weekly = within(document.getElementById("this-weeks-collection")!);
+    const originalCover = weekly.getByRole("img", { name: "Parsha Pearls from the Ramban permanent cover" });
+    const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
+    for (const cover of [originalCover, externalCover]) {
+      expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
+      expect(cover.className).toContain("object-contain");
+    }
+    expect(weekly.getByText("One Ramban, fully unpacked.")).toBeTruthy();
+    expect(weekly.getByText("Challenging questions. Classical Torah sources. Surprising answers.")).toBeTruthy();
+    expect(weekly.queryByText("Long edition-specific description.")).toBeNull();
+    expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
+    expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
+    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
+  });
+
   it("opens a weekly PDF without displaying an audiobook promotion", () => {
     setHomepage(false);
     state.loader.featuredAudioBook = { id: "book-1", title: "Sample Parsha Audio Book" };
@@ -244,7 +275,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     vi.mocked(trackFp).mockClear();
     detailLinks[0]!.addEventListener("click", event => event.preventDefault());
     fireEvent.click(detailLinks[0]!);
-    expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
+    const detailClicks = vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click");
+    expect(detailClicks).toHaveLength(1);
+    expect(detailClicks[0]?.[1]).toMatchObject({ publication_id: "example-1" });
+    expect(detailClicks[0]?.[1]?.metadata?.action).not.toBe("open_pdf");
   });
 
   it("shows every PDF and one stable collection anchor for small weekly releases", () => {
