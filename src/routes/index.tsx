@@ -20,8 +20,7 @@ import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HiddenGemTeaser } from "@/components/HiddenGem";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
-import { formatTypeLabel } from "@/lib/format-labels";
-import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
+import { publicationContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, ORIGINAL_PROMOTION_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { OriginalBundleChooser } from "@/components/OriginalBundleChooser";
@@ -552,7 +551,7 @@ function Index() {
     value === "All" || normalizeAudiences(r.audience, r.title, r.publication_id).includes(value);
   const matchesLength = (r: Resource, value = lengthFilter) => matchesPageLength(r.page_count, value);
   const resourceContentType = (r: Resource) =>
-    displayContentType(r.content_type, r.format_type, formatTypeLabel);
+    publicationContentType(r);
   const matchesContentType = (r: Resource, value = contentTypeFilter) =>
     value === "All" || resourceContentType(r) === value;
   const weeklyPublicationName = (r: Resource) => weeklyPublicationFilterName({ ...r, title: displayTitle(r) });
