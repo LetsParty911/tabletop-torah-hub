@@ -73,10 +73,11 @@ export function WeeklyEmailSignup({
             form_id: "weekly_torah_notifications",
             source_id: sourceId,
             already_subscribed: !!r.alreadySubscribed,
+            local_mirror_status: r.localMirrorStatus ?? "unknown",
           },
         });
       } else {
-        trackFp("signup_failure", { metadata: { source_id: sourceId, form_id: "weekly_torah_notifications", failure_type: "service_response" } });
+        trackFp("signup_failure", { metadata: { source_id: sourceId, form_id: "weekly_torah_notifications", failure_type: "service_response", failure_reason: r.failureReason ?? "unknown", sender_status: "senderStatus" in r ? r.senderStatus : null } });
         setSignupMsg(
           r.error ?? "We couldn't complete your subscription right now. Please try again.",
         );
