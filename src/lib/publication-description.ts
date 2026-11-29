@@ -93,3 +93,30 @@ export function homepageCardDescription(resource: {
   return [resource.summary_quick, resource.subtitle, resource.description]
     .find(copy => !!copy?.trim())?.trim() ?? null;
 }
+
+/**
+ * Limit the homepage preview at a complete word boundary, independent of
+ * viewport width. A single long word is retained rather than cut in half.
+ * Stored editorial copy and the full reader-page description are unchanged.
+ */
+export function wordSafeExcerpt(copy: string, maxCharacters = 180): string {
+  const text = copy.trim();
+  const chars = Array.from(text);
+  const limit = Math.max(1, Math.floor(maxCharacters));
+  if (chars.length <= limit) return text;
+
+  let end = limit;
+  while (end > 0 && !/\s/u.test(chars[end] ?? "")) end--;
+  if (end === 0) {
+    // A first word longer than the budget must still be shown intact.
+    end = limit;
+    while (end < chars.length && !/\s/u.test(chars[end] ?? "")) end++;
+  }
+  if (end >= chars.length) return text;
+  return chars.slice(0, end).join("").trimEnd() + "…";
+}
+
+export function homepageCardExcerpt(resource: Parameters<typeof homepageCardDescription>[0]): string | null {
+  const description = homepageCardDescription(resource);
+  return description ? wordSafeExcerpt(description) : null;
+}
