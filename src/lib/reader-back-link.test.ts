@@ -47,3 +47,33 @@ describe("native PDF reader sizing", () => {
     expect(source).toContain("key={pdf.id}");
   });
 });
+
+import { makeReaderOrigin, originForList, originForReader, safeReaderOriginHref } from "./reader-origin";
+
+describe("reader originating list", () => {
+  const list = { kind: "home", edition: "Vayishlach:5787", audience: "Children", length: "short", type: "Stories", publication: "All", filtersOpen: true, showAllResources: true, showRecommendationChooser: false, selectedChooser: null } as const;
+  const source = { __TSR_key: "list-key", __TSR_index: 4 };
+  const reader = { __TSR_key: "reader-key", __TSR_index: 5, tfttReaderOrigin: "pdf-1" };
+  const origin = makeReaderOrigin("pdf-1", "/#this-weeks-collection", source, 1430, list);
+  const storage = { getItem: () => JSON.stringify(origin) };
+  it("restores the original filters and scroll only for the same history entry and edition", () => {
+    expect(originForReader("pdf-1", reader, storage)).toEqual(origin);
+    expect(originForList("/#this-weeks-collection", source, storage, "home", list.edition)).toMatchObject({ scrollY: 1430, list });
+    expect(originForList("/#this-weeks-collection", { ...source, __TSR_key: "new" }, storage, "home", list.edition)).toBeNull();
+    expect(originForList("/#this-weeks-collection", source, storage, "home", "Vayeishev:5787")).toBeNull();
+  });
+  it("does not use stale context for a direct or different reader arrival", () => {
+    expect(originForReader("pdf-1", { __TSR_index: 5, __TSR_key: "direct" }, storage)).toBeNull();
+    expect(originForReader("pdf-2", reader, storage)).toBeNull();
+    expect(originForReader("pdf-1", { ...reader, __TSR_index: 7 }, storage)).toBeNull();
+  });
+  it("retains the archive query and rejects unsafe or unrelated origins", () => {
+    expect(safeReaderOriginHref("/archive?audience=Children&page=2")).toBe("/archive?audience=Children&page=2");
+    for (const href of ["//example.com", "https://example.com", "/admin", "/view/other", "/\\example.com"]) expect(safeReaderOriginHref(href)).toBeNull();
+    expect(makeReaderOrigin("pdf-1", "/archive", source, 0, list)).toBeNull();
+  });
+  it("handles inaccessible or malformed storage without breaking the reader", () => {
+    expect(originForReader("pdf-1", reader, { getItem: () => { throw new Error("blocked"); } })).toBeNull();
+    expect(originForReader("pdf-1", reader, { getItem: () => "invalid" })).toBeNull();
+  });
+});
