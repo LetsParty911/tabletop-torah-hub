@@ -27,6 +27,7 @@ import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, ORIGINAL_PROMOTION_SERIES,
 import { OriginalBundleChooser } from "@/components/OriginalBundleChooser";
 import { currentOriginalBundles } from "@/lib/original-bundles";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
+import { homepageCardDescription } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
@@ -85,8 +86,10 @@ type Resource = {
   small_thumb_url?: string | null;
 };
 
+// Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
+const WEEKLY_COVER_FRAME = "h-[100px] w-20 sm:h-[140px] sm:w-28";
+
 // Listing cover (permanent series artwork or first-page PDF preview); tracked PDF-open link.
-/** Visible "New" pill whose accessible text reads "(New series)" after the title. */
 function StarterThumb({ src, smallSrc, alt, title, href, onOpen, compactOnMobile = false, seriesCover = false }: {
   src: string;
   smallSrc?: string | null;
@@ -98,9 +101,7 @@ function StarterThumb({ src, smallSrc, alt, title, href, onOpen, compactOnMobile
   seriesCover?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const sizeClass = seriesCover
-    ? (compactOnMobile ? "h-[100px] w-20 sm:h-[140px] sm:w-28" : "h-[140px] w-28")
-    : (compactOnMobile ? "h-[104px] w-20 sm:h-[145px] sm:w-28" : "h-[145px] w-28");
+  const sizeClass = compactOnMobile ? WEEKLY_COVER_FRAME : "h-[140px] w-28";
   if (failed) {
     return (
       <div role="img" aria-label={`Cover unavailable for ${title}`} className={`flex shrink-0 items-center justify-center rounded-lg bg-accent/12 text-primary ${sizeClass}`}>
@@ -1095,7 +1096,7 @@ function Index() {
                     {group.items.map((r) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className="h-full rounded-xl border border-accent/40 bg-card p-2 sm:p-4 hover:border-accent/70 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] duration-150 flex flex-col"
+                      className="flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4"
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
@@ -1104,7 +1105,7 @@ function Index() {
                     >
                       <div className="flex flex-1 items-start gap-2.5 sm:gap-3">
                         {originalCover(r, true) ?? (
-                          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg bg-accent/12 text-primary shrink-0">
+                          <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${WEEKLY_COVER_FRAME}`}>
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
                         )}
@@ -1133,9 +1134,9 @@ function Index() {
                             length={pageCountLabel(r)}
                           />
                           {(() => {
-                            const summary = r.summary_quick || r.subtitle || r.description;
+                            const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:line-clamp-none sm:text-sm">{summary}</p>
+                              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1151,7 +1152,7 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className="w-full px-3 py-2.5 lg:py-2"
+                          className="w-full"
                         />
                         <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:mt-2">
                           <Link
