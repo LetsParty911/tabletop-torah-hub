@@ -938,11 +938,10 @@ export const subscribeEmail = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     if (!(await checkRateLimit(getRequest(), "subscribe"))) {
-      return { ok: false as const, error: "Too many requests. Please try again in a minute." };
+      return { ok: false as const, error: "Too many requests. Please try again in a minute.", failureReason: "rate_limited" as const };
     }
-    const admin = getSupabaseAdmin();
     const email = data.email.toLowerCase();
-    const tag = `[subscribe:${email.slice(0, 2)}***@${email.split("@")[1] ?? "?"}]`;
+    const tag = "[subscribe]";
 
     console.log(`${tag} start`);
 
@@ -955,50 +954,37 @@ export const subscribeEmail = createServerFn({ method: "POST" })
       return {
         ok: false as const,
         error: "We couldn't complete your subscription right now. Please try again.",
+        failureReason: sender.reason,
+        senderStatus: sender.status ?? null,
       };
     }
 
-    // 2) Mirror locally (best effort — never fails the visitor's signup).
-    const { data: existing } = await admin
-      .from("subscribers")
-      .select("id, active")
-      .eq("email", email)
-      .maybeSingle();
-
-    if (existing) {
-      if (!existing.active) {
-        await admin
-          .from("subscribers")
-          .update({ active: true, unsubscribed_at: null })
-          .eq("id", existing.id);
-      }
-    } else {
-      let { error } = await admin.from("subscribers").insert({ email, source: data.source ?? null });
-      if (error && /source/i.test(error.message ?? "")) {
-        ({ error } = await admin.from("subscribers").insert({ email }));
-      }
-      if (error && !error.message.toLowerCase().includes("duplicate")) {
-        console.error(`${tag} local mirror insert error`, error);
-      }
-    }
+    // 2) Sender accepted the signup. The local mirror is strictly best-effort.
+    const { mirrorLocalSubscriber } = await import("@/lib/subscriber-mirror.server");
+    const mirror = await mirrorLocalSubscriber(getSupabaseAdmin, email, data.source);
 
     console.log(`${tag} synced to Sender.net (already=${sender.alreadySubscribed})`);
 
     // Owner notification: only a NEW subscription Sender.net accepted (not
     // "already subscribed", not a local reactivation). Idempotent per email
     // hash; time-boxed and never affects the visitor's response.
-    if (!sender.alreadySubscribed && !existing) {
-      const { notifyNewSubscriber } = await import("@/lib/notifications/dispatch.server");
-      await Promise.race([
-        notifyNewSubscriber(email, data.source ?? null),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]);
+    if (!sender.alreadySubscribed && mirror.existing !== true) {
+      try {
+        const { notifyNewSubscriber } = await import("@/lib/notifications/dispatch.server");
+        await Promise.race([
+          notifyNewSubscriber(email, data.source ?? null),
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]);
+      } catch {
+        console.warn("[subscribe] owner notification failed");
+      }
     }
     return {
       ok: true as const,
       error: null,
       welcomeEmailSent: false as const,
       alreadySubscribed: sender.alreadySubscribed,
+      localMirrorStatus: mirror.status,
     };
   });
 

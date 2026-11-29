@@ -82,6 +82,8 @@ on:
       - "src/components/WeeklyEmailSignup.test.tsx"
       - "src/lib/sender.server.ts"
       - "src/lib/sender.server.test.ts"
+      - "src/lib/subscriber-mirror.server.ts"
+      - "src/lib/subscriber-mirror.server.test.ts"
       - "vitest.signup.config.ts"
       - ".github/workflows/verify-website-improvements.yml"
   workflow_dispatch:
