@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pickStarterSelections, type ChooserResource } from "./table-chooser";
-import { TFTT_ORIGINAL_SERIES } from "./tftt-originals";
+import { pickStarterSelections, pickStartHereSelections, type ChooserResource } from "./table-chooser";
+import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "./tftt-originals";
 
 type Row = ChooserResource & { publication_id: string | null };
 const [PARSHA, STORIES, MARGINS] = TFTT_ORIGINAL_SERIES.map((s) => s.id);
@@ -44,5 +44,34 @@ describe("homepage starter selections (TFTT originals only)", () => {
 
   it("returns nothing for an empty weekly collection", () => {
     expect(pickStarterSelections([])).toEqual([]);
+  });
+});
+
+describe("compact Start Here shortcuts", () => {
+  const questions = FORTHCOMING_TFTT_ORIGINALS.questions.id;
+  const ramban = TFTT_ORIGINAL_SERIES[3].id;
+  it("selects the three editorial roles in order using canonical publication IDs", () => {
+    const rows = [
+      make("insight", "Renamed Ramban issue", ramban),
+      weeklyDvar,
+      make("discussion", "Renamed questions issue", questions),
+      make("story", "Renamed stories issue", STORIES),
+      make("qa", "Parsha Questions & Answers", PARSHA),
+    ];
+    expect(pickStartHereSelections(rows).map(p => [p.key, p.label, p.resource.id])).toEqual([
+      ["story", "A Story to Share", "story"],
+      ["discussion", "A Question to Discuss", "discussion"],
+      ["insight", "An Insight to Explore", "insight"],
+    ]);
+  });
+  it("omits absent roles instead of substituting look-alikes or other originals", () => {
+    const rows = [
+      otherStories,
+      make("fake", "Questions Beneath the Surface", null),
+      make("margins", "In the Margins", MARGINS),
+      make("ramban", "Parsha Pearls from the Ramban", ramban),
+    ];
+    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["ramban"]);
+    expect(pickStartHereSelections([])).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
 import { normalizeAudience, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
-import { TFTT_ORIGINAL_EDITION_SERIES } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
 
 export type ChooserResource = {
   id: string;
@@ -192,6 +192,26 @@ export function pickStarterSelections<T extends ChooserResource & { publication_
     picks.push({ key: meta.key, label: meta.label, resource });
   }
   return picks;
+}
+
+/**
+ * Three editorial shortcuts for the homepage's displayed, published edition.
+ * The caller supplies the server-selected collection (live or explicitly
+ * labeled fallback). Never use title matching or reach into another edition.
+ */
+export function pickStartHereSelections<T extends ChooserResource & { publication_id?: string | null }>(
+  resources: readonly T[],
+) {
+  const definitions = [
+    { key: "story", label: "A Story to Share", series: TFTT_ORIGINAL_SERIES[1] },
+    { key: "discussion", label: "A Question to Discuss", series: FORTHCOMING_TFTT_ORIGINALS.questions },
+    { key: "insight", label: "An Insight to Explore", series: TFTT_ORIGINAL_SERIES[3] },
+  ] as const;
+
+  return definitions.flatMap(({ key, label, series }) => {
+    const resource = series.id ? resources.find(row => row.publication_id === series.id) : undefined;
+    return resource ? [{ key, label, seriesTitle: series.title, resource }] : [];
+  });
 }
 
 /**
