@@ -10,6 +10,7 @@ import { fitPageTitle } from "@/lib/page-title";
 import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { audienceLabel, normalizeAudience, audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
+import { publicationContentType } from "@/lib/collection-status";
 import { mergeLabelCounts } from "@/lib/label-counts";
 
 function seferForParsha(parshaKey: string): string {
@@ -240,9 +241,7 @@ function PermanentParshaPage() {
                   resource.audience
                     ? audienceDisplay(resource.audience, resource.title)
                     : null,
-                  resource.content_type === "Questions & Answers"
-                    ? resource.content_type
-                    : formatTypeLabel(resource.format_type || resource.content_type),
+                  publicationContentType(resource),
                   resource.page_count
                     ? `${resource.page_count} ${resource.page_count === 1 ? "page" : "pages"}`
                     : null,
