@@ -92,3 +92,21 @@ export function currentBriefInsights<T extends { content_type?: string | null; f
   if (week.isFallback) return [];
   return week.resources.filter(resource => displayContentType(resource.content_type, resource.format_type, formatTypeLabel) === "Brief Insights");
 }
+
+/**
+ * Availability-first Brief Insights view. The caller must supply only published
+ * rows from the existing public weekly/archival loaders. A fallback is never
+ * relabeled as the upcoming reading, and its identity comes from its own rows.
+ */
+export function availableBriefInsights<T extends { content_type?: string | null; format_type?: string | null; parsha_key?: string | null; jewish_year?: number | null }>(
+  week: { isFallback: boolean; fallbackParshaKey: string | null; resources: T[] },
+  liveParshaKey: string | null,
+): { parshaKey: string; year: number | null; isFallback: boolean; resources: T[] } | null {
+  const resources = currentBriefInsights({ isFallback: false, resources: week.resources });
+  if (!resources.length) return null;
+  const parshaKey = week.isFallback ? week.fallbackParshaKey : liveParshaKey;
+  if (!parshaKey) return null;
+  const first = resources[0];
+  const year = typeof first.jewish_year === "number" ? first.jewish_year : null;
+  return { parshaKey, year, isFallback: week.isFallback, resources };
+}
