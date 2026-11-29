@@ -1,4 +1,5 @@
 import { formatTypeLabel } from "./format-labels";
+import { TFTT_ORIGINAL_SERIES } from "./tftt-originals";
 
 /**
  * Pure helpers for the public weekly-collection status and PDF action links.
@@ -32,9 +33,15 @@ export function displayContentType(
   contentType: string | null | undefined,
   formatType: string | null | undefined,
   formatLabel: (v: string | null | undefined) => string | null,
+  publicationId?: string | null,
 ): string | null {
-  if (contentType === "Questions & Answers") return "Questions & Answers";
-  return formatLabel(formatType) ?? formatLabel(contentType);
+  if (publicationId === TFTT_ORIGINAL_SERIES[0].id || contentType?.trim() === "Questions & Answers") return "Questions & Answers";
+  return formatLabel(formatType?.trim()) ?? formatLabel(contentType?.trim());
+}
+
+/** One public classification for filters, counts, cards and readers. */
+export function publicationContentType(resource: { content_type?: string | null; format_type?: string | null; publication_id?: string | null }): string | null {
+  return displayContentType(resource.content_type, resource.format_type, formatTypeLabel, resource.publication_id);
 }
 
 /**
@@ -88,7 +95,7 @@ export function currentYearRows<T extends { parsha_key: string; jewish_year: num
 }
 
 /** Match the weekly filters exactly and never label a historical fallback as current. */
-export function currentBriefInsights<T extends { content_type?: string | null; format_type?: string | null }>(week: { isFallback: boolean; resources: T[] }): T[] {
+export function currentBriefInsights<T extends { content_type?: string | null; format_type?: string | null; publication_id?: string | null }>(week: { isFallback: boolean; resources: T[] }): T[] {
   if (week.isFallback) return [];
-  return week.resources.filter(resource => displayContentType(resource.content_type, resource.format_type, formatTypeLabel) === "Brief Insights");
+  return week.resources.filter(resource => publicationContentType(resource) === "Brief Insights");
 }
