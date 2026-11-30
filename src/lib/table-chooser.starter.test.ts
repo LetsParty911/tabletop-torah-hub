@@ -50,7 +50,7 @@ describe("homepage starter selections (TFTT originals only)", () => {
 describe("compact Start Here shortcuts", () => {
   const questions = FORTHCOMING_TFTT_ORIGINALS.questions.id;
   const ramban = TFTT_ORIGINAL_SERIES[3].id;
-  it("selects the four editorial roles in order using canonical publication IDs", () => {
+  it("selects the five editorial roles in order using canonical publication IDs", () => {
     const rows = [
       make("insight", "Renamed Ramban issue", ramban),
       weeklyDvar,
@@ -60,6 +60,7 @@ describe("compact Start Here shortcuts", () => {
       make("margins", "In the Margins", MARGINS),
     ];
     expect(pickStartHereSelections(rows).map(p => [p.key, p.label, p.resource.id])).toEqual([
+      ["kids", "A Quiz for Children", "qa"],
       ["discussion", "A Question for the Table", "discussion"],
       ["insight", "A Torah Insight", "margins"],
       ["ramban", "A Pearl from the Ramban", "insight"],
