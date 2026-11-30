@@ -730,7 +730,7 @@ function Index() {
             )}
             {showMoreComingNotice && (
               <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-base leading-relaxed text-muted-foreground">
-                More Divrei Torah through <strong className="whitespace-nowrap font-semibold text-primary">Thursday, 8 PM ET</strong>
+                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">Thursday at 8 PM ET</strong>.
               </p>
             )}
             {resources.length > 0 && (
@@ -1151,7 +1151,7 @@ function Index() {
           <WeeklyEmailSignup
             sourceId="homepage"
             variant="compact"
-            ctaLabel="Get next week’s Divrei Torah in your inbox."
+            ctaLabel="Get next week's Divrei Torah in your inbox."
           />
         </section>
 
