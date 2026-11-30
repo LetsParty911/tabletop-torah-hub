@@ -64,7 +64,7 @@ function DivreiTorahParshaPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-12">
         <header className="text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-readable">
             Weekly Torah Library
@@ -73,19 +73,17 @@ function DivreiTorahParshaPage() {
             Divrei Torah on the Parsha
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Find Divrei Torah for the weekly parsha, including short vorts, printable Torah sheets,
-            stories, family-table material and longer essays. Each parsha page brings together the
-            available selections from current and previous years in one permanent place.
+            Find printable Divrei Torah, stories and insights by parsha or Yom Tov.
           </p>
         </header>
 
-        <section className="mt-10 rounded-2xl border border-accent/25 bg-card/30 p-5 sm:p-7">
+        <section className="mt-4 rounded-xl border border-accent/25 bg-card/30 p-3 sm:mt-10 sm:p-7">
           <h2 className="font-serif text-2xl font-bold text-primary">Browse by Parsha or Yom Tov</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 hidden text-base leading-relaxed text-muted-foreground sm:block">
             Choose a reading to explore its published selections across available years. Combined Parshiyos and Yom Tov collections are included.
           </p>
 
-          <div className="mt-5 rounded-xl border border-accent/40 bg-background p-4">
+          <div className="mt-3 rounded-md bg-background p-3 sm:mt-5 sm:p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">This Week</p>
             {current ? <><p className="mt-1 font-serif text-xl font-bold text-primary">{current.label}</p>{current.permanentParsha ? <Link to="/parsha/$slug" params={{ slug: current.slug }} className="mt-2 inline-block underline text-primary">Browse all editions</Link> : <Link to="/archive" search={{ parsha: current.parsha_key }} className="mt-2 inline-block underline text-primary">Browse all editions</Link>}</> : <p className="mt-1 text-sm text-muted-foreground">See the weekly page for current publishing updates.</p>}
             <Link to="/" hash="this-weeks-collection" className="mt-2 block text-sm underline text-primary">This week’s selections and updates</Link>
