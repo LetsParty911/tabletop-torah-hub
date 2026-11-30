@@ -121,7 +121,7 @@ function PermanentParshaPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-11">
+      <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6 sm:py-6">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
@@ -142,97 +142,24 @@ function PermanentParshaPage() {
           </ol>
         </nav>
 
-        <header className="mt-5 text-center">
+        <header className="mt-3 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-readable">
             Permanent Parsha Library
           </p>
           <h1 className="mt-3 font-serif text-3xl font-bold text-primary sm:text-5xl">
             Divrei Torah on {page.label}
           </h1>
-          <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
-            Looking for a Dvar Torah on {page.label}? This permanent library brings together the
-            Torah For The Table selections for {page.label} from every available year, including
-            quick vorts, material for children and families, stories, printable Torah sheets and
-            longer pieces for deeper learning. Choose an individual selection below to read more
-            about it before opening or printing the PDF.
+          <p className="mx-auto mt-2 max-w-3xl text-base leading-relaxed text-muted-foreground">
+            {page.total_count} {page.total_count === 1 ? "selection" : "selections"} for {page.label}. Open a PDF to read or print, or browse collections by year below.
           </p>
-          <CollectionShare path={`/parsha/${page.slug}`} title={`Divrei Torah on ${page.label}`} />
         </header>
 
-        {page.total_count > 0 && (
-          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
-            <h2 className="font-serif text-2xl font-bold text-primary">
-              {page.label} Divrei Torah at a Glance
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              The Torah For The Table archive currently includes {page.total_count}{" "}
-              {page.total_count === 1 ? "selection" : "selections"} for {page.label}
-              {page.years.length > 0
-                ? ` across ${page.years.length} Jewish year${page.years.length === 1 ? "" : "s"}`
-                : ""}. Use the year collections below to browse earlier material, or choose an individual Dvar Torah to preview and print.
-            </p>
-            {(Object.keys(page.audience_counts).length > 0 || Object.keys(page.type_counts).length > 0) && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {Object.entries(mergeLabelCounts(page.audience_counts, (label) => audienceLabel(normalizeAudience(label)) ?? label)).map(([label, count]) => (
-                  <span key={`audience-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
-                    {label}: {count}
-                  </span>
-                ))}
-                {Object.entries(mergeLabelCounts(page.type_counts, (label) => formatTypeLabel(label) ?? label)).map(([label, count]) => (
-                  <span key={`type-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
-                    {label}: {count}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {page.years.length > 0 && (
-          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
-            <h2 className="font-serif text-2xl font-bold text-primary">
-              {page.label} Collections by Year
-            </h2>
-            <div className="mt-4 flex flex-wrap gap-3">
-              {page.years.map(({ year, count }) => (
-                <Link
-                  key={year}
-                  to="/parsha/$slug/$year"
-                  params={{ slug: page.slug, year: String(year) }}
-                  className="rounded-full border border-accent/40 bg-background px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  {`${year} · ${count} ${count === 1 ? "selection" : "selections"}`}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {vorts.length > 0 && (
-          <section className="mt-9">
-            <h2 className="font-serif text-2xl font-bold text-primary">Brief Insights on {page.label}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Quick Torah thoughts that can be shared at the Shabbos table.
-            </p>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {vorts.map((vort) => (
-                <article key={vort.id} className="rounded-xl border border-accent/25 bg-card/25 p-5">
-                  <h3 className="font-serif text-lg font-bold text-primary">{vort.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-foreground">{vort.text}</p>
-                  <p className="mt-3 text-xs italic text-muted-foreground">{vort.source}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section className="mt-10">
+        <section id="parsha-printables" className="mt-4 scroll-mt-24">
           <h2 className="font-serif text-2xl font-bold text-primary">
             Printable Divrei Torah for {page.label}
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            These selections are drawn from the Torah For The Table archive. Open any PDF directly in
-            your browser to read it, then use the browser menu if you wish to print or save it.
+            Choose a title for details, or open the PDF directly.
           </p>
 
           {page.resources.length > 0 ? (
@@ -263,17 +190,17 @@ function PermanentParshaPage() {
                       <FileText className="mt-1 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
                       <div>
                         <h3 className="font-serif text-lg font-bold leading-snug text-primary">
-                          <Link to="/view/$id" params={{ id: resource.id }} className="hover:text-accent hover:underline">
+                          <Link to="/view/$id" params={{ id: resource.id }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline">
                             {resource.title}
                           </Link>
                         </h3>
                         {meta && (
-                          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <p className="mt-2 text-sm font-medium text-muted-foreground">
                             {meta}
                           </p>
                         )}
                         {description && (
-                          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
                             {leadWithPublicationTitle(resource.title, description)}
                           </p>
                         )}
@@ -299,6 +226,75 @@ function PermanentParshaPage() {
             </div>
           )}
         </section>
+
+        {vorts.length > 0 && (
+          <section className="mt-9">
+            <h2 className="font-serif text-2xl font-bold text-primary">Brief Insights on {page.label}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Quick Torah thoughts that can be shared at the Shabbos table.
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {vorts.map((vort) => (
+                <article key={vort.id} className="rounded-xl border border-accent/25 bg-card/25 p-5">
+                  <h3 className="font-serif text-lg font-bold text-primary">{vort.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-foreground">{vort.text}</p>
+                  <p className="mt-3 text-xs italic text-muted-foreground">{vort.source}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {page.years.length > 0 && (
+          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
+            <h2 className="font-serif text-2xl font-bold text-primary">
+              {page.label} Collections by Year
+            </h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {page.years.map(({ year, count }) => (
+                <Link
+                  key={year}
+                  to="/parsha/$slug/$year"
+                  params={{ slug: page.slug, year: String(year) }}
+                  className="rounded-full border border-accent/40 bg-background px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  {`${year} · ${count} ${count === 1 ? "selection" : "selections"}`}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {page.total_count > 0 && (
+          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
+            <h2 className="font-serif text-2xl font-bold text-primary">
+              {page.label} Divrei Torah at a Glance
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              The Torah For The Table archive currently includes {page.total_count}{" "}
+              {page.total_count === 1 ? "selection" : "selections"} for {page.label}
+              {page.years.length > 0
+                ? ` across ${page.years.length} Jewish year${page.years.length === 1 ? "" : "s"}`
+                : ""}. Use the year collections below to browse earlier material, or choose an individual Dvar Torah to preview and print.
+            </p>
+            {(Object.keys(page.audience_counts).length > 0 || Object.keys(page.type_counts).length > 0) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {Object.entries(mergeLabelCounts(page.audience_counts, (label) => audienceLabel(normalizeAudience(label)) ?? label)).map(([label, count]) => (
+                  <span key={`audience-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
+                    {label}: {count}
+                  </span>
+                ))}
+                {Object.entries(mergeLabelCounts(page.type_counts, (label) => formatTypeLabel(label) ?? label)).map(([label, count]) => (
+                  <span key={`type-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
+                    {label}: {count}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <CollectionShare path={`/parsha/${page.slug}`} title={`Divrei Torah on ${page.label}`} />
 
         {(previousParsha || nextParsha) && (
           <nav aria-label="Adjacent parshiyos" className="mt-10 grid gap-3 sm:grid-cols-2">

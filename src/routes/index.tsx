@@ -667,12 +667,14 @@ function Index() {
     if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
   }, [collectionScrollRequest, showCompleteCollection]);
 
+  const releaseAt = weeklyReleaseAt(readingDate);
+  const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showMoreComingNotice =
     !isFallback &&
     !postShabbos &&
     !isYomTovCollection &&
     !collectionComplete &&
-    (weeklyReleaseAt(readingDate)?.getTime() ?? 0) > (loaderData.renderedAt ?? Date.now());
+    (releaseAt?.getTime() ?? 0) > (loaderData.renderedAt ?? Date.now());
 
   return (
     <div className="min-h-screen bg-background">
@@ -712,8 +714,8 @@ function Index() {
               <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{heroDateLine}</p>
             )}
             {showMoreComingNotice && (
-              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">Thursday at 8 PM ET</strong>.
+              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">{releaseDateLabel} at 8 PM ET</strong>.
               </p>
             )}
             {resources.length > 0 && (
@@ -725,7 +727,7 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                <p className="mt-1.5 text-xs font-medium text-muted-foreground sm:text-sm">No account needed. Browse, read and print.</p>
+                <p className="mt-1.5 text-sm font-medium text-muted-foreground">No account needed. Browse, read and print.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                 </p>
@@ -1018,7 +1020,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
+                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1259,7 +1261,6 @@ function Index() {
           </div>
         </section>
 
-        <p className="text-center text-base font-medium text-primary">Divrei Torah in Hebrew — Coming Soon</p>
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <SiteFooter />
       </div>

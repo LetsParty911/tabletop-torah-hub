@@ -265,6 +265,7 @@ function ArchivePage() {
 
   const filteredYears = years as ArchiveYear[];
   const pagedYears = filteredYears;
+  const onPageCount = pagedYears.reduce((count, year) => count + year.parshiyos.reduce((sum, parsha) => sum + parsha.pdfs.length, 0), 0);
 
   usePrewarmDownloads(
     useMemo(
@@ -300,23 +301,23 @@ function ArchivePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8 md:px-8 md:py-14 space-y-5 sm:space-y-8 md:space-y-10">
-        <section className="parchment-frame">
-          <div className="parchment-panel text-center">
+      <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-5 md:px-8 md:py-8 space-y-3 sm:space-y-5 md:space-y-6">
+        <section className="rounded-xl border border-accent/30 bg-card/40 px-4 py-3 sm:px-5 sm:py-5">
+          <div className="text-center">
             <h1 className="font-serif text-[2rem] leading-[1.05] sm:text-5xl md:text-6xl font-bold tracking-tight text-primary">
               Archive
             </h1>
-            <p className="mt-4 font-serif italic text-base sm:text-lg md:text-xl text-accent max-w-2xl mx-auto">
+            <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
               Past weeks' Divrei Torah, organized by Jewish year and Parshas.
             </p>
-            <div className="mt-6 flex items-center justify-center gap-3 sm:gap-4 text-accent">
+            <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {hasActiveFilters ? `${totalPdfs} matching ${totalPdfs === 1 ? "selection" : "selections"}` : `${archiveTotal} ${archiveTotal === 1 ? "Dvar" : "Divrei"} Torah · All years`}
+                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} in the full library`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
-            <div className="mt-6">
+            <div className="mt-1">
               <Link
                 to="/"
                 className="text-sm font-medium text-accent hover:text-primary transition-colors"
@@ -561,7 +562,7 @@ function ArchivePage() {
               {hasActiveFilters && (
                 <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                   <span>
-                    Showing {totalPdfs} {totalPdfs === 1 ? "result" : "results"}
+                    {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"}`}
                   </span>
                   <button
                     type="button"
@@ -581,14 +582,14 @@ function ArchivePage() {
           </section>
         )}
 
-        <div role="status" aria-live="polite" className={isUpdating ? "flex items-center justify-center" : "sr-only"}>
+        <div role="status" aria-live="polite" className="flex items-center justify-center text-sm text-muted-foreground">
           {isUpdating ? (
             <span className="inline-flex items-center gap-2 rounded-full border border-accent/50 bg-background px-3 py-1 text-sm font-semibold text-primary shadow-sm">
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
               Updating results…
             </span>
           ) : (
-            <span>{`${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} shown`}</span>
+            <span>{`${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${onPageCount} on this page`}</span>
           )}
         </div>
 
@@ -677,7 +678,7 @@ function ArchivePage() {
                                         to="/view/$id"
                                         params={{ id: r.id }}
                                         state={{ tfttReaderOrigin: { kind: "archive", resourceId: r.id, search: stripArchiveDefaults(search) } }}
-                                        className="hover:text-accent hover:underline transition-colors duration-150"
+                                        className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150"
                                       >
                                         {r.title}
                                       </Link>
@@ -690,11 +691,11 @@ function ArchivePage() {
                                     )}
                                   </div>
                                   {r.publisher ? (
-                                    <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">
+                                    <p className="mt-0.5 text-sm font-normal text-muted-foreground">
                                       By {r.publisher}
                                     </p>
                                   ) : r.publication && publicationLabel(r.publication) !== r.title ? (
-                                    <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">
+                                    <p className="mt-0.5 text-sm font-normal text-muted-foreground">
                                       From {publicationLabel(r.publication)}
                                     </p>
                                   ) : null}
@@ -708,7 +709,7 @@ function ArchivePage() {
                                       : null}
                                   />
                                   {(r.subtitle || r.description) && (
-                                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                    <p className="mt-2 text-base leading-relaxed text-muted-foreground">
                                       {leadWithPublicationTitle(r.title, r.subtitle || r.description)}
                                     </p>
                                   )}

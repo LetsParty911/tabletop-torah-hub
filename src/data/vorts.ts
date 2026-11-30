@@ -8,6 +8,8 @@ export type Vort = {
   title: string;
   text: string;
   source: string;
+  discussion?: string;
+  sourceUrl?: string;
 };
 
 export type ParshaVorts = {
@@ -16,6 +18,19 @@ export type ParshaVorts = {
 };
 
 export const VORTS: ParshaVorts[] = [
+  {
+    parshaKey: "Vayeishev",
+    vorts: [
+      {
+        id: "vayeishev-noticing-others",
+        title: "Noticing Someone Else",
+        text: "While Yosef was imprisoned, he noticed that Pharaoh’s two officials looked troubled and asked them why. They then told him about their dreams. At our Shabbos table, we can take a lesson from his example: notice when someone seems upset and give them a chance to speak.",
+        source: "Bereishis 40:6–8",
+        sourceUrl: "https://www.sefaria.org/Genesis.40.6-8",
+        discussion: "What can we do when we notice that someone is having a difficult day?",
+      },
+    ],
+  },
   {
     parshaKey: "Devarim",
     vorts: [

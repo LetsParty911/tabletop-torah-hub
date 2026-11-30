@@ -99,6 +99,7 @@ export type RelatedParshaItem = {
   jewish_year: number | null;
   description: string | null;
   audience: string | null;
+  publication_id?: string | null;
   format_type: string | null;
   content_type: string | null;
   page_count: number | null;
@@ -121,7 +122,7 @@ export const getRelatedParshaItems = createServerFn({ method: "GET" })
 
     let query = admin
       .from("pdfs")
-      .select("id, title, parsha_key, jewish_year, description, audience, format_type, content_type, page_count, created_at")
+      .select("id, title, parsha_key, jewish_year, description, audience, format_type, content_type, page_count, created_at, publication_id")
       .eq("published", true)
       .eq("parsha_key", current.parsha_key)
       .neq("id", data.id)
@@ -146,6 +147,7 @@ export const getRelatedParshaItems = createServerFn({ method: "GET" })
       jewish_year: typeof row.jewish_year === "number" ? row.jewish_year : null,
       description: standardizeCopy((row.description as string | null) ?? null),
       audience: (row.audience as string | null) ?? null,
+      publication_id: (row.publication_id as string | null) ?? null,
       format_type: (row.format_type as string | null) ?? null,
       content_type: (row.content_type as string | null) ?? null,
       page_count: typeof row.page_count === "number" ? row.page_count : null,
