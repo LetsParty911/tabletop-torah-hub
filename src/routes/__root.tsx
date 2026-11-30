@@ -407,6 +407,7 @@ function SiteNav() {
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha">Browse by Parsha</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha" hash="yom-tov">Browse by Yom Tov</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/publications">Browse by Publication</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/hidden-gems">Hidden Gems</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link to="/archive">Search Past Editions</Link></DropdownMenuItem>
               </DropdownMenuContent>

@@ -28,6 +28,23 @@ describe("small preview fallback", () => {
     fireEvent.error(image);
     expect(unavailable).toHaveBeenCalledTimes(1);
   });
+  it("recovers a failed derivative that completed before hydration", () => {
+    const small = src.replace(".png", `.${"a".repeat(32)}.small.webp`);
+    const unavailable = vi.fn();
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get")
+      .mockImplementation(function (this: HTMLImageElement) { return this.getAttribute("src") === small; });
+    try {
+      render(<SmallPdfImage src={src} verifiedSmallSrc={small} alt="Cover" onUnavailable={unavailable} />);
+      const image = screen.getByRole("img");
+      expect(image.getAttribute("src")).toBe(src);
+      expect(unavailable).not.toHaveBeenCalled();
+      fireEvent.error(image);
+      fireEvent.error(image);
+      expect(unavailable).toHaveBeenCalledTimes(1);
+    } finally {
+      complete.mockRestore();
+    }
+  });
   it("preserves permanent cover sources with small copies", () => {
     expect(smallThumbnailUrl("/publication-covers/mi-kaamcha-yisroel-logo-v1.webp")).toBe("/publication-covers/mi-kaamcha-yisroel-logo-small-v1.webp");
     expect(smallThumbnailUrl("/publication-covers/torah-wellsprings-plaque-v2.jpg")).toBe("/publication-covers/torah-wellsprings-small.webp");

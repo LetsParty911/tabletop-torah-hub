@@ -56,7 +56,7 @@ export function PdfCoverThumbnail({
       <div
         role="img"
         aria-label={`PDF cover unavailable for ${title}`}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-primary sm:h-11 sm:w-11"
+        className={`flex ${dimensions} shrink-0 items-center justify-center rounded-sm border border-accent/40 bg-card text-primary`}
       >
         <FileText className="h-5 w-5" aria-hidden="true" />
       </div>

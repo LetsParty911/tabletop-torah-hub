@@ -88,7 +88,7 @@ type Resource = {
 const WEEKLY_COVER_FRAME = "h-[100px] w-20 sm:h-[140px] sm:w-28";
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
-function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false }: {
+function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false }: {
   src: string;
   smallSrc?: string | null;
   alt: string;
@@ -96,6 +96,7 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
   resourceId: string;
   compactOnMobile?: boolean;
   seriesCover?: boolean;
+  eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const sizeClass = compactOnMobile ? WEEKLY_COVER_FRAME : "h-[140px] w-28";
@@ -121,8 +122,8 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
         alt={alt}
         width={112}
         height={seriesCover ? 140 : 145}
-        loading="lazy"
-        decoding="async"
+        loading={eager ? "eager" : "lazy"}
+        decoding={eager ? "auto" : "async"}
         onUnavailable={() => setFailed(true)}
         className={`rounded-sm border border-accent/40 bg-card object-contain shadow-sm hover:border-accent ${sizeClass}`}
       />
@@ -625,6 +626,7 @@ function Index() {
       <StarterThumb
         key={src}
         compactOnMobile={compactOnMobile}
+        eager={isTfttOriginal(r)}
         seriesCover={Boolean(cover.series)}
         smallSrc={isMiKaamcha ? null : cover.smallSrc}
         src={src}
@@ -1056,10 +1058,10 @@ function Index() {
                         {group.heading}
                       </h3>
                     )}
-                    {group.items.map((r) => (
+                    {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className="flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4"
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
@@ -1086,11 +1088,11 @@ function Index() {
                             ) : null;
                           })()}
                           <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
-                            <Link to="/view/$id" params={{ id: r.id }} className="hover:text-accent hover:underline transition-colors duration-150">
+                            <Link to="/view/$id" params={{ id: r.id }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
                           </h4>
-                          {r.publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
+                          {!isTfttOriginal(r) && r.publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
                           <PublicationQuickFacts
                             audience={audienceDisplay(r.audience, displayTitle(r), r.publication_id)}
                             format={resourceContentType(r)}
@@ -1196,7 +1198,7 @@ function Index() {
         <section className="mx-auto max-w-2xl text-center">
           <Link
             to="/divrei-torah-parsha"
-            className="inline-flex items-center justify-center rounded-full border border-accent/45 bg-background px-5 py-2.5 font-serif font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-accent/45 bg-background px-5 py-2.5 font-serif font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             Browse by Parsha
           </Link>
@@ -1267,7 +1269,7 @@ function Index() {
           </div>
         </section>
 
-        <p className="text-center text-xs text-muted-foreground">Divrei Torah in Hebrew — Coming Soon</p>
+        <p className="text-center text-base font-medium text-primary">Divrei Torah in Hebrew — Coming Soon</p>
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <SiteFooter />
       </div>
