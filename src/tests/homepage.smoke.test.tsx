@@ -447,7 +447,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the three edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the three edition-specific Start Here links before signup and originals navigation, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -469,8 +469,10 @@ it("places the three edition-specific Start Here links between the originals int
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(region).getByRole("button", { name: "See all 7 selections" })).toBeTruthy();
+  expect(within(region).getByText(/For .* · 2 pages/)).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[0]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[0]!);
