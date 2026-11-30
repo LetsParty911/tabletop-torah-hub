@@ -1,9 +1,11 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { getReadingCollection } from "@/integrations/supabase/reading-pages.functions";
 import { fitPageTitle } from "@/lib/page-title";
 import { ReadingCollectionView } from "@/components/ReadingCollectionView";
+import { parseCollectionFilters, type CollectionFilters } from "@/lib/reading-collection-navigation";
 
 export const Route = createFileRoute("/yom-tov/$slug/$year")({
+  validateSearch: parseCollectionFilters,
   loader: async ({ params }) => {
     const year = Number(params.year);
     if (!Number.isInteger(year)) throw notFound();
@@ -70,5 +72,10 @@ export const Route = createFileRoute("/yom-tov/$slug/$year")({
 
 function YomTovCollectionPage() {
   const { collection, resources } = Route.useLoaderData();
-  return <ReadingCollectionView key={`${collection.kind}:${collection.slug}:${collection.jewish_year}`} collection={collection} resources={resources} />;
+  const filters = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const onFiltersChange = (next: CollectionFilters) => {
+    void navigate({ search: next, replace: true, resetScroll: false });
+  };
+  return <ReadingCollectionView key={`${collection.kind}:${collection.slug}:${collection.jewish_year}`} collection={collection} resources={resources} filters={filters} onFiltersChange={onFiltersChange} />;
 }

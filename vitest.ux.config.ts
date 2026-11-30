@@ -18,7 +18,7 @@ export default defineConfig({
     "src/pwa-register.test.ts", "src/lib/site-freshness.test.ts", "src/components/PdfCoverThumbnail.test.tsx",
     "src/lib/open-pdf-clicks.test.ts", "src/lib/pdf-route-diagnostics.test.ts",
     "src/lib/archive-search.test.ts", "src/lib/navigation-recovery.test.ts",
-    "src/lib/public-spelling.test.ts", "src/lib/reader-back-link.test.ts",
+    "src/lib/public-spelling.test.ts", "src/lib/reader-back-link.test.ts", "src/lib/reading-collection-navigation.test.ts",
     "src/lib/pdf-action-label.test.ts", "src/lib/publication-description.test.ts",
     "src/lib/route-structure.test.ts",
     "src/lib/weekly-card-badges.test.ts", "src/components/HeaderSearchToggle.test.tsx",

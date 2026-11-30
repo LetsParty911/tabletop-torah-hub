@@ -674,6 +674,7 @@ function ArchivePage() {
                                       <Link
                                         to="/view/$id"
                                         params={{ id: r.id }}
+                                        state={{ tfttReaderOrigin: { kind: "archive", resourceId: r.id, search: stripArchiveDefaults(search) } }}
                                         className="hover:text-accent hover:underline transition-colors duration-150"
                                       >
                                         {r.title}
