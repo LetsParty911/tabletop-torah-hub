@@ -67,10 +67,10 @@ export function leadWithPublicationTitle(
  * the series, not unverified details of an individual weekly issue.
  */
 const ORIGINAL_CARD_BENEFITS = [
-  [TFTT_ORIGINAL_SERIES[0].id, "Test your parsha knowledge with questions and answers sourced from Rashi."],
-  [TFTT_ORIGINAL_SERIES[1].id, "Share inspiring Torah stories and spark meaningful family discussions."],
-  [TFTT_ORIGINAL_SERIES[2].id, "Discover overlooked insights from classical meforshim."],
-  [TFTT_ORIGINAL_SERIES[3].id, "One Ramban, fully unpacked."],
+  [TFTT_ORIGINAL_SERIES[0].id, "Twenty Rashi-based questions and answers for children and families."],
+  [TFTT_ORIGINAL_SERIES[1].id, "Three source-based Torah stories, each with a discussion question."],
+  [TFTT_ORIGINAL_SERIES[2].id, "Three insights from the Malbim, Ohr HaChaim and Kli Yakar."],
+  [TFTT_ORIGINAL_SERIES[3].id, "One Ramban, fully unpacked, with a question for the table."],
   [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, "Discover distinctive explanations of familiar pesukim."],
   [FORTHCOMING_TFTT_ORIGINALS.medrash.id, "Explore the remarkable teachings of Chazal behind the parsha."],
   [FORTHCOMING_TFTT_ORIGINALS.questions.id, "Challenging questions. Classical Torah sources. Surprising answers."],
@@ -92,4 +92,19 @@ export function homepageCardDescription(resource: {
   if (benefit) return benefit;
   return [resource.summary_quick, resource.subtitle, resource.description]
     .find(copy => !!copy?.trim())?.trim() ?? null;
+}
+
+
+/** A separate issue hook from existing editorial fields; never invent one. */
+export function homepageEditionHook(resource: {
+  publication_id?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  summary_quick?: string | null;
+}): string | null {
+  const benefit = ORIGINAL_CARD_BENEFITS.find(([id]) => id === resource.publication_id)?.[1];
+  if (!benefit) return null;
+  const normalized = (value: string | null | undefined) => value?.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "") ?? "";
+  const excluded = new Set([normalized(benefit), normalized(resource.title)]);
+  return [resource.subtitle, resource.summary_quick].find(value => !!value?.trim() && !excluded.has(normalized(value)))?.trim() ?? null;
 }

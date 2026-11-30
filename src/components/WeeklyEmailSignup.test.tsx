@@ -32,7 +32,7 @@ describe("homepage weekly email signup", () => {
     const signup = homepage.match(/<WeeklyEmailSignup\b[\s\S]*?\/>/)?.[0];
     expect(signup).toBeDefined();
     expect(signup).toContain('variant="compact"');
-    expect(signup).toContain('ctaLabel="Get next week\'s Divrei Torah in your inbox."');
+    expect(signup).toContain('ctaLabel="Get the weekly Shabbos collection in your inbox."');
     const filters = homepage.indexOf('id="filters"');
     expect(filters).toBeGreaterThan(-1);
     expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(filters);

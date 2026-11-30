@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle, homepageCardDescription } from "./publication-description";
+import { leadWithPublicationTitle, homepageCardDescription, homepageEditionHook } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("title-first publication descriptions", () => {
@@ -69,10 +69,10 @@ describe("homepage publication card copy", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
       publication_id: series.id, summary_quick: "Edition-specific summary retained on reader page.",
     }))).toEqual([
-      "Test your parsha knowledge with questions and answers sourced from Rashi.",
-      "Share inspiring Torah stories and spark meaningful family discussions.",
-      "Discover overlooked insights from classical meforshim.",
-      "One Ramban, fully unpacked.",
+      "Twenty Rashi-based questions and answers for children and families.",
+      "Three source-based Torah stories, each with a discussion question.",
+      "Three insights from the Malbim, Ohr HaChaim and Kli Yakar.",
+      "One Ramban, fully unpacked, with a question for the table.",
       "Discover distinctive explanations of familiar pesukim.",
       "Explore the remarkable teachings of Chazal behind the parsha.",
       "Challenging questions. Classical Torah sources. Surprising answers.",
@@ -88,5 +88,19 @@ describe("homepage publication card copy", () => {
     expect(homepageCardDescription({ summary_quick: "  ", subtitle: "Publisher subtitle." })).toBe("Publisher subtitle.");
     expect(homepageCardDescription({ summary_quick: null, subtitle: " ", description: "Publisher description." })).toBe("Publisher description.");
     expect(homepageCardDescription({})).toBeNull();
+  });
+});
+
+
+describe("edition-specific homepage hooks", () => {
+  const id = TFTT_ORIGINAL_EDITION_SERIES[3].id;
+  it("uses existing issue copy independently from the series benefit", () => {
+    expect(homepageEditionHook({ publication_id: id, subtitle: "A specific question", summary_quick: "A longer summary" })).toBe("A specific question");
+    expect(homepageEditionHook({ publication_id: id, subtitle: " ", summary_quick: "A longer summary" })).toBe("A longer summary");
+  });
+  it("does not invent hooks, repeat the benefit or title, or rewrite outside publications", () => {
+    expect(homepageEditionHook({ publication_id: id, title: "Parsha Pearls from the Ramban", subtitle: "Parsha Pearls from the Ramban", summary_quick: homepageCardDescription({ publication_id: id }) })).toBeNull();
+    expect(homepageEditionHook({ publication_id: "outside", subtitle: "Specific issue" })).toBeNull();
+    expect(homepageEditionHook({ publication_id: id })).toBeNull();
   });
 });

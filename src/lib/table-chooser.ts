@@ -7,10 +7,11 @@
 import { normalizeAudience, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
-import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, canonicalContentType } from "@/lib/tftt-originals";
 
 export type ChooserResource = {
   id: string;
+  publication_id?: string | null;
   title: string;
   publisher: string | null;
   subtitle: string | null;
@@ -104,8 +105,9 @@ const norm = (v: string | null | undefined) =>
 
 /** Structured metadata only: format/content type, category and tags. */
 function structuredTerms(r: ChooserResource): string[] {
-  const qa = r.content_type === "Questions & Answers";
-  return [qa ? null : formatTypeLabel(r.format_type), formatTypeLabel(r.content_type), r.primary_category, ...(r.tags ?? [])]
+  const contentType = canonicalContentType(r.publication_id, r.content_type);
+  const qa = contentType === "Questions & Answers";
+  return [qa ? null : formatTypeLabel(r.format_type), formatTypeLabel(contentType), r.primary_category, ...(r.tags ?? [])]
     .map(norm)
     .filter(Boolean);
 }
@@ -126,7 +128,7 @@ function qualifies(r: ChooserResource, key: ChooserKey): boolean {
   const has = (re: RegExp) => terms.some((t) => re.test(t));
   switch (key) {
     case "quick":
-      return slot === "quickest" || has(QUICK);
+      return canonicalContentType(r.publication_id, r.content_type) !== "Questions & Answers" && (slot === "quickest" || has(QUICK));
     case "kids":
       return slot === "children" || audience === "Children" || has(KIDS);
     case "family":
@@ -203,6 +205,7 @@ export function pickStartHereSelections<T extends ChooserResource & { publicatio
   resources: readonly T[],
 ) {
   const definitions = [
+    { key: "kids", label: "A Quiz for Children", series: TFTT_ORIGINAL_SERIES[0] },
     { key: "discussion", label: "A Question for the Table", series: FORTHCOMING_TFTT_ORIGINALS.questions },
     { key: "insight", label: "A Torah Insight", series: TFTT_ORIGINAL_SERIES[2] },
     { key: "ramban", label: "A Pearl from the Ramban", series: TFTT_ORIGINAL_SERIES[3] },
@@ -244,7 +247,7 @@ export function chooseReason(r: ChooserResource): string {
 export function chooserMetaLine(r: ChooserResource): string | null {
   const parts = [
     audienceLabel(normalizeAudience(r.audience, r.title)) ?? r.audience,
-    displayContentType(r.content_type, r.format_type, formatTypeLabel),
+    displayContentType(r.content_type, r.format_type, formatTypeLabel, r.publication_id),
     typeof r.page_count === "number" ? `${r.page_count} ${r.page_count === 1 ? "page" : "pages"}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
