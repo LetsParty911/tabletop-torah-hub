@@ -9,6 +9,11 @@ describe("public spelling", () => {
   it("shows Parsha Questions & Answers instead of Parsha Challenge", () => {
     expect(renameLegacySeriesText("PARSHA CHALLENGE — Vayeitzei")).toBe("Parsha Questions & Answers — Vayetzei");
   });
+  it("normalizes the former Chizkuni series title", () => {
+    expect(renameLegacySeriesText("Chizkuni Insights")).toBe("Insights from the Chizkuni");
+    expect(renameLegacySeriesText("CHIZKUNI INSIGHTS — Vayeishev")).toBe("Insights from the Chizkuni — Vayeishev");
+    expect(renameLegacySeriesText("Insights from the Chizkuni")).toBe("Insights from the Chizkuni");
+  });
   it("leaves other text alone", () => {
     expect(renameLegacySeriesText("Vayeira")).toBe("Vayeira");
     expect(renameLegacySeriesText(null)).toBeNull();

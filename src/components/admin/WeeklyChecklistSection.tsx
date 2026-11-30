@@ -23,7 +23,7 @@ type WeeklyChecklistSectionProps = {
 };
 
 const normalize = (value: string | null | undefined) =>
-  (value ?? "")
+  (renameLegacySeriesText(value) ?? "")
     .toLowerCase()
     .replace(/[\u2018\u2019\u201c\u201d]/g, "'")
     .replace(/[^a-z0-9]+/g, "");

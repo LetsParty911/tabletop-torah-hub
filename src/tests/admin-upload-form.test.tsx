@@ -68,6 +68,11 @@ describe("UploadPdfForm actions", () => {
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows the renamed Chizkuni option even with legacy metadata", () => {
+    renderForm({ titleFreeText: false, canonicalPubs: [{ id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb", name: "Chizkuni Insights", publisher: null, default_audience: null, default_format_type: null, sort_order: 0, active: true }] });
+    expect(screen.getByRole("option", { name: "Insights from the Chizkuni" }).getAttribute("value")).toBe("a247e4ef-b79f-4967-b2a8-8000c8278ecb");
+    expect(screen.queryByRole("option", { name: "Chizkuni Insights" })).toBeNull();
+  });
   it("warns before a free-text original is saved and directs the admin to the registered series", () => {
     renderForm({ title: "Parsha Pearls from the Ramban", publicationId: "" });
     expect(screen.getByRole("alert").textContent).toContain("Select \"Parsha Pearls from the Ramban\"");

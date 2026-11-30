@@ -64,7 +64,7 @@ export const ORIGINAL_PROMOTION_SERIES: readonly OriginalPromotionSeries[] = [
     key: "chizkuni", coverSrc: "/original-series-covers/chizkuni-insights.0a420aa941.webp", accentColor: "#662a75",
     publicationId: FORTHCOMING_TFTT_ORIGINALS.chizkuni.id,
     archiveQuery: FORTHCOMING_TFTT_ORIGINALS.chizkuni.id ? FORTHCOMING_TFTT_ORIGINALS.chizkuni.title : null,
-    title: "Chizkuni Insights",
+    title: FORTHCOMING_TFTT_ORIGINALS.chizkuni.title,
     tagline: "A fresh perspective on familiar pesukim.",
     brief: "A distinctive classical Mefaresh",
     description: "Explore the Chizkuni’s distinctive explanations of the Torah’s wording, events and apparent difficulties, bringing a lesser-known Mefaresh to your table.",

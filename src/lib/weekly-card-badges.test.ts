@@ -25,7 +25,7 @@ describe("homepage originals intro lines", () => {
       ["Stories for the Shabbos Table", "Three source-based stories, each with a question"],
       ["In the Margins", "Three insights from classical mefarshim"],
       ["Parsha Pearls from the Ramban", "One Ramban explained in depth"],
-      ["Chizkuni Insights", "Distinctive explanations of familiar pesukim"],
+      ["Insights from the Chizkuni", "Distinctive explanations of familiar pesukim"],
       ["Treasures from the Medrash", "Discover the teachings behind the Parsha"],
       ["Questions Beneath the Surface", "Difficult questions and source-based answers"],
     ]);

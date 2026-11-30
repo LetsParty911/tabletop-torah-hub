@@ -132,7 +132,7 @@ export default function UploadPdfForm({
               {canonicalPubs
                 .filter((p) => p.active)
                 .slice()
-                .sort((a, b) => a.name.localeCompare(b.name))
+                .sort((a, b) => renameLegacySeriesText(a.name).localeCompare(renameLegacySeriesText(b.name)))
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {renameLegacySeriesText(p.name)}

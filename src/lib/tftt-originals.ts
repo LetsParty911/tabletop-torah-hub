@@ -56,7 +56,7 @@ export function seriesBrief(series: TfttOriginalSeries): string {
 export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
-    title: "Chizkuni Insights",
+    title: "Insights from the Chizkuni",
     brief: "Distinctive explanations of familiar pesukim",
     shortDescription: "Explore the Chizkuni's distinctive readings of the Torah and the textual difficulties his explanations address.",
     expectation: "Focused insights from the Chizkuni's commentary.",
@@ -107,6 +107,7 @@ export function renameLegacySeriesText<T extends string | null | undefined>(valu
   return (typeof value === "string"
     ? value
         .replace(/\bParsha Challenge\b/gi, TFTT_ORIGINAL_SERIES[0].title)
+        .replace(/\bChizkuni Insights\b/gi, FORTHCOMING_TFTT_ORIGINALS.chizkuni.title)
         .replace(/\bVayeitzei\b/g, "Vayetzei")
         .replace(/\bVAYEITZEI\b/g, "VAYETZEI")
     : value) as T;

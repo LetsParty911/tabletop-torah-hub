@@ -19,6 +19,12 @@ describe("canonical publication URL identity", () => {
     const medrash = { id: FORTHCOMING_TFTT_ORIGINALS.medrash.id!, name: "Treasures from the Medrash" };
     expect(findPublicationBySlug([medrash], "treasures-of-the-medrash")).toEqual(medrash);
   });
+  it("preserves the former Chizkuni URL after the rename", () => {
+    const series = { id: FORTHCOMING_TFTT_ORIGINALS.chizkuni.id!, name: "Insights from the Chizkuni" };
+    expect(canonicalPublicationSlug(series)).toBe("insights-from-the-chizkuni");
+    expect(findPublicationBySlug([series], "chizkuni-insights")).toEqual(series);
+    expect(findPublicationBySlug([series], "insights-from-the-chizkuni")).toEqual(series);
+  });
   it("keeps unrelated publication identity and prefers real current names over aliases", () => {
     const other = { id: "other", name: "Parsha Pearls" };
     expect(canonicalPublicationName(other)).toBe("Parsha Pearls");
