@@ -174,7 +174,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
-    expect(promotion.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -242,9 +242,9 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
     }
-    expect(weekly.getByText("One Ramban, fully unpacked.")).toBeTruthy();
+    expect(weekly.getByText("One Ramban, fully unpacked, with a question for the table.")).toBeTruthy();
     expect(weekly.getByText("Challenging questions. Classical Torah sources. Surprising answers.")).toBeTruthy();
-    expect(weekly.queryByText("Long edition-specific description.")).toBeNull();
+    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(ORIGINAL_PROMOTION_SERIES.length);
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
     expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
@@ -324,6 +324,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Brief Insights" }).textContent).toContain("(1)");
     expect(within(secondRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Deeper Learning", "Brief Insights"]);
     fireEvent.click(quick.getByRole("button", { name: "Children" }));
+    expect(quick.getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+    expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
     fireEvent.click(quick.getByRole("button", { name: "Brief Insights" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
@@ -456,7 +458,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the five edition-specific Start Here links before the collection, signup and originals intro, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -469,21 +471,25 @@ it("places the four edition-specific Start Here links between the originals intr
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
+    "Open PDF: A Quiz for Children — Parsha Questions & Answers",
     "Open PDF: A Question for the Table — Questions Beneath the Surface",
     "Open PDF: A Torah Insight — In the Margins",
     "Open PDF: A Pearl from the Ramban — Parsha Pearls from the Ramban",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
-    "/view/example-7/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-2/pdf",
+    "/view/example-1/pdf", "/view/example-7/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-2/pdf",
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const collection = document.getElementById("this-weeks-collection")!;
+  expect(region.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(collection.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
-  links[3]!.addEventListener("click", event => event.preventDefault());
-  fireEvent.click(links[3]!);
+  links[4]!.addEventListener("click", event => event.preventDefault());
+  fireEvent.click(links[4]!);
   expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
     publication_id: "example-2",
     parsha: "Lech-Lecha",
