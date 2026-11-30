@@ -174,7 +174,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
-    expect(promotion.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -333,7 +333,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(filters.className).not.toContain("sticky");
     expect(document.querySelectorAll("#filters")).toHaveLength(1);
     expect(document.querySelectorAll("#weekly-filter-options")).toHaveLength(1);
-    expect(screen.getByText("Divrei Torah in Hebrew — Coming Soon").compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByText("Divrei Torah in Hebrew — Coming Soon")).toBeNull();
     expect(screen.queryByRole("link", { name: /Browse all available Divrei Torah/i })).toBeNull();
   });
 
@@ -456,7 +456,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the collection before the four edition-specific Start Here links and signup, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -479,7 +479,9 @@ it("places the four edition-specific Start Here links between the originals intr
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const collection = document.getElementById("this-weeks-collection")!;
+  expect(collection.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
