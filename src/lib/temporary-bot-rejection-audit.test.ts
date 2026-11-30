@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   internal: vi.fn(),
   lookup: vi.fn(),
   insert: vi.fn(),
+  dedicatedInsert: vi.fn(),
   eq: vi.fn(),
   gt: vi.fn(),
   resolveGeo: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("./ip-geo.server", () => ({ resolveApproximateGeo: mocks.resolveGeo }));
 vi.mock("@/integrations/supabase/ext.server", () => ({
   getSupabaseAdmin: () => ({
     from: (table: string) => {
+      if (table === "temporary_bot_block_events") return { insert: (row: unknown) => ({ abortSignal: () => mocks.dedicatedInsert(row) }) };
       if (table !== "temporary_known_bot_denials") throw new Error("unexpected table");
       return { select: () => ({ eq: (column: string, value: string) => {
         mocks.eq(column, value);
@@ -38,13 +40,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 const signature = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
 const ip = "203.0.113.42";
 const future = () => new Date(Date.now() + 60_000).toISOString();
-function request(ua = signature, path = "/view/test-publication/pdf?secret=test", trustedEdge = true) {
+function request(ua = signature, path = "/view/test-publication/pdf?secret=test", ipHeader: "cf-connecting-ip" | "x-real-ip" | "x-forwarded-for" = "cf-connecting-ip") {
   return new Request("https://example.test" + path, {
     headers: {
       accept: "text/html",
       "cf-ipcountry": "CA",
       "user-agent": ua,
-      ...(trustedEdge ? { "cf-connecting-ip": ip } : { "x-real-ip": ip }),
+      [ipHeader]: ip,
     },
   });
 }
@@ -54,6 +56,7 @@ beforeEach(() => {
   mocks.internal.mockResolvedValue(false);
   mocks.lookup.mockResolvedValue({ data: { expires_at: future() }, error: null });
   mocks.insert.mockResolvedValue({ error: null });
+  mocks.dedicatedInsert.mockResolvedValue({ error: null });
   mocks.resolveGeo.mockResolvedValue(null);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -67,6 +70,8 @@ describe("temporary bot rejection audit", () => {
     expect(mocks.eq).toHaveBeenCalledWith("ip_address", ip);
     expect(mocks.gt).toHaveBeenCalledWith("expires_at", expect.any(String));
     expect(mocks.insert).toHaveBeenCalledTimes(1);
+    expect(mocks.dedicatedInsert).toHaveBeenCalledTimes(1);
+    expect(mocks.dedicatedInsert).toHaveBeenCalledWith(expect.objectContaining({ ip_address: ip, request_path: "/view/test-publication/pdf", status_code: 403, rule_key: "temporary-known-bot" }));
     expect(mocks.insert).toHaveBeenCalledWith({
       ip_address: ip, country: "CA", path: "/view/test-publication/pdf",
       user_agent: signature, blocked: true, block_reason: "temporary known bot",
@@ -99,9 +104,14 @@ describe("temporary bot rejection audit", () => {
     expect(await checkGeoBlock(request())).toBeNull();
     expect(mocks.insert).not.toHaveBeenCalled();
   });
-  it("does not look up a different browser signature or non-edge IP", async () => {
+  it("supports the configured x-real-ip edge fallback with an exact signature and listed address", async () => {
+    expect((await checkGeoBlock(request(signature, "/", "x-real-ip")))?.status).toBe(403);
+    expect(mocks.eq).toHaveBeenCalledWith("ip_address", ip);
+    expect(mocks.dedicatedInsert).toHaveBeenCalledTimes(1);
+  });
+  it("does not look up a different browser signature or arbitrary forwarded-for IP", async () => {
     expect(await checkGeoBlock(request("Mozilla/5.0 legitimate-browser"))).toBeNull();
-    expect(await checkGeoBlock(request(signature, "/", false))).toBeNull();
+    expect(await checkGeoBlock(request(signature, "/", "x-forwarded-for"))).toBeNull();
     expect(mocks.lookup).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
   });
