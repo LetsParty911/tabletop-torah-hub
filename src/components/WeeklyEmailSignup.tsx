@@ -27,7 +27,7 @@ export function WeeklyEmailSignup({
   variant = "full",
   ctaLabel = "Get the new Shabbos collection every Thursday",
   heading = "Don't Miss a Week",
-  description = "One weekly email when the new collection is ready.",
+  description = "Get a weekly email when the new collection is ready. Read and print the selections on our website.",
 }: WeeklyEmailSignupProps) {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -120,7 +120,7 @@ export function WeeklyEmailSignup({
             <p className="text-center font-serif text-sm font-semibold leading-relaxed text-primary">
               {ctaLabel}
             </p>
-            <p className="mt-1 text-center text-sm text-muted-foreground">{description}</p>
+            <p className="mt-1 text-center text-sm leading-relaxed text-muted-foreground">{description}</p>
             <form aria-label={`Weekly Torah signup — ${sourceId}`} onSubmit={handleSignup} className="mt-2 flex flex-col gap-2" noValidate>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label htmlFor={emailId} className="sr-only">Email address for weekly Torah reminders</label>
@@ -133,7 +133,7 @@ export function WeeklyEmailSignup({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="min-h-11 min-w-0 flex-1 rounded-full border border-accent/50 bg-background px-4 py-2 font-serif text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  className="min-h-11 min-w-0 flex-1 rounded-full border border-accent/50 bg-background px-4 py-2 font-serif text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
                 <Button
                   type="submit"
