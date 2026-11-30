@@ -334,7 +334,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(filters.className).not.toContain("sticky");
     expect(document.querySelectorAll("#filters")).toHaveLength(1);
     expect(document.querySelectorAll("#weekly-filter-options")).toHaveLength(1);
-    expect(screen.getByText("Divrei Torah in Hebrew — Coming Soon").compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByText("Divrei Torah in Hebrew — Coming Soon")).toBeNull();
     expect(screen.queryByRole("link", { name: /Browse all available Divrei Torah/i })).toBeNull();
   });
 
