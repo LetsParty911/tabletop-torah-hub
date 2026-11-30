@@ -403,26 +403,27 @@ function SiteNav() {
             <DropdownMenu>
               <DropdownMenuTrigger className={`${linkCls} inline-flex items-center gap-1`}>Explore <ChevronDown className="h-4 w-4" aria-hidden="true" /></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuItem asChild><Link to="/divrei-torah-parsha">Browse by Parsha</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha" hash="yom-tov">Browse by Yom Tov</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/publications">Browse by Publication</Link></DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link to="/archive">Search Past Editions</Link></DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link to="/originals">Our Originals</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/brief-insights">Brief Insights</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/hidden-gems">Hidden Gems</Link></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Link
-              to="/brief-insights"
+              to="/divrei-torah-parsha"
               className={linkCls}
               activeProps={{ className: `${linkCls} ${activeCls}` }}
             >
-              Brief Insights
+              Browse by Parsha
             </Link>
             <Link
-              to="/originals"
+              to="/publications"
               className={linkCls}
               activeProps={{ className: `${linkCls} ${activeCls}` }}
             >
-              Our Originals
+              Publications
             </Link>
             <HeaderSearchToggle ref={searchTrigger} open={searchOpen} onToggle={() => setSearchOpen((open) => !open)} />
           </div>
