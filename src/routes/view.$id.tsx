@@ -381,7 +381,7 @@ function ViewPdf() {
               <h2 className="font-serif text-lg sm:text-xl font-semibold text-primary mb-3">
                 Preview
               </h2>
-              <p className="mb-3 text-xs text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
+              <p className="mb-3 text-sm text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
               {/* Keyed per PDF: changing an existing iframe's src adds a hidden history
                   entry, so browser Back would only rewind the iframe and leave this page. */}
               <iframe
@@ -516,9 +516,7 @@ function ViewPdf() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {relatedParsha.map((item) => {
                 const itemMeta = [
-                  item.audience
-                    ? audienceDisplay(item.audience, item.title)
-                    : null,
+                  audienceDisplay(item.audience, item.title, item.publication_id),
                   item.content_type === "Questions & Answers"
                     ? "Questions & Answers"
                     : formatTypeLabel(item.format_type),
@@ -534,7 +532,7 @@ function ViewPdf() {
                     className="rounded-xl border border-accent/30 bg-background/65 p-4 transition-colors hover:border-accent/60 hover:bg-accent/5 sm:[&:last-child:nth-child(odd)]:col-span-2"
                   >
                     <p className="font-serif text-lg font-semibold text-primary">{item.title}</p>
-                    {itemMeta && <p className="mt-2 text-xs text-muted-foreground">{itemMeta}</p>}
+                    {itemMeta && <p className="mt-2 text-sm text-muted-foreground">{itemMeta}</p>}
                     {item.description && (
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {leadWithPublicationTitle(item.title, item.description)}
@@ -597,7 +595,7 @@ function ViewPdf() {
                   >
                     <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">{label}</p>
                     <p className="mt-1 font-serif text-lg font-semibold text-primary">{edition.title}</p>
-                    {relatedMeta && <p className="mt-2 text-xs text-muted-foreground">{relatedMeta}</p>}
+                    {relatedMeta && <p className="mt-2 text-sm text-muted-foreground">{relatedMeta}</p>}
                     {edition.description && (
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {leadWithPublicationTitle(edition.title, edition.description)}
