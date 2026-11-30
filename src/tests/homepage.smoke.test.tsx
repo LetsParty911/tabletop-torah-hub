@@ -175,6 +175,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -459,7 +460,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the five edition-specific Start Here links before the collection, signup and originals intro, and tracks deliberate PDF opens", () => {
+it("places the five edition-specific Start Here links after the collection and before signup and originals, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -484,8 +485,7 @@ it("places the five edition-specific Start Here links before the collection, sig
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
   const collection = document.getElementById("this-weeks-collection")!;
-  expect(region.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(collection.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(collection.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);

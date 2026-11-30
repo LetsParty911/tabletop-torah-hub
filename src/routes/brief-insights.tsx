@@ -74,7 +74,7 @@ export const Route = createFileRoute("/brief-insights")({
   component: ShortVortsPage,
   loader: () => loadVortsWeek(),
   head: ({ loaderData }) => {
-    const title = "Brief Insights on the Weekly Parsha | Short Divrei Torah";
+    const title = "Brief Insights on the Parsha | Torah For The Table";
     const description =
       "Short Divrei Torah on the weekly parsha — one-minute insights from Rashi, Midrash and Chazal, ready to share at the Shabbos table.";
     const url = "https://torahforthetable.com/brief-insights";
@@ -305,18 +305,18 @@ function ShortVortsPage() {
             {isYomTov ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Browse short printable Divrei Torah for the Shabbos table, or read the insights available below.
+            Read the available short Divrei Torah below, or open a published printable edition for your Shabbos table.
           </p>
         </header>
 
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published Brief Insights</Link></div>
-        {current.length === 0 && publishedPdfs.length === 0 && <p className="mt-4 text-center text-sm text-muted-foreground">No Brief Insights have been published for {label} yet.</p>}
+        {sections.length > 0 && current.length === 0 && publishedPdfs.length === 0 && <p className="mt-4 text-center text-sm text-muted-foreground">No Brief Insights have been published for {label} yet.</p>}
         {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
             htmlFor="parsha-jump"
             className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
           >
-            Jump to Parshas
+            Jump to a parsha
           </label>
           <select
             id="parsha-jump"
@@ -324,7 +324,7 @@ function ShortVortsPage() {
             onChange={(e) => jumpTo(e.target.value)}
             className="w-full max-w-xs rounded-full border-2 border-accent/50 bg-background px-4 py-2 font-serif text-sm text-foreground transition-colors focus:border-primary focus:outline-none"
           >
-            <option value="">Select a Parshas…</option>
+            <option value="">Select a parsha…</option>
             {sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.heading}
@@ -334,6 +334,7 @@ function ShortVortsPage() {
         </div>}
 
         <div className="mt-8 space-y-4">
+          {sections.length === 0 && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
           {sections.map((s) => (
             <ParshaSection
               key={s.id}

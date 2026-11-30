@@ -30,6 +30,13 @@ export function summarizeReadingLibrary(rows: readonly ReadingRow[]) {
   }).map(group => ({ ...group, years: [...group.years].sort((a,b) => b-a) }));
 }
 
+/** Include every canonical reading without inventing editions or changing archive totals. */
+export function completeReadingLibrary(summaries: ReturnType<typeof summarizeReadingLibrary>) {
+  const byKey = new Map(summaries.map(reading => [toParshaComparableKey(reading.parsha_key), reading]));
+  const canonical = PARSHIYOS.map(parsha_key => byKey.get(toParshaComparableKey(parsha_key)) ?? { parsha_key, slug: readingSlug(parsha_key), label: formatReadingLabel(parsha_key), count: 0, years: [] as number[], permanentParsha: !isYomTovReading(parsha_key) });
+  return [...canonical, ...summaries.filter(reading => !canonicalLibraryReading(reading.parsha_key))];
+}
+
 export const READING_LIBRARY_GROUPS = [
   { id: "bereishis", label: "Bereishis — בראשית", start: "Bereishis" },
   { id: "shemos", label: "Shemos — שמות", start: "Shemos" },

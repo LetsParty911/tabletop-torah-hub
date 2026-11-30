@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { subscribeEmail } from "@/integrations/supabase/api.functions";
 import { trackEvent, trackEventOnce } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -35,8 +35,9 @@ export function WeeklyEmailSignup({
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const consentRef = useRef<HTMLInputElement | null>(null);
-  const emailId = `${anchorId}-email`;
-  const messageId = `${anchorId}-message`;
+  const instanceId = useId();
+  const emailId = `${anchorId}-email-${instanceId}`;
+  const messageId = `${anchorId}-message-${instanceId}`;
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,6 +120,7 @@ export function WeeklyEmailSignup({
             <p className="text-center font-serif text-sm font-semibold leading-relaxed text-primary">
               {ctaLabel}
             </p>
+            <p className="mt-1 text-center text-sm text-muted-foreground">{description}</p>
             <form aria-label={`Weekly Torah signup — ${sourceId}`} onSubmit={handleSignup} className="mt-2 flex flex-col gap-2" noValidate>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label htmlFor={emailId} className="sr-only">Email address for weekly Torah reminders</label>
@@ -141,7 +143,7 @@ export function WeeklyEmailSignup({
                   {submitting ? "Subscribing…" : "Subscribe"}
                 </Button>
               </div>
-              <label className="flex items-start gap-2 text-left text-sm text-muted-foreground">
+              <label className="flex min-h-11 items-start gap-2 py-1 text-left text-sm text-muted-foreground">
                 {consentInput}
                 <span>
                   I agree to receive emails from Torah For The Table. You can unsubscribe at any
@@ -206,7 +208,7 @@ export function WeeklyEmailSignup({
                   className="flex-1 rounded-full border-2 border-accent/50 bg-background px-4 py-2.5 font-serif text-foreground placeholder:font-serif placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
                 />
               </div>
-              <label className="flex items-start gap-2 text-left text-sm text-foreground">
+              <label className="flex min-h-11 items-start gap-2 py-1 text-left text-sm text-foreground">
                 {consentInput}
                 <span>
                   I agree to receive emails from Torah For The Table. You can unsubscribe at any

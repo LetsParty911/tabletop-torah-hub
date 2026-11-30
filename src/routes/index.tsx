@@ -731,10 +731,6 @@ function Index() {
                 </p>
               </div>
             )}
-            <nav aria-label="Other Torah collections" className="mt-1 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4">
-              <Link to="/divrei-torah-parsha" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:text-sm">Browse by Parsha</Link>
-              <Link to="/archive" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:text-sm">Search Past Editions</Link>
-            </nav>
           </div>
         </section>
         {(isFallback || resources.length === 0) && (
@@ -747,52 +743,6 @@ function Index() {
             collectionComplete={false}
             initialNow={loaderData.renderedAt}
           />
-        )}
-
-        {starterSelections.length > 0 && (
-          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
-            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
-              Not Sure Where to Start?
-            </h2>
-            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
-            </p>
-            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 5 ? "sm:grid-cols-2 lg:grid-cols-3" : starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
-              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
-                const Icon = key === "story" ? BookOpen : (key === "discussion" || key === "kids") ? MessagesSquare : Lightbulb;
-                const href = pdfActionHrefs(resource.id).open;
-                return (
-                  <li key={key} className="min-w-0">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="nofollow noopener noreferrer"
-                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
-                      onClick={event => recordPdfAction(event, "open_pdf", href, {
-                        publicationId: resource.id,
-                        publicationName: displayPublicationName(resource),
-                        publicationTitle: displayTitle(resource),
-                        publicationSeries: resource.publication,
-                        publisher: resource.publisher,
-                        parsha: resource.parsha_key ?? displayedParshaKey,
-                        jewishYear: resource.jewish_year ?? null,
-                      })}
-                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-snug">{label}</span>
-                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
         )}
 
         {(resources.length === 0 || showCompleteCollection) && (
@@ -853,6 +803,7 @@ function Index() {
                 </div>
 
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-lg border border-accent/35 bg-card/60 px-2 py-2 sm:mt-4 sm:rounded-xl sm:px-4 sm:py-3">
+                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
                     {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
                       const available = row.filter((choice) => choice === "All" || (choice === "Brief Insights"
@@ -867,7 +818,7 @@ function Index() {
                             const label = isBrief ? "Brief Insights" : audienceLabel(choice);
                             const count = choice === "All" ? sortedResources.length : isBrief ? sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
-                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} selections when this quick filter is chosen`} title={`${count} selections`} onClick={() => {
+                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
                                 clearFilters();
                                 if (isBrief) {
                                   const next = active ? "All" : "Brief Insights";
@@ -903,7 +854,7 @@ function Index() {
                         disabled={activeFilterCount === 0}
                         type="button"
                         onClick={clearFilters}
-                        className="inline-flex min-h-11 items-center px-1 text-xs font-serif text-accent-readable hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-primary underline underline-offset-2 hover:text-accent-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         Clear filters
                       </Button>
@@ -930,7 +881,7 @@ function Index() {
                                   aria-pressed={active}
                                   aria-label={`Filter by length: ${o.label}`}
                                   disabled={o.key !== "All" && o.count === 0 && !active}
-                                  title={`${o.count} matching selections`}
+                                  title={`${o.count} matching ${o.count === 1 ? "selection" : "selections"}`}
                                   onClick={() => {
                                     setSelectedChooser(null);
                                     const next = active ? "All" : o.key;
@@ -952,7 +903,7 @@ function Index() {
 
                     {publicationOptions.length > 0 && (
                       <div>
-                        <label htmlFor="weekly-publication-filter" className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By publication / author</label>
+                        <label htmlFor="weekly-publication-filter" className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By publication</label>
                         <select
                           id="weekly-publication-filter"
                           value={publicationFilter}
@@ -992,7 +943,7 @@ function Index() {
                                   aria-pressed={active}
                                   aria-label={`Filter by content type: ${o.label}`}
                                   disabled={o.key !== "All" && o.count === 0 && !active}
-                                  title={`${o.count} matching selections`}
+                                  title={`${o.count} matching ${o.count === 1 ? "selection" : "selections"}`}
                                   onClick={() => {
                                     setSelectedChooser(null);
                                     const next = active ? "All" : o.key;
@@ -1117,9 +1068,51 @@ function Index() {
         </section>
         )}
 
-
-
-
+        {starterSelections.length > 0 && (
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
+            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
+              Not Sure Where to Start?
+            </h2>
+            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
+            </p>
+            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 5 ? "sm:grid-cols-2 lg:grid-cols-3" : starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
+                const Icon = key === "story" ? BookOpen : (key === "discussion" || key === "kids") ? MessagesSquare : Lightbulb;
+                const href = pdfActionHrefs(resource.id).open;
+                return (
+                  <li key={key} className="min-w-0">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="nofollow noopener noreferrer"
+                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
+                      onClick={event => recordPdfAction(event, "open_pdf", href, {
+                        publicationId: resource.id,
+                        publicationName: displayPublicationName(resource),
+                        publicationTitle: displayTitle(resource),
+                        publicationSeries: resource.publication,
+                        publisher: resource.publisher,
+                        parsha: resource.parsha_key ?? displayedParshaKey,
+                        jewishYear: resource.jewish_year ?? null,
+                      })}
+                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug">{label}</span>
+                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/30 bg-card/60 px-3 py-3 sm:px-5">
           <WeeklyEmailSignup
@@ -1209,7 +1202,7 @@ function Index() {
           <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground">
             Permanent parsha pages with short vorts, printable Torah sheets, family material and archive selections.
           </p>
-          {displayedParshaKey && !isYomTovCollection && !isYomTovReading(displayedParshaKey) && (
+          {(
             <div className="mt-6 border-t border-accent/25 pt-5">
               <h2 className="font-serif text-xl font-bold text-primary">Past Collections</h2>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
@@ -1222,21 +1215,18 @@ function Index() {
                 >
                   Search Past Editions
                 </Link>
-                <Link
+                {displayedParshaKey && !isYomTovReading(displayedParshaKey) && <Link
                   to="/parsha/$slug"
                   params={{ slug: readingSlug(displayedParshaKey) }}
                   className="inline-flex min-h-11 items-center justify-center rounded-full border border-accent/45 bg-background px-5 py-2.5 text-sm font-semibold text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   All {formatReadingLabel(displayedParshaKey)} Divrei Torah
-                </Link>
+                </Link>}
               </div>
             </div>
           )}
         </section>
 
-        <div className="gold-divider" aria-hidden>
-          <span className="gold-divider-dot" />
-        </div>
 
         <section className="parchment-frame max-w-2xl mx-auto">
           <div

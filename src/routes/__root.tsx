@@ -334,7 +334,8 @@ function SiteNav() {
 
   const linkCls =
     "font-serif whitespace-nowrap text-base text-primary/80 hover:text-primary hover:underline transition-colors duration-150";
-  const activeCls = "text-primary font-semibold";
+  const activeCls = "text-primary font-semibold underline decoration-accent underline-offset-4";
+  const exploreActive = /^\/(archive|divrei-torah-parsha|parsha|yom-tov|publications?|hidden-gems)(\/|$)/.test(pathname);
   const mobileLinkCls =
     "block rounded-lg px-3 py-2.5 font-serif text-base text-primary/90 transition-colors hover:bg-accent/10 hover:text-primary";
 
@@ -402,7 +403,7 @@ function SiteNav() {
               This Week
             </Link>
             <DropdownMenu>
-              <DropdownMenuTrigger className={`${linkCls} inline-flex items-center gap-1`}>Explore <ChevronDown className="h-4 w-4" aria-hidden="true" /></DropdownMenuTrigger>
+              <DropdownMenuTrigger className={`${linkCls} ${exploreActive ? activeCls : ""} inline-flex items-center gap-1`}>Explore <ChevronDown className="h-4 w-4" aria-hidden="true" /></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha">Browse by Parsha</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha" hash="yom-tov">Browse by Yom Tov</Link></DropdownMenuItem>
@@ -437,7 +438,7 @@ function SiteNav() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
             onClick={() => { setMobileOpen((open) => !open); if (mobileOpen) menuTrigger.current?.focus(); }}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center p-0 text-primary md:hidden"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 text-primary md:hidden"
           >
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-background transition-colors hover:bg-accent/10">
               {mobileOpen ? (
@@ -446,6 +447,7 @@ function SiteNav() {
                 <Menu className="h-4 w-4" aria-hidden="true" />
               )}
             </span>
+            <span className="text-xs font-semibold">{mobileOpen ? "Close" : "Menu"}</span>
           </Button>
         </div>
 
@@ -458,7 +460,7 @@ function SiteNav() {
             id="mobile-navigation"
             aria-label="Navigation menu"
             onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMobileOpen(false); }}
-            className="flex h-[100dvh] w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-accent/30 bg-background px-3 pb-6 pt-12 shadow-xl md:hidden"
+            className="z-[70] flex h-[100dvh] w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-accent/30 bg-background px-3 pb-6 pt-12 shadow-xl md:hidden"
           >
             <SheetTitle className="px-3 font-serif text-lg text-primary">Explore Torah For The Table</SheetTitle>
             <SheetDescription className="px-3 text-sm">Browse weekly Divrei Torah and past editions.</SheetDescription>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarizeReadingLibrary, readingLibraryGroup } from "./reading-library";
+import { summarizeReadingLibrary, readingLibraryGroup, completeReadingLibrary } from "./reading-library";
 describe("complete reading index", () => {
   it("includes combined readings, holidays and legacy aliases without double counting", () => {
     const rows = [
@@ -30,4 +30,17 @@ describe("reading library groups", () => {
     expect(readingLibraryGroup("Pesach")).toBe("yom-tov");
     expect(readingLibraryGroup("Special collection")).toBe("other-readings");
   });
+});
+
+import { PARSHIYOS_54 } from "./parshiyos";
+import { buildDownloadFilename } from "./download-filename";
+
+describe("Hark review: directory and public filenames", () => {
+  it("lists all weekly parshiyos, including empty ones, without inflating totals", () => {
+    const entries = completeReadingLibrary(summarizeReadingLibrary([{ parsha_key: "Vayeshev", jewish_year: 5787 }]));
+    expect(PARSHIYOS_54.every(name => entries.some(entry => entry.parsha_key === name))).toBe(true);
+    expect(entries.find(entry => entry.parsha_key === "Mikeitz")).toMatchObject({ count: 0, years: [], permanentParsha: true });
+    expect(entries.reduce((count, entry) => count + entry.count, 0)).toBe(1);
+  });
+  it("uses Vayeishev in newly served filenames", () => { expect(buildDownloadFilename("Vayeshev", "Questions Beneath the Surface")).toMatch(/^Parshas-Vayeishev_/); });
 });

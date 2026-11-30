@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { READING_LIBRARY_GROUPS, readingLibraryGroup } from "@/lib/reading-library";
+import { READING_LIBRARY_GROUPS, readingLibraryGroup, completeReadingLibrary } from "@/lib/reading-library";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
 import { resolveHebcalParsha } from "@/lib/hebcal";
 import { getParshaOverride } from "@/integrations/supabase/api.functions";
+import { PARSHIYOS_54 } from "@/lib/parshiyos";
+import { isYomTovReading } from "@/lib/reading-page";
+import { CollectionShare } from "@/components/CollectionShare";
 import { BookOpen, ChevronRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
@@ -59,7 +62,8 @@ export const Route = createFileRoute("/divrei-torah-parsha")({
 function DivreiTorahParshaPage() {
   const { readings: parshiyos, currentKey } = Route.useLoaderData();
   const available = parshiyos.filter((p) => p.count > 0);
-  const current = currentKey ? available.find(p => toParshaComparableKey(p.parsha_key) === toParshaComparableKey(currentKey)) : undefined;
+  const complete = completeReadingLibrary(parshiyos);
+  const current = currentKey ? complete.find(p => toParshaComparableKey(p.parsha_key) === toParshaComparableKey(currentKey)) : undefined;
   const totalSelections = available.reduce((sum, reading) => sum + reading.count, 0);
 
   return (
@@ -77,6 +81,7 @@ function DivreiTorahParshaPage() {
             stories, family-table material and longer essays. Each parsha page brings together the
             available selections from current and previous years in one permanent place.
           </p>
+          <CollectionShare path="/divrei-torah-parsha" title="Divrei Torah on the Parsha" />
         </header>
 
         <section className="mt-10 rounded-2xl border border-accent/25 bg-card/30 p-5 sm:p-7">
@@ -90,17 +95,22 @@ function DivreiTorahParshaPage() {
             {current ? <><p className="mt-1 font-serif text-xl font-bold text-primary">{current.label}</p>{current.permanentParsha ? <Link to="/parsha/$slug" params={{ slug: current.slug }} className="mt-2 inline-block underline text-primary">Browse all editions</Link> : <Link to="/archive" search={{ parsha: current.parsha_key }} className="mt-2 inline-block underline text-primary">Browse all editions</Link>}</> : <p className="mt-1 text-sm text-muted-foreground">See the weekly page for current publishing updates.</p>}
             <Link to="/" hash="this-weeks-collection" className="mt-2 block text-sm underline text-primary">This week’s selections and updates</Link>
           </div>
+          <nav aria-label="Jump to a sefer or Yom Tov" className="mt-4 flex flex-wrap gap-2">{READING_LIBRARY_GROUPS.filter(group => group.id !== "other-readings" || complete.some(p => readingLibraryGroup(p.parsha_key) === group.id)).map(group => <a key={group.id} href={`#${group.id}`} className="inline-flex min-h-11 items-center rounded-full border border-accent/40 px-3 text-sm font-semibold text-primary hover:bg-accent/10">{group.label.split(" — ")[0]}</a>)}</nav>
           {READING_LIBRARY_GROUPS.map(group => {
-            const entries = available.filter(p => readingLibraryGroup(p.parsha_key) === group.id);
+            const entries = complete.filter(p => readingLibraryGroup(p.parsha_key) === group.id);
+            const singles = entries.filter(p => PARSHIYOS_54.includes(p.parsha_key));
             if (!entries.length && group.id === "other-readings") return null;
             return <section key={group.id} id={group.id} className="mt-6 scroll-mt-24"><h3 className="font-serif text-xl font-bold text-primary">{group.label}</h3>
-            {!entries.length && <p className="mt-2 text-sm text-muted-foreground">Selections will appear as the library grows.</p>}
+            {singles.length > 0 && <p className="mt-2 text-sm text-muted-foreground">{`${singles.filter(p => p.count > 0).length} of ${singles.length} parshiyos with published selections`}</p>}
+            {!entries.some(p => p.count > 0) && <p className="mt-2 text-sm text-muted-foreground">Selections will appear as the library grows.</p>}
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {entries.map((parsha) => {
               const className = "group flex items-center justify-between gap-3 rounded-xl border border-accent/25 bg-background/70 p-4 transition-colors hover:border-accent/60 hover:bg-accent/5";
-              const card = <><div className="min-w-0"><h4 className="font-serif text-lg font-bold text-primary">{parsha.label}</h4><p className="mt-1 text-xs text-muted-foreground">{`${parsha.count} ${parsha.count === 1 ? "selection" : "selections"}`}</p></div><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" /></>;
+              const card = <><div className="min-w-0"><h4 className="font-serif text-lg font-bold text-primary">{parsha.label}</h4><p className="mt-1 text-xs text-muted-foreground">{parsha.count ? `${parsha.count} ${parsha.count === 1 ? "selection" : "selections"}` : "No selections yet"}</p></div><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" /></>;
               return parsha.permanentParsha ? (
                 <Link key={parsha.slug} to="/parsha/$slug" params={{ slug: parsha.slug }} className={className}>{card}</Link>
+              ) : isYomTovReading(parsha.parsha_key) && parsha.years.length > 0 ? (
+                <Link key={parsha.slug} to="/yom-tov/$slug/$year" params={{ slug: parsha.slug, year: String(parsha.years[0]) }} className={className}>{card}</Link>
               ) : (
                 <Link key={parsha.slug} to="/archive" search={{ parsha: parsha.parsha_key }} className={className}>{card}</Link>
               );
@@ -108,7 +118,7 @@ function DivreiTorahParshaPage() {
             </div></section>;
           })}
           <p className="mt-5 text-sm text-muted-foreground">
-            Additional parsha pages will appear automatically as material is added to the archive.
+            Every weekly parsha is listed, including readings that do not yet have published selections.
           </p>
         </section>
 
@@ -133,7 +143,7 @@ function DivreiTorahParshaPage() {
 
         {available.length > 0 && (
           <p className="mt-8 text-center text-xs text-muted-foreground">
-            {`${totalSelections} published selections across ${available.length} reading collections. Additional collections appear as the library grows.`}
+            {`${totalSelections} published selections across ${available.length} reading collections. Coverage expands as new selections are published.`}
           </p>
         )}
       </div>

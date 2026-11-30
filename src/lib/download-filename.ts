@@ -1,3 +1,4 @@
+import { hebcalToParshaKey } from "@/lib/parshiyos";
 import { publicationLabel } from "@/lib/badges";
 import { renameLegacySeriesText } from "@/lib/tftt-originals";
 
@@ -31,7 +32,7 @@ export function buildDownloadFilename(
   // Public spellings only (e.g. Vayetzei, Parsha Questions & Answers); the
   // stored PDF and its storage path are never renamed.
   const parsha = sanitizeSegment(
-    renameLegacySeriesText((parshaKey || "").replace(/^(parshas|parashat|parsha)\s+/i, "")),
+    renameLegacySeriesText(hebcalToParshaKey((parshaKey || "").replace(/^(parshas|parashat|parsha)\s+/i, ""))),
   );
   // `publication` may be an internal slug; map it to the human-readable name.
   const display = renameLegacySeriesText(publicationLabel(publicationName) || publicationName);
