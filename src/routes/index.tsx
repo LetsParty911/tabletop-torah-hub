@@ -899,7 +899,7 @@ function Index() {
                             const label = isBrief ? "Brief Insights" : audienceLabel(choice);
                             const count = choice === "All" ? sortedResources.length : isBrief ? sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
-                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label} aria-description={`${count} selections when this quick filter is chosen`} title={`${count} selections`} onClick={() => {
+                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} selections when this quick filter is chosen`} title={`${count} selections`} onClick={() => {
                                 clearFilters();
                                 if (isBrief) {
                                   const next = active ? "All" : "Brief Insights";

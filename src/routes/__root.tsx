@@ -241,7 +241,7 @@ export const Route = createRootRoute({
       { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/brand/f3-v2/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/brand/f3-v2/favicon-16.png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/brand/f3-v2/favicon-32.png" },
-      { rel: "apple-touch-icon", sizes: "180x180", href: "/favicon-180x180.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/brand/f3-v2/favicon-180.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       {
         rel: "alternate",
