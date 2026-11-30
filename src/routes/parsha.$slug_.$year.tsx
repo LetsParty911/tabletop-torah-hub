@@ -1,10 +1,12 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { readingSlug } from "@/lib/reading-page";
 import { fitPageTitle } from "@/lib/page-title";
 import { getReadingCollection } from "@/integrations/supabase/reading-pages.functions";
 import { ReadingCollectionView } from "@/components/ReadingCollectionView";
+import { parseCollectionFilters, type CollectionFilters } from "@/lib/reading-collection-navigation";
 
 export const Route = createFileRoute("/parsha/$slug_/$year")({
+  validateSearch: parseCollectionFilters,
   loader: async ({ params }) => {
     const year = Number(params.year);
     if (!Number.isInteger(year)) throw notFound();
@@ -98,6 +100,11 @@ export const Route = createFileRoute("/parsha/$slug_/$year")({
 
 function ParshaCollectionPage() {
   const { collection, resources } = Route.useLoaderData();
+  const filters = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const onFiltersChange = (next: CollectionFilters) => {
+    void navigate({ search: next, replace: true, resetScroll: false });
+  };
   return (
     <>
       <nav aria-label="Parsha collection navigation" className="mx-auto max-w-5xl px-4 pt-5 text-sm text-muted-foreground sm:px-6">
@@ -110,7 +117,7 @@ function ParshaCollectionPage() {
         </Link>
       </nav>
       {/* Keyed by collection so filters chosen on one parsha/year never carry over and hide another's selections. */}
-      <ReadingCollectionView key={`${collection.kind}:${collection.slug}:${collection.jewish_year}`} collection={collection} resources={resources} />
+      <ReadingCollectionView key={`${collection.kind}:${collection.slug}:${collection.jewish_year}`} collection={collection} resources={resources} filters={filters} onFiltersChange={onFiltersChange} />
     </>
   );
 }

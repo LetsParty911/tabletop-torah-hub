@@ -3,7 +3,7 @@ import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { viewDescription } from "@/lib/view-description";
 import { publicationShareImages, publicationShareImageMeta } from "@/lib/publication-share-image";
 import { fitPageTitle } from "@/lib/page-title";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -25,15 +25,24 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { hebrewYearOf, readerBackLink, type ReaderBackLink } from "@/lib/reader-back-link";
+import { matchingReaderOrigin, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
 
-/** Contextual "Back" link: this week's homepage list, the PDF's own year collection, or the Archive. */
-function ReaderBack({ link, className, children }: { link: ReaderBackLink; className: string; children: React.ReactNode }) {
+/** For a same-tab arrival from a list, pop its actual history entry so the router
+ * restores scroll as well as URL filters. Direct/shared reader links keep canonical fallbacks. */
+function ReaderBack({ link, origin, className, children }: { link: ReaderBackLink; origin?: ReaderListOrigin; className: string; children: React.ReactNode }) {
+  const onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!origin || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.history.length <= 1) return;
+    event.preventDefault();
+    window.history.back();
+  };
+  if (origin?.kind === "archive") return <Link to="/archive" search={origin.search} onClick={onClick} className={className}>{children}</Link>;
+  if (origin?.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
+  if (origin?.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (link.kind === "current") return <Link to="/" hash="this-weeks-collection" className={className}>{children}</Link>;
   if (link.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: link.slug, year: link.year }} className={className}>{children}</Link>;
   if (link.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: link.slug, year: link.year }} className={className}>{children}</Link>;
   return <Link to="/archive" className={className}>{children}</Link>;
 }
-
 
 export const Route = createFileRoute("/view/$id")({
   pendingMs: 0,
@@ -182,6 +191,8 @@ export const Route = createFileRoute("/view/$id")({
 function ViewPdf() {
   const { pdf, isCurrentWeek, currentJewishYear, publicationContext, relatedParsha, originalHtml } = Route.useLoaderData();
   const backLink = readerBackLink({ isCurrentWeek, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
+  const canonicalCollection = readerBackLink({ isCurrentWeek: false, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
+  const historyOrigin = useRouterState({ select: (s) => s.location.state.tfttReaderOrigin });
   const publication = publicationContext.publication;
   const displayPublicationName = tfttOriginalSeriesById(publication?.id)?.title ?? publication?.name ?? pdf.publication ?? pdf.title;
   const related = publicationContext.related;
@@ -201,6 +212,9 @@ function ViewPdf() {
   const viewerSrc = `/view/${pdf.id}/pdf#toolbar=1&navpanes=0&view=FitH`;
   const isMobile = useIsMobile();
   const [mounted, setMounted] = useState(false);
+  // History state is client-only; keep SSR and first hydration render consistent.
+  const origin = mounted ? matchingReaderOrigin(historyOrigin, pdf.id, canonicalCollection) : undefined;
+  const backLabel = origin?.kind === "archive" ? "Back to Archive Results" : origin ? canonicalCollection.label : backLink.label;
   const [thumbFailed, setThumbFailed] = useState(false);
   const pdfOpenTrackedRef = useRef<string | null>(null);
   const pdfFocusTrackedRef = useRef<string | null>(null);
@@ -285,10 +299,11 @@ function ViewPdf() {
       <div className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 sm:py-10">
         <ReaderBack
           link={backLink}
-          className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+           origin={origin}
+          className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {backLink.label}
+          {backLabel}
         </ReaderBack>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -594,10 +609,11 @@ function ViewPdf() {
         <div className="mt-7 flex flex-wrap items-center gap-4">
           <ReaderBack
             link={backLink}
-            className="inline-flex min-h-11 items-center gap-2 font-serif italic text-accent hover:text-primary transition-colors"
+           origin={origin}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />{" "}
-            {backLink.label}
+            {backLabel}
           </ReaderBack>
         </div>
 

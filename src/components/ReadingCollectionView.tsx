@@ -1,5 +1,6 @@
 import { LENGTH_OPTIONS, matchesPageLength, type LengthFilter } from "@/lib/length-filter";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { chooseCollectionQuickPicks, parseCollectionFilters, type CollectionFilters } from "@/lib/reading-collection-navigation";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
@@ -19,13 +20,30 @@ import { SiteFooter } from "@/components/SiteFooter";
 export function ReadingCollectionView({
   collection,
   resources,
+  filters,
+  onFiltersChange,
 }: {
   collection: ReadingCollectionSummary;
   resources: ReadingResource[];
+  filters: CollectionFilters;
+  onFiltersChange: (filters: CollectionFilters) => void;
 }) {
-  const [audience, setAudience] = useState<"All" | "Children" | "Families" | "Adults">("All");
-  const [length, setLength] = useState<LengthFilter>("All");
-  const [type, setType] = useState("All");
+  const audience = filters.audience ?? "All";
+  const length = filters.length ?? "All";
+  const type = filters.type ?? "All";
+  const setAudience = (value: NonNullable<CollectionFilters["audience"]>) =>
+    onFiltersChange(parseCollectionFilters({ ...filters, audience: value }));
+  const setLength = (value: LengthFilter) =>
+    onFiltersChange(parseCollectionFilters({ ...filters, length: value }));
+  const setType = (value: string) =>
+    onFiltersChange(parseCollectionFilters({ ...filters, type: value }));
+  const readerOrigin = (resourceId: string) => ({
+    kind: collection.kind,
+    resourceId,
+    slug: collection.slug,
+    year: String(collection.jewish_year),
+    search: filters,
+  });
 
   const resourceType = (r: ReadingResource) =>
     r.content_type === "Questions & Answers"
@@ -45,30 +63,9 @@ export function ReadingCollectionView({
     return audienceMatch && lengthMatch && typeMatch;
   });
 
-  const quickKids = resources.find(
-    (r) => normalizeAudiences(r.audience, r.title, r.publication_id).includes("Children"),
+  const quickPicks = chooseCollectionQuickPicks(resources, (r, audience) =>
+    normalizeAudiences(r.audience, r.title, r.publication_id).includes(audience),
   );
-  const quickFamily = resources.find(
-    (r) => normalizeAudiences(r.audience, r.title, r.publication_id).includes("Families"),
-  );
-  const quickShort = [...resources]
-    .filter((r) => typeof r.page_count === "number")
-    .sort((a, b) => (a.page_count ?? 9999) - (b.page_count ?? 9999))[0];
-  const quickPicks = [
-    quickKids && { label: "For Kids", resource: quickKids },
-    quickFamily && quickFamily.id !== quickKids?.id
-      ? { label: "For the Family", resource: quickFamily }
-      : null,
-    quickShort && quickShort.id !== quickKids?.id && quickShort.id !== quickFamily?.id
-      ? {
-          label:
-            quickShort.content_type === "Questions & Answers"
-              ? "Questions & Answers"
-              : `${quickShort.page_count === 1 ? "1-Page Short Vort" : "Short Vorts"}`,
-          resource: quickShort,
-        }
-      : null,
-  ].filter(Boolean) as Array<{ label: string; resource: ReadingResource }>;
 
   const hasLengthChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
     resources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
@@ -116,14 +113,15 @@ export function ReadingCollectionView({
               Tonight's Table
             </p>
             <p className="mt-1 text-center text-sm text-muted-foreground">
-              Three easy places to start if you want to print quickly.
+              {quickPicks.length === 1 ? "One easy place" : quickPicks.length === 2 ? "Two easy places" : "Three easy places"} to start if you want to print quickly.
             </p>
-            <div className="mx-auto mt-3 grid max-w-3xl gap-3 sm:grid-cols-3">
+            <div className={`mx-auto mt-3 grid max-w-3xl gap-3 ${quickPicks.length === 3 ? "sm:grid-cols-3" : quickPicks.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-1"}`}>
               {quickPicks.map(({ label, resource }) => (
                 <Link
                   key={`${label}-${resource.id}`}
                   to="/view/$id"
                   params={{ id: resource.id }}
+                  state={{ tfttReaderOrigin: readerOrigin(resource.id) }}
                   className="rounded-xl border border-accent/30 bg-background/70 p-3 text-center transition-colors hover:border-accent/70 hover:bg-background"
                 >
                   <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-readable">
@@ -220,7 +218,7 @@ export function ReadingCollectionView({
                   <PdfCoverThumbnail pdfId={resource.id} seriesPublicationId={resource.publication_id} thumbnailUrl={resource.thumb_url} title={resource.title} publicationName={resource.publication_name} publisher={resource.publisher} parsha={resource.parsha_key} jewishYear={resource.jewish_year} />
                   <div className="min-w-0 flex-1">
                     <h2 className="font-serif text-lg font-bold leading-snug text-primary">
-                      <Link to="/view/$id" params={{ id: resource.id }} className="hover:text-accent hover:underline">
+                      <Link to="/view/$id" params={{ id: resource.id }} state={{ tfttReaderOrigin: readerOrigin(resource.id) }} className="hover:text-accent hover:underline">
                         {resource.title}
                       </Link>
                     </h2>
