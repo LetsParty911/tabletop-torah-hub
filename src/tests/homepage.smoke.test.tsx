@@ -216,7 +216,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(external.getAttribute("loading")).toBe("lazy");
     expect(weekly.queryByText("By Torah For The Table")).toBeNull();
     expect(weekly.getByText("By External Publisher")).toBeTruthy();
-    const finalOriginal = weekly.getByText("Questions Beneath the Surface").closest("article");
+    const finalOriginal = weekly.getByRole("heading", { name: "Questions Beneath the Surface" }).closest("article");
     expect(finalOriginal?.className).toContain("sm:justify-self-center");
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
