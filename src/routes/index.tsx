@@ -25,7 +25,7 @@ import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
-import { homepageCardDescription } from "@/lib/publication-description";
+import { homepageCardDescription, homepageEditionHook } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
@@ -542,7 +542,7 @@ function Index() {
     value === "All" || normalizeAudiences(r.audience, r.title, r.publication_id).includes(value);
   const matchesLength = (r: Resource, value = lengthFilter) => matchesPageLength(r.page_count, value);
   const resourceContentType = (r: Resource) =>
-    displayContentType(r.content_type, r.format_type, formatTypeLabel);
+    displayContentType(r.content_type, r.format_type, formatTypeLabel, r.publication_id);
   const matchesContentType = (r: Resource, value = contentTypeFilter) =>
     value === "All" || resourceContentType(r) === value;
   const weeklyPublicationName = (r: Resource) => weeklyPublicationFilterName({ ...r, title: displayTitle(r) });
@@ -702,7 +702,7 @@ function Index() {
             {(!hasAvailableFallback && (isFallback || postShabbos || resources.length === 0)) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? "This week's Divrei Torah are being prepared. New selections every Thursday."
+                  ? "This week's Divrei Torah are being prepared. Full collection available by Thursday at 8 PM ET."
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
@@ -1066,8 +1066,12 @@ function Index() {
                           />
                           {(() => {
                             const summary = homepageCardDescription(r);
-                            return summary ? (
-                              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
+                            const hook = homepageEditionHook(r);
+                            return (summary || hook) ? (
+                              <>
+                                {summary && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>}
+                                {hook && <p className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-primary">{hook}</p>}
+                              </>
                             ) : null;
                           })()}
                         </div>
