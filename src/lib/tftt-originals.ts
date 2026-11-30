@@ -127,3 +127,8 @@ export function tfttOriginalSeriesById(publicationId: string | null | undefined)
 export function originalDescriptionFallback(publicationId: string | null | undefined, description: string | null | undefined): string | null {
   return description?.trim() ? description : tfttOriginalSeriesById(publicationId)?.shortDescription ?? null;
 }
+
+/** Public classification follows canonical series identity, not legacy upload tags. */
+export function canonicalContentType(publicationId: string | null | undefined, contentType: string | null | undefined): string | null {
+  return publicationId === TFTT_ORIGINAL_SERIES[0].id ? "Questions & Answers" : contentType ?? null;
+}
