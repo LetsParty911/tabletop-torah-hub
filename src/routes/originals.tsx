@@ -224,14 +224,23 @@ function EditionGroup({ group, historical = false }: { group: OriginalEditionGro
 
 function OriginalEditions({ groups }: { groups: OriginalEditionGroup[] }) {
   const [showEarlier, setShowEarlier] = useState(false);
-  if (groups.length === 0) return null;
-  const recent = groups.slice(0, RECENT_GROUP_COUNT);
-  const earlier = groups.slice(RECENT_GROUP_COUNT);
+  // Series cards already link to their latest issue; list only other editions here.
+  const featuredIds = new Set(ORIGINAL_PROMOTION_SERIES.flatMap(series => {
+    const edition = latestPromotionEdition(series, groups)?.edition;
+    return edition ? [edition.id] : [];
+  }));
+  const archiveGroups = groups.map(group => ({
+    ...group,
+    editions: group.editions.filter(edition => !featuredIds.has(edition.id)),
+  })).filter(group => group.editions.length > 0);
+  if (archiveGroups.length === 0) return null;
+  const recent = archiveGroups.slice(0, RECENT_GROUP_COUNT);
+  const earlier = archiveGroups.slice(RECENT_GROUP_COUNT);
   return (
     <div className="mt-8 max-w-2xl mx-auto">
-      <h2 className="text-center font-serif text-2xl font-bold text-primary">Our Original Editions</h2>
+      <h2 className="text-center font-serif text-2xl font-bold text-primary">Earlier Original Editions</h2>
       <p className="mt-2 text-center font-serif text-sm sm:text-base text-muted-foreground">
-        The latest published editions of our original weekly series, ready to read or print.
+        Previous published editions of our original weekly series, ready to read or print.
       </p>
       {recent.map((group) => <EditionGroup key={group.key} group={group} />)}
       {earlier.length > 0 && (
@@ -276,12 +285,12 @@ function ResourcesPage() {
 
             <div className="mt-4 max-w-2xl mx-auto text-center font-serif text-sm sm:text-base text-foreground leading-relaxed">
               <p>
-                Seven original weekly series for children, families, and deeper learning. Discover questions, stories, and insights from our classical Meforshim.
+                Seven original weekly series for children, families, and deeper learning. Discover questions, stories, and insights from our classical Meforshim (Torah commentators).
               </p>
             </div>
 
             <h2 className="mt-6 text-center font-serif text-2xl font-bold text-primary">Our Original Weekly Series</h2>
-            <p className="mt-2 text-center text-sm text-muted-foreground">New editions every Thursday. Explore the series, or open a published issue below.</p>
+            <p className="mt-2 text-center text-sm text-muted-foreground">New selections added throughout the week. Full collection available by Thursday at 8 PM ET.</p>
             <OriginalSeriesGrid groups={groups} activeSeriesIds={activeSeriesIds ?? []} />
             <OriginalEditions groups={groups} />
 
