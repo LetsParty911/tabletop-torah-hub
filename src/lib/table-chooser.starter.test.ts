@@ -50,18 +50,20 @@ describe("homepage starter selections (TFTT originals only)", () => {
 describe("compact Start Here shortcuts", () => {
   const questions = FORTHCOMING_TFTT_ORIGINALS.questions.id;
   const ramban = TFTT_ORIGINAL_SERIES[3].id;
-  it("selects the three editorial roles in order using canonical publication IDs", () => {
+  it("selects the four editorial roles in order using canonical publication IDs", () => {
     const rows = [
       make("insight", "Renamed Ramban issue", ramban),
       weeklyDvar,
       make("discussion", "Renamed questions issue", questions),
       make("story", "Renamed stories issue", STORIES),
       make("qa", "Parsha Questions & Answers", PARSHA),
+      make("margins", "In the Margins", MARGINS),
     ];
     expect(pickStartHereSelections(rows).map(p => [p.key, p.label, p.resource.id])).toEqual([
+      ["discussion", "A Question for the Table", "discussion"],
+      ["insight", "A Torah Insight", "margins"],
+      ["ramban", "A Pearl from the Ramban", "insight"],
       ["story", "A Story to Share", "story"],
-      ["discussion", "A Question to Discuss", "discussion"],
-      ["insight", "An Insight to Explore", "insight"],
     ]);
   });
   it("omits absent roles instead of substituting look-alikes or other originals", () => {
@@ -71,7 +73,7 @@ describe("compact Start Here shortcuts", () => {
       make("margins", "In the Margins", MARGINS),
       make("ramban", "Parsha Pearls from the Ramban", ramban),
     ];
-    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["ramban"]);
+    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["margins", "ramban"]);
     expect(pickStartHereSelections([])).toEqual([]);
   });
 });
