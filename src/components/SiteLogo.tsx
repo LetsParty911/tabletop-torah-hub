@@ -1,21 +1,22 @@
-const LOGO_STACKED = "/assets/logo-stacked.png";
+const LOGO_STACKED = "/brand/f3-v2/logo-master.svg";
 const LOGO_HEADER_DESKTOP = "/assets/logo-header-desktop.webp";
 const LOGO_HEADER_TABLET = "/assets/logo-header-tablet.webp";
 const LOGO_HEADER_MOBILE = "/assets/logo-header-mobile.webp";
 const LOGO_FOOTER = "/assets/logo-footer.webp";
-const LOGO_ICON = "/assets/logo-icon.png";
+const LOGO_ICON = "/brand/f3-v2/favicon.svg";
 
 const BRAND_COMPACT = "/assets/brand-logo-compact.webp";
 
-/** Wordmark-only header logo in crisp HTML typography. */
+/** Approved F3 D3 vector lockup. Keep the sticky header compact. */
 export function SiteLogoHorizontal({ className = "" }: { className?: string }) {
   return (
-    <span
-      className={`inline-block whitespace-nowrap font-serif text-[1.35rem] leading-none font-semibold tracking-tight sm:text-2xl md:text-[1.75rem] ${className}`}
-      aria-label="TorahForTheTable.com"
-    >
-      <span className="text-primary">Torah</span><span className="text-accent-readable italic font-medium">For</span><span className="text-primary">TheTable</span><span className="text-accent-readable text-[0.7em] font-medium">.com</span>
-    </span>
+    <img
+      src="/brand/f3-v2/logo-horizontal.svg"
+      alt="TorahForTheTable.com"
+      width={610}
+      height={208}
+      className={`block h-auto w-[160px] max-w-full object-contain sm:w-[185px] md:w-[205px] ${className}`}
+    />
   );
 }
 
@@ -73,9 +74,9 @@ export function SiteLogoStacked({ className = "" }: { className?: string }) {
     <img
       src={LOGO_STACKED}
       alt="Torah For The Table"
-      width={1650}
-      height={900}
-      className={`h-16 w-auto object-contain sm:h-20 ${className}`}
+      width={320}
+      height={322}
+      className={`h-36 w-auto max-w-full object-contain sm:h-40 ${className}`}
     />
   );
 }
