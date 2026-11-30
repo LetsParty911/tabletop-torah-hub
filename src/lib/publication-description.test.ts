@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle, homepageCardDescription } from "./publication-description";
+import { leadWithPublicationTitle, homepageCardDescription, homepageEditionHook } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("title-first publication descriptions", () => {
@@ -88,5 +88,19 @@ describe("homepage publication card copy", () => {
     expect(homepageCardDescription({ summary_quick: "  ", subtitle: "Publisher subtitle." })).toBe("Publisher subtitle.");
     expect(homepageCardDescription({ summary_quick: null, subtitle: " ", description: "Publisher description." })).toBe("Publisher description.");
     expect(homepageCardDescription({})).toBeNull();
+  });
+});
+
+
+describe("edition-specific homepage hooks", () => {
+  const id = TFTT_ORIGINAL_EDITION_SERIES[3].id;
+  it("uses existing issue copy independently from the series benefit", () => {
+    expect(homepageEditionHook({ publication_id: id, subtitle: "A specific question", summary_quick: "A longer summary" })).toBe("A specific question");
+    expect(homepageEditionHook({ publication_id: id, subtitle: " ", summary_quick: "A longer summary" })).toBe("A longer summary");
+  });
+  it("does not invent hooks, repeat the benefit or title, or rewrite outside publications", () => {
+    expect(homepageEditionHook({ publication_id: id, title: "Parsha Pearls from the Ramban", subtitle: "Parsha Pearls from the Ramban", summary_quick: homepageCardDescription({ publication_id: id }) })).toBeNull();
+    expect(homepageEditionHook({ publication_id: "outside", subtitle: "Specific issue" })).toBeNull();
+    expect(homepageEditionHook({ publication_id: id })).toBeNull();
   });
 });
