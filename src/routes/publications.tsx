@@ -42,6 +42,8 @@ function PublicationsPage() {
   );
   const otherPublications = publications.filter((publication) => !TFTT_ORIGINAL_EDITION_SERIES.some(series => series.id === publication.id) && matches(publication)).sort((a,b) => (tfttOriginalSeriesById(a.id)?.title ?? a.name).localeCompare(tfttOriginalSeriesById(b.id)?.title ?? b.name));
 
+  const matchCount = originalPublications.length + otherPublications.length;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
@@ -68,7 +70,8 @@ function PublicationsPage() {
         </section>
 
         <div className="mt-6"><label htmlFor="publication-search" className="block text-sm font-medium text-primary">Find a publication</label><input id="publication-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by title or publisher" className="mt-2 w-full rounded-md border border-accent/40 bg-background px-3 py-2 text-base" /></div>
-        <p role="status" className="mt-2 text-sm text-muted-foreground">{originalPublications.length + otherPublications.length} matching publications</p>
+        <p role="status" className="mt-2 text-sm text-muted-foreground">{`${matchCount} matching ${matchCount === 1 ? "publication" : "publications"}`}</p>
+        {matchCount === 0 && <section className="mt-6 rounded-xl border border-accent/30 bg-card/40 p-6 text-center"><h2 className="font-serif text-xl font-bold text-primary">{query.trim() ? "No matching publications" : "No publications are available yet"}</h2><p className="mt-2 text-sm text-muted-foreground">{query.trim() ? "Try a different title or publisher." : "Check the weekly collection for updates."}</p>{query.trim() && <button type="button" onClick={() => setQuery("")} className="mt-3 min-h-11 rounded-full border border-accent/50 px-5 text-sm font-semibold text-primary hover:bg-accent/10">Clear search</button>}</section>}
         {originalPublications.length > 0 && (
           <section className="mt-8" aria-labelledby="original-series-heading">
             <h2 id="original-series-heading" className="font-serif text-2xl font-bold text-primary">Our Originals</h2>
@@ -78,13 +81,13 @@ function PublicationsPage() {
             </div>
           </section>
         )}
-        <section className="mt-8" aria-labelledby="other-publications-heading">
+        {otherPublications.length > 0 && <section className="mt-8" aria-labelledby="other-publications-heading">
           <h2 id="other-publications-heading" className="font-serif text-2xl font-bold text-primary">More Torah Publications</h2>
           <p className="mt-1 text-sm text-muted-foreground">Browse other available publications and their earlier editions.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {renderPublicationCards(otherPublications)}
           </div>
-        </section>
+        </section>}
       </div>
       <SiteFooter />
     </div>
@@ -121,7 +124,7 @@ function renderPublicationCards(publications: PublicationPageSummary[]) {
                     {publication.publisher && (
                       <p className="mt-0.5 text-xs text-muted-foreground">Published by {publication.publisher}</p>
                     )}
-                    <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="mt-2 text-sm font-medium text-muted-foreground">
                       {meta}
                     </p>
                     {(original || publication.default_description) && (
