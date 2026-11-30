@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Share2, Link2, Check } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { trackEvent } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
 import { absoluteUrl } from "@/lib/site-url";
@@ -10,8 +11,8 @@ type Props = {
   pdfId: string;
   title: string;
   parsha?: string | null;
-  /** "card" = small subordinate text actions, "inline" = beside a primary button */
-  variant?: "card" | "inline";
+  /** "menu" = compact share menu, "card" = subordinate actions, "inline" = reader actions */
+  variant?: "card" | "inline" | "menu";
   className?: string;
 };
 
@@ -80,6 +81,32 @@ export function SharePublicationButton({
       // Fallback: do nothing if clipboard is unavailable.
     }
   };
+
+  if (variant === "menu") {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className={`min-h-11 min-w-11 shrink-0 rounded-full border border-accent/50 text-primary hover:bg-accent/10 ${className}`}
+            aria-label={`Share ${title}`}
+            title="Share"
+          >
+            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuItem onSelect={handleShare} className="min-h-11 cursor-pointer">
+            <Share2 className="h-4 w-4" aria-hidden="true" /> Share on WhatsApp
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { void handleCopy(); }} className="min-h-11 cursor-pointer">
+            <Link2 className="h-4 w-4" aria-hidden="true" /> Copy link
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   if (variant === "inline") {
     return (
