@@ -9,7 +9,7 @@ export const Route = createFileRoute("/about")({
     const description =
       "Torah For The Table is a nonprofit digital platform sharing weekly Divrei Torah for Shabbos and Yom Tov, with printable resources for children, families, and deeper Torah learning.";
     const url = "https://torahforthetable.com/about";
-    const image = "https://torahforthetable.com/og-image.png";
+    const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
       meta: [
         { title },

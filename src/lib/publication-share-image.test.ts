@@ -47,11 +47,11 @@ describe("publication-specific sharing images", () => {
     expect(url.searchParams.get("title")).toBe("Torah & reflections");
     expect(url.searchParams.get("reading")).toBe("Pesach 5787");
     expect(images[0]).toMatchObject({ width: 1200, height: 630, mime: "image/png" });
-    expect(images[1].url).toBe(SITE_URL + "/og-image.png");
+    expect(images[1].url).toBe(SITE_URL + "/brand/f3-v2/social-share.jpg");
   });
 
   it("retains the brand fallback if the title is missing, and keeps image metadata grouped", () => {
-    expect(publicationShareImages({})[0].url).toBe(SITE_URL + "/og-image.png");
+    expect(publicationShareImages({})[0].url).toBe(SITE_URL + "/brand/f3-v2/social-share.jpg");
     const images = publicationShareImages({ title: ORIGINAL_PROMOTION_SERIES[0].title, publicationId: ORIGINAL_PROMOTION_SERIES[0].publicationId });
     const tags = publicationShareImageMeta(images, "Example title");
     expect(tags[0]).toEqual({ property: "og:image", content: images[0].url });

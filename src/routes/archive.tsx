@@ -130,8 +130,8 @@ export const Route = createFileRoute("/archive")({
     const url = canonicalParams.toString() ? `${base}?${canonicalParams}` : base;
 
     const image = parshaLabel
-      ? `${base.replace("/archive", "")}/og/image.png?parsha=${encodeURIComponent(search.parsha)}`
-      : "https://torahforthetable.com/og-image.png";
+      ? `${base.replace("/archive", "")}/og/image.png?parsha=${encodeURIComponent(search.parsha)}&v=f3-v2`
+      : "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
 
     const items = (loaderData?.years ?? [])
       .flatMap((y) => y.parshiyos.flatMap((p) => p.pdfs))

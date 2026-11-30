@@ -78,7 +78,7 @@ export const Route = createFileRoute("/brief-insights")({
     const description =
       "Short Divrei Torah on the weekly parsha — one-minute insights from Rashi, Midrash and Chazal, ready to share at the Shabbos table.";
     const url = "https://torahforthetable.com/brief-insights";
-    const image = "https://torahforthetable.com/og-image.png";
+    const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
 
     const all = (loaderData?.current ?? []).slice(
       0,

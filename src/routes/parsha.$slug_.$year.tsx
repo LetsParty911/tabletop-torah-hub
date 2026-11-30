@@ -24,7 +24,7 @@ export const Route = createFileRoute("/parsha/$slug_/$year")({
     const title = fitPageTitle(`${label} ${year}`, " — Divrei Torah");
     const description = `${count} carefully selected Divrei Torah for ${label} ${year} — including choices for children, families, quick reads and deeper learning.`;
     const url = `https://torahforthetable.com/parsha/${params.slug}/${params.year}`;
-    const image = `https://torahforthetable.com/og/image.png?parsha=${encodeURIComponent(label)}&count=${count}`;
+    const image = `https://torahforthetable.com/og/image.png?parsha=${encodeURIComponent(label)}&count=${count}&v=f3-v2`;
     return {
       meta: [
         { title },

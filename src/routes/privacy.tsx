@@ -30,7 +30,7 @@ export const Route = createFileRoute("/privacy")({
     const title = "Privacy Policy — Torah For The Table";
     const description = "What information Torah For The Table collects and how it is used.";
     const url = "https://torahforthetable.com/privacy";
-    const image = "https://torahforthetable.com/og-image.png";
+    const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
       meta: [
         { title },

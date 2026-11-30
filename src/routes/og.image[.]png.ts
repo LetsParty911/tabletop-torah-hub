@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
-const NAVY = "#1A365D";
-const CREAM = "#FBF7EE";
-const GOLD = "#B8912F";
+const NAVY = "#09213C";
+const CREAM = "#FAF6ED";
+const GOLD = "#C49A45";
 
 const YOGA_WASM_URL = "https://unpkg.com/satori@0.29.0/yoga.wasm";
 const RESVG_WASM_URL = "https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm";
@@ -213,16 +213,16 @@ function buildTree(
 
 async function staticFallback(request: Request) {
   try {
-    const res = await fetch(new URL("/og-image.png", request.url).toString());
+    const res = await fetch(new URL("/brand/f3-v2/social-share.jpg", request.url).toString());
     if (res.ok) {
       return new Response(res.body, {
-        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" },
+        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" },
       });
     }
   } catch {
     // fall through to redirect
   }
-  return Response.redirect(new URL("/og-image.png", request.url).toString(), 302);
+  return Response.redirect(new URL("/brand/f3-v2/social-share.jpg", request.url).toString(), 302);
 }
 
 export const Route = createFileRoute("/og/image.png")({
