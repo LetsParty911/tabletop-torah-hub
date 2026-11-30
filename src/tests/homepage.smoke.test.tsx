@@ -128,6 +128,17 @@ beforeEach(() => state.invalidate.mockClear());
 afterEach(() => cleanup());
 
 describe("homepage publication and discovery smoke test with isolated data", () => {
+  it("shows a retryable catalogue failure rather than an unpublished notice", () => {
+    setHomepage(false);
+    state.loader.resources = [];
+    state.loader.collectionUnavailable = true;
+    render(<Homepage />);
+    expect(screen.getByText("The publications are temporarily unavailable. Please try again.")).toBeTruthy();
+    expect(screen.queryByText(/New Divrei Torah for .* are being prepared/)).toBeNull();
+    expect(screen.queryByText("Release countdown")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry publications" }));
+    expect(state.invalidate).toHaveBeenCalled();
+  });
   it("keeps Noach PDFs available while countdown represents unpublished Lech-Lecha", () => {
     setHomepage(true);
     render(<Homepage />);

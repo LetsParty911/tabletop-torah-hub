@@ -14,6 +14,7 @@ import { pdfDisplayTitle } from "@/lib/pdf-display-title";
 import { purgePdfEdgeCache, warmPdfEdgeCache } from "@/lib/pdf-edge-cache";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isSupabaseQuotaRestricted } from "@/lib/supabase-quota";
+import { createPublishedRowsReader } from "@/lib/published-rows-reader";
 import { isOverrideCurrent, validateParshaOverride } from "@/lib/parsha-override";
 import { bindCompletedProgressEta, currentYearRows } from "@/lib/collection-status";
 
@@ -288,48 +289,16 @@ async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, co
   return { data: out, error: null };
 }
 
-// Coalesce simultaneous catalogue reads, but do not retain successful rows
-// across requests: the next visitor must see the current published collection.
-// Preserve short failure backoff to avoid hammering a restricted database.
-let publishedRowsCache: { rows: any[]; until: number } | null = null;
-let publishedRowsPending: Promise<any[]> | null = null;
-
-async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>): Promise<any[]> {
-  if (publishedRowsCache && publishedRowsCache.until > Date.now()) return publishedRowsCache.rows;
-  if (publishedRowsPending) return publishedRowsPending;
-
-  const request = (async (): Promise<any[]> => {
-    // Historical schema fallbacks are useful for missing columns, but a 402
-    // restriction will fail identically for every column combination.
-    const selections = [
+// Preserve publication freshness and failure backoff without sharing request I/O.
+const publishedRowsReader = createPublishedRowsReader<any>([
       "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, featured_slot, publication_id",
       "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, publication_id",
       "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, publication_id",
       "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication_id",
       "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, publication_id",
-    ];
-    for (const columns of selections) {
-      const { data, error } = await selectAllPublished(admin, columns);
-      if (!error) {
-        const rows = data ?? [];
-        publishedRowsCache = null;
-        return rows;
-      }
-      if (isSupabaseQuotaRestricted(error)) {
-        publishedRowsCache = { rows: [], until: Date.now() + 15_000 };
-        return [];
-      }
-    }
-    // Do not hammer the API repeatedly while it is unavailable.
-    publishedRowsCache = { rows: [], until: Date.now() + 10_000 };
-    return [];
-  })();
-  publishedRowsPending = request;
-  try {
-    return await request;
-  } finally {
-    if (publishedRowsPending === request) publishedRowsPending = null;
-  }
+    ], isSupabaseQuotaRestricted);
+async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>): Promise<any[]> {
+  return publishedRowsReader.read((columns) => selectAllPublished(admin, columns));
 }
 
 async function buildResources(
@@ -1489,7 +1458,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
       throw new Error(`DB insert failed: ${insErr.message}`);
     }
     if (data.published) warmPdfEdgeCache(newId);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     // Return the stored published status so the admin UI can confirm the
     // actual outcome instead of assuming it from the request.
     return { ok: true, id: newId, published: data.published };
@@ -1644,7 +1613,7 @@ export const adminUpdatePdfMeta = createServerFn({ method: "POST" })
       ({ error } = await admin.from("pdfs").update(current).eq("id", data.id));
     }
     if (error) throw new Error(error.message);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return { ok: true };
   });
 
@@ -1697,7 +1666,7 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     }
     await purgePdfEdgeCache(data.id);
     if (row.published) warmPdfEdgeCache(data.id);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return { ok: true, file_path: path };
   });
 
@@ -1765,7 +1734,7 @@ export const adminRecompressExistingPdf = createServerFn({ method: "POST" })
     await admin.storage.from("pdfs").remove([row.file_path]);
     await purgePdfEdgeCache(data.id);
     if (row.published) warmPdfEdgeCache(data.id);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return {
       ok: true as const,
       changed: true as const,
@@ -1808,7 +1777,7 @@ export const adminTogglePublished = createServerFn({ method: "POST" })
       // cold lookup+storage-read cost themselves.
       warmPdfEdgeCache(data.id);
     }
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return { ok: true };
   });
 
@@ -1839,7 +1808,7 @@ export const adminBulkPublish = createServerFn({ method: "POST" })
       .in("id", data.ids);
     if (error) throw new Error(error.message);
     for (const id of data.ids) warmPdfEdgeCache(id);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return { ok: true, count: data.ids.length };
   });
 
@@ -1858,7 +1827,7 @@ export const adminDeletePdf = createServerFn({ method: "POST" })
     const { error } = await admin.from("pdfs").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     await purgePdfEdgeCache(data.id);
-    publishedRowsCache = null;
+    publishedRowsReader.clear();
     return { ok: true };
   });
 

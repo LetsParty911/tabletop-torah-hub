@@ -135,6 +135,7 @@ type LoaderData = {
   label: string;
   parshaKey: string | null;
   resources: Resource[];
+  collectionUnavailable?: boolean;
   isFallback: boolean;
   fallbackParshaLabel: string | null;
   fallbackParshaKey: string | null;
@@ -176,6 +177,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   }
 
   let resources: Resource[] = [];
+  let collectionUnavailable = false;
   let isFallback = false;
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
@@ -189,6 +191,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     }
   } catch (e) {
     console.error("Failed to load PDFs", e);
+    collectionUnavailable = true;
   }
 
   let subscriberCount: number | null = null;
@@ -222,6 +225,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     label,
     parshaKey,
     resources,
+    collectionUnavailable,
     isFallback,
     fallbackParshaLabel,
     fallbackParshaKey,
@@ -385,10 +389,17 @@ function Index() {
   // has newer published PDFs. A client-side server-function refresh ensures readers
   // see the current published collection without requiring a hard refresh.
   const [resources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
+  const [collectionUnavailable, setCollectionUnavailable] = useState(Boolean(loaderData.collectionUnavailable));
+  const showCollectionUnavailable = collectionUnavailable && resources.length === 0;
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
+    let refreshing = false;
+    let retryTimer: number | undefined;
+    let retried = false;
     const refreshCurrentCollection = async () => {
+      if (cancelled || refreshing) return;
+      refreshing = true;
       try {
         // Re-resolve the current reading first: if the server-rendered key is
         // stale (e.g. across a Shabbos rollover), reload the whole route.
@@ -416,26 +427,37 @@ function Index() {
           return;
         }
         setResources(latest.resources as Resource[]);
+        setCollectionUnavailable(false);
       } catch (error) {
+        if (cancelled) return;
         console.error("Failed to refresh current collection", error);
+        // Keep previously displayed PDFs; only show the error when no data is available.
+        setCollectionUnavailable(true);
+        if (!retried) {
+          retried = true;
+          retryTimer = window.setTimeout(() => {
+            if (document.visibilityState === "visible") void refreshCurrentCollection();
+          }, 15_500);
+        }
+      } finally {
+        refreshing = false;
       }
     };
     void refreshCurrentCollection();
     // Recheck real publications/reading while the page remains open; no synthetic events.
-    let refreshing = false;
-    const interval = window.setInterval(async () => {
-      if (document.visibilityState !== "visible" || refreshing) return;
-      refreshing = true;
-      try { await refreshCurrentCollection(); } finally { refreshing = false; }
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshCurrentCollection();
     }, 60_000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [currentParshaKey, isFallback, fallbackParshaKey, router]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
-  }, [loaderData.resources]);
+    setCollectionUnavailable(Boolean(loaderData.collectionUnavailable));
+  }, [loaderData.resources, loaderData.collectionUnavailable]);
 
   // Refresh cached server-rendered progress after hydration so a completed
   // collection cannot retain a stale “more coming” status.
@@ -670,6 +692,7 @@ function Index() {
   const releaseAt = weeklyReleaseAt(readingDate);
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showMoreComingNotice =
+    !showCollectionUnavailable &&
     !isFallback &&
     !postShabbos &&
     !isYomTovCollection &&
@@ -701,7 +724,7 @@ function Index() {
                 Printable Divrei Torah, stories and questions for your Shabbos table.
               </p>
             )}
-            {(!hasAvailableFallback && (isFallback || postShabbos || resources.length === 0)) && (
+            {(!showCollectionUnavailable && !hasAvailableFallback && (isFallback || postShabbos || resources.length === 0)) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
                   ? "This week's Divrei Torah are being prepared. New selections every Thursday."
@@ -735,7 +758,7 @@ function Index() {
             )}
           </div>
         </section>
-        {(isFallback || resources.length === 0) && (
+        {!showCollectionUnavailable && (isFallback || resources.length === 0) && (
           <UpdateCountdown
             compact
             contentLive={false}
@@ -757,7 +780,7 @@ function Index() {
                   ? "Yom Kippur Divrei Torah and preparation"
                   : "Choose a Publication"}
             </h2>
-            {(isFallback || !isCurrentYomKippur) && (
+            {!showCollectionUnavailable && (isFallback || !isCurrentYomKippur) && (
               <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
                 {isFallback
                   ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
@@ -765,7 +788,12 @@ function Index() {
               </p>
             )}
             <>
-            {resources.length === 0 ? (
+            {showCollectionUnavailable ? (
+              <div role="status" className="mt-6 mx-auto max-w-md text-center">
+                <p className="text-muted-foreground">The publications are temporarily unavailable. Please try again.</p>
+                <Button onClick={() => void router.invalidate()} className="mt-3">Retry publications</Button>
+              </div>
+            ) : resources.length === 0 ? (
               <p className="mt-6 text-center text-muted-foreground max-w-md mx-auto">
                 New Divrei Torah for {currentLabel} are being prepared. Check back soon!
               </p>

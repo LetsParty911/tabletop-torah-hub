@@ -12,7 +12,6 @@ export type ThumbnailInventory = {
   originalVersions: ReadonlyMap<string, string>;
 };
 let cached: { value: ThumbnailInventory; expiresAt: number } | null = null;
-let pending: Promise<ThumbnailInventory> | null = null;
 
 export function clearVerifiedThumbnailCache(): void {
   cached = null;
@@ -20,9 +19,8 @@ export function clearVerifiedThumbnailCache(): void {
 
 export async function readThumbnailInventory(admin: any): Promise<ThumbnailInventory> {
   if (cached && cached.expiresAt > Date.now()) return cached.value;
-  if (pending) return pending;
-
-  pending = (async () => {
+  // The settled inventory can be reused; each cold request owns its Storage I/O.
+  {
     let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
     let ttl = FAILURE_TTL_MS;
     try {
@@ -53,12 +51,12 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
     } catch {
       // Missing inventory is not fatal: use the original thumbnail URLs.
     } finally {
-      cached = { value: result, expiresAt: Date.now() + ttl };
-      pending = null;
+      if (result.originalIds !== null || !cached || cached.expiresAt <= Date.now()) {
+        cached = { value: result, expiresAt: Date.now() + ttl };
+      }
     }
     return result;
-  })();
-  return pending;
+  }
 }
 
 /** Preserve the existing derivative-only interface for weekly/archive cards. */
