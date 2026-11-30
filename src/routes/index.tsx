@@ -87,14 +87,13 @@ type Resource = {
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
 const WEEKLY_COVER_FRAME = "h-[100px] w-20 sm:h-[140px] sm:w-28";
 
-// Listing cover (permanent series artwork or first-page PDF preview); tracked PDF-open link.
-function StarterThumb({ src, smallSrc, alt, title, href, onOpen, compactOnMobile = false, seriesCover = false }: {
+// Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
+function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false }: {
   src: string;
   smallSrc?: string | null;
   alt: string;
   title: string;
-  href: string;
-  onOpen: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+  resourceId: string;
   compactOnMobile?: boolean;
   seriesCover?: boolean;
 }) {
@@ -108,13 +107,11 @@ function StarterThumb({ src, smallSrc, alt, title, href, onOpen, compactOnMobile
     );
   }
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="nofollow noopener noreferrer"
-      aria-label={`Open PDF in a new tab: ${title}`}
-      title={`Open PDF: ${title}`}
-      onClick={onOpen}
+    <Link
+      to="/view/$id"
+      params={{ id: resourceId }}
+      aria-label={`View publication: ${title}`}
+      title={`View publication: ${title}`}
       className={`block shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${sizeClass}`}
     >
       <SmallPdfImage
@@ -129,7 +126,7 @@ function StarterThumb({ src, smallSrc, alt, title, href, onOpen, compactOnMobile
         onUnavailable={() => setFailed(true)}
         className={`rounded-sm border border-accent/40 bg-card object-contain shadow-sm hover:border-accent ${sizeClass}`}
       />
-    </a>
+    </Link>
   );
 }
 
@@ -624,7 +621,6 @@ function Index() {
     const isMiKaamcha = r.publication_id === "bd544c49-a810-478d-bf5c-38b94a81bc31";
     const src = isMiKaamcha && cover.src ? "/publication-covers/mi-kaamcha-yisroel-logo-v1.webp" : cover.src;
     if (!src) return null;
-    const href = pdfActionHrefs(r.id).open;
     return (
       <StarterThumb
         key={src}
@@ -634,16 +630,7 @@ function Index() {
         src={src}
         alt={cover.series ? `${cover.series.title} permanent cover` : isMiKaamcha ? "Mi Ka'amcha Yisroel permanent cover" : `Cover for ${displayTitle(r)} for ${r.parsha_key ?? displayedParshaKey ?? "this week"}`}
         title={displayTitle(r)}
-        href={href}
-        onOpen={(event) => recordPdfAction(event, "open_pdf", href, {
-          publicationId: r.id,
-          publicationName: displayPublicationName(r),
-          publicationTitle: displayTitle(r),
-          publicationSeries: r.publication,
-          publisher: r.publisher,
-          parsha: r.parsha_key ?? displayedParshaKey,
-          jewishYear: r.jewish_year ?? null,
-        }, "thumbnail")}
+        resourceId={r.id}
       />
     );
   };
@@ -724,7 +711,7 @@ function Index() {
             )}
             {showMoreComingNotice && (
               <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                More Divrei Torah through <strong className="whitespace-nowrap font-semibold text-primary">Thursday, 8 PM ET</strong>
+                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">Thursday at 8 PM ET</strong>.
               </p>
             )}
             {resources.length > 0 && (
@@ -794,7 +781,7 @@ function Index() {
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
               Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
             </p>
-            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
               {starterSelections.map(({ key, label, seriesTitle, resource }) => {
                 const Icon = key === "story" ? BookOpen : key === "discussion" ? MessagesSquare : Lightbulb;
                 const href = pdfActionHrefs(resource.id).open;
@@ -848,13 +835,13 @@ function Index() {
                 ? `Latest Available Collection — ${availableEditionLabel}`
                 : isCurrentYomKippur
                   ? "Yom Kippur Divrei Torah and preparation"
-                  : "Available This Week"}
+                  : "Choose a Publication"}
             </h2>
             {(isFallback || !isCurrentYomKippur) && (
               <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
                 {isFallback
                   ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
-                  : "Choose any publication to read, download or print."}
+                  : "Open a PDF to read or print."}
               </p>
             )}
             <>
@@ -1118,7 +1105,7 @@ function Index() {
                         </div>
                       </div>
 
-                      <div className="mt-auto pt-2 sm:pt-4">
+                      <div className="mt-auto flex items-center gap-2 pt-2 sm:pt-4">
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}
@@ -1128,23 +1115,14 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className="w-full"
+                          className="min-w-0 flex-1"
                         />
-                        <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:mt-2">
-                          <Link
-                            to="/view/$id"
-                            params={{ id: r.id }}
-                            aria-label={`View details: ${displayTitle(r)}`}
-                            className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm"
-                          >
-                            View Details
-                          </Link>
-                          <SharePublicationButton
-                            pdfId={r.id}
-                            title={r.title}
-                            parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
-                          />
-                        </div>
+                        <SharePublicationButton
+                          pdfId={r.id}
+                          title={r.title}
+                          parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
+                          variant="menu"
+                        />
                       </div>
                     </PublicationCardTracker>
                     ))}
