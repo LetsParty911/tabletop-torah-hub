@@ -52,7 +52,7 @@ type SeriesCard = {
 
 function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditionGroup[]; activeSeriesIds: readonly string[] }) {
   return (
-    <div className="mx-auto mt-5 flex max-w-6xl flex-wrap justify-center gap-3">
+    <div className="mx-auto mt-3 flex max-w-6xl flex-wrap justify-center gap-3">
       {ORIGINAL_PROMOTION_SERIES.map((series) => {
         const selected = latestPromotionEdition(series, groups);
         const latest = selected?.edition;
@@ -69,12 +69,12 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
                 )}
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent">TFTT Original</span>
+                <span className="text-sm font-semibold tracking-wide text-accent">TFTT Original</span>
                 <h3 className="mt-0.5 font-serif text-lg font-bold leading-tight text-primary">{series.title}</h3>
                 <p className="mt-1 font-serif text-sm font-semibold italic text-primary">{series.tagline}</p>
-                <p className="mt-1.5 text-sm leading-snug text-foreground">{series.description}</p>
-                <p className="mt-2 w-fit rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-primary">{series.audience}</p>
-                {latestGroup && <p className="mt-1 text-xs text-muted-foreground">Latest: {latestGroup.label}</p>}
+                <p className="mt-1.5 text-base leading-relaxed text-foreground">{series.description}</p>
+                <p className="mt-2 w-fit rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-sm font-semibold text-primary">{series.audience}</p>
+                {latestGroup && <p className="mt-1 text-sm text-muted-foreground">Latest: {latestGroup.label}</p>}
                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
                   {latest && latestGroup && (
                     <a
@@ -256,9 +256,9 @@ function ResourcesPage() {
   const { groups, activeSeriesIds } = Route.useLoaderData();
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-7xl px-3 py-5 sm:px-4 sm:py-8 md:px-8 md:py-14 space-y-6 sm:space-y-8">
-        <section className="parchment-frame">
-          <div className="parchment-panel">
+      <div className="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-5 md:px-8 md:py-8 space-y-4 sm:space-y-6">
+        <section className="rounded-xl border border-accent/30 bg-card/40 p-3 sm:p-6">
+          <div>
             <div className="text-center">
               <Link
                 to="/"
@@ -269,19 +269,10 @@ function ResourcesPage() {
               <h1 className="mt-4 font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-primary">
                 Torah For The Table Originals
               </h1>
-              <p className="mt-3 font-serif italic text-base sm:text-lg text-accent">
-                Original Weekly Torah Publications. One Mission.
-              </p>
+              <p className="mt-2 text-base text-muted-foreground">Seven weekly series for children, families and deeper learning.</p>
             </div>
 
-            <div className="mt-4 max-w-2xl mx-auto text-center font-serif text-sm sm:text-base text-foreground leading-relaxed">
-              <p>
-                Seven original weekly series for children, families, and deeper learning. Discover questions, stories, and insights from our classical Meforshim.
-              </p>
-            </div>
-
-            <h2 className="mt-6 text-center font-serif text-2xl font-bold text-primary">Our Original Weekly Series</h2>
-            <p className="mt-2 text-center text-sm text-muted-foreground">New editions every Thursday. Explore the series, or open a published issue below.</p>
+            <h2 className="sr-only">Our Original Weekly Series</h2>
             <OriginalSeriesGrid groups={groups} activeSeriesIds={activeSeriesIds ?? []} />
             <OriginalEditions groups={groups} />
 
