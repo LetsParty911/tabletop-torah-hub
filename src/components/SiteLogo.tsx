@@ -8,14 +8,14 @@ const LOGO_ICON = "/brand/f3-v2/favicon.svg";
 const BRAND_COMPACT = "/assets/brand-logo-compact.webp";
 
 /** Approved F3 D3 vector lockup. Keep the sticky header compact. */
-export function SiteLogoHorizontal({ className = "" }: { className?: string }) {
+export function SiteLogoHorizontal({ className = "", mobileHeader = false }: { className?: string; mobileHeader?: boolean }) {
   return (
     <img
       src="/brand/f3-v2/logo-horizontal.svg"
       alt="TorahForTheTable.com"
       width={610}
       height={208}
-      className={`block h-auto w-[160px] max-w-full object-contain sm:w-[185px] md:w-[205px] ${className}`}
+      className={`block h-auto max-w-full object-contain ${mobileHeader ? "w-[190px] sm:w-[220px]" : "w-[160px] sm:w-[185px]"} md:w-[205px] ${className}`}
     />
   );
 }

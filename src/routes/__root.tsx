@@ -387,7 +387,7 @@ function SiteNav() {
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">
           <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal />
+            <SiteLogoHorizontal mobileHeader />
           </Link>
 
           <div className="hidden items-center gap-5 md:flex">
