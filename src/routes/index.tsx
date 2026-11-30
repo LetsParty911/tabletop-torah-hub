@@ -790,9 +790,19 @@ function Index() {
                       })}
                       className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
-                        <Icon className="h-5 w-5" />
-                      </span>
+                      {resource.thumb_url ? (
+                        <img
+                          src={resource.small_thumb_url || resource.thumb_url}
+                          alt=""
+                          loading="eager"
+                          decoding="async"
+                          className="h-16 w-12 shrink-0 rounded-sm border border-accent/30 object-contain"
+                        />
+                      ) : (
+                        <span className="flex h-16 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-accent-readable" aria-hidden="true">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold leading-snug">{label}</span>
                         <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
