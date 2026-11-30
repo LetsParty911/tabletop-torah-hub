@@ -67,10 +67,10 @@ export function leadWithPublicationTitle(
  * the series, not unverified details of an individual weekly issue.
  */
 const ORIGINAL_CARD_BENEFITS = [
-  [TFTT_ORIGINAL_SERIES[0].id, "Test your parsha knowledge with questions and answers sourced from Rashi."],
-  [TFTT_ORIGINAL_SERIES[1].id, "Share inspiring Torah stories and spark meaningful family discussions."],
-  [TFTT_ORIGINAL_SERIES[2].id, "Discover overlooked insights from classical meforshim."],
-  [TFTT_ORIGINAL_SERIES[3].id, "One Ramban, fully unpacked."],
+  [TFTT_ORIGINAL_SERIES[0].id, "Twenty Rashi-based questions and answers for children and families."],
+  [TFTT_ORIGINAL_SERIES[1].id, "Three source-based Torah stories, each with a discussion question."],
+  [TFTT_ORIGINAL_SERIES[2].id, "Three insights from the Malbim, Ohr HaChaim and Kli Yakar."],
+  [TFTT_ORIGINAL_SERIES[3].id, "One Ramban, fully unpacked, with a question for the table."],
   [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, "Discover distinctive explanations of familiar pesukim."],
   [FORTHCOMING_TFTT_ORIGINALS.medrash.id, "Explore the remarkable teachings of Chazal behind the parsha."],
   [FORTHCOMING_TFTT_ORIGINALS.questions.id, "Challenging questions. Classical Torah sources. Surprising answers."],
