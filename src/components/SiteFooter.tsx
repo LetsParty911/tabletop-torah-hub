@@ -14,7 +14,7 @@ export function SiteFooter() {
         aria-label="Torah For The Table — home"
         className="mx-auto mb-3 flex w-fit flex-col items-center gap-2"
       >
-        <SiteLogoHorizontal className="!text-[1.15rem] sm:!text-[1.35rem]" />
+        <SiteLogoHorizontal />
         <span aria-hidden="true" className="h-px w-40 bg-accent/45 sm:w-52" />
       </Link>
       <div className="flex flex-wrap items-center justify-center gap-y-1.5 text-center text-[0.82rem] sm:text-sm text-muted-foreground">

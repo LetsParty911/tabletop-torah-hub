@@ -47,11 +47,11 @@ describe("publication-specific sharing images", () => {
     expect(url.searchParams.get("title")).toBe("Torah & reflections");
     expect(url.searchParams.get("reading")).toBe("Pesach 5787");
     expect(images[0]).toMatchObject({ width: 1200, height: 630, mime: "image/png" });
-    expect(images[1].url).toBe(SITE_URL + "/og-image.png");
+    expect(images[1].url).toBe(SITE_URL + "/brand/f3-v2/social-share.jpg");
   });
 
   it("retains the brand fallback if the title is missing, and keeps image metadata grouped", () => {
-    expect(publicationShareImages({})[0].url).toBe(SITE_URL + "/og-image.png");
+    expect(publicationShareImages({})[0].url).toBe(SITE_URL + "/brand/f3-v2/social-share.jpg");
     const images = publicationShareImages({ title: ORIGINAL_PROMOTION_SERIES[0].title, publicationId: ORIGINAL_PROMOTION_SERIES[0].publicationId });
     const tags = publicationShareImageMeta(images, "Example title");
     expect(tags[0]).toEqual({ property: "og:image", content: images[0].url });
@@ -59,5 +59,21 @@ describe("publication-specific sharing images", () => {
     expect(tags[3]).toEqual({ property: "og:image:height", content: "400" });
     expect(tags[5]).toEqual({ property: "og:image", content: images[1].url });
     expect(tags[7]).toEqual({ property: "og:image:width", content: "1200" });
+  });
+
+  it("ships the F3 PNG fallback and correctly sized maskable home-screen icon", () => {
+    function pngSize(path: string) {
+      const bytes = readFileSync(new URL(`../../public${path}`, import.meta.url));
+      expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      expect(bytes.toString("ascii", 12, 16)).toBe("IHDR");
+      return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    }
+    const manifest = JSON.parse(readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
+    const maskable = manifest.icons.find((icon: { purpose: string }) => icon.purpose === "maskable");
+    expect(maskable).toMatchObject({ src: "/brand/f3-v2/icon-maskable-512.png", sizes: "512x512", type: "image/png" });
+    expect(pngSize(maskable.src)).toEqual([512, 512]);
+    expect(pngSize("/icon-maskable-512.png")).toEqual([512, 512]);
+    expect(pngSize("/og-image.png")).toEqual([1200, 630]);
+    expect(publicationShareImages({})[0].mime).toBe("image/jpeg");
   });
 });

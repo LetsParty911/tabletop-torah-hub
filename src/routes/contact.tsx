@@ -14,7 +14,7 @@ export const Route = createFileRoute("/contact")({
       "Get in touch with Torah For The Table for questions, suggestions, submissions, or corrections.";
     const url = "https://torahforthetable.com/contact";
     const image =
-      "https://torahforthetable.com/og-image.png";
+      "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
       meta: [
         { title },

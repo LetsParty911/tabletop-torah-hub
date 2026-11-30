@@ -19,7 +19,7 @@ export const Route = createFileRoute("/originals")({
     const title = fitPageTitle("Our Originals", " — In-House Torah Learning Resources");
     const description = originalsPromotionDescription();
     const url = "https://torahforthetable.com/originals";
-    const image = "https://torahforthetable.com/og-image.png";
+    const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
       meta: [
         { title },

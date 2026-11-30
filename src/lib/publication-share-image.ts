@@ -5,7 +5,7 @@ type ShareImage = {
   url: string;
   width: number;
   height: number;
-  mime: "image/png" | "image/webp";
+  mime: "image/png" | "image/webp" | "image/jpeg";
 };
 
 type PublicationShareInput = {
@@ -16,10 +16,10 @@ type PublicationShareInput = {
 };
 
 const BRAND_IMAGE: ShareImage = {
-  url: absoluteUrl("/og-image.png"),
+  url: absoluteUrl("/brand/f3-v2/social-share.jpg"),
   width: 1200,
   height: 630,
-  mime: "image/png",
+  mime: "image/jpeg",
 };
 
 // These are existing, verified permanent assets, not inferred from titles.
@@ -32,7 +32,7 @@ export function publicationShareImages(input: PublicationShareInput): ShareImage
   const title = input.title?.trim();
   if (!title) return [BRAND_IMAGE];
 
-  const query = new URLSearchParams({ title, v: "publication-1" });
+  const query = new URLSearchParams({ title, v: "publication-f3-v2" });
   const reading = [input.readingLabel?.trim(), input.jewishYear].filter(Boolean).join(" ");
   if (reading) query.set("reading", reading);
   const titleImage: ShareImage = {
