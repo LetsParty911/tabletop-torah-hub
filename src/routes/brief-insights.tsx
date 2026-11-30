@@ -286,7 +286,8 @@ function ShortVortsPage() {
       emptyLabel: formatReadingLabel(p.parshaKey),
       publishedPdfs: [] as BriefInsightsPdf[],
     })),
-  ].map((s) => ({ ...s, id: sectionId(s.key) }));
+  ].filter((s) => s.vorts.length > 0 || s.publishedPdfs.length > 0)
+    .map((s) => ({ ...s, id: sectionId(s.key) }));
 
   const jumpTo = (id: string) => {
     if (!id || typeof document === "undefined") return;
@@ -295,7 +296,7 @@ function ShortVortsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-10">
         <header className="text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 px-3 py-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -304,8 +305,8 @@ function ShortVortsPage() {
           <h1 className="mt-4 font-serif text-3xl font-bold text-primary sm:text-4xl">
             {isYomTov ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
           </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
+          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
+            Short Divrei Torah for the Shabbos table. Browse published printable editions below, or read complete insights here when available.
           </p>
         </header>
 
@@ -332,7 +333,7 @@ function ShortVortsPage() {
           </select>
         </div>}
 
-        <div className="mt-8 space-y-4">
+        {sections.length > 0 && <div className="mt-5 space-y-4 sm:mt-8">
           {sections.map((s) => (
             <ParshaSection
               key={s.id}
@@ -344,9 +345,9 @@ function ShortVortsPage() {
               publishedPdfs={s.publishedPdfs}
             />
           ))}
-        </div>
+        </div>}
 
-        <div className="mt-14">
+        <div className="mt-8 sm:mt-14">
           <WeeklyEmailSignup sourceId="short-vorts" />
         </div>
 
