@@ -199,8 +199,9 @@ describe("homepage publication and discovery smoke test with isolated data", () 
         title: series.title,
         publication_id: series.publicationId,
         thumb_url: `/weekly-issue-${index}.png`,
+        publisher: "Torah For The Table",
       })),
-      { ...example(8, "Lech-Lecha"), thumb_url: "/external.png" },
+      { ...example(8, "Lech-Lecha"), thumb_url: "/external.png", publisher: "External Publisher" },
     ];
     render(<Homepage />);
     const weekly = within(document.getElementById("this-weeks-collection")!);
@@ -208,8 +209,15 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       const image = weekly.getByRole("img", { name: `Cover for ${series.title} for Lech-Lecha` });
       expect(image.getAttribute("src")).toBe(`/weekly-issue-${index}.png`);
       expect(image.getAttribute("height")).toBe("145");
+      expect(image.getAttribute("loading")).toBe("eager");
     }
-    expect(weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ }).getAttribute("src")).toBe("/external.png");
+    const external = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
+    expect(external.getAttribute("src")).toBe("/external.png");
+    expect(external.getAttribute("loading")).toBe("lazy");
+    expect(weekly.queryByText("By Torah For The Table")).toBeNull();
+    expect(weekly.getByText("By External Publisher")).toBeTruthy();
+    const finalOriginal = weekly.getByRole("heading", { name: "Questions Beneath the Surface" }).closest("article");
+    expect(finalOriginal?.className).toContain("sm:justify-self-center");
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 

@@ -143,8 +143,9 @@ export const Route = createFileRoute("/view/$id")({
       },
     };
     if (parshaLabel) jsonLd.about = { "@type": "Thing", name: parshaLabel };
-    const canonicalPublisher =
-      loaderData?.publicationContext?.publication?.publisher || loaderData?.pdf?.publisher;
+    const canonicalPublisher = tfttOriginalSeriesById(loaderData?.publicationContext?.publication?.id)
+      ? "Torah For The Table"
+      : loaderData?.publicationContext?.publication?.publisher || loaderData?.pdf?.publisher;
     if (canonicalPublisher) {
       jsonLd.author = { "@type": "Organization", name: canonicalPublisher };
     }
@@ -194,6 +195,7 @@ function ViewPdf() {
   const canonicalCollection = readerBackLink({ isCurrentWeek: false, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
   const historyOrigin = useRouterState({ select: (s) => s.location.state.tfttReaderOrigin });
   const publication = publicationContext.publication;
+  const isOriginal = Boolean(tfttOriginalSeriesById(publication?.id));
   const displayPublicationName = tfttOriginalSeriesById(publication?.id)?.title ?? publication?.name ?? pdf.publication ?? pdf.title;
   const related = publicationContext.related;
   // Show the permanent series cover on the mobile PDF detail preview too.
@@ -322,7 +324,9 @@ function ViewPdf() {
                 </span>
               )}
             </div>
-            {(publication?.publisher || pdf.publisher) && (
+            {isOriginal ? (
+              <p className="mt-1 text-sm font-normal text-muted-foreground">By Torah For The Table</p>
+            ) : (publication?.publisher || pdf.publisher) && (
               <p className="mt-1 text-sm font-normal text-muted-foreground">
                 Published by {publication?.publisher || pdf.publisher}
               </p>

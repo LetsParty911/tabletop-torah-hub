@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { fitPageTitle } from "@/lib/page-title";
 import { useState } from "react";
 import { BookOpen } from "lucide-react";
@@ -154,8 +155,8 @@ function trackOpen(
 function EditionCover({ edition, group, historical = false }: { edition: OriginalEditionCard; group: OriginalEditionGroup; historical?: boolean }) {
   const seriesTitle = promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle;
   const cover = resolveListingCover(edition.seriesId, edition.thumbUrl, null, historical ? "archive" : "listing");
-  const [failed, setFailed] = useState(false);
-  const showImage = !!cover.src && !failed;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = !!cover.src && failedUrl !== cover.src;
   return (
     <a
       href={pdfActionHrefs(edition.id).open}
@@ -166,15 +167,16 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
       className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="aspect-[17/22] w-full overflow-hidden rounded-md border border-accent/40 bg-card shadow-sm transition-colors group-hover:border-accent">
-        {showImage ? (
-          <img
-            src={cover.src ?? undefined}
+        {showImage && cover.src ? (
+          <SmallPdfImage
+            key={cover.src}
+            src={cover.src}
             alt={`First page of ${seriesTitle}, ${group.label}`}
             width={340}
             height={440}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(true)}
+            loading={historical ? "lazy" : "eager"}
+            decoding={historical ? "async" : "auto"}
+            onUnavailable={() => setFailedUrl(cover.src)}
             className="h-full w-full object-contain"
           />
         ) : (
