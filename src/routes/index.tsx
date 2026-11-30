@@ -667,12 +667,14 @@ function Index() {
     if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
   }, [collectionScrollRequest, showCompleteCollection]);
 
+  const releaseAt = weeklyReleaseAt(readingDate);
+  const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showMoreComingNotice =
     !isFallback &&
     !postShabbos &&
     !isYomTovCollection &&
     !collectionComplete &&
-    (weeklyReleaseAt(readingDate)?.getTime() ?? 0) > (loaderData.renderedAt ?? Date.now());
+    (releaseAt?.getTime() ?? 0) > (loaderData.renderedAt ?? Date.now());
 
   return (
     <div className="min-h-screen bg-background">
@@ -712,8 +714,8 @@ function Index() {
               <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{heroDateLine}</p>
             )}
             {showMoreComingNotice && (
-              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">Thursday at 8 PM ET</strong>.
+              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">{releaseDateLabel} at 8 PM ET</strong>.
               </p>
             )}
             {resources.length > 0 && (
@@ -725,7 +727,7 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                <p className="mt-1.5 text-xs font-medium text-muted-foreground sm:text-sm">No account needed. Browse, read and print.</p>
+                <p className="mt-1.5 text-sm font-medium text-muted-foreground">No account needed. Browse, read and print.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                 </p>
@@ -748,86 +750,6 @@ function Index() {
             initialNow={loaderData.renderedAt}
           />
         )}
-
-        {hasOriginals && (
-          <section
-            ref={originalsRef}
-            id="our-originals"
-            tabIndex={-1}
-            aria-labelledby="starter-selections-heading"
-            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
-          >
-            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
-            <Link
-              to="/originals"
-              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              Explore Our Original Series
-            </Link>
-            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
-              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
-                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
-                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
-              </aside>
-            )}
-          </section>
-        )}
-
-        {starterSelections.length > 0 && (
-          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
-            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
-              Not Sure Where to Start?
-            </h2>
-            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
-            </p>
-            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
-              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
-                const Icon = key === "story" ? BookOpen : key === "discussion" ? MessagesSquare : Lightbulb;
-                const href = pdfActionHrefs(resource.id).open;
-                return (
-                  <li key={key} className="min-w-0">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="nofollow noopener noreferrer"
-                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
-                      onClick={event => recordPdfAction(event, "open_pdf", href, {
-                        publicationId: resource.id,
-                        publicationName: displayPublicationName(resource),
-                        publicationTitle: displayTitle(resource),
-                        publicationSeries: resource.publication,
-                        publisher: resource.publisher,
-                        parsha: resource.parsha_key ?? displayedParshaKey,
-                        jewishYear: resource.jewish_year ?? null,
-                      })}
-                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-snug">{label}</span>
-                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/30 bg-card/60 px-3 py-3 sm:px-5">
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Get next week's Divrei Torah in your inbox."
-          />
-        </section>
 
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
@@ -1101,7 +1023,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">{summary}</p>
+                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1150,6 +1072,86 @@ function Index() {
 
 
 
+
+        {starterSelections.length > 0 && (
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
+            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
+              Not Sure Where to Start?
+            </h2>
+            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
+            </p>
+            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
+                const Icon = key === "story" ? BookOpen : key === "discussion" ? MessagesSquare : Lightbulb;
+                const href = pdfActionHrefs(resource.id).open;
+                return (
+                  <li key={key} className="min-w-0">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="nofollow noopener noreferrer"
+                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
+                      onClick={event => recordPdfAction(event, "open_pdf", href, {
+                        publicationId: resource.id,
+                        publicationName: displayPublicationName(resource),
+                        publicationTitle: displayTitle(resource),
+                        publicationSeries: resource.publication,
+                        publisher: resource.publisher,
+                        parsha: resource.parsha_key ?? displayedParshaKey,
+                        jewishYear: resource.jewish_year ?? null,
+                      })}
+                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug">{label}</span>
+                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/30 bg-card/60 px-3 py-3 sm:px-5">
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Get next week's Divrei Torah in your inbox."
+          />
+        </section>
+
+        {hasOriginals && (
+          <section
+            ref={originalsRef}
+            id="our-originals"
+            tabIndex={-1}
+            aria-labelledby="starter-selections-heading"
+            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
+          >
+            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
+            <Link
+              to="/originals"
+              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Explore Our Original Series
+            </Link>
+            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
+              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
+                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
+                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
+              </aside>
+            )}
+          </section>
+        )}
 
         {!isFallback && tableThought && (
           <section
@@ -1269,7 +1271,6 @@ function Index() {
           </div>
         </section>
 
-        <p className="text-center text-base font-medium text-primary">Divrei Torah in Hebrew — Coming Soon</p>
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <SiteFooter />
       </div>
