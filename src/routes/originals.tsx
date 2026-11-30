@@ -264,22 +264,22 @@ function ResourcesPage() {
               >
                 ← Back to Home
               </Link>
-              <h1 className="mt-4 font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-primary">
+              <h1 className="mt-2 font-serif text-2xl sm:mt-4 sm:text-4xl md:text-5xl font-bold text-primary">
                 Torah For The Table Originals
               </h1>
-              <p className="mt-3 font-serif italic text-base sm:text-lg text-accent">
+              <p className="mt-3 hidden font-serif italic text-base text-accent sm:block sm:text-lg">
                 Original Weekly Torah Publications. One Mission.
               </p>
             </div>
 
-            <div className="mt-4 max-w-2xl mx-auto text-center font-serif text-sm sm:text-base text-foreground leading-relaxed">
+            <div className="mt-2 max-w-2xl mx-auto text-center font-serif text-base text-foreground leading-relaxed sm:mt-4">
               <p>
-                Seven original weekly series for children, families, and deeper learning. Discover questions, stories, and insights from our classical Meforshim.
+                Seven original weekly series for children, families, and deeper learning.
               </p>
             </div>
 
-            <h2 className="mt-6 text-center font-serif text-2xl font-bold text-primary">Our Original Weekly Series</h2>
-            <p className="mt-2 text-center text-sm text-muted-foreground">New editions every Thursday. Explore the series, or open a published issue below.</p>
+            <h2 className="sr-only sm:not-sr-only sm:mt-6 sm:text-center sm:font-serif sm:text-2xl sm:font-bold sm:text-primary">Our Original Weekly Series</h2>
+            <p className="mt-2 hidden text-center text-sm text-muted-foreground sm:block">New editions every Thursday. Explore the series, or open a published issue below.</p>
             <OriginalSeriesGrid groups={groups} activeSeriesIds={activeSeriesIds ?? []} />
             <OriginalEditions groups={groups} />
 
