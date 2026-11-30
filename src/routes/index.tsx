@@ -760,39 +760,13 @@ function Index() {
           />
         )}
 
-        {hasOriginals && (
-          <section
-            ref={originalsRef}
-            id="our-originals"
-            tabIndex={-1}
-            aria-labelledby="starter-selections-heading"
-            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
-          >
-            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
-            <Link
-              to="/originals"
-              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              Explore Our Original Series
-            </Link>
-            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
-              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
-                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
-                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
-              </aside>
-            )}
-          </section>
-        )}
-
         {starterSelections.length > 0 && (
           <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
+              Handpicked from {availableEditionLabel}. Open a printable directly — no extra page needed.
             </p>
             <ul className={`mt-3 grid gap-2 ${starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
               {starterSelections.map(({ key, label, seriesTitle, resource }) => {
@@ -822,6 +796,15 @@ function Index() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold leading-snug">{label}</span>
                         <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                        <span className="mt-1 block text-xs leading-snug text-muted-foreground">
+                          {[
+                            audienceDisplay(resource.audience, displayTitle(resource), resource.publication_id)
+                              ? `For ${audienceDisplay(resource.audience, displayTitle(resource), resource.publication_id)}`
+                              : null,
+                            pageCountLabel(resource),
+                          ].filter(Boolean).join(" · ")}
+                        </span>
+                        <span className="mt-1 block text-xs font-semibold text-primary underline underline-offset-2">Open PDF</span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                     </a>
@@ -829,6 +812,15 @@ function Index() {
                 );
               })}
             </ul>
+            <div className="mt-1 text-center">
+              <button
+                type="button"
+                onClick={browseAllSelections}
+                className="inline-flex min-h-11 items-center justify-center px-3 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                See all {resources.length} {resources.length === 1 ? "selection" : "selections"}
+              </button>
+            </div>
           </section>
         )}
 
@@ -839,6 +831,32 @@ function Index() {
             ctaLabel="Get next week's Divrei Torah in your inbox."
           />
         </section>
+
+        {hasOriginals && (
+          <section
+            ref={originalsRef}
+            id="our-originals"
+            tabIndex={-1}
+            aria-labelledby="starter-selections-heading"
+            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
+          >
+            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
+            <Link
+              to="/originals"
+              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Explore Our Original Series
+            </Link>
+            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
+              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
+                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
+                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
+              </aside>
+            )}
+          </section>
+        )}
 
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
@@ -1103,12 +1121,12 @@ function Index() {
                               {displayTitle(r)}
                             </Link>
                           </h4>
-                          {r.publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
                           <PublicationQuickFacts
                             audience={audienceDisplay(r.audience, displayTitle(r), r.publication_id)}
                             format={resourceContentType(r)}
                             length={pageCountLabel(r)}
                           />
+                          {r.publisher && <p className="mt-1 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
