@@ -22,10 +22,11 @@ export function PublicationQuickFacts(props: PublicationQuickFactsProps) {
   const facts = getPublicationQuickFacts(props);
   if (facts.length === 0) return null;
   return (
-    <ul aria-label="Selection at a glance" className="mt-2 flex flex-wrap gap-1.5">
-      {facts.map((fact) => (
-        <li key={fact.key} className={`rounded-full border px-2.5 py-1 text-xs leading-snug text-primary ${fact.key === "audience" ? "border-accent/50 bg-accent/15 font-semibold" : "border-accent/25 bg-background font-medium"}`}>
-          {fact.text}
+    <ul role="list" aria-label="Selection at a glance" className="mt-1 flex flex-wrap items-baseline gap-x-1 text-sm leading-snug text-muted-foreground">
+      {facts.map((fact, index) => (
+        <li key={fact.key} className="inline-flex items-baseline gap-1">
+          {index > 0 && <span aria-hidden="true">·</span>}
+          <span className={fact.key === "audience" ? "font-semibold text-primary" : undefined}>{fact.text}</span>
         </li>
       ))}
     </ul>
