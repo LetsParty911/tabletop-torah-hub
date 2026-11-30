@@ -1,4 +1,4 @@
-const LOGO_STACKED = "/brand/f3-v2/logo-master.svg";
+const LOGO_STACKED = "/brand/f3-v2/logo-master.svg?v=cloth-b";
 const LOGO_HEADER_DESKTOP = "/assets/logo-header-desktop.webp";
 const LOGO_HEADER_TABLET = "/assets/logo-header-tablet.webp";
 const LOGO_HEADER_MOBILE = "/assets/logo-header-mobile.webp";
@@ -11,7 +11,7 @@ const BRAND_COMPACT = "/assets/brand-logo-compact.webp";
 export function SiteLogoHorizontal({ className = "" }: { className?: string }) {
   return (
     <img
-      src="/brand/f3-v2/logo-horizontal.svg"
+      src="/brand/f3-v2/logo-horizontal.svg?v=cloth-b"
       alt="TorahForTheTable.com"
       width={610}
       height={208}
