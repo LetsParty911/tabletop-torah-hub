@@ -286,7 +286,7 @@ function ShortVortsPage() {
       emptyLabel: formatReadingLabel(p.parshaKey),
       publishedPdfs: [] as BriefInsightsPdf[],
     })),
-  ].map((s) => ({ ...s, id: sectionId(s.key) }));
+  ].filter(s => s.vorts.length > 0 || s.publishedPdfs.length > 0).map((s) => ({ ...s, id: sectionId(s.key) }));
 
   const jumpTo = (id: string) => {
     if (!id || typeof document === "undefined") return;
@@ -305,11 +305,12 @@ function ShortVortsPage() {
             {isYomTov ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
+            Browse short printable Divrei Torah for the Shabbos table, or read the insights available below.
           </p>
         </header>
 
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published Brief Insights</Link></div>
+        {current.length === 0 && publishedPdfs.length === 0 && <p className="mt-4 text-center text-sm text-muted-foreground">No Brief Insights have been published for {label} yet.</p>}
         {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
             htmlFor="parsha-jump"
