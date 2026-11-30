@@ -331,7 +331,7 @@ function ViewPdf() {
               <p className="mt-1 text-sm text-muted-foreground">{standardizeCopy(pdf.subtitle)}</p>
             )}
             {metaLine && (
-              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mt-2 text-base font-medium leading-snug text-muted-foreground">
                 {metaLine}
               </p>
             )}
@@ -377,7 +377,7 @@ function ViewPdf() {
               <h2 className="font-serif text-lg sm:text-xl font-semibold text-primary mb-3">
                 Preview
               </h2>
-              <p className="mb-3 text-xs text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
+              <p className="mb-3 text-base text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
               {/* Keyed per PDF: changing an existing iframe's src adds a hidden history
                   entry, so browser Back would only rewind the iframe and leave this page. */}
               <iframe
