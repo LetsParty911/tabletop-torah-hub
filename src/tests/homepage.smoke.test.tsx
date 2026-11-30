@@ -228,6 +228,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
         ...example(index + 1, "Lech-Lecha"),
         title: series.title,
         publication_id: series.publicationId,
+        subtitle: " ",
         summary_quick: "Long edition-specific description.",
         thumb_url: `/original-issue-${index}.png`,
       })),
