@@ -707,7 +707,7 @@ function ArchivePage() {
                                       : null}
                                   />
                                   {(r.subtitle || r.description) && (
-                                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                    <p className="mt-2 text-base leading-relaxed text-muted-foreground">
                                       {leadWithPublicationTitle(r.title, r.subtitle || r.description)}
                                     </p>
                                   )}
