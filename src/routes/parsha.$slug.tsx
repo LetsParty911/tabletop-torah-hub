@@ -11,6 +11,8 @@ import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { audienceLabel, normalizeAudience, audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { mergeLabelCounts } from "@/lib/label-counts";
+import { readingLibraryGroup } from "@/lib/reading-library";
+import { CollectionShare } from "@/components/CollectionShare";
 
 function seferForParsha(parshaKey: string): string {
   const index = PARSHIYOS_54.indexOf(parshaKey.split("-")[0]);
@@ -82,7 +84,7 @@ export const Route = createFileRoute("/parsha/$slug")({
                 "@type": "ListItem",
                 position: 2,
                 name: loaderData?.parsha_key ? seferForParsha(loaderData.parsha_key) : "Parsha",
-                item: "https://torahforthetable.com/divrei-torah-parsha",
+                item: `https://torahforthetable.com/divrei-torah-parsha${loaderData?.parsha_key ? `#${readingLibraryGroup(loaderData.parsha_key)}` : ""}`,
               },
               {
                 "@type": "ListItem",
@@ -129,7 +131,7 @@ function PermanentParshaPage() {
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <Link to="/divrei-torah-parsha" className="hover:text-primary hover:underline">
+              <Link to="/divrei-torah-parsha" hash={readingLibraryGroup(page.parsha_key)} className="hover:text-primary hover:underline">
                 {sefer}
               </Link>
             </li>
@@ -154,6 +156,7 @@ function PermanentParshaPage() {
             longer pieces for deeper learning. Choose an individual selection below to read more
             about it before opening or printing the PDF.
           </p>
+          <CollectionShare path={`/parsha/${page.slug}`} title={`Divrei Torah on ${page.label}`} />
         </header>
 
         {page.total_count > 0 && (
@@ -198,7 +201,7 @@ function PermanentParshaPage() {
                   params={{ slug: page.slug, year: String(year) }}
                   className="rounded-full border border-accent/40 bg-background px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
-                  {year} · {count} {count === 1 ? "selection" : "selections"}
+                  {`${year} · ${count} ${count === 1 ? "selection" : "selections"}`}
                 </Link>
               ))}
             </div>

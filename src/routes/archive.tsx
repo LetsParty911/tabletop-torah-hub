@@ -116,7 +116,7 @@ export const Route = createFileRoute("/archive")({
 
     const title = parshaLabel
       ? fitPageTitle(`${parshaLabel}${yearPart}`, " — Archive")
-      : "Archive — Torah For The Table";
+      : "Archive | Torah For The Table";
     const description = parshaLabel
       ? `Printable Divrei Torah for ${parshaLabel}${yearPart} from the Torah For The Table archive — printable PDFs for children, families, and deeper Torah learning.`
       : "Browse the archive of past weekly Divrei Torah collections for Shabbos and Yom Tov.";
@@ -128,6 +128,7 @@ export const Route = createFileRoute("/archive")({
       if (search.year !== "all") canonicalParams.set("year", search.year);
     }
     const url = canonicalParams.toString() ? `${base}?${canonicalParams}` : base;
+    const faceted = search.q !== "" || search.audience !== "All" || search.length !== "All" || search.type !== "All" || search.pub !== "All" || search.page > 1 || (search.year !== "all" && !parshaLabel);
 
     const image = parshaLabel
       ? `${base.replace("/archive", "")}/og/image.png?parsha=${encodeURIComponent(search.parsha)}&v=f3-v2`
@@ -146,6 +147,7 @@ export const Route = createFileRoute("/archive")({
     return {
       meta: [
         { title },
+        ...(faceted || loaderData?.totalPdfs === 0 ? [{ name: "robots", content: "noindex,follow" }] : []),
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
@@ -310,7 +312,7 @@ function ArchivePage() {
             <div className="mt-6 flex items-center justify-center gap-3 sm:gap-4 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {archiveTotal} {archiveTotal === 1 ? "Dvar" : "Divrei"} Torah · All years
+                {hasActiveFilters ? `${totalPdfs} matching ${totalPdfs === 1 ? "selection" : "selections"}` : `${archiveTotal} ${archiveTotal === 1 ? "Dvar" : "Divrei"} Torah · All years`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
@@ -362,7 +364,7 @@ function ArchivePage() {
                   <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`} />
                 </button>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {totalPdfs} {totalPdfs === 1 ? "result" : "results"} available
+                  {`${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
                 </p>
                 {hasActiveFilters && (
                   <button type="button" onClick={() => {
@@ -471,7 +473,7 @@ function ArchivePage() {
                             publicFilterTone(active, "segmented")
                           }`}
                         >
-                          {audienceLabel(audience)}
+                          {audienceLabel(audience)}{" "}
                           <span
                             className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
                               PUBLIC_FILTER_COUNT_TONE(active)
@@ -760,7 +762,7 @@ function ArchivePage() {
               </button>
             )}
             <span className="text-sm text-muted-foreground">
-              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${totalPdfs} results`}
+              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${pagedYears.reduce((sum, y) => sum + y.parshiyos.reduce((n, reading) => n + reading.pdfs.length, 0), 0)} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
             </span>
             <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label="Go to archive page" disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
             {safePage < totalPages && (

@@ -15,14 +15,15 @@ describe("homepage weekly email signup", () => {
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain("weekly-email-signup");
-    expect(html).toContain('for="weekly-email-signup-email"');
-    expect(html).toContain('id="weekly-email-signup-email"');
+    const fieldId = ids.find(id => id.startsWith("weekly-email-signup-email-"));
+    expect(fieldId).toBeTruthy();
+    expect(html).toContain(`for="${fieldId}"`);
     expect(html).toContain("Weekly Torah signup — homepage");
     expect((html.match(/type="checkbox"/g) ?? []).length).toBe(1);
     expect(html).toContain("You can unsubscribe at any time.");
   });
 
-  it("renders exactly one compact homepage signup before the PDF collection filters", () => {
+  it("renders exactly one compact homepage signup after the PDF collection filters", () => {
     const homepage = readFileSync("src/routes/index.tsx", "utf8");
     const countdown = readFileSync("src/components/UpdateCountdown.tsx", "utf8");
     expect((homepage.match(/<WeeklyEmailSignup\b/g) ?? []).length).toBe(1);
@@ -34,7 +35,7 @@ describe("homepage weekly email signup", () => {
     expect(signup).toContain('ctaLabel="Get next week\'s Divrei Torah in your inbox."');
     const filters = homepage.indexOf('id="filters"');
     expect(filters).toBeGreaterThan(-1);
-    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeLessThan(filters);
+    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(filters);
     expect(homepage).toContain("Browse This Week's Printables");
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
@@ -47,6 +48,12 @@ describe("homepage weekly email signup", () => {
     expect((html.match(/type="email"/g) ?? []).length).toBe(1);
     expect((html.match(/type="checkbox"/g) ?? []).length).toBe(1);
     expect(html).toContain('id="weekly-email-signup"');
+  });
+
+  it("uses distinct email fields across multiple mounted signup forms", () => {
+    const html = renderToStaticMarkup(<><WeeklyEmailSignup sourceId="one" anchorId="signup-one" /><WeeklyEmailSignup sourceId="two" anchorId="signup-two" /></>);
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("preserves consent, existing subscription flow and analytics attribution", () => {

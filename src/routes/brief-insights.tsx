@@ -74,7 +74,7 @@ export const Route = createFileRoute("/brief-insights")({
   component: ShortVortsPage,
   loader: () => loadVortsWeek(),
   head: ({ loaderData }) => {
-    const title = "Brief Insights on the Weekly Parsha | Short Divrei Torah";
+    const title = "Brief Insights on the Parsha | Torah For The Table";
     const description =
       "Short Divrei Torah on the weekly parsha — one-minute insights from Rashi, Midrash and Chazal, ready to share at the Shabbos table.";
     const url = "https://torahforthetable.com/brief-insights";
@@ -286,7 +286,7 @@ function ShortVortsPage() {
       emptyLabel: formatReadingLabel(p.parshaKey),
       publishedPdfs: [] as BriefInsightsPdf[],
     })),
-  ].map((s) => ({ ...s, id: sectionId(s.key) }));
+  ].filter(s => s.vorts.length > 0 || s.publishedPdfs.length > 0).map((s) => ({ ...s, id: sectionId(s.key) }));
 
   const jumpTo = (id: string) => {
     if (!id || typeof document === "undefined") return;
@@ -315,7 +315,7 @@ function ShortVortsPage() {
             htmlFor="parsha-jump"
             className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
           >
-            Jump to Parshas
+            Jump to a parsha
           </label>
           <select
             id="parsha-jump"
@@ -323,7 +323,7 @@ function ShortVortsPage() {
             onChange={(e) => jumpTo(e.target.value)}
             className="w-full max-w-xs rounded-full border-2 border-accent/50 bg-background px-4 py-2 font-serif text-sm text-foreground transition-colors focus:border-primary focus:outline-none"
           >
-            <option value="">Select a Parshas…</option>
+            <option value="">Select a parsha…</option>
             {sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.heading}
@@ -333,6 +333,7 @@ function ShortVortsPage() {
         </div>}
 
         <div className="mt-8 space-y-4">
+          {sections.length === 0 && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
           {sections.map((s) => (
             <ParshaSection
               key={s.id}

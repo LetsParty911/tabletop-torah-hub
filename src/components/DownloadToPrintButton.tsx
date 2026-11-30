@@ -131,7 +131,7 @@ export function DownloadToPrintButton({
         </a>
       )}
       {showDownload && publicationId && (
-        <div className="w-full rounded-lg border border-accent/30 bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+        <div className="w-full rounded-lg border border-accent/30 bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground md:hidden">
           <p className="font-semibold text-foreground">Saving or printing on iPhone or iPad?</p>
           <a
             href={openHref}
