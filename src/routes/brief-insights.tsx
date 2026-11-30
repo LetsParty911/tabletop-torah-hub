@@ -138,8 +138,9 @@ function VortCard({ vort }: { vort: Vort }) {
       <div className="parchment-panel">
         <h3 className="font-serif text-lg font-bold text-primary">{vort.title}</h3>
         <div className="my-3 h-px w-16 bg-accent/60" aria-hidden="true" />
-        <p className="text-sm leading-relaxed text-foreground">{vort.text}</p>
-        <p className="mt-3 text-xs italic text-muted-foreground">{vort.source}</p>
+        <p className="text-base leading-relaxed text-foreground">{vort.text}</p>
+        <p className="mt-3 text-sm italic text-muted-foreground">{vort.sourceUrl ? <a href={vort.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{vort.source}</a> : vort.source}</p>
+        {vort.discussion && <p className="mt-3 border-t border-accent/25 pt-3 text-base text-primary"><strong>Table discussion:</strong> {vort.discussion}</p>}
       </div>
     </article>
   );
@@ -199,23 +200,23 @@ function ParshaSection({
       )}
       {open && (
         <div id={`${id}-panel`} className="px-4 pb-5">
+          {vorts.length > 0 && (
+            <div className="grid gap-5 pt-3 sm:grid-cols-2">
+              {vorts.map(v => <VortCard key={v.id} vort={v} />)}
+            </div>
+          )}
           {publishedPdfs.length > 0 && (
             <div className="grid gap-3 pt-3 sm:grid-cols-2">
               {publishedPdfs.map(pdf => (
                 <article key={pdf.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
-                  <h3 className="font-serif text-lg font-bold text-primary"><Link to="/view/$id" params={{ id: pdf.id }} className="hover:underline">{pdf.title}</Link></h3>
+                  <h3 className="font-serif text-lg font-bold text-primary"><Link to="/view/$id" params={{ id: pdf.id }} className="inline-flex min-h-11 items-center hover:underline">{pdf.title}</Link></h3>
                   {pdf.publisher && <p className="text-sm text-muted-foreground">By {pdf.publisher}</p>}
-                  {pdf.description && <p className="text-sm leading-relaxed text-muted-foreground">{pdf.description}</p>}
+                  {pdf.description && <p className="text-base leading-relaxed text-muted-foreground">{pdf.description}</p>}
                   <div className="mt-auto pt-2">
                     <DownloadToPrintButton href={`/view/${pdf.id}/pdf`} publicationId={pdf.id} publicationTitle={pdf.title} publisher={pdf.publisher} parsha={pdf.parsha_key} publicationSeries={pdf.publication_name} />
                   </div>
                 </article>
               ))}
-            </div>
-          )}
-          {vorts.length > 0 && (
-            <div className="grid gap-5 pt-3 sm:grid-cols-2">
-              {vorts.map(v => <VortCard key={v.id} vort={v} />)}
             </div>
           )}
           {vorts.length === 0 && publishedPdfs.length === 0 && (
@@ -295,16 +296,16 @@ function ShortVortsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-4xl px-4 py-3 sm:px-6 sm:py-6">
         <header className="text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 px-3 py-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Quick Insights for the Table
           </p>
-          <h1 className="mt-4 font-serif text-3xl font-bold text-primary sm:text-4xl">
+          <h1 className="mt-2 font-serif text-2xl font-bold text-primary sm:text-3xl">
             {isYomTov ? `Brief Insights: Short Divrei Torah for ${label}` : "Brief Insights: Short Divrei Torah on Parshas Hashavua"}
           </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
           </p>
         </header>
@@ -332,7 +333,7 @@ function ShortVortsPage() {
           </select>
         </div>}
 
-        <div className="mt-8 space-y-4">
+        <div className="mt-3 space-y-4">
           {sections.length === 0 && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
           {sections.map((s) => (
             <ParshaSection
