@@ -48,18 +48,24 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.metadata.action_id).not.toBe(track.mock.calls[0]![1].metadata.action_id);
   });
 
-  it("offers a native PDF viewer fallback on the detail page without counting it as a download", () => {
+  it("keeps iPhone guidance optional without duplicating the native PDF link or tracking help as an open", () => {
     renderReader();
-    const link = screen.getByRole("link", { name: /Open PDF to save or print on iPhone or iPad/i }) as HTMLAnchorElement;
-    expect(link.getAttribute("target")).toBe("_blank");
+    const help = screen.getByText("Saving or printing on iPhone or iPad?");
+    const disclosure = help.closest("details");
+    expect(disclosure?.open).toBe(false);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    fireEvent.click(help);
     expect(screen.getByText(/tap Share, then choose Save to Files or Print/i)).toBeTruthy();
+    expect(track).not.toHaveBeenCalled();
+    const link = screen.getByRole("link", { name: /^Open PDF in a new tab/i }) as HTMLAnchorElement;
+    expect(link.getAttribute("target")).toBe("_blank");
     fireEvent.click(link);
     const url = new URL(link.href, "https://x.test");
     expect(url.pathname).toBe(`/view/${ID}/pdf`);
     expect(track).toHaveBeenCalledTimes(1);
     const [name, payload] = track.mock.calls[0]!;
     expect(name).toBe("publication_click");
-    expect(payload.metadata).toMatchObject({ action: "open_pdf", entry_point: "save_or_print", action_id: url.searchParams.get("a") });
+    expect(payload.metadata).toMatchObject({ action: "open_pdf", entry_point: "button", action_id: url.searchParams.get("a") });
   });
 
   it("shows only the explicit Open PDF action on a collection card", () => {
