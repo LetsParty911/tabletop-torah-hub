@@ -304,17 +304,18 @@ function ArchivePage() {
             <h1 className="font-serif text-[2rem] leading-[1.05] sm:text-5xl md:text-6xl font-bold tracking-tight text-primary">
               Archive
             </h1>
-            <p className="mt-4 font-serif italic text-base sm:text-lg md:text-xl text-accent max-w-2xl mx-auto">
+            <p className="mt-2 font-serif italic text-base sm:mt-4 sm:text-lg md:text-xl text-accent max-w-2xl mx-auto">
               Past weeks' Divrei Torah, organized by Jewish year and Parshas.
             </p>
-            <div className="mt-6 flex items-center justify-center gap-3 sm:gap-4 text-accent">
+            <div className="mt-2 flex items-center justify-center gap-3 sm:mt-6 sm:gap-4 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {archiveTotal} {archiveTotal === 1 ? "Dvar" : "Divrei"} Torah · All years
+                {hasActiveFilters ? `${totalPdfs} ${totalPdfs === 1 ? "matching result" : "matching results"}` : `${archiveTotal} ${archiveTotal === 1 ? "Dvar" : "Divrei"} Torah · All years`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
-            <div className="mt-6">
+            {hasActiveFilters && <p className="mt-2 text-sm text-muted-foreground">Full library: {archiveTotal} selections across all years.</p>}
+            <div className="mt-2 sm:mt-6">
               <Link
                 to="/"
                 className="text-sm font-medium text-accent hover:text-primary transition-colors"
@@ -351,7 +352,7 @@ function ArchivePage() {
                   <input id="archive-mobile-search" type="search" value={queryDraft}
                     onChange={(event) => setQueryDraft(event.target.value)}
                     placeholder={PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER}
-                    className={`min-h-11 w-full rounded-lg border-2 py-2 pl-9 pr-3 text-sm ${PUBLIC_FILTER_FIELD_TONE}`} />
+                    className={`min-h-11 w-full rounded-lg border-2 py-2 pl-9 pr-3 text-base ${PUBLIC_FILTER_FIELD_TONE}`} />
                 </div>
                 <button type="button" aria-expanded={mobileFiltersOpen} aria-controls="archive-mobile-filter-options"
                   onClick={() => setMobileFiltersOpen((open) => !open)}
@@ -675,7 +676,7 @@ function ArchivePage() {
                                         to="/view/$id"
                                         params={{ id: r.id }}
                                         state={{ tfttReaderOrigin: { kind: "archive", resourceId: r.id, search: stripArchiveDefaults(search) } }}
-                                        className="hover:text-accent hover:underline transition-colors duration-150"
+                                        className="flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150"
                                       >
                                         {r.title}
                                       </Link>
