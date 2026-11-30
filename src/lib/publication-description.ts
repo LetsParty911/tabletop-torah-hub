@@ -93,3 +93,18 @@ export function homepageCardDescription(resource: {
   return [resource.summary_quick, resource.subtitle, resource.description]
     .find(copy => !!copy?.trim())?.trim() ?? null;
 }
+
+
+/** A separate issue hook from existing editorial fields; never invent one. */
+export function homepageEditionHook(resource: {
+  publication_id?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  summary_quick?: string | null;
+}): string | null {
+  const benefit = ORIGINAL_CARD_BENEFITS.find(([id]) => id === resource.publication_id)?.[1];
+  if (!benefit) return null;
+  const normalized = (value: string | null | undefined) => value?.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "") ?? "";
+  const excluded = new Set([normalized(benefit), normalized(resource.title)]);
+  return [resource.subtitle, resource.summary_quick].find(value => !!value?.trim() && !excluded.has(normalized(value)))?.trim() ?? null;
+}
