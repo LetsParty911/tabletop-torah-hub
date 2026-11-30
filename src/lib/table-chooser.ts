@@ -195,7 +195,7 @@ export function pickStarterSelections<T extends ChooserResource & { publication_
 }
 
 /**
- * Three editorial shortcuts for the homepage's displayed, published edition.
+ * Editorial shortcuts for the homepage's displayed, published edition.
  * The caller supplies the server-selected collection (live or explicitly
  * labeled fallback). Never use title matching or reach into another edition.
  */
@@ -203,9 +203,10 @@ export function pickStartHereSelections<T extends ChooserResource & { publicatio
   resources: readonly T[],
 ) {
   const definitions = [
+    { key: "discussion", label: "A Question for the Table", series: FORTHCOMING_TFTT_ORIGINALS.questions },
+    { key: "insight", label: "A Torah Insight", series: TFTT_ORIGINAL_SERIES[2] },
+    { key: "ramban", label: "A Pearl from the Ramban", series: TFTT_ORIGINAL_SERIES[3] },
     { key: "story", label: "A Story to Share", series: TFTT_ORIGINAL_SERIES[1] },
-    { key: "discussion", label: "A Question to Discuss", series: FORTHCOMING_TFTT_ORIGINALS.questions },
-    { key: "insight", label: "An Insight to Explore", series: TFTT_ORIGINAL_SERIES[3] },
   ] as const;
 
   return definitions.flatMap(({ key, label, series }) => {

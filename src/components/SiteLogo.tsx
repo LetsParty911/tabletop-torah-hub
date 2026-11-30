@@ -11,13 +11,10 @@ const BRAND_COMPACT = "/assets/brand-logo-compact.webp";
 export function SiteLogoHorizontal({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`flex items-baseline whitespace-nowrap font-serif text-[1.35rem] leading-none font-semibold tracking-tight sm:text-2xl md:text-[1.75rem] ${className}`}
+      className={`inline-block whitespace-nowrap font-serif text-[1.35rem] leading-none font-semibold tracking-tight sm:text-2xl md:text-[1.75rem] ${className}`}
+      aria-label="TorahForTheTable.com"
     >
-      <span className="text-primary">Torah</span>
-      <span className="text-accent-readable italic font-medium">For</span>
-      <span className="text-primary">The</span>
-      <span className="text-primary">Table</span>
-      <span className="text-accent-readable text-[0.7em] font-medium">.com</span>
+      <span className="text-primary">Torah</span><span className="text-accent-readable italic font-medium">For</span><span className="text-primary">TheTable</span><span className="text-accent-readable text-[0.7em] font-medium">.com</span>
     </span>
   );
 }

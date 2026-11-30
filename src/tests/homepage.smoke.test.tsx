@@ -256,22 +256,23 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByText("Sample Parsha Audio Book")).toBeNull();
   });
 
-  it("distinguishes the PDF action from the secondary publication details link", () => {
+  it("opens PDFs from the primary action and details from the cover or title without a redundant button", () => {
     setHomepage(false);
+    state.loader.resources[0].thumb_url = "/example-cover.png";
     render(<Homepage />);
     fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const collection = within(document.getElementById("this-weeks-collection")!);
     const openLinks = collection.getAllByRole("link", { name: "Open PDF" });
-    const detailLinks = collection.getAllByRole("link", { name: /^View details:/i });
+    const detailLink = collection.getByRole("link", { name: "Sample Torah Sheet 1" });
+    const coverLink = collection.getByRole("link", { name: "View publication: Sample Torah Sheet 1" });
     expect(openLinks).toHaveLength(4);
-    expect(detailLinks).toHaveLength(4);
+    expect(collection.queryByText("View Details")).toBeNull();
     expect(openLinks[0]!.getAttribute("href")).toBe("/view/example-1/pdf");
-    expect(detailLinks[0]!.getAttribute("href")).toBe("/view/example-1");
-    expect(detailLinks[0]!.textContent?.trim()).toBe("View Details");
-    expect(collection.getByRole("link", { name: "Sample Torah Sheet 1" }).getAttribute("href")).toBe("/view/example-1");
+    expect(detailLink.getAttribute("href")).toBe("/view/example-1");
+    expect(coverLink.getAttribute("href")).toBe("/view/example-1");
     vi.mocked(trackFp).mockClear();
-    detailLinks[0]!.addEventListener("click", event => event.preventDefault());
-    fireEvent.click(detailLinks[0]!);
+    coverLink.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(coverLink);
     const detailClicks = vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click");
     expect(detailClicks).toHaveLength(1);
     expect(detailClicks[0]?.[1]).toMatchObject({ publication_id: "example-1" });
@@ -463,7 +464,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the three edition-specific Start Here links after publications and before signup, and tracks deliberate PDF opens", () => {
+it("places the four edition-specific Start Here links after publications and before signup, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -476,12 +477,13 @@ it("places the three edition-specific Start Here links after publications and be
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
+    "Open PDF: A Question for the Table — Questions Beneath the Surface",
+    "Open PDF: A Torah Insight — In the Margins",
+    "Open PDF: A Pearl from the Ramban — Parsha Pearls from the Ramban",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
-    "Open PDF: A Question to Discuss — Questions Beneath the Surface",
-    "Open PDF: An Insight to Explore — Parsha Pearls from the Ramban",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
-    "/view/example-2/pdf", "/view/example-7/pdf", "/view/example-4/pdf",
+    "/view/example-7/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-2/pdf",
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
@@ -490,8 +492,8 @@ it("places the three edition-specific Start Here links after publications and be
   expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
-  links[0]!.addEventListener("click", event => event.preventDefault());
-  fireEvent.click(links[0]!);
+  links[3]!.addEventListener("click", event => event.preventDefault());
+  fireEvent.click(links[3]!);
   expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
     publication_id: "example-2",
     parsha: "Lech-Lecha",
