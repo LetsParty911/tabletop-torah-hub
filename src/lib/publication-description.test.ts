@@ -69,10 +69,10 @@ describe("homepage publication card copy", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
       publication_id: series.id, summary_quick: "Edition-specific summary retained on reader page.",
     }))).toEqual([
-      "Test your parsha knowledge with questions and answers sourced from Rashi.",
-      "Share inspiring Torah stories and spark meaningful family discussions.",
-      "Discover overlooked insights from classical meforshim.",
-      "One Ramban, fully unpacked.",
+      "Twenty Rashi-based questions and answers for children and families.",
+      "Three source-based Torah stories, each with a discussion question.",
+      "Three insights from the Malbim, Ohr HaChaim and Kli Yakar.",
+      "One Ramban, fully unpacked, with a question for the table.",
       "Discover distinctive explanations of familiar pesukim.",
       "Explore the remarkable teachings of Chazal behind the parsha.",
       "Challenging questions. Classical Torah sources. Surprising answers.",
