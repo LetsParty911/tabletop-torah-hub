@@ -160,6 +160,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       { ...example(6, "Lech-Lecha"), featured_slot: "family" },
     ];
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const openHrefs = screen.getAllByRole("link", { name: "Open PDF" }).map((link) => link.getAttribute("href"));
     expect(openHrefs).toHaveLength(6);
     expect(new Set(openHrefs).size).toBe(6);
@@ -174,7 +175,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
-    expect(promotion.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -203,6 +204,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       { ...example(8, "Lech-Lecha"), thumb_url: "/external.png" },
     ];
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const weekly = within(document.getElementById("this-weeks-collection")!);
     for (const [index, series] of ORIGINAL_PROMOTION_SERIES.entries()) {
       const image = weekly.getByRole("img", { name: `Cover for ${series.title} for Lech-Lecha` });
@@ -227,6 +229,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       { ...example(9, "Lech-Lecha"), summary_quick: "  ", subtitle: "Publisher subtitle." },
     ];
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const weekly = within(document.getElementById("this-weeks-collection")!);
     const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
     const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
@@ -257,6 +260,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     state.loader.resources[0].thumb_url = "/example-cover.png";
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const collection = within(document.getElementById("this-weeks-collection")!);
     const openLinks = collection.getAllByRole("link", { name: "Open PDF" });
     const detailLink = collection.getByRole("link", { name: "Sample Torah Sheet 1" });
@@ -286,12 +290,18 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getByRole("link", { name: "Share on WhatsApp" })).toBeTruthy();
   });
 
-  it("shows every selection of a larger collection once, with no extra expand step", () => {
+  it("shows three initial selections, then reveals every larger-collection PDF exactly once", () => {
     setHomepage(false);
     state.loader.resources = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => example(n, "Lech-Lecha"));
     render(<Homepage />);
-    expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(8);
-    expect(screen.queryByRole("button", { name: /View all 8/ })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+    expect(screen.queryByRole("link", { name: "Sample Torah Sheet 4" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See all 8 selections" }));
+    const openLinks = screen.getAllByRole("link", { name: "Open PDF" });
+    expect(openLinks).toHaveLength(8);
+    expect(new Set(openLinks.map(link => link.getAttribute("href"))).size).toBe(8);
+    expect(screen.queryByRole("button", { name: "See all 8 selections" })).toBeNull();
+    expect(document.querySelectorAll("#this-weeks-collection")).toHaveLength(1);
   });
 
   it("uses one compact mobile filter surface and filters actual published selections", () => {
@@ -300,6 +310,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     state.loader.resources[4] = { ...state.loader.resources[4], audience: "Adults" };
     state.loader.resources[5] = { ...state.loader.resources[5], format_type: "Short Vorts", content_type: "Brief Insights" };
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const filters = document.getElementById("filters")!;
     const quick = within(screen.getByRole("group", { name: "Quick filters" }));
     expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
@@ -333,6 +344,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     state.loader.resources = [1, 2, 3, 4, 5, 6].map((n) => ({ ...example(n, "Lech-Lecha"), audience: "Children" }));
     render(<Homepage />);
+    fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
     const quick = within(screen.getByRole("group", { name: "Quick filters" }));
     expect(quick.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["All", "Children"]);
     expect(quick.getByRole("button", { name: "Children" }).textContent).toContain("(6)");
@@ -379,6 +391,7 @@ it("keeps advanced options available when another filter leaves zero matches", (
   state.loader.resources = [1, 2, 3, 4, 5, 6].map((n) => example(n, "Lech-Lecha"));
   state.loader.resources[5] = { ...state.loader.resources[5], content_type: "Brief Insights", format_type: "Short Vorts", audience: "Adults" };
   render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
   fireEvent.click(screen.getByRole("button", { name: "More filters" }));
   const advanced = document.getElementById("weekly-filter-options");
   if (!advanced) throw new Error("Missing advanced options");
@@ -403,6 +416,7 @@ it("keeps individual audience filtering after removing all public bundles", () =
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
@@ -429,6 +443,7 @@ it("keeps the available earlier edition and next release separate without bundle
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
   expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
   expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
@@ -444,11 +459,12 @@ it("lists only existing individual issues in an earlier edition", () => {
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: /^See all \d+ selections$/ }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
-it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the four edition-specific Start Here links after publications and before signup, and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -471,7 +487,9 @@ it("places the four edition-specific Start Here links between the originals intr
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const collection = document.getElementById("this-weeks-collection")!;
+  expect(collection.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());

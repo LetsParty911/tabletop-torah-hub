@@ -27,7 +27,7 @@ export function WeeklyEmailSignup({
   variant = "full",
   ctaLabel = "Get the new Shabbos collection every Thursday",
   heading = "Don't Miss a Week",
-  description = "One weekly email when the new collection is ready.",
+  description = "One weekly email with a link to the new collection when it is ready.",
 }: WeeklyEmailSignupProps) {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -119,6 +119,7 @@ export function WeeklyEmailSignup({
             <p className="text-center font-serif text-sm font-semibold leading-relaxed text-primary">
               {ctaLabel}
             </p>
+            <p className="mt-1 text-center text-base text-muted-foreground">{description}</p>
             <form aria-label={`Weekly Torah signup — ${sourceId}`} onSubmit={handleSignup} className="mt-2 flex flex-col gap-2" noValidate>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label htmlFor={emailId} className="sr-only">Email address for weekly Torah reminders</label>
@@ -131,7 +132,7 @@ export function WeeklyEmailSignup({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="min-h-11 min-w-0 flex-1 rounded-full border border-accent/50 bg-background px-4 py-2 font-serif text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  className="min-h-11 min-w-0 flex-1 rounded-full border border-accent/50 bg-background px-4 py-2 font-serif text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
                 <Button
                   type="submit"
@@ -176,7 +177,7 @@ export function WeeklyEmailSignup({
         <h2 className="font-serif text-xl sm:text-2xl font-bold text-primary">
           {heading}
         </h2>
-        <p className="mt-2 font-serif italic font-medium text-sm sm:text-base text-primary max-w-md mx-auto">
+        <p className="mt-2 font-serif italic font-medium text-base text-primary max-w-md mx-auto">
           {description}
         </p>
         {done ? (
@@ -203,7 +204,7 @@ export function WeeklyEmailSignup({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="flex-1 rounded-full border-2 border-accent/50 bg-background px-4 py-2.5 font-serif text-foreground placeholder:font-serif placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+                  className="flex-1 rounded-full border-2 border-accent/50 bg-background px-4 py-2.5 font-serif text-base text-foreground placeholder:font-serif placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
                 />
               </div>
               <label className="flex items-start gap-2 text-left text-sm text-foreground">

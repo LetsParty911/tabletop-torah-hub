@@ -119,7 +119,7 @@ function PermanentParshaPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-11">
+      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-11">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
@@ -140,50 +140,91 @@ function PermanentParshaPage() {
           </ol>
         </nav>
 
-        <header className="mt-5 text-center">
+        <header className="mt-3 text-center sm:mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-readable">
             Permanent Parsha Library
           </p>
-          <h1 className="mt-3 font-serif text-3xl font-bold text-primary sm:text-5xl">
+          <h1 className="mt-2 font-serif text-2xl font-bold text-primary sm:mt-3 sm:text-5xl">
             Divrei Torah on {page.label}
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
-            Looking for a Dvar Torah on {page.label}? This permanent library brings together the
-            Torah For The Table selections for {page.label} from every available year, including
-            quick vorts, material for children and families, stories, printable Torah sheets and
-            longer pieces for deeper learning. Choose an individual selection below to read more
-            about it before opening or printing the PDF.
+            Browse {page.total_count} {page.total_count === 1 ? "printable selection" : "printable selections"} for {page.label} across available years.
           </p>
         </header>
 
-        {page.total_count > 0 && (
-          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
-            <h2 className="font-serif text-2xl font-bold text-primary">
-              {page.label} Divrei Torah at a Glance
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              The Torah For The Table archive currently includes {page.total_count}{" "}
-              {page.total_count === 1 ? "selection" : "selections"} for {page.label}
-              {page.years.length > 0
-                ? ` across ${page.years.length} Jewish year${page.years.length === 1 ? "" : "s"}`
-                : ""}. Use the year collections below to browse earlier material, or choose an individual Dvar Torah to preview and print.
-            </p>
-            {(Object.keys(page.audience_counts).length > 0 || Object.keys(page.type_counts).length > 0) && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {Object.entries(mergeLabelCounts(page.audience_counts, (label) => audienceLabel(normalizeAudience(label)) ?? label)).map(([label, count]) => (
-                  <span key={`audience-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
-                    {label}: {count}
-                  </span>
-                ))}
-                {Object.entries(mergeLabelCounts(page.type_counts, (label) => formatTypeLabel(label) ?? label)).map(([label, count]) => (
-                  <span key={`type-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
-                    {label}: {count}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+        <section className="mt-4 sm:mt-8">
+          <h2 className="font-serif text-2xl font-bold text-primary">
+            Printable Divrei Torah for {page.label}
+          </h2>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            Open a PDF to read, save or print.
+          </p>
+
+          {page.resources.length > 0 ? (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {page.resources.map((resource) => {
+                const description = resource.summary_quick || resource.description;
+                const meta = [
+                  resource.audience
+                    ? audienceDisplay(resource.audience, resource.title)
+                    : null,
+                  resource.content_type === "Questions & Answers"
+                    ? resource.content_type
+                    : formatTypeLabel(resource.format_type || resource.content_type),
+                  resource.page_count
+                    ? `${resource.page_count} ${resource.page_count === 1 ? "page" : "pages"}`
+                    : null,
+                  resource.jewish_year ? String(resource.jewish_year) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+
+                return (
+                  <article
+                    key={resource.id}
+                    className="flex h-full flex-col rounded-xl border border-accent/30 bg-background/65 p-5"
+                  >
+                    <div className="flex items-start gap-3">
+                      <FileText className="mt-1 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                      <div>
+                        <h3 className="font-serif text-lg font-bold leading-snug text-primary">
+                          <Link to="/view/$id" params={{ id: resource.id }} className="flex min-h-11 items-center hover:text-accent hover:underline">
+                            {resource.title}
+                          </Link>
+                        </h3>
+                        {meta && (
+                          <p className="mt-1 text-sm font-medium leading-snug text-muted-foreground">
+                            {meta}
+                          </p>
+                        )}
+                        {description && (
+                          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                            {leadWithPublicationTitle(resource.title, description)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-auto pt-4">
+                      <DownloadToPrintButton
+                        href={`/view/${resource.id}/pdf`}
+                        publicationId={resource.id}
+                        publicationTitle={resource.title}
+                        labelYear={resource.jewish_year}
+                        className="w-full"
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-5 rounded-xl border border-accent/25 bg-card/25 p-5 text-sm text-muted-foreground">
+              This permanent page is ready for future {page.label} material. Published selections
+              will appear here automatically as they are added to the archive.{" "}
+              <Link to="/divrei-torah-parsha" className="font-semibold text-primary underline">Browse other available parshiyos.</Link>
+            </div>
+          )}
+        </section>
 
         {page.years.length > 0 && (
           <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
@@ -223,79 +264,34 @@ function PermanentParshaPage() {
           </section>
         )}
 
-        <section className="mt-10">
-          <h2 className="font-serif text-2xl font-bold text-primary">
-            Printable Divrei Torah for {page.label}
-          </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            These selections are drawn from the Torah For The Table archive. Open any PDF directly in
-            your browser to read it, then use the browser menu if you wish to print or save it.
-          </p>
-
-          {page.resources.length > 0 ? (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {page.resources.map((resource) => {
-                const description = resource.summary_quick || resource.description;
-                const meta = [
-                  resource.audience
-                    ? audienceDisplay(resource.audience, resource.title)
-                    : null,
-                  resource.content_type === "Questions & Answers"
-                    ? resource.content_type
-                    : formatTypeLabel(resource.format_type || resource.content_type),
-                  resource.page_count
-                    ? `${resource.page_count} ${resource.page_count === 1 ? "page" : "pages"}`
-                    : null,
-                  resource.jewish_year ? String(resource.jewish_year) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-
-                return (
-                  <article
-                    key={resource.id}
-                    className="flex h-full flex-col rounded-xl border border-accent/30 bg-background/65 p-5"
-                  >
-                    <div className="flex items-start gap-3">
-                      <FileText className="mt-1 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
-                      <div>
-                        <h3 className="font-serif text-lg font-bold leading-snug text-primary">
-                          <Link to="/view/$id" params={{ id: resource.id }} className="hover:text-accent hover:underline">
-                            {resource.title}
-                          </Link>
-                        </h3>
-                        {meta && (
-                          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            {meta}
-                          </p>
-                        )}
-                        {description && (
-                          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                            {leadWithPublicationTitle(resource.title, description)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="mt-auto pt-4">
-                      <DownloadToPrintButton
-                        href={`/view/${resource.id}/pdf`}
-                        publicationId={resource.id}
-                        publicationTitle={resource.title}
-                        labelYear={resource.jewish_year}
-                        className="w-full"
-                      />
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mt-5 rounded-xl border border-accent/25 bg-card/25 p-5 text-sm text-muted-foreground">
-              This permanent page is ready for future {page.label} material. Published selections
-              will appear here automatically as they are added to the archive.
-            </div>
-          )}
-        </section>
+        {page.total_count > 0 && (
+          <section className="mt-9 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
+            <h2 className="font-serif text-2xl font-bold text-primary">
+              {page.label} Divrei Torah at a Glance
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              The Torah For The Table archive currently includes {page.total_count}{" "}
+              {page.total_count === 1 ? "selection" : "selections"} for {page.label}
+              {page.years.length > 0
+                ? ` across ${page.years.length} Jewish year${page.years.length === 1 ? "" : "s"}`
+                : ""}. Use the year collections below to browse earlier material, or choose an individual Dvar Torah to preview and print.
+            </p>
+            {(Object.keys(page.audience_counts).length > 0 || Object.keys(page.type_counts).length > 0) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {Object.entries(mergeLabelCounts(page.audience_counts, (label) => audienceLabel(normalizeAudience(label)) ?? label)).map(([label, count]) => (
+                  <span key={`audience-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
+                    {label}: {count}
+                  </span>
+                ))}
+                {Object.entries(mergeLabelCounts(page.type_counts, (label) => formatTypeLabel(label) ?? label)).map(([label, count]) => (
+                  <span key={`type-${label}`} className="rounded-full border border-accent/30 bg-background px-3 py-1.5 text-xs font-medium text-primary">
+                    {label}: {count}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {(previousParsha || nextParsha) && (
           <nav aria-label="Adjacent parshiyos" className="mt-10 grid gap-3 sm:grid-cols-2">
