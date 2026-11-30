@@ -11,7 +11,7 @@ function adminWithList(list: ReturnType<typeof vi.fn>) {
 }
 
 describe("per-isolate thumbnail inventory cache", () => {
-  it("coalesces simultaneous page loads into one Storage listing", async () => {
+  it("isolates simultaneous cold page loads while caching settled listings", async () => {
     const list = vi.fn(async () => ({ data: [], error: null }));
     const admin = adminWithList(list);
     const [first, second] = await Promise.all([
@@ -20,7 +20,7 @@ describe("per-isolate thumbnail inventory cache", () => {
     ]);
     expect(first.size).toBe(0);
     expect(second.size).toBe(0);
-    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("avoids repeated listings inside the two-minute freshness window", async () => {
