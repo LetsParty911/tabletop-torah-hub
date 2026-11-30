@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentBriefInsights, collectionCountLine, displayContentType, hasDisplayedCollectionChanged, isCollectionComplete, pdfActionHrefs } from "./collection-status";
 import { formatTypeLabel } from "./format-labels";
+import { TFTT_ORIGINAL_SERIES } from "./tftt-originals";
 
 describe("collection status", () => {
   it("is complete only at 100% with live published items", () => {
@@ -30,6 +31,7 @@ describe("Questions & Answers label", () => {
     expect(displayContentType("Questions & Answers", "Short Vorts", formatTypeLabel)).toBe("Questions & Answers");
     expect(displayContentType("Brief Insights", "Short Vorts", formatTypeLabel)).toBe("Brief Insights");
     expect(displayContentType(null, "Stories", formatTypeLabel)).toBe("Stories");
+    expect(displayContentType(null, "Short Vorts", formatTypeLabel, TFTT_ORIGINAL_SERIES[0].id)).toBe("Questions & Answers");
   });
 });
 
@@ -74,6 +76,7 @@ describe("current Brief Insights editions", () => {
     { id: "c", format_type: null, content_type: "Brief Insights" },
     { id: "d", format_type: "Short Vorts", content_type: "Questions & Answers" },
     { id: "e", format_type: "Essays", content_type: null },
+    { id: "legacy-quiz", format_type: "Short Vorts", content_type: null, publication_id: TFTT_ORIGINAL_SERIES[0].id },
   ];
   it("returns every matching edition in canonical weekly order using the same filter as the homepage", () => {
     expect(currentBriefInsights({ isFallback: false, resources }).map(r => r.id)).toEqual(["a", "b", "c"]);
