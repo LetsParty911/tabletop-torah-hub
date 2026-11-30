@@ -60,4 +60,20 @@ describe("publication-specific sharing images", () => {
     expect(tags[5]).toEqual({ property: "og:image", content: images[1].url });
     expect(tags[7]).toEqual({ property: "og:image:width", content: "1200" });
   });
+
+  it("ships the F3 PNG fallback and correctly sized maskable home-screen icon", () => {
+    function pngSize(path: string) {
+      const bytes = readFileSync(new URL(`../../public${path}`, import.meta.url));
+      expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      expect(bytes.toString("ascii", 12, 16)).toBe("IHDR");
+      return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    }
+    const manifest = JSON.parse(readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
+    const maskable = manifest.icons.find((icon: { purpose: string }) => icon.purpose === "maskable");
+    expect(maskable).toMatchObject({ src: "/brand/f3-v2/icon-maskable-512.png", sizes: "512x512", type: "image/png" });
+    expect(pngSize(maskable.src)).toEqual([512, 512]);
+    expect(pngSize("/icon-maskable-512.png")).toEqual([512, 512]);
+    expect(pngSize("/og-image.png")).toEqual([1200, 630]);
+    expect(publicationShareImages({})[0].mime).toBe("image/jpeg");
+  });
 });

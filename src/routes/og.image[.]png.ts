@@ -213,16 +213,16 @@ function buildTree(
 
 async function staticFallback(request: Request) {
   try {
-    const res = await fetch(new URL("/brand/f3-v2/social-share.jpg", request.url).toString());
+    const res = await fetch(new URL("/og-image.png", request.url).toString());
     if (res.ok) {
       return new Response(res.body, {
-        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" },
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" },
       });
     }
   } catch {
     // fall through to redirect
   }
-  return Response.redirect(new URL("/brand/f3-v2/social-share.jpg", request.url).toString(), 302);
+  return Response.redirect(new URL("/og-image.png", request.url).toString(), 302);
 }
 
 export const Route = createFileRoute("/og/image.png")({
