@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { readCorrelation, recordDownloadRouteFailure, resolveWaitUntil, runInBackground } from "@/lib/pdf-route-diagnostics.server";
 import { buildDownloadServedRow, type DownloadCatalogRow } from "@/lib/download-served";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
+import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { buildDownloadFilename } from "@/lib/download-filename";
 
 // File-delivery endpoint must never be indexed.
@@ -146,7 +147,9 @@ export const Route = createFileRoute("/view/$id/download")({
           const maintenanceStarted = performance.now();
           const { maintenanceGate } = await import("@/lib/maintenance.server");
           const closed = await maintenanceGate(requestUrl.pathname);
-          routeTimings.push(`maintenance;dur=${(performance.now() - maintenanceStarted).toFixed(1)}`);
+          const duration = performance.now() - maintenanceStarted;
+          routeTimings.push(`maintenance;dur=${duration.toFixed(1)}`);
+          recordPdfTiming(request, "maintenance", duration);
           return closed;
         };
 
@@ -172,7 +175,9 @@ export const Route = createFileRoute("/view/$id/download")({
                 .maybeSingle();
               return { admin, ...result };
             } finally {
-              routeTimings.push(`pdf_lookup;dur=${(performance.now() - lookupStarted).toFixed(1)}`);
+              const duration = performance.now() - lookupStarted;
+              routeTimings.push(`pdf_lookup;dur=${duration.toFixed(1)}`);
+              recordPdfTiming(request, "pdf_lookup", duration);
             }
           })();
           const [maintenance, lookup] = await Promise.allSettled([maintenancePromise, lookupPromise]);
