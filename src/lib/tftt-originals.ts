@@ -79,7 +79,7 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
   },
   pictures: {
     id: PARSHA_IN_PICTURES_PUBLICATION_ID,
-    title: "The Parsha in Pictures",
+    title: "The Illustrated Parsha",
     brief: "An illustrated journey through the Parsha and Rashi",
     shortDescription: "An illustrated journey through the weekly Parsha and Rashi for the whole family.",
     expectation: "A one-page illustrated guide to the Parsha and Rashi.",
@@ -88,7 +88,7 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
 
 /**
  * Fixed default editorial order of the active originals (owner-reviewed,
- * 2026-12-01: The Parsha in Pictures first, then least- to most-clicked).
+ * 2026-12-01: The Illustrated Parsha first, then least- to most-clicked).
  * Stable by design; change only on deliberate review. IDs, never titles.
  */
 export const TFTT_ORIGINAL_EDITORIAL_ORDER: readonly string[] = [
