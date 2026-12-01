@@ -1,4 +1,5 @@
 import { BookOpen, Download } from "lucide-react";
+import { useEffect, useState } from "react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
@@ -89,6 +90,12 @@ export function DownloadToPrintButton({
   label = "Open PDF",
   labelYear,
 }: DownloadToPrintButtonProps) {
+  const [pendingAction, setPendingAction] = useState<"open_pdf" | "download" | null>(null);
+  useEffect(() => {
+    if (!pendingAction) return;
+    const timer = window.setTimeout(() => setPendingAction(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [pendingAction]);
   const openHref = publicationId
     ? pdfActionHrefs(publicationId).open
     : href.replace(/\/download(?:\?.*)?$/, "/pdf");
@@ -99,6 +106,9 @@ export function DownloadToPrintButton({
     actionType: "open_pdf" | "download",
     entryPoint: "button" | "save_or_print" = "button",
   ) => {
+    // Feedback acknowledges the action, not a completed transfer. Do not
+    // await analytics or interfere with native anchor navigation.
+    setPendingAction(actionType);
     recordPdfAction(event, actionType, openHref, {
       publicationId, publicationName, publicationTitle, publicationSeries, publisher, parsha,
       jewishYear: jewishYear ?? labelYear ?? null,
@@ -116,7 +126,7 @@ export function DownloadToPrintButton({
         className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
       >
         <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{label}</span>
+        <span>{pendingAction === "open_pdf" ? "Opening PDF…" : label}</span>
       </a>
       {showDownload && publicationId && (
         <a
@@ -127,9 +137,10 @@ export function DownloadToPrintButton({
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-accent/50 bg-background px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-accent/10"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Download PDF</span>
+          <span>{pendingAction === "download" ? "Starting download…" : "Download PDF"}</span>
         </a>
       )}
+      <span className="sr-only" role="status">{pendingAction === "open_pdf" ? "Opening PDF" : pendingAction === "download" ? "Starting download" : ""}</span>
       {showDownload && publicationId && (
         <details className="w-full rounded-lg border border-accent/30 bg-muted/30 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2">Saving or printing on iPhone or iPad?</summary>
