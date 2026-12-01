@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isPdfTimingRequest, withPdfTimings } from "./pdf-middleware-timing";
+import { beginPdfTiming, endPdfTiming, isPdfTimingRequest, recordPdfTiming, withPdfTimings } from "./pdf-middleware-timing";
 
 const mocks = vi.hoisted(() => ({
   country: vi.fn(),
@@ -71,6 +71,51 @@ describe("PDF timing headers", () => {
       expect(res.headers.get(key)).toBe(original.headers.get(key));
     }
     expect(original.headers.get("Server-Timing")).not.toContain("vpn_gate");
+  });
+
+  it("collects timings independently even for simultaneous requests to the same URL", () => {
+    const first = new Request(url);
+    const second = new Request(url);
+    const firstTimings = beginPdfTiming(first)!;
+    const secondTimings = beginPdfTiming(second)!;
+    recordPdfTiming(first, "vpn_gate", 100);
+    recordPdfTiming(second, "geo_gate", 200);
+    expect(firstTimings).toEqual([{ metric: "vpn_gate", duration: 100 }]);
+    expect(secondTimings).toEqual([{ metric: "geo_gate", duration: 200 }]);
+    endPdfTiming(first);
+    recordPdfTiming(first, "geo_gate", 300);
+    expect(firstTimings).toHaveLength(1);
+    expect(secondTimings).toHaveLength(1);
+    endPdfTiming(second);
+    expect(beginPdfTiming(new Request("https://torahforthetable.com/"))).toBeUndefined();
+  });
+
+  it("includes route metrics even when the inner response has no timing header", async () => {
+    mocks.route.mockImplementation(async (request: Request) => {
+      recordPdfTiming(request, "pdf_lookup", 75);
+      recordPdfTiming(request, "maintenance", 50);
+      const response = redirect();
+      response.headers.delete("Server-Timing");
+      return response;
+    });
+    const req = new Request(url.replace("/download", "/pdf"));
+    const res = await run(req);
+    const header = res.headers.get("Server-Timing")!;
+    for (const metric of ["pdf_lookup", "maintenance", "vpn_gate", "geo_gate", "maintenance_traffic", "app_total"]) {
+      expect(header).toContain(metric + ";dur=");
+    }
+    expect(header).toContain("pdf_lookup;dur=75");
+    expect(header).toContain("maintenance;dur=50");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("does not duplicate existing metrics or duplicate collected entries", () => {
+    const res = withPdfTimings(redirect(), [
+      { metric: "pdf_lookup", duration: 50 },
+      { metric: "geo_gate", duration: 100 },
+      { metric: "geo_gate", duration: 200 },
+    ]);
+    expect(res.headers.get("Server-Timing")).toBe("pdf_lookup;dur=35.0, maintenance;dur=12.0, geo_gate;dur=100");
   });
 
   it("recognizes only GET requests to PDF delivery routes", () => {

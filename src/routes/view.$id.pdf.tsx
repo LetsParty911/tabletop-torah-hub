@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
+import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { recordPdfRouteOutcome } from "@/lib/pdf-route-diagnostics.server";
 
 const NOINDEX = { "X-Robots-Tag": "noindex" } as const;
@@ -36,17 +37,19 @@ export const Route = createFileRoute("/view/$id/pdf")({
         try {
           // Independent reads can proceed together, but maintenance MUST be
           // checked before any PDF URL is revealed. Read failures still close.
+          const maintenanceStarted = performance.now();
           const maintenancePromise = adminBypass
             ? Promise.resolve(null)
             : import("@/lib/maintenance.server").then(({ maintenanceGate }) =>
                 maintenanceGate(requestUrl.pathname),
-              );
+              ).finally(() => recordPdfTiming(request, "maintenance", performance.now() - maintenanceStarted));
+          const lookupStarted = performance.now();
           const admin = getSupabaseAdmin();
-          const publicationPromise = admin
+          const publicationPromise = Promise.resolve(admin
             .from("pdfs")
             .select("file_path, published")
             .eq("id", id)
-            .maybeSingle();
+            .maybeSingle()).finally(() => recordPdfTiming(request, "pdf_lookup", performance.now() - lookupStarted));
 
           const [closed, { data: row, error }] = await Promise.all([
             maintenancePromise,
