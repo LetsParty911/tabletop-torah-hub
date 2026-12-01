@@ -237,6 +237,9 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      // Warm only the PDF/thumbnail storage connection; never prefetch PDF bytes.
+      { rel: "preconnect", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co", crossOrigin: "anonymous" },
+      { rel: "dns-prefetch", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co" },
       { rel: "icon", type: "image/x-icon", href: "/brand/f3-v2/favicon.ico" },
       { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/brand/f3-v2/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/brand/f3-v2/favicon-16.png" },

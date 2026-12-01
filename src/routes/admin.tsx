@@ -327,8 +327,20 @@ function AdminPage() {
     try {
       const r = await adminRecompressExistingPdf({ data: { accessToken, id } });
       if (r.changed) {
+        const decoded = atob(r.candidateBase64);
+        const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "compression-preview.pdf";
+        document.body.appendChild(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        }
         setRecompressResult({ id, changed: true, originalBytes: r.originalBytes, newBytes: r.newBytes });
-        await refresh();
       } else {
         setRecompressResult({ id, changed: false, originalBytes: r.originalBytes, newBytes: r.newBytes });
       }
@@ -945,13 +957,8 @@ function AdminPage() {
         } catch (e) {
           console.error("thumbnail generation failed", e);
         }
-        // Best-effort, fire-and-forget: image recompression is CPU-heavy and
-        // deliberately not run inline during upload (see adminUploadPdf). Not
-        // awaited, so a slow or failed pass never blocks or fails the upload
-        // itself — it just leaves the original file in place.
-        adminRecompressExistingPdf({ data: { accessToken, id: uploaded.id } }).catch((e) => {
-          console.error("post-upload recompression failed", e);
-        });
+        // Keep original PDF bytes intact. Compression is an explicit,
+        // review-only action, never an automatic post-upload replacement.
       }
       setTitle("");
       setPublicationId("");
@@ -1094,10 +1101,7 @@ function AdminPage() {
       await adminReplacePdfFile({
         data: { accessToken, id, fileName: replaceFile.name, fileBase64 },
       });
-      // Best-effort, fire-and-forget — see handleUpload for why this isn't inline.
-      adminRecompressExistingPdf({ data: { accessToken, id } }).catch((e) => {
-        console.error("post-replace recompression failed", e);
-      });
+      // Keep the replacement exactly as supplied; no automatic lossy rewrite.
       // Regenerate the preview so the card never shows the previous sheet.
       try {
         const { renderFirstPageThumbBase64, renderSmallThumbBase64 } = await import("@/lib/pdf-thumb");

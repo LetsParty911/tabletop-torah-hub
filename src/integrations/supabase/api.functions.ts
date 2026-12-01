@@ -82,6 +82,7 @@ async function getTitleSortOrderMap(
 type CanonicalInfo = { name: string; publisher: string | null };
 async function getCanonicalByPdfId(
   admin: ReturnType<typeof getSupabaseAdmin>,
+  knownRows?: readonly { id: string; publication_id?: string | null }[],
 ): Promise<Map<string, CanonicalInfo>> {
   const out = new Map<string, CanonicalInfo>();
   try {
@@ -93,7 +94,11 @@ async function getCanonicalByPdfId(
         { name: tfttOriginalSeriesById(p.id as string)?.title ?? renameLegacySeriesText(p.name as string), publisher: (p.publisher as string | null) ?? null },
       ]),
     );
-    const links = await admin.from("pdfs").select("id, publication_id");
+    // Weekly catalogue rows already contain the publication foreign key.
+    // Reuse them rather than fetching another full, potentially truncated list.
+    const links = knownRows === undefined
+      ? await admin.from("pdfs").select("id, publication_id")
+      : { data: knownRows, error: null };
     if (links.error) return out;
     for (const r of links.data ?? []) {
       const info = r.publication_id ? byId.get(r.publication_id as string) : undefined;
@@ -339,22 +344,26 @@ async function buildResources(
 ): Promise<PdfResource[]> {
   if (rows.length === 0) return [];
   const { readThumbnailInventory } = await import("@/lib/verified-thumbnails.server");
-  const inventory = await readThumbnailInventory(admin);
+  // All four reads are independent and remain fresh under the existing policy.
+  const launchEditionsPromise = (async (): Promise<LaunchEditionRow[]> => {
+    try {
+      const { data } = await admin.from("pdfs")
+        .select("publication_id, parsha_key, jewish_year")
+        .eq("published", true)
+        .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
+        .limit(1000);
+      return (data as LaunchEditionRow[] | null) ?? [];
+    } catch {
+      return [];
+    }
+  })();
+  const [inventory, orderMap, canonical, launchEditions] = await Promise.all([
+    readThumbnailInventory(admin),
+    getTitleSortOrderMap(admin),
+    getCanonicalByPdfId(admin, rows),
+    launchEditionsPromise,
+  ]);
   const smallPaths = inventory.smallPaths;
-  const orderMap = await getTitleSortOrderMap(admin);
-  const canonical = await getCanonicalByPdfId(admin);
-  // Published original editions decide the restrained launch NEW badge.
-  let launchEditions: LaunchEditionRow[] = [];
-  try {
-    const { data } = await admin.from("pdfs")
-      .select("publication_id, parsha_key, jewish_year")
-      .eq("published", true)
-      .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
-      .limit(1000);
-    launchEditions = (data as LaunchEditionRow[] | null) ?? [];
-  } catch {
-    launchEditions = [];
-  }
   const displayTitle = (r: any): string => pdfDisplayTitle(r.title, tfttOriginalSeriesById(r.publication_id)?.title ?? canonical.get(r.id as string)?.name, r.publication_id);
   const orderFor = (title: string): number => {
     const v = orderMap.get(sortTitleKey(title));
@@ -1419,13 +1428,8 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
 
     const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${data.parshaKey.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
-    // Store the raw upload immediately — recompression is CPU-heavy (MozJPEG)
-    // and running it inline here risked exceeding the Worker's per-request
-    // CPU time limit on larger/image-heavy PDFs, which killed the connection
-    // outright ("Failed to fetch") rather than failing gracefully. The client
-    // triggers adminRecompressExistingPdf as a best-effort follow-up call
-    // right after upload succeeds, so compression still happens automatically
-    // but no longer blocks (or risks) the upload response.
+    // Store the original PDF without lossy rewriting. Compression candidates
+    // are generated only on explicit admin request and never published automatically.
     const buf = Buffer.from(data.fileBase64, "base64");
     // Page count is always derived from the uploaded PDF itself.
     let derivedPageCount: number | null = null;
@@ -1692,8 +1696,7 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     if (!row) throw new Error("PDF row not found");
     const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${row.parsha_key.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
-    // See adminUploadPdf: recompression is deferred to a follow-up
-    // adminRecompressExistingPdf call rather than run inline here.
+    // Preserve the supplied replacement bytes; no automatic recompression.
     const buf = Buffer.from(data.fileBase64, "base64");
     const { error: upErr } = await admin.storage
       .from("pdfs")
@@ -1716,16 +1719,11 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     return { ok: true, file_path: path };
   });
 
-// ---------- Admin: backfill compression on an already-uploaded PDF ----------
-// For files uploaded before the JPEG recompression pipeline existed (or
-// uploaded/replaced while it was briefly reverted). Downloads the current
-// stored file, runs it through the exact same optimizePdfForStorage used at
-// upload time, and only replaces the stored copy if the result is
-// genuinely smaller. Deliberately a single-file, manually-triggered action
-// (not a bulk "recompress everything" job) so each result can be reviewed
-// before trusting it more broadly - see optimizePdfForStorage / the
-// underlying optimizePdfImages for the full safety rules (CMYK/SMask
-// skipped, minimum size/savings thresholds, per-image failure isolation).
+// ---------- Admin: generate a PDF compression candidate for offline review ----------
+// This endpoint never writes to storage or the catalogue. The administrator
+// can compare the candidate with the original before using the ordinary
+// replacement workflow. JPEG recompression is lossy and a smaller file alone
+// is not evidence that scanned Hebrew lettering or illustrations are intact.
 export const adminRecompressExistingPdf = createServerFn({ method: "POST" })
   .inputValidator((input: { accessToken: string; id: string }) =>
     z.object({ accessToken: z.string().min(10), id: z.string().uuid() }).parse(input),
@@ -1735,57 +1733,36 @@ export const adminRecompressExistingPdf = createServerFn({ method: "POST" })
     const admin = getSupabaseAdmin();
     const { data: row, error: rowErr } = await admin
       .from("pdfs")
-      .select("id, parsha_key, file_path, published, title")
+      .select("file_path")
       .eq("id", data.id)
       .maybeSingle();
     if (rowErr) throw new Error(rowErr.message);
-    if (!row) throw new Error("PDF row not found");
-    if (!row.file_path) throw new Error("Row has no file_path");
-
+    if (!row?.file_path) throw new Error("PDF file not found");
     const { data: blob, error: dlErr } = await admin.storage.from("pdfs").download(row.file_path);
-    if (dlErr || !blob) {
-      throw new Error(`Download failed: ${dlErr?.message ?? "unknown"}`);
-    }
+    if (dlErr || !blob) throw new Error(`Download failed: ${dlErr?.message ?? "unknown"}`);
+    // Bound the memory and response size of this optional review operation.
+    if (blob.size > 8 * 1024 * 1024) throw new Error("PDF too large for an online compression preview; optimize a local copy instead.");
     const originalBuf = Buffer.from(await blob.arrayBuffer());
     const optimizedBuf = await optimizePdfForStorage(originalBuf);
-
-    // Only swap when actual safe image optimization produced meaningful
-    // whole-file savings. Small and text-only PDFs remain byte-identical.
-    const MIN_WHOLE_FILE_SAVINGS_RATIO = 0.03;
-    const meaningfullySmaller =
-      optimizedBuf.length <= originalBuf.length * (1 - MIN_WHOLE_FILE_SAVINGS_RATIO);
-    if (!meaningfullySmaller) {
-      return {
-        ok: true as const,
-        changed: false as const,
-        originalBytes: originalBuf.length,
-        newBytes: originalBuf.length,
-      };
+    if (optimizedBuf.length > originalBuf.length * 0.97) {
+      return { ok: true as const, changed: false as const, originalBytes: originalBuf.length, newBytes: originalBuf.length };
     }
-
-    const safeName = (row.file_path.split("/").pop() || "file.pdf").replace(
-      /^\d{10,}_/,
-      "",
-    );
-    const path = `${row.parsha_key.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
-    const { error: upErr } = await admin.storage
-      .from("pdfs")
-      .upload(path, optimizedBuf, { contentType: "application/pdf", upsert: false });
-    if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
-    const { error: updErr } = await admin.from("pdfs").update({ file_path: path }).eq("id", data.id);
-    if (updErr) {
-      await admin.storage.from("pdfs").remove([path]);
-      throw new Error(`DB update failed: ${updErr.message}`);
+    const { PDFDocument } = await import("pdf-lib");
+    const originalDoc = await PDFDocument.load(new Uint8Array(originalBuf), { updateMetadata: false });
+    const candidateDoc = await PDFDocument.load(new Uint8Array(optimizedBuf), { updateMetadata: false });
+    if (originalDoc.getPageCount() !== candidateDoc.getPageCount()) throw new Error("Candidate page count differs; original kept.");
+    const originalPages = originalDoc.getPages();
+    const candidatePages = candidateDoc.getPages();
+    const geometry = (page: (typeof originalPages)[number]) => JSON.stringify([page.getMediaBox(), page.getCropBox(), page.getRotation()]);
+    if (originalPages.some((page, index) => geometry(page) !== geometry(candidatePages[index]))) {
+      throw new Error("Candidate page geometry differs; original kept.");
     }
-    await admin.storage.from("pdfs").remove([row.file_path]);
-    await purgePdfEdgeCache(data.id);
-    if (row.published) warmPdfEdgeCache(data.id);
-    publishedRowsCache = null;
     return {
       ok: true as const,
       changed: true as const,
       originalBytes: originalBuf.length,
       newBytes: optimizedBuf.length,
+      candidateBase64: optimizedBuf.toString("base64"),
     };
   });
 

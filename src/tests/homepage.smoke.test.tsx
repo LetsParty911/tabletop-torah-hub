@@ -192,7 +192,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   });
 
-  it("uses each actual issue cover for all seven weekly listings", () => {
+  it("uses each actual issue cover for all eight original weekly listings", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
@@ -202,7 +202,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
         thumb_url: `/weekly-issue-${index}.png`,
         publisher: "Torah For The Table",
       })),
-      { ...example(8, "Lech-Lecha"), thumb_url: "/external.png", publisher: "External Publisher" },
+      { ...example(101, "Lech-Lecha"), thumb_url: "/external.png", publisher: "External Publisher" },
     ];
     render(<Homepage />);
     const weekly = within(document.getElementById("this-weeks-collection")!);
@@ -212,13 +212,15 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(image.getAttribute("height")).toBe("145");
       expect(image.getAttribute("loading")).toBe("eager");
     }
-    const external = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
+    const external = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     expect(external.getAttribute("src")).toBe("/external.png");
     expect(external.getAttribute("loading")).toBe("lazy");
     expect(weekly.queryByText("By Torah For The Table")).toBeNull();
     expect(weekly.getByText("By External Publisher")).toBeTruthy();
-    const finalOriginal = weekly.getByRole("heading", { name: "Questions Beneath the Surface" }).closest("article");
-    expect(finalOriginal?.className).toContain("sm:justify-self-center");
+    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(8);
+    const finalOriginal = weekly.getByRole("heading", { name: "Parsha Questions & Answers" }).closest("article");
+    // Eight cards now fill complete rows; no orphan-centering class.
+    expect(finalOriginal?.className).not.toContain("sm:justify-self-center");
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
@@ -232,13 +234,13 @@ describe("homepage publication and discovery smoke test with isolated data", () 
         summary_quick: "Long edition-specific description.",
         thumb_url: `/original-issue-${index}.png`,
       })),
-      { ...example(8, "Lech-Lecha"), thumb_url: "/external.png", summary_quick: "Publisher's own description remains unchanged." },
-      { ...example(9, "Lech-Lecha"), summary_quick: "  ", subtitle: "Publisher subtitle." },
+      { ...example(101, "Lech-Lecha"), thumb_url: "/external.png", summary_quick: "Publisher's own description remains unchanged." },
+      { ...example(102, "Lech-Lecha"), summary_quick: "  ", subtitle: "Publisher subtitle." },
     ];
     render(<Homepage />);
     const weekly = within(document.getElementById("this-weeks-collection")!);
     const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
-    const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 8/ });
+    const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     for (const cover of [originalCover, externalCover]) {
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
@@ -248,7 +250,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(weekly.queryByText("Long edition-specific description.")).toBeNull();
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
-    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
+    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(10);
   });
 
   it("opens a weekly PDF without displaying an audiobook promotion", () => {
@@ -410,12 +412,15 @@ it("keeps individual audience filtering after removing all public bundles", () =
     ...example(index + 1, "Vayishlach"),
     title: series.title,
     publication_id: series.publicationId,
+    // Exercise the new Pictures publication using its explicit stored metadata.
+    audience: series.key === "pictures" ? "Children" : example(index + 1, "Vayishlach").audience,
   }));
   render(<Homepage />);
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+  expect(screen.getByRole("heading", { name: "The Parsha in Pictures" })).toBeTruthy();
   expect(screen.getAllByText("For Children and Families")).toHaveLength(2);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
@@ -442,7 +447,7 @@ it("keeps the available earlier edition and next release separate without bundle
   expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(7);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(8);
 });
 
 it("lists only existing individual issues in an earlier edition", () => {
@@ -454,7 +459,8 @@ it("lists only existing individual issues in an earlier edition", () => {
   }));
   render(<Homepage />);
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(7);
+  expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
 it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
@@ -470,13 +476,13 @@ it("places the four edition-specific Start Here links between the originals intr
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
-    "Open PDF: A Question for the Table — Questions Beneath the Surface",
-    "Open PDF: A Torah Insight — In the Margins",
-    "Open PDF: A Pearl from the Ramban — Parsha Pearls from the Ramban",
+    "Open PDF: Start Here — The Parsha in Pictures",
+    "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
+    "Open PDF: Family Favorite — Parsha Questions & Answers",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
-    "/view/example-7/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-2/pdf",
+    "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-8/pdf", "/view/example-7/pdf",
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
@@ -486,7 +492,7 @@ it("places the four edition-specific Start Here links between the originals intr
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);
   expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
-    publication_id: "example-2",
+    publication_id: "example-7",
     parsha: "Lech-Lecha",
     jewish_year: 5787,
     metadata: expect.objectContaining({ action: "open_pdf" }),
