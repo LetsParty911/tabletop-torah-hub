@@ -7,7 +7,7 @@ import { TFTT_ORIGINAL_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-or
 describe("Originals promotional catalog", () => {
   it("lists eight unique editorial titles in the approved order", () => {
     expect(ORIGINAL_PROMOTION_SERIES.map((s) => s.title)).toEqual([
-      "The Parsha in Pictures",
+      "The Illustrated Parsha",
       "Insights from the Chizkuni",
       "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
