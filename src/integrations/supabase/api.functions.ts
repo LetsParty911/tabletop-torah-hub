@@ -82,6 +82,7 @@ async function getTitleSortOrderMap(
 type CanonicalInfo = { name: string; publisher: string | null };
 async function getCanonicalByPdfId(
   admin: ReturnType<typeof getSupabaseAdmin>,
+  knownRows?: readonly { id: string; publication_id?: string | null }[],
 ): Promise<Map<string, CanonicalInfo>> {
   const out = new Map<string, CanonicalInfo>();
   try {
@@ -93,7 +94,11 @@ async function getCanonicalByPdfId(
         { name: tfttOriginalSeriesById(p.id as string)?.title ?? renameLegacySeriesText(p.name as string), publisher: (p.publisher as string | null) ?? null },
       ]),
     );
-    const links = await admin.from("pdfs").select("id, publication_id");
+    // Weekly catalogue rows already contain the publication foreign key.
+    // Reuse them rather than fetching another full, potentially truncated list.
+    const links = knownRows === undefined
+      ? await admin.from("pdfs").select("id, publication_id")
+      : { data: knownRows, error: null };
     if (links.error) return out;
     for (const r of links.data ?? []) {
       const info = r.publication_id ? byId.get(r.publication_id as string) : undefined;
@@ -339,22 +344,26 @@ async function buildResources(
 ): Promise<PdfResource[]> {
   if (rows.length === 0) return [];
   const { readThumbnailInventory } = await import("@/lib/verified-thumbnails.server");
-  const inventory = await readThumbnailInventory(admin);
+  // All four reads are independent and remain fresh under the existing policy.
+  const launchEditionsPromise = (async (): Promise<LaunchEditionRow[]> => {
+    try {
+      const { data } = await admin.from("pdfs")
+        .select("publication_id, parsha_key, jewish_year")
+        .eq("published", true)
+        .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
+        .limit(1000);
+      return (data as LaunchEditionRow[] | null) ?? [];
+    } catch {
+      return [];
+    }
+  })();
+  const [inventory, orderMap, canonical, launchEditions] = await Promise.all([
+    readThumbnailInventory(admin),
+    getTitleSortOrderMap(admin),
+    getCanonicalByPdfId(admin, rows),
+    launchEditionsPromise,
+  ]);
   const smallPaths = inventory.smallPaths;
-  const orderMap = await getTitleSortOrderMap(admin);
-  const canonical = await getCanonicalByPdfId(admin);
-  // Published original editions decide the restrained launch NEW badge.
-  let launchEditions: LaunchEditionRow[] = [];
-  try {
-    const { data } = await admin.from("pdfs")
-      .select("publication_id, parsha_key, jewish_year")
-      .eq("published", true)
-      .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
-      .limit(1000);
-    launchEditions = (data as LaunchEditionRow[] | null) ?? [];
-  } catch {
-    launchEditions = [];
-  }
   const displayTitle = (r: any): string => pdfDisplayTitle(r.title, tfttOriginalSeriesById(r.publication_id)?.title ?? canonical.get(r.id as string)?.name, r.publication_id);
   const orderFor = (title: string): number => {
     const v = orderMap.get(sortTitleKey(title));
