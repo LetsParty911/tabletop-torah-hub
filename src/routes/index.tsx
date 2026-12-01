@@ -157,27 +157,26 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     return { count: 0 };
   });
 
+  // Start independent public reads together; keep all values fresh per request.
+  const progressPromise = getThursdayProgress().catch(() => null);
+  const [o, resolved] = await Promise.all([
+    getParshaOverride().catch(() => null),
+    resolveHebcalParsha(),
+  ]);
   let label = "Parshas Hashavua";
   let parshaKey: string | null = null;
   let readingDate: string | null = null;
-
-  try {
-    const o = await getParshaOverride();
-    if (o.override && o.isActive) {
-      parshaKey = o.override;
-      label = formatReadingLabel(o.override);
-    }
-  } catch {
-    // ignore
+  if (o?.override && o.isActive) {
+    parshaKey = o.override;
+    label = formatReadingLabel(o.override);
   }
-
-  const resolved = await resolveHebcalParsha();
   readingDate = resolved.readingDate;
   if (!parshaKey) {
     parshaKey = resolved.parshaKey;
     label = resolved.label;
   }
 
+  const hiddenGemPromise = getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
   let resources: Resource[] = [];
   let isFallback = false;
   let fallbackParshaLabel: string | null = null;
@@ -211,17 +210,10 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   }
 
   const announcement = await announcementPromise;
-  let progressFillStep: number | null = null;
-  let progressEta: string | null = null;
-  try {
-    const progress = await getThursdayProgress();
-    progressFillStep = progress.fillStep;
-    progressEta = progress.eta;
-  } catch {
-    progressFillStep = null;
-  }
-
-  const hiddenGem = await getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
+  const progress = await progressPromise;
+  const progressFillStep = progress?.fillStep ?? null;
+  const progressEta = progress?.eta ?? null;
+  const hiddenGem = await hiddenGemPromise;
   return {
     hiddenGem,
     label,
