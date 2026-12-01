@@ -12,15 +12,15 @@ describe("originals readership", () => {
   });
   it("counts distinct clickers once, cohort clicks only after exposure, and multi-original readers", () => {
     const rows = [
-      r("publication_impression", "a", "The Parsha in Pictures", "1"),
-      r("pdf_open", "a", "The Parsha in Pictures", "2"),
-      r("pdf_open", "a", "The Parsha in Pictures", "3"),
+      r("publication_impression", "a", "The Illustrated Parsha", "1"),
+      r("pdf_open", "a", "The Illustrated Parsha", "2"),
+      r("pdf_open", "a", "The Illustrated Parsha", "3"),
       r("pdf_open", "a", "In the Margins", "4"),
-      r("pdf_open", "b", "The Parsha in Pictures", "5"),
+      r("pdf_open", "b", "The Illustrated Parsha", "5"),
       r("publication_impression", null, "In the Margins", "6"),
     ];
     const out = summarizeOriginalsReadership(rows);
-    const pics = out.series.find((s) => s.title === "The Parsha in Pictures")!;
+    const pics = out.series.find((s) => s.title === "The Illustrated Parsha")!;
     expect(pics).toMatchObject({ exposedVisitors: 1, distinctClickers: 2, exposedClickers: 1, uniquePdfOpens: 2 });
     expect(pics.clickThrough).toBeNull();
     expect(out.multiOriginalReaders).toBe(1);
