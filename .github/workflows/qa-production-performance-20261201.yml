@@ -14,7 +14,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, re, subprocess, tempfile, pathlib, urllib.parse
+          import json, re, subprocess, tempfile, pathlib, urllib.parse, time
           from html.parser import HTMLParser
           BASE = "https://torahforthetable.com"
           STORAGE = "kwdeyzumetmjcvtbqnzl.supabase.co"
@@ -55,12 +55,23 @@ jobs:
                   data = body.read_bytes() if body.exists() else b""
                   status = int(p.stdout.split()[0]) if p.stdout.split() else 0
                   return status, headers, data
-          status, h, data = probe("release", BASE + "/api/site-version")
-          if status == 200:
-              try:
-                  print("release_marker:", json.loads(data).get("build_id"))
-              except (ValueError, AttributeError):
-                  print("release_marker: invalid JSON")
+          # Compare the two published hosts and the project's preview independently.
+          # Use the app's own cache-busting convention; do not follow access gates.
+          for name, origin in [
+              ("custom-domain", BASE),
+              ("lovable-published", "https://torahforthetable.lovable.app"),
+              ("lovable-preview", "https://id-preview--ecc2dc14-06c9-413d-8b78-6436ae57c98e.lovable.app"),
+          ]:
+              status, h, data = probe("release-"+name, origin + "/api/site-version?fresh=" + str(time.time_ns()))
+              if status == 200:
+                  try:
+                      print("release_marker", name, ":", json.loads(data).get("build_id"))
+                  except (ValueError, AttributeError):
+                      print("release_marker", name, ": invalid JSON")
+              elif status in (301, 302, 307, 308):
+                  print("release_redirect", name, ":", urllib.parse.urlsplit(h.get("location", "")).hostname)
+              else:
+                  print("release_unavailable", name, ":", status)
           parser = Links()
           for i in range(3):
               status, h, data = probe("homepage-"+str(i+1), BASE + "/")
