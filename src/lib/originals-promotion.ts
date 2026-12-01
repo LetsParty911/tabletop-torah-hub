@@ -145,7 +145,7 @@ export function canShowOriginalsLaunch(publishedIds: readonly string[]): boolean
 }
 
 export function originalsPromotionDescription(): string {
-  return "Discover Torah For The Table original weekly series — eight in all: The Parsha in Pictures, Chizkuni, Ramban, Medrash, in-depth questions, classical Meforshim, stories and Parsha questions.";
+  return "Discover Torah For The Table original weekly series — eight in all: The Illustrated Parsha, Chizkuni, Ramban, Medrash, in-depth questions, classical Meforshim, stories and Parsha questions.";
 }
 
 /** Latest published edition by verified canonical publication ID, never title. */
