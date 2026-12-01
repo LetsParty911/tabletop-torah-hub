@@ -8,6 +8,9 @@ describe("originals readership", () => {
   it("maps aliases to the current series names", () => {
     expect(readershipSeries({ publication_title: "Parsha Challenge" })).toBe("Parsha Questions & Answers");
     expect(readershipSeries({ publication_title: "Chizkuni Insights" })).toBe("Insights from the Chizkuni");
+    expect(readershipSeries({ publication_title: "The Parsha in Pictures" })).toBe("The Illustrated Parsha");
+    expect(readershipSeries({ publication_title: "Parsha in Pictures — Vayeishev" })).toBe("The Illustrated Parsha");
+    expect(readershipSeries({ publication_title: "The Illustrated Parsha" })).toBe("The Illustrated Parsha");
     expect(readershipSeries({ publication_title: "The Weekly Dvar" })).toBeNull();
   });
   it("counts distinct clickers once, cohort clicks only after exposure, and multi-original readers", () => {
@@ -20,7 +23,7 @@ describe("originals readership", () => {
       r("publication_impression", null, "In the Margins", "6"),
     ];
     const out = summarizeOriginalsReadership(rows);
-    const pics = out.series.find((s) => s.title === "The Parsha in Pictures")!;
+    const pics = out.series.find((s) => s.title === "The Illustrated Parsha")!;
     expect(pics).toMatchObject({ exposedVisitors: 1, distinctClickers: 2, exposedClickers: 1, uniquePdfOpens: 2 });
     expect(pics.clickThrough).toBeNull();
     expect(out.multiOriginalReaders).toBe(1);
