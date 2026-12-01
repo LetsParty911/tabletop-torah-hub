@@ -341,27 +341,19 @@ async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>)
 async function buildResources(
   admin: ReturnType<typeof getSupabaseAdmin>,
   rows: any[],
+  allPublishedRows: readonly LaunchEditionRow[],
 ): Promise<PdfResource[]> {
   if (rows.length === 0) return [];
   const { readThumbnailInventory } = await import("@/lib/verified-thumbnails.server");
-  // All four reads are independent and remain fresh under the existing policy.
-  const launchEditionsPromise = (async (): Promise<LaunchEditionRow[]> => {
-    try {
-      const { data } = await admin.from("pdfs")
-        .select("publication_id, parsha_key, jewish_year")
-        .eq("published", true)
-        .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
-        .limit(1000);
-      return (data as LaunchEditionRow[] | null) ?? [];
-    } catch {
-      return [];
-    }
-  })();
-  const [inventory, orderMap, canonical, launchEditions] = await Promise.all([
+  // Reuse the full, freshly paginated published catalogue. This includes
+  // earlier editions needed for launch badges without another database read,
+  // and keeps the NEW badge and displayed selection on the same snapshot.
+  const originalIds = new Set(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id));
+  const launchEditions = allPublishedRows.filter((r) => r.publication_id && originalIds.has(r.publication_id));
+  const [inventory, orderMap, canonical] = await Promise.all([
     readThumbnailInventory(admin),
     getTitleSortOrderMap(admin),
     getCanonicalByPdfId(admin, rows),
-    launchEditionsPromise,
   ]);
   const smallPaths = inventory.smallPaths;
   const displayTitle = (r: any): string => pdfDisplayTitle(r.title, tfttOriginalSeriesById(r.publication_id)?.title ?? canonical.get(r.id as string)?.name, r.publication_id);
@@ -415,6 +407,7 @@ async function resolveDisplayedCollection(
   admin: ReturnType<typeof getSupabaseAdmin>,
   liveComparableKeys: string[],
   currentYear?: number | null,
+  publishedRows?: any[],
 ): Promise<{
   comparableKey: string | null;
   parshaKey: string | null;
@@ -422,7 +415,7 @@ async function resolveDisplayedCollection(
   rows: any[];
   isFallback: boolean;
 }> {
-  const allRows = await fetchAllPublishedRows(admin);
+  const allRows = publishedRows ?? await fetchAllPublishedRows(admin);
   if (liveComparableKeys.length > 0) {
     const wanted = new Set(liveComparableKeys);
     const liveRows = currentYear === undefined
@@ -482,7 +475,7 @@ export const listPublishedPdfs = createServerFn({ method: "GET" })
     const matched = allRows.filter(
       (r: any) => toParshaComparableKey(r.parsha_key) === target,
     );
-    const resources = await buildResources(admin, matched);
+    const resources = await buildResources(admin, matched, allRows);
     return { resources };
   });
 
@@ -505,9 +498,12 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
     if (sukkosSeasonKeys.some((key) => currentKeys.has(key))) {
       liveComparable = Array.from(new Set([...liveComparable, ...sukkosSeasonKeys]));
     }
-    const current = await resolveCurrentFeatured();
-    const displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear);
-    const resources = await buildResources(admin, displayed.rows);
+    const [current, allRows] = await Promise.all([
+      resolveCurrentFeatured(),
+      fetchAllPublishedRows(admin),
+    ]);
+    const displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
+    const resources = await buildResources(admin, displayed.rows, allRows);
     return {
       resources,
       isFallback: displayed.isFallback,
