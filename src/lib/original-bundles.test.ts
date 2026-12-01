@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { currentOriginalBundles, originalBundleFilename, originalBundlePageCount, originalBundlePrepareLabel, type OriginalBundleResource } from "@/lib/original-bundles";
-import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
+import { ORIGINAL_PROMOTION_SERIES as PROMOTION_CATALOG } from "@/lib/originals-promotion";
+
+// Retired bundle trial: fixtures keep the seven bundled series in their original order.
+const ORIGINAL_PROMOTION_SERIES = ["qa", "stories", "margins", "ramban", "chizkuni", "medrash", "questions"].map(
+  (key) => PROMOTION_CATALOG.find((series) => series.key === key)!,
+);
 
 const currentResources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
   id: `current-${index}`,

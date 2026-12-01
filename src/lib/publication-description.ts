@@ -74,6 +74,7 @@ const ORIGINAL_CARD_BENEFITS = [
   [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, "Discover distinctive explanations of familiar pesukim."],
   [FORTHCOMING_TFTT_ORIGINALS.medrash.id, "Explore the remarkable teachings of Chazal behind the parsha."],
   [FORTHCOMING_TFTT_ORIGINALS.questions.id, "Challenging questions. Classical Torah sources. Surprising answers."],
+  [FORTHCOMING_TFTT_ORIGINALS.pictures.id, "An illustrated journey through the Parsha and Rashi."],
 ] as const;
 
 /** Homepage cards only. Third-party and historical copy remains the supplied

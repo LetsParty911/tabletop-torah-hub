@@ -261,7 +261,7 @@ export const Route = createFileRoute("/")({
   head: () => {
     const title = "Torah For The Table | Printable Weekly Divrei Torah";
     const description =
-      "Seven original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
+      "Eight original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
     const url = "https://torahforthetable.com/";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
@@ -1075,7 +1075,7 @@ function Index() {
             className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
           >
             <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Seven original weekly publications for children, families, and deeper learning.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Eight original weekly publications for children, families, and deeper learning.</p>
             <Link
               to="/originals"
               className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"

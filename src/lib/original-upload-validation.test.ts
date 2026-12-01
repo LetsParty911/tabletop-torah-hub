@@ -3,8 +3,8 @@ import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES } from "./tftt-origi
 import { originalPublicationError, originalPublicationEditError, requiredOriginalSeries } from "./original-upload-validation";
 
 describe("original upload association", () => {
-  it("requires the correct registered ID for each of the seven reserved titles", () => {
-    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(7);
+  it("requires the correct registered ID for each of the eight reserved titles", () => {
+    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(8);
     for (const series of TFTT_ORIGINAL_EDITION_SERIES) {
       expect(originalPublicationError(series.title, null)).toContain("registered series");
       expect(originalPublicationError(series.title, "")).toContain("registered series");

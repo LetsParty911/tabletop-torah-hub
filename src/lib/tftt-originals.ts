@@ -53,7 +53,9 @@ export function seriesBrief(series: TfttOriginalSeries): string {
  * were verified against the external production publication catalog.
  * No title-based ownership guessing and no synthetic publication IDs.
  */
-export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
+export const PARSHA_IN_PICTURES_PUBLICATION_ID = "19ad2855-de08-47b2-a327-c3191a6e67b9";
+
+export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
     title: "Insights from the Chizkuni",
@@ -75,15 +77,68 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
     shortDescription: "Explore challenging Parsha questions through carefully researched Torah sources and clear reasoning.",
     expectation: "In-depth questions, analysis, and answers.",
   },
+  pictures: {
+    id: PARSHA_IN_PICTURES_PUBLICATION_ID,
+    title: "The Parsha in Pictures",
+    brief: "An illustrated journey through the Parsha and Rashi",
+    shortDescription: "An illustrated journey through the weekly Parsha and Rashi for the whole family.",
+    expectation: "A one-page illustrated guide to the Parsha and Rashi.",
+  },
 };
 
+/**
+ * Fixed default editorial order of the active originals (owner-reviewed,
+ * 2026-12-01: The Parsha in Pictures first, then least- to most-clicked).
+ * Stable by design; change only on deliberate review. IDs, never titles.
+ */
+export const TFTT_ORIGINAL_EDITORIAL_ORDER: readonly string[] = [
+  PARSHA_IN_PICTURES_PUBLICATION_ID,
+  "a247e4ef-b79f-4967-b2a8-8000c8278ecb", // Insights from the Chizkuni
+  "81b9fadd-3f96-43a2-b21d-6619567e8b1b", // Parsha Pearls from the Ramban
+  "40e5fe38-3ca5-4f29-8d97-6542b3bd7899", // Treasures from the Medrash
+  "805a1953-841e-4e12-a9fd-cc17a7ad3200", // Questions Beneath the Surface
+  "86d9b1b2-cebf-42e5-b623-dfc1b5c5b411", // In the Margins
+  "88719788-42fb-4e0b-a34b-3ea1868e750d", // Stories for the Shabbos Table
+  "0fa3db5f-c153-4311-a007-415c3c022143", // Parsha Questions & Answers
+];
+
+/** 0-based editorial rank of an active original, or -1 for anything else. */
+export function originalEditorialRank(publicationId: string | null | undefined): number {
+  return publicationId ? TFTT_ORIGINAL_EDITORIAL_ORDER.indexOf(publicationId) : -1;
+}
+
+/**
+ * Sort value that pins active originals first, in editorial order, and leaves
+ * every other row at its existing value (third-party order unchanged).
+ * `title` is a fallback only for title-only lists whose titles are already the
+ * canonical original names; it never decides ownership.
+ */
+export function editorialSortValue(
+  publicationId: string | null | undefined,
+  fallback: number,
+  title?: string | null,
+): number {
+  let rank = originalEditorialRank(publicationId);
+  if (rank < 0 && !publicationId && title) {
+    const key = title.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const series = TFTT_ORIGINAL_SERIES_ALL.find((s) => s.title.toLowerCase().replace(/[^a-z0-9]+/g, "") === key);
+    rank = series ? originalEditorialRank(series.id) : -1;
+  }
+  return rank >= 0 ? -1000 + rank : fallback;
+}
+
 /** Only verified registered publication IDs are eligible to supply editions. */
-export const TFTT_ORIGINAL_EDITION_SERIES: readonly TfttOriginalSeries[] = [
+const TFTT_ORIGINAL_SERIES_ALL: readonly TfttOriginalSeries[] = [
   ...TFTT_ORIGINAL_SERIES,
   ...Object.values(FORTHCOMING_TFTT_ORIGINALS).flatMap((s) =>
     s.id ? [{ ...s, id: s.id }] : [],
   ),
 ];
+
+/** Registered originals, listed in the fixed editorial order. */
+export const TFTT_ORIGINAL_EDITION_SERIES: readonly TfttOriginalSeries[] = [...TFTT_ORIGINAL_SERIES_ALL].sort(
+  (a, b) => originalEditorialRank(a.id) - originalEditorialRank(b.id),
+);
 
 /**
  * Legacy detective editions remain in the archive and may appear in a

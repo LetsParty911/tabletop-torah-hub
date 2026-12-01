@@ -4,12 +4,12 @@ import { ORIGINAL_PROMOTION_SERIES } from "./originals-promotion";
 
 describe("redundant homepage originals artwork", () => {
   const allSeven = ORIGINAL_PROMOTION_SERIES.map((series) => ({ publication_id: series.publicationId }));
-  it("hides repeated artwork when all seven canonical series are visible", () => {
-    expect(allSeven).toHaveLength(7);
+  it("hides repeated artwork when all eight canonical series are visible", () => {
+    expect(allSeven).toHaveLength(8);
     expect(hasAllOriginalCovers(allSeven, ORIGINAL_PROMOTION_SERIES)).toBe(true);
   });
   it("retains discovery when filtering removes any one series", () => {
-    for (let excluded = 0; excluded < 7; excluded += 1) {
+    for (let excluded = 0; excluded < 8; excluded += 1) {
       expect(hasAllOriginalCovers(allSeven.filter((_, index) => index !== excluded), ORIGINAL_PROMOTION_SERIES)).toBe(false);
     }
   });

@@ -174,10 +174,11 @@ export type StarterSelection<T extends ChooserResource> = {
 };
 
 const STARTER_SERIES_META: Record<string, { key: ChooserKey; label: string }> = {
-  [TFTT_ORIGINAL_EDITION_SERIES[0].id]: { key: "kids", label: "Parsha Questions & Answers" },
-  [TFTT_ORIGINAL_EDITION_SERIES[1].id]: { key: "story", label: "Shabbos Stories" },
-  [TFTT_ORIGINAL_EDITION_SERIES[2].id]: { key: "deeper", label: "In the Margins" },
-  [TFTT_ORIGINAL_EDITION_SERIES[3].id]: { key: "deeper", label: "Parsha Pearls from the Ramban" },
+  [FORTHCOMING_TFTT_ORIGINALS.pictures.id!]: { key: "family", label: "The Parsha in Pictures" },
+  [TFTT_ORIGINAL_SERIES[0].id]: { key: "kids", label: "Parsha Questions & Answers" },
+  [TFTT_ORIGINAL_SERIES[1].id]: { key: "story", label: "Shabbos Stories" },
+  [TFTT_ORIGINAL_SERIES[2].id]: { key: "deeper", label: "In the Margins" },
+  [TFTT_ORIGINAL_SERIES[3].id]: { key: "deeper", label: "Parsha Pearls from the Ramban" },
 };
 
 export function pickStarterSelections<T extends ChooserResource & { publication_id?: string | null }>(
@@ -203,16 +204,18 @@ export function pickStartHereSelections<T extends ChooserResource & { publicatio
   resources: readonly T[],
 ) {
   const definitions = [
+    { key: "pictures", label: "The Parsha in Pictures", series: FORTHCOMING_TFTT_ORIGINALS.pictures },
     { key: "discussion", label: "A Question for the Table", series: FORTHCOMING_TFTT_ORIGINALS.questions },
     { key: "insight", label: "A Torah Insight", series: TFTT_ORIGINAL_SERIES[2] },
     { key: "ramban", label: "A Pearl from the Ramban", series: TFTT_ORIGINAL_SERIES[3] },
     { key: "story", label: "A Story to Share", series: TFTT_ORIGINAL_SERIES[1] },
   ] as const;
 
+  // At most four shortcuts keep the existing layout; earlier roles win.
   return definitions.flatMap(({ key, label, series }) => {
     const resource = series.id ? resources.find(row => row.publication_id === series.id) : undefined;
     return resource ? [{ key, label, seriesTitle: series.title, resource }] : [];
-  });
+  }).slice(0, 4);
 }
 
 /**

@@ -19,15 +19,16 @@ describe("homepage weekly card badges", () => {
 });
 
 describe("homepage originals intro lines", () => {
-  it("explains each of the seven series in one short line", () => {
+  it("explains each of the eight series in one short line", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => [s.title, seriesBrief(s)])).toEqual([
-      ["Parsha Questions & Answers", "20 Rashi-based questions and answers"],
-      ["Stories for the Shabbos Table", "Three source-based stories, each with a question"],
-      ["In the Margins", "Three insights from classical mefarshim"],
-      ["Parsha Pearls from the Ramban", "One Ramban explained in depth"],
+      ["The Parsha in Pictures", "An illustrated journey through the Parsha and Rashi"],
       ["Insights from the Chizkuni", "Distinctive explanations of familiar pesukim"],
+      ["Parsha Pearls from the Ramban", "One Ramban explained in depth"],
       ["Treasures from the Medrash", "Discover the teachings behind the Parsha"],
       ["Questions Beneath the Surface", "Difficult questions and source-based answers"],
+      ["In the Margins", "Three insights from classical mefarshim"],
+      ["Stories for the Shabbos Table", "Three source-based stories, each with a question"],
+      ["Parsha Questions & Answers", "20 Rashi-based questions and answers"],
     ]);
   });
 });

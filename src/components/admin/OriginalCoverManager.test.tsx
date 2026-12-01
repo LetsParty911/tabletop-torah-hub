@@ -32,11 +32,11 @@ const rows = ORIGINAL_PROMOTION_SERIES.map((series, index): PdfRow => ({
 }));
 
 describe("original series manual cover management", () => {
-  it("provides all seven controls and updates only the selected latest published PDF thumbnail", async () => {
+  it("provides all eight controls and updates only the selected latest published PDF thumbnail", async () => {
     const title = ORIGINAL_PROMOTION_SERIES[4].title;
     const draft = { ...rows[4], id: "unpublished-draft", parsha_key: "Vayishlach", published: false };
     render(<OriginalCoverManager accessToken="test-token" pdfs={[...rows, draft]} />);
-    expect(screen.getAllByRole("button", { name: /^Save cover for / })).toHaveLength(7);
+    expect(screen.getAllByRole("button", { name: /^Save cover for / })).toHaveLength(8);
     const input = screen.getByLabelText(title + " cover file");
     const file = new File(["cover"], "cover.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [file] } });

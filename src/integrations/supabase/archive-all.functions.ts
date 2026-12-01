@@ -7,7 +7,7 @@ import { readingChronoIndex } from "@/lib/parshiyos";
 import { matchesParshaSearch, toParshaComparableKey } from "@/lib/parsha-normalize";
 import { normalizeAudiences, audienceDisplay, type AudienceKey } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
-import { tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
+import { editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { matchesPageLength, type LengthFilter } from "@/lib/length-filter";
 import { pdfThumbUrl } from "@/integrations/supabase/api.functions";
 import { pdfDisplayTitle } from "@/lib/pdf-display-title";
@@ -172,7 +172,7 @@ export const listArchiveAll = createServerFn({ method: "GET" })
         year,
         parshaKey,
         created_at: (row.created_at as string | null) ?? "",
-        sort_order: canonical?.sort_order ?? 999999,
+        sort_order: editorialSortValue((row.publication_id as string | null) ?? null, canonical?.sort_order ?? 999999),
       });
     }
 

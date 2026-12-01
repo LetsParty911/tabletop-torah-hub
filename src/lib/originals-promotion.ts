@@ -1,4 +1,4 @@
-import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "./tftt-originals";
+import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, originalEditorialRank } from "./tftt-originals";
 import type { OriginalEditionGroup } from "./original-editions";
 
 /**
@@ -19,7 +19,18 @@ export type OriginalPromotionSeries = {
   audience: string;
 };
 
-export const ORIGINAL_PROMOTION_SERIES: readonly OriginalPromotionSeries[] = [
+const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
+  {
+    // No approved series artwork yet: coverSrc stays empty; listings use the actual PDF thumbnail.
+    key: "pictures", coverSrc: "", accentColor: "#1f3a5f",
+    publicationId: FORTHCOMING_TFTT_ORIGINALS.pictures.id,
+    archiveQuery: FORTHCOMING_TFTT_ORIGINALS.pictures.title,
+    title: FORTHCOMING_TFTT_ORIGINALS.pictures.title,
+    tagline: "See the Parsha come alive.",
+    brief: "An illustrated journey through the Parsha and Rashi",
+    description: "An illustrated one-page journey through the weekly Parsha and Rashi, with key events, a discovery question and lessons for the whole family.",
+    audience: "Families",
+  },
   {
     key: "qa", coverSrc: "/original-series-covers/parsha-questions-and-answers.5a57741b75.webp", accentColor: "#24558a",
     publicationId: TFTT_ORIGINAL_SERIES[0].id,
@@ -92,6 +103,11 @@ export const ORIGINAL_PROMOTION_SERIES: readonly OriginalPromotionSeries[] = [
   },
 ];
 
+/** Promotion cards in the fixed editorial order (see TFTT_ORIGINAL_EDITORIAL_ORDER). */
+export const ORIGINAL_PROMOTION_SERIES: readonly OriginalPromotionSeries[] = [...PROMOTION_SERIES_CATALOG].sort(
+  (a, b) => originalEditorialRank(a.publicationId) - originalEditorialRank(b.publicationId),
+);
+
 export function promotionSeriesById(id: string | null | undefined): OriginalPromotionSeries | undefined {
   return id ? ORIGINAL_PROMOTION_SERIES.find((series) => series.publicationId === id) : undefined;
 }
@@ -129,7 +145,7 @@ export function canShowOriginalsLaunch(publishedIds: readonly string[]): boolean
 }
 
 export function originalsPromotionDescription(): string {
-  return "Discover Torah For The Table original weekly series — seven in all: Parsha questions, stories, classical Meforshim, Ramban, Chizkuni, Medrash and in-depth questions.";
+  return "Discover Torah For The Table original weekly series — eight in all: The Parsha in Pictures, Chizkuni, Ramban, Medrash, in-depth questions, classical Meforshim, stories and Parsha questions.";
 }
 
 /** Latest published edition by verified canonical publication ID, never title. */

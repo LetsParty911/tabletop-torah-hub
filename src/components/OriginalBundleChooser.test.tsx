@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OriginalBundleChooser } from './OriginalBundleChooser';
 import { currentOriginalBundles } from '@/lib/original-bundles';
-import { ORIGINAL_PROMOTION_SERIES } from '@/lib/originals-promotion';
+import { ORIGINAL_PROMOTION_SERIES as PROMOTION_CATALOG } from '@/lib/originals-promotion';
+
+// Retired bundle trial: fixtures keep the seven bundled series in their original order.
+const ORIGINAL_PROMOTION_SERIES = ['qa', 'stories', 'margins', 'ramban', 'chizkuni', 'medrash', 'questions'].map(
+  (key) => PROMOTION_CATALOG.find((series) => series.key === key)!,
+);
 const { track, merge } = vi.hoisted(() => ({ track: vi.fn(), merge: vi.fn() }));
 vi.mock('@/lib/first-party-analytics', () => ({ trackFp: track, newActionId: () => 'test-action-' + Math.random().toString(36).slice(2) }));
 vi.mock('@/lib/original-bundle-pdf', () => ({ mergeOriginalBundlePdf: merge }));

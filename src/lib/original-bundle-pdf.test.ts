@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { currentOriginalBundles } from "@/lib/original-bundles";
-import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
+import { ORIGINAL_PROMOTION_SERIES as PROMOTION_CATALOG } from "@/lib/originals-promotion";
+
+// Retired bundle trial: fixtures keep the seven bundled series in their original order.
+const ORIGINAL_PROMOTION_SERIES = ["qa", "stories", "margins", "ramban", "chizkuni", "medrash", "questions"].map(
+  (key) => PROMOTION_CATALOG.find((series) => series.key === key)!,
+);
 import { mergeOriginalBundlePdf } from "@/lib/original-bundle-pdf";
 
 async function pdfWithPageSizes(sizes: Array<[number, number]>): Promise<Uint8Array> {

@@ -43,7 +43,7 @@ export function publicationShareImages(input: PublicationShareInput): ShareImage
   };
 
   const series = promotionSeriesById(input.publicationId);
-  if (series) {
+  if (series?.coverSrc) {
     return [
       { url: absoluteUrl(series.coverSrc), width: 320, height: 400, mime: "image/webp" },
       titleImage,

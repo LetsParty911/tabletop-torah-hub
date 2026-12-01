@@ -82,9 +82,9 @@ function AboutPage() {
                   <li>Publishes weekly Torah resources</li>
                   <li>Organizes Divrei Torah from multiple respected sources</li>
                   <li>
-                    Creates seven original weekly series: Parsha Questions & Answers, Stories for the Shabbos Table,
-                    In the Margins, Parsha Pearls from the Ramban, Insights from the Chizkuni,
-                    Treasures from the Medrash, and Questions Beneath the Surface
+                    Creates eight original weekly series: The Parsha in Pictures, Insights from the Chizkuni,
+                    Parsha Pearls from the Ramban, Treasures from the Medrash, Questions Beneath the Surface,
+                    In the Margins, Stories for the Shabbos Table, and Parsha Questions & Answers
                   </li>
                   <li>Provides content for children, families, and deeper Torah learning</li>
                   <li>Helps visitors easily download and print materials before Shabbos</li>

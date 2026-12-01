@@ -17,24 +17,24 @@ const otherStories = make("other-stories", "Stories for the Shabbos Table", null
 describe("homepage starter selections (TFTT originals only)", () => {
   it("shows all three originals in fixed order regardless of collection order", () => {
     const rows = [weeklyDvar, make("m", "In the Margins", MARGINS), make("s", "Stories for the Shabbos Table", STORIES), make("p", "Parsha Questions & Answers", PARSHA)];
-    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["p", "s", "m"]);
+    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["m", "s", "p"]);
   });
 
   it("omits a missing Stories issue without any substitute", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), weeklyDvar, otherStories, make("m", "In the Margins", MARGINS)];
     const picks = pickStarterSelections(rows);
-    expect(picks.map((p) => p.resource.id)).toEqual(["p", "m"]);
+    expect(picks.map((p) => p.resource.id)).toEqual(["m", "p"]);
     expect(picks.some((p) => p.resource.id === "dvar" || p.resource.id === "other-stories")).toBe(false);
   });
 
   it("restores the Stories slot automatically once this week's issue is published", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), make("m", "In the Margins", MARGINS), make("s2", "Stories — Vayeira", STORIES)];
-    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["p", "s2", "m"]);
+    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["m", "s2", "p"]);
   });
 
   it("matches renamed originals by publication ID, not title", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), make("s", "Shabbos Story: Vayeira", STORIES), make("m", "Margins Vayeira", MARGINS)];
-    expect(pickStarterSelections(rows).map((p) => p.key)).toEqual(["kids", "story", "deeper"]);
+    expect(pickStarterSelections(rows).map((p) => p.key)).toEqual(["deeper", "story", "kids"]);
   });
 
   it("never selects non-TFTT publications, even with original-looking titles", () => {
@@ -75,5 +75,15 @@ describe("compact Start Here shortcuts", () => {
     ];
     expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["margins", "ramban"]);
     expect(pickStartHereSelections([])).toEqual([]);
+  });
+  it("puts The Parsha in Pictures first and keeps at most four shortcuts", () => {
+    const rows = [
+      make("story", "Stories", STORIES),
+      make("margins", "In the Margins", MARGINS),
+      make("ramban", "Ramban", ramban),
+      make("discussion", "Questions", questions),
+      make("pictures", "Pictures", FORTHCOMING_TFTT_ORIGINALS.pictures.id),
+    ];
+    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["pictures", "discussion", "margins", "ramban"]);
   });
 });

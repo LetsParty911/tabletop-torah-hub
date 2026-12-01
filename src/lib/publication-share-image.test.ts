@@ -52,7 +52,8 @@ describe("publication-specific sharing images", () => {
 
   it("retains the brand fallback if the title is missing, and keeps image metadata grouped", () => {
     expect(publicationShareImages({})[0].url).toBe(SITE_URL + "/brand/f3-v2/social-share.jpg");
-    const images = publicationShareImages({ title: ORIGINAL_PROMOTION_SERIES[0].title, publicationId: ORIGINAL_PROMOTION_SERIES[0].publicationId });
+    const withArt = ORIGINAL_PROMOTION_SERIES.find((series) => series.coverSrc)!;
+    const images = publicationShareImages({ title: withArt.title, publicationId: withArt.publicationId });
     const tags = publicationShareImageMeta(images, "Example title");
     expect(tags[0]).toEqual({ property: "og:image", content: images[0].url });
     expect(tags[2]).toEqual({ property: "og:image:width", content: "320" });

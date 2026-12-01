@@ -1,4 +1,4 @@
-import { TFTT_ORIGINAL_EDITION_SERIES, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
 import { activeOriginalSeriesIds, groupOriginalEditions, type OriginalEditionRow } from "@/lib/original-editions";
@@ -347,8 +347,9 @@ async function buildResources(
     const v = orderMap.get(sortTitleKey(title));
     return typeof v === "number" ? v : 999999;
   };
+  const rank = (r: any): number => editorialSortValue(r.publication_id as string | null, orderFor(displayTitle(r)));
   const sorted = [...rows].sort((a, b) => {
-    const d = orderFor(displayTitle(a)) - orderFor(displayTitle(b));
+    const d = rank(a) - rank(b);
     if (d !== 0) return d;
     return displayTitle(a).localeCompare(displayTitle(b));
   });
@@ -543,7 +544,7 @@ export const listPublicationsMeta = createServerFn({ method: "GET" }).handler(
       }
     }
     const publications = Array.from(map.values()).sort(
-      (a, b) => orderFor(a.title) - orderFor(b.title),
+      (a, b) => editorialSortValue(null, orderFor(a.title), a.title) - editorialSortValue(null, orderFor(b.title), b.title),
     );
     return { publications };
   },
@@ -611,7 +612,7 @@ export const listArchive = createServerFn({ method: "GET" }).handler(
     const inventory = await readThumbnailInventory(admin);
     const yearMap = new Map<
       number,
-      Map<string, Array<ArchivePdf & { created_at: string }>>
+      Map<string, Array<ArchivePdf & { created_at: string; publication_id: string | null }>>
     >();
     for (const r of rows ?? []) {
       const year = (r.jewish_year ?? 0) as number;
@@ -645,6 +646,7 @@ export const listArchive = createServerFn({ method: "GET" }).handler(
         badge: (r.badge as string | null) ?? null,
         thumb_url: pdfThumbUrl(r.id as string, (r.publication_id as string | null) ?? null, inventory.originalVersions.get(r.id)),
         created_at: r.created_at,
+        publication_id: (r.publication_id as string | null) ?? null,
       });
     }
     const years: ArchiveYear[] = Array.from(yearMap.entries())
@@ -658,12 +660,12 @@ export const listArchive = createServerFn({ method: "GET" }).handler(
               pdfs[0].created_at,
             );
             const sortedPdfs = [...pdfs].sort(
-              (a, b) => orderFor(a.title) - orderFor(b.title),
+              (a, b) => editorialSortValue(a.publication_id, orderFor(a.title)) - editorialSortValue(b.publication_id, orderFor(b.title)),
             );
             return {
               parshaKey,
               latest,
-              pdfs: sortedPdfs.map(({ created_at: _c, ...rest }) => rest),
+              pdfs: sortedPdfs.map(({ created_at: _c, publication_id: _p, ...rest }) => rest),
             };
           })
           .sort((a, b) => (a.latest < b.latest ? 1 : -1))

@@ -5,20 +5,21 @@ import { ORIGINAL_PROMOTION_SERIES, NEW_ORIGINAL_SERIES, canShowOriginalsLaunch,
 import { TFTT_ORIGINAL_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("Originals promotional catalog", () => {
-  it("lists seven unique editorial titles in the approved order", () => {
+  it("lists eight unique editorial titles in the approved order", () => {
     expect(ORIGINAL_PROMOTION_SERIES.map((s) => s.title)).toEqual([
-      "Parsha Questions & Answers",
-      "Stories for the Shabbos Table",
-      "In the Margins",
-      "Parsha Pearls from the Ramban",
+      "The Parsha in Pictures",
       "Insights from the Chizkuni",
+      "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
       "Questions Beneath the Surface",
+      "In the Margins",
+      "Stories for the Shabbos Table",
+      "Parsha Questions & Answers",
     ]);
-    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(7);
+    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(8);
   });
   it("uses only verified IDs and preserves archive searches", () => {
-    expect(ORIGINAL_PROMOTION_SERIES.slice(0, 4).map((s) => s.publicationId)).toEqual(TFTT_ORIGINAL_SERIES.map((s) => s.id));
+    expect(TFTT_ORIGINAL_SERIES.every((o) => ORIGINAL_PROMOTION_SERIES.some((s) => s.publicationId === o.id))).toBe(true);
     expect(NEW_ORIGINAL_SERIES.map((s) => s.publicationId)).toEqual(['a247e4ef-b79f-4967-b2a8-8000c8278ecb', '40e5fe38-3ca5-4f29-8d97-6542b3bd7899', '805a1953-841e-4e12-a9fd-cc17a7ad3200']);
     expect(NEW_ORIGINAL_SERIES.every((s) => s.archiveQuery === s.title)).toBe(true);
     expect(promotionSeriesById(TFTT_ORIGINAL_SERIES[3].id)?.title).toBe("Parsha Pearls from the Ramban");
@@ -50,9 +51,10 @@ describe("latest published cover selection", () => {
   });
 });
 
-it("has a distinct, valid permanent 4:5 WebP asset for every original", () => {
-  expect(new Set(ORIGINAL_PROMOTION_SERIES.map((series) => series.coverSrc)).size).toBe(7);
-  for (const series of ORIGINAL_PROMOTION_SERIES) {
+it("has a distinct, valid permanent 4:5 WebP asset for every original with approved artwork", () => {
+  const withArt = ORIGINAL_PROMOTION_SERIES.filter((series) => series.coverSrc);
+  expect(new Set(withArt.map((series) => series.coverSrc)).size).toBe(7);
+  for (const series of withArt) {
     expect(series.coverSrc).toMatch(/^\/original-series-covers\/[a-z-]+\.[0-9a-f]{10}\.webp$/);
     const bytes = readFileSync(resolve(process.cwd(), "public", series.coverSrc.slice(1)));
     expect(bytes.subarray(0, 4).toString("ascii")).toBe("RIFF");
