@@ -1,0 +1,92 @@
+name: Read-only TFTT production performance verification
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/qa-production-performance-20261201.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check live release and sample PDF latency without analytics events
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess, tempfile, pathlib, urllib.parse
+          from html.parser import HTMLParser
+          BASE = "https://torahforthetable.com"
+          STORAGE = "kwdeyzumetmjcvtbqnzl.supabase.co"
+          UA = "TFTT-ReleaseCheckBot/1.0"
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.preconnect = False
+                  self.pdf_ids = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  href = a.get("href", "") or ""
+                  if tag == "link" and a.get("rel") == "preconnect" and urllib.parse.urlsplit(href).hostname == STORAGE:
+                      self.preconnect = True
+                  if tag == "a":
+                      m = re.match(r"^/view/([0-9a-fA-F-]{36})(?:/|$)", href)
+                      if m and m.group(1) not in self.pdf_ids:
+                          self.pdf_ids.append(m.group(1))
+          def probe(label, url, byte_range=None):
+              with tempfile.TemporaryDirectory() as d:
+                  body, hdr = pathlib.Path(d)/"body", pathlib.Path(d)/"headers"
+                  args = ["curl","--silent","--show-error","--max-time","25","--connect-timeout","8","--user-agent",UA,"--dump-header",str(hdr),"--output",str(body),"--write-out",r"%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total} %{size_download}",url]
+                  if byte_range:
+                      args += ["--range", byte_range, "--max-filesize", "1048576"]
+                  p = subprocess.run(args, capture_output=True, text=True)
+                  print(label, "http/dns/connect/tls/ttfb/total/bytes:", p.stdout.strip(), "curl_exit:", p.returncode)
+                  headers = {}
+                  if hdr.exists():
+                      for line in hdr.read_text(errors="replace").splitlines():
+                          if line.startswith("HTTP/"):
+                              headers = {}
+                          elif ":" in line:
+                              key, val = line.split(":",1)
+                              headers[key.lower().strip()] = val.strip()
+                  for key in ("server-timing","cache-control","cf-cache-status","age","content-type","content-range","x-tftt-gate"):
+                      if key in headers:
+                          print("  ",key+":",headers[key])
+                  data = body.read_bytes() if body.exists() else b""
+                  status = int(p.stdout.split()[0]) if p.stdout.split() else 0
+                  return status, headers, data
+          status, h, data = probe("release", BASE + "/api/site-version")
+          if status == 200:
+              try:
+                  print("release_marker:", json.loads(data).get("build_id"))
+              except (ValueError, AttributeError):
+                  print("release_marker: invalid JSON")
+          parser = Links()
+          for i in range(3):
+              status, h, data = probe("homepage-"+str(i+1), BASE + "/")
+              if status == 200 and not parser.pdf_ids:
+                  parser.feed(data.decode("utf-8",errors="replace"))
+              if status in (403, 429, 503):
+                  print("Probe stopped by application or edge; respect protection.")
+                  break
+          print("optimized_preconnect_present:", parser.preconnect)
+          print("published_pdf_links_found:", len(parser.pdf_ids))
+          if not parser.pdf_ids:
+              print("No publication links accessible; cannot verify PDF delivery.")
+              raise SystemExit(1)
+          publication = parser.pdf_ids[0]
+          for suffix in ("pdf","download"):
+              status, headers, _ = probe("pdf-"+suffix, BASE+"/view/"+publication+"/"+suffix)
+              loc = headers.get("location", "")
+              parsed = urllib.parse.urlsplit(loc)
+              if status == 302 and parsed.scheme == "https" and parsed.hostname == STORAGE:
+                  print("  redirect target matches configured storage host")
+                  if suffix == "pdf":
+                      for n in range(2):
+                          probe("storage-range-"+str(n+1),loc,"0-65535")
+              else:
+                  print("  expected storage redirect not observed; no follow-up fetch")
+          if not parser.preconnect:
+              print("New HTML preconnect not observed; release not verified.")
+              raise SystemExit(1)
+          PY
