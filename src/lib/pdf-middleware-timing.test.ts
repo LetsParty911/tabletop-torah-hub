@@ -91,8 +91,9 @@ describe("PDF timing headers", () => {
     for (const metric of ["pdf_lookup", "maintenance", "vpn_gate", "geo_gate", "maintenance_traffic", "app_total"]) {
       expect(timing).toMatch(new RegExp("(?:^|, )" + metric + ";dur=\\d+(?:\\.\\d+)?(?:,|$)"));
     }
-    const order = [mocks.country, mocks.vpn, mocks.geo, mocks.route, mocks.maintenance].map(fn => fn.mock.invocationCallOrder[0]);
+    const order = [mocks.country, mocks.vpn, mocks.geo, mocks.route].map(fn => fn.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(mocks.maintenance).not.toHaveBeenCalled();
   });
 
   it.each(["country", "vpn", "geo"] as const)("never bypasses a %s denial or exposes timing on it", async gate => {
@@ -118,10 +119,17 @@ describe("PDF timing headers", () => {
     }
   });
 
-  it("leaves non-PDF responses unchanged and maintenance logging best effort", async () => {
+  it("leaves non-PDF redirects unchanged and skips ineligible telemetry", async () => {
     const unrelated = await run(new Request("https://torahforthetable.com/elsewhere"));
     expect(unrelated.headers.get("Server-Timing")).toBe(redirect().headers.get("Server-Timing"));
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+  });
+
+  it("retains best-effort maintenance telemetry for eligible HTML navigations", async () => {
+    const page = new Request("https://torahforthetable.com/elsewhere", { headers: { Accept: "text/html" } });
+    mocks.route.mockResolvedValueOnce(new Response("Maintenance", { status: 503, headers: { "X-TFTT-Gate": "maintenance" } }));
     mocks.maintenance.mockRejectedValueOnce(new Error("temporary logging failure"));
-    expect((await run()).status).toBe(302);
+    expect((await run(page)).status).toBe(503);
+    expect(mocks.maintenance).toHaveBeenCalledTimes(1);
   });
 });
