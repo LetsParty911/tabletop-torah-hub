@@ -3,6 +3,7 @@ import { getLegacyPublicRedirect } from "@/lib/legacy-public-redirects";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { isPdfTimingRequest, withPdfTimings, type PdfTimingMetric } from "@/lib/pdf-middleware-timing";
+import { isServedHtmlDocument, isTrackableNavigation } from "@/lib/maintenance-traffic";
 
 // Keep all gate behavior and existing response metadata unchanged. Only
 // successful PDF redirects receive rounded, request-local timing durations.
@@ -129,8 +130,12 @@ const maintenanceTraffic = createMiddleware().server(async ({ next, request }) =
   const started = performance.now();
   try {
     const response = (result as { response?: Response }).response;
-    const { recordMaintenanceVisitFromMiddleware } = await import("@/lib/maintenance-traffic.server");
-    await recordMaintenanceVisitFromMiddleware(request, response);
+    // Match the recorder's existing eligibility checks before loading server
+    // telemetry. Successful PDF redirects are not maintenance-screen visits.
+    if (isServedHtmlDocument(response) && isTrackableNavigation(request)) {
+      const { recordMaintenanceVisitFromMiddleware } = await import("@/lib/maintenance-traffic.server");
+      await recordMaintenanceVisitFromMiddleware(request, response);
+    }
   } catch {
     /* never break the request */
   }
