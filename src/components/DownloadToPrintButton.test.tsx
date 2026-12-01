@@ -31,6 +31,8 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.metadata.action).toBe("download");
     expect(payload.jewish_year).toBe(5787);
     expect(payload.parsha).toBe("Vayishlach");
+    expect(link.textContent).toContain("Starting download");
+    expect(screen.getByRole("status").textContent).toBe("Starting download");
   });
 
   it("Open PDF stays a separate open_pdf click with its own action ID", () => {
@@ -43,6 +45,8 @@ describe("reader PDF actions share one action ID with the server route", () => {
     const [name, payload] = track.mock.calls[1]!;
     expect(name).toBe("publication_click");
     expect(payload.metadata.action).toBe("open_pdf");
+    expect(read.textContent).toContain("Opening PDF");
+    expect(screen.getByRole("status").textContent).toBe("Opening PDF");
     expect(new URL(read.href, "https://x.test").pathname).toBe(`/view/${ID}/pdf`);
     expect(payload.metadata.action_id).toBe(new URL(read.href, "https://x.test").searchParams.get("a"));
     expect(payload.metadata.action_id).not.toBe(track.mock.calls[0]![1].metadata.action_id);
