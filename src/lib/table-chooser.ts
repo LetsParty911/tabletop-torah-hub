@@ -175,7 +175,7 @@ export type StarterSelection<T extends ChooserResource> = {
 };
 
 const STARTER_SERIES_META: Record<string, { key: ChooserKey; label: string }> = {
-  [FORTHCOMING_TFTT_ORIGINALS.pictures.id!]: { key: "family", label: "The Parsha in Pictures" },
+  [FORTHCOMING_TFTT_ORIGINALS.pictures.id!]: { key: "family", label: "The Illustrated Parsha" },
   [TFTT_ORIGINAL_SERIES[0].id]: { key: "kids", label: "Parsha Questions & Answers" },
   [TFTT_ORIGINAL_SERIES[1].id]: { key: "story", label: "Shabbos Stories" },
   [TFTT_ORIGINAL_SERIES[2].id]: { key: "deeper", label: "In the Margins" },
