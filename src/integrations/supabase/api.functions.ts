@@ -693,7 +693,7 @@ export const listArchive = createServerFn({ method: "GET" }).handler(
   },
 );
 
-// ---------- Public: get a single PDF (signed URL + title) by id ----------
+// ---------- Public: get a single PDF (validated reader URL + title) by id ----------
 export type PublicPdf = {
   jewish_year?: number | null;
   id: string;
@@ -854,9 +854,9 @@ export const getPdfById = createServerFn({ method: "GET" })
     }
     const { readThumbnailInventory } = await import("@/lib/verified-thumbnails.server");
     const inventory = await readThumbnailInventory(admin);
-    const { data: signed } = await admin.storage
-      .from("pdfs")
-      .createSignedUrl(row.file_path, 60 * 60);
+    // The reader opens the validated /pdf route; it never needs a separate
+    // signed Storage URL. Avoid an extra network call and keep the existing
+    // publication, maintenance and visitor gates in the delivery path.
     return {
       pdf: {
         id: row.id,
@@ -864,7 +864,7 @@ export const getPdfById = createServerFn({ method: "GET" })
         publisher,
         subtitle: renameLegacySeriesText(standardizeCopy(row.subtitle)),
 
-        url: signed?.signedUrl ?? "",
+        url: `/view/${encodeURIComponent(row.id)}/pdf`,
         createdAt: row.created_at ?? null,
         updatedAt: row.updated_at ?? null,
         weekOf: row.week_of ?? null,
