@@ -82,7 +82,7 @@ function AboutPage() {
                   <li>Publishes weekly Torah resources</li>
                   <li>Organizes Divrei Torah from multiple respected sources</li>
                   <li>
-                    Creates eight original weekly series: The Parsha in Pictures, Insights from the Chizkuni,
+                    Creates eight original weekly series: The Illustrated Parsha, Insights from the Chizkuni,
                     Parsha Pearls from the Ramban, Treasures from the Medrash, Questions Beneath the Surface,
                     In the Margins, Stories for the Shabbos Table, and Parsha Questions & Answers
                   </li>
