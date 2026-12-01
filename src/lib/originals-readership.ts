@@ -20,6 +20,9 @@ export type ReadershipRow = {
 
 const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "");
 const ALIASES: Record<string, string> = {
+  theparshainpictures: "The Illustrated Parsha",
+  parshainpictures: "The Illustrated Parsha",
+  illustratedparsha: "The Illustrated Parsha",
   parshachallenge: "Parsha Questions & Answers",
   parshaquestionsandanswers: "Parsha Questions & Answers",
   parshaqa: "Parsha Questions & Answers",
@@ -36,7 +39,7 @@ export function readershipSeries(row: Pick<ReadershipRow, "publication_series" |
     const k = norm(raw);
     const hit = BY_KEY.get(k) ?? ALIASES[k];
     if (hit) return hit;
-    // Edition titles such as "The Parsha in Pictures — Vayeishev" start with the series name.
+    // Edition titles such as "The Illustrated Parsha — Vayeishev" start with the series name.
     for (const [key, title] of [...BY_KEY.entries(), ...Object.entries(ALIASES)]) if (k.startsWith(key)) return title;
   }
   return null;
