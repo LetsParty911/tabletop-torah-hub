@@ -105,6 +105,8 @@ async function recordDownloadServed(
 // making the visitor wait. Never fall back to awaiting analytics here: a slow
 // Supabase read/write must not delay or prevent delivery of a valid PDF.
 async function queueDownloadTracking(request: Request, id: string, filename: string, catalog: DownloadCatalogRow): Promise<void> {
+  // No correlated action means no event and no runtime hook to resolve.
+  if (!readCorrelation(request)) return;
   try {
     await runInBackground(recordDownloadServed(request, id, filename, catalog), await resolveWaitUntil(request));
   } catch (err) {
@@ -138,29 +140,50 @@ export const Route = createFileRoute("/view/$id/download")({
             adminBypass = false;
           }
         }
-        if (!adminBypass) {
-          const { maintenanceGate } = await import("@/lib/maintenance.server");
+        const id = params.id;
+        const checkMaintenance = async (): Promise<Response | null> => {
+          if (adminBypass) return null;
           const maintenanceStarted = performance.now();
+          const { maintenanceGate } = await import("@/lib/maintenance.server");
           const closed = await maintenanceGate(requestUrl.pathname);
           routeTimings.push(`maintenance;dur=${(performance.now() - maintenanceStarted).toFixed(1)}`);
-          if (closed) return closed;
-        }
-        const id = params.id;
+          return closed;
+        };
+
         if (!/^[0-9a-f-]{36}$/i.test(id)) {
+          const closed = await checkMaintenance();
+          if (closed) return closed;
           return new Response("Bad request", { status: 400, headers: NOINDEX });
         }
 
         try {
-          const admin = getSupabaseAdmin();
-          // Always revalidate publication state and storage path. Admin replacements
-          // and unpublishes must take effect on the very next download request.
-          const lookupStarted = performance.now();
-          const { data: row, error } = await admin
-            .from("pdfs")
-            .select("title, file_path, published, parsha_key, publication, jewish_year")
-            .eq("id", id)
-            .maybeSingle();
-          routeTimings.push(`pdf_lookup;dur=${(performance.now() - lookupStarted).toFixed(1)}`);
+          // Run independent reads concurrently, just as the PDF view route does.
+          // No redirect or analytics write is allowed before BOTH checks succeed.
+          // Never cache published status or file_path between requests: admin
+          // replacements and unpublishes must take effect on the next request.
+          const maintenancePromise = checkMaintenance();
+          const lookupPromise = (async () => {
+            const lookupStarted = performance.now();
+            try {
+              const admin = getSupabaseAdmin();
+              const result = await admin.from("pdfs")
+                .select("title, file_path, published, parsha_key, publication, jewish_year")
+                .eq("id", id)
+                .maybeSingle();
+              return { admin, ...result };
+            } finally {
+              routeTimings.push(`pdf_lookup;dur=${(performance.now() - lookupStarted).toFixed(1)}`);
+            }
+          })();
+          const [maintenance, lookup] = await Promise.allSettled([maintenancePromise, lookupPromise]);
+          if (maintenance.status === "rejected") {
+            // Unexpected maintenance read errors must not expose a storage URL.
+            const { maintenanceResponse } = await import("@/lib/maintenance");
+            return maintenanceResponse();
+          }
+          if (maintenance.value) return maintenance.value;
+          if (lookup.status === "rejected") throw lookup.reason;
+          const { admin, data: row, error } = lookup.value;
 
           if (error) {
             await recordDownloadRouteFailure(request, id, 500);
