@@ -36,6 +36,13 @@
       "when": 1791902815228,
       "tag": "0004_create_vpn_audit_failures",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796090588754,
+      "tag": "0005_editable_hidden_gem_editions",
+      "breakpoints": true
     }
   ]
 }

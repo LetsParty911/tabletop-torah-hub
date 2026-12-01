@@ -6,6 +6,7 @@ import AdminMiniDashboard from "@/components/AdminMiniDashboard";
 import SubscribersManager, { type Subscriber } from "@/components/admin/SubscribersManager";
 import UploadPdfForm from "@/components/admin/UploadPdfForm";
 import OriginalCoverManager from "@/components/admin/OriginalCoverManager";
+import { HiddenGemsEditor } from "@/components/admin/HiddenGemsEditor";
 import { ParshaAudioBookAdmin } from "@/components/admin/ParshaAudioBookAdmin";
 import SimpleBannerForm from "@/components/admin/SimpleBannerForm";
 import WhatsNewPopupForm from "@/components/admin/WhatsNewPopupForm";
@@ -1451,12 +1452,14 @@ function AdminPage() {
             <TabsTrigger value="pdf-library">PDF Library</TabsTrigger>
             <TabsTrigger value="audio-books">Audio Books</TabsTrigger>
             <TabsTrigger value="site-content">Banners</TabsTrigger>
+            <TabsTrigger value="editorial-gems">Hidden Gems</TabsTrigger>
             <TabsTrigger value="subscribers-analytics">Subscribers</TabsTrigger>
             <TabsTrigger value="visitor-activity">Visitors</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="notifications">Alerts</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
+          <TabsContent value="editorial-gems" className="mt-8">{accessToken && <HiddenGemsEditor accessToken={accessToken} />}</TabsContent>
           <TabsContent value="this-week" className="space-y-8 mt-8">
         <section className="parchment-frame">
           <div className="parchment-panel">

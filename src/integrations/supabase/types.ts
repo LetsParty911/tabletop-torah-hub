@@ -149,6 +149,42 @@ export type Database = {
         }
         Relationships: []
       }
+      hidden_gem_editions: {
+        Row: {
+          content: Json
+          parsha_key: string
+          question: string
+          reading_date: string
+          slug: string
+          source_verified: boolean
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          content: Json
+          parsha_key: string
+          question: string
+          reading_date: string
+          slug: string
+          source_verified?: boolean
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          content?: Json
+          parsha_key?: string
+          question?: string
+          reading_date?: string
+          slug?: string
+          source_verified?: boolean
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       maintenance_visits: {
         Row: {
           city: string | null

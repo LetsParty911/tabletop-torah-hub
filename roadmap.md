@@ -160,3 +160,9 @@
 - [x] Convert the seven existing original-series WebP covers to same-base-name PNGs (320x400, 4:5, RGB), pixel-identical to the decoded WebP artwork
 - [x] Leave the WebP files and all application code referencing them untouched; commit a52a0190
 - [x] Publish and verify all seven PNGs live on torahforthetable.com (200, image/png, bytes match local md5) and the WebPs still serve
+
+## 2026-12-01 editable editorial Hidden Gems
+- [ ] Migrate five verified dated editions with locked-down access
+- [ ] Existing admin create/edit/import/preview/publish and public dated archive/homepage
+- [ ] Test dates, gematria, draft/non-admin access and real desktop/mobile admin/public flow
+- [ ] Publish once, verify custom domain/version/headers, report cost and workflow

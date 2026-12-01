@@ -18,6 +18,8 @@ import { HomepageShare } from "@/components/HomepageShare";
 
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
+import { getCurrentHiddenGem } from "@/lib/hidden-gems.functions";
+import type { DatedHiddenGem } from "@/lib/hidden-gems";
 import { HiddenGemTeaser } from "@/components/HiddenGem";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
@@ -145,6 +147,7 @@ type LoaderData = {
   progressFillStep?: number | null;
   progressEta?: string | null;
   renderedAt?: number;
+  hiddenGem: DatedHiddenGem | null;
 };
 
 async function loadCurrentWeek(): Promise<LoaderData> {
@@ -218,7 +221,9 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     progressFillStep = null;
   }
 
+  const hiddenGem = await getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
   return {
+    hiddenGem,
     label,
     parshaKey,
     resources,
@@ -1184,7 +1189,8 @@ function Index() {
         }} />
 
             <HiddenGemTeaser
-              context={{ normalizedCollectionKey, activeParshaKey: currentParshaKey, isFallback, isYomTov: isYomTovCollection, readingDate }}
+              edition={loaderData.hiddenGem}
+              context={{ normalizedCollectionKey, activeParshaKey: currentParshaKey, isFallback: false, isYomTov: isYomTovCollection, readingDate }}
               initialNow={loaderData.renderedAt ?? Date.now()}
             />
 

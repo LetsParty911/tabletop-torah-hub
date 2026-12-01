@@ -3,9 +3,15 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { GematriaMotif } from "@/components/HiddenGem";
-import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, hiddenGemEditions } from "@/lib/hidden-gems";
+import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, homepageHiddenGem } from "@/lib/hidden-gems";
+
+import { listHiddenGems } from "@/lib/hidden-gems.functions";
 
 export const Route = createFileRoute("/hidden-gems")({
+  validateSearch: (search: Record<string, unknown>): { page?: number } => ({ page: Math.max(0, Math.min(10000, Math.floor(Number(search["page"]) || 0))) }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 0 }),
+  loader: ({ deps }) => listHiddenGems({ data: deps }),
+  pendingComponent: () => <p role="status" className="p-8 text-muted-foreground">Loading Hidden Gems…</p>,
   component: HiddenGemsArchive,
   head: () => ({
     meta: [
@@ -19,6 +25,9 @@ export const Route = createFileRoute("/hidden-gems")({
   }),
 });
 function HiddenGemsArchive() {
+  const { editions: hiddenGemEditions, reading, now, hasMore } = Route.useLoaderData();
+  const page = Route.useSearch().page ?? 0;
+  const current = homepageHiddenGem({ normalizedCollectionKey: reading.parshaKey ?? "", activeParshaKey: reading.parshaKey, readingDate: reading.readingDate, isFallback: reading.isStaticFallback, isYomTov: false }, new Date(now), hiddenGemEditions);
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -34,13 +43,17 @@ function HiddenGemsArchive() {
         <p className="mt-2 text-sm font-medium text-primary">{`${hiddenGemEditions.length} ${hiddenGemEditions.length === 1 ? "selection" : "selections"} in this collection`}</p>
         {hiddenGemEditions.map((gem) => (
           <article key={gem.slug} className="mt-8 rounded-lg border border-accent/30 bg-card/50 p-5 sm:p-6">
-            <p className="text-sm text-accent-readable">{gem.subseries} · {gem.parshaLabel}</p>
+            <p className="text-sm text-accent-readable">{gem.subseries} · {gem.parshaLabel} · {gem.readingDate}{current?.slug === gem.slug ? " · This week" : ""}</p>
             <h2 className="mt-2 font-serif text-2xl font-bold text-primary">{gem.title}</h2>
             <p className="mt-3 text-sm text-foreground">{gem.opening}</p>
             <GematriaMotif gem={gem} compact />
             <Button asChild className="min-h-11"><Link to="/hidden-gems/$slug" params={{ slug: gem.slug }} aria-label={`Read and print ${gem.title}`}>Read &amp; Print <ArrowRight aria-hidden="true" /></Link></Button>
           </article>
         ))}
+        <nav aria-label="Editorial archive pages" className="mt-6 flex justify-between">
+          {page > 0 && <Button asChild variant="outline"><Link to="/hidden-gems" search={{ page: page - 1 }}>Newer editions</Link></Button>}
+          {hasMore && <Button asChild variant="outline"><Link to="/hidden-gems" search={{ page: page + 1 }}>Older editions</Link></Button>}
+        </nav>
       </div>
       <SiteFooter />
     </div>

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, homepageHiddenGem, type HiddenGem, type HomepageGemContext } from "@/lib/hidden-gems";
+import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, homepageHiddenGem, type DatedHiddenGem, type HiddenGem, type HomepageGemContext } from "@/lib/hidden-gems";
 
 export function GematriaMotif({ gem, compact = false }: { gem: HiddenGem; compact?: boolean }) {
   return (
@@ -22,14 +22,14 @@ export function GematriaMotif({ gem, compact = false }: { gem: HiddenGem; compac
     </div>
   );
 }
-export function HiddenGemTeaser({ context, initialNow }: { context: HomepageGemContext; initialNow: number }) {
+export function HiddenGemTeaser({ context, initialNow, edition }: { context: HomepageGemContext; initialNow: number; edition: DatedHiddenGem | null }) {
   const [now, setNow] = useState(initialNow);
   useEffect(() => {
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
-  const gem = homepageHiddenGem(context, new Date(now));
+  const gem = homepageHiddenGem(context, new Date(now), edition ? [edition] : []);
   if (!gem) return null;
   return (
     <section aria-labelledby="hidden-gem-heading" className="mt-5 border-t border-accent/30 pt-4">
