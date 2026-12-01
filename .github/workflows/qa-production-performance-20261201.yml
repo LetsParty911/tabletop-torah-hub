@@ -1,4 +1,4 @@
-name: Read-only TFTT production performance verification
+name: Read-only TFTT full PDF transfer verification
 on:
   pull_request:
     branches: [main]
@@ -8,96 +8,75 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
-      - name: Check live release and sample PDF latency without analytics events
+      - name: Compare actual attachment and inline file transfers, including CDN response headers
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, re, subprocess, tempfile, pathlib, urllib.parse, time
-          from html.parser import HTMLParser
+          import hashlib, pathlib, subprocess, tempfile, urllib.parse
           BASE = "https://torahforthetable.com"
-          STORAGE = "kwdeyzumetmjcvtbqnzl.supabase.co"
+          FILE_ID = "7ac5f882-6cf4-42ad-bab8-41fb28a59352"
+          HOST = "kwdeyzumetmjcvtbqnzl.supabase.co"
           UA = "TFTT-ReleaseCheckBot/1.0"
-          class Links(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.preconnect = False
-                  self.pdf_ids = []
-              def handle_starttag(self, tag, attrs):
-                  a = dict(attrs)
-                  href = a.get("href", "") or ""
-                  if tag == "link" and a.get("rel") == "preconnect" and urllib.parse.urlsplit(href).hostname == STORAGE:
-                      self.preconnect = True
-                  if tag == "a":
-                      m = re.match(r"^/view/([0-9a-fA-F-]{36})(?:/|$)", href)
-                      if m and m.group(1) not in self.pdf_ids:
-                          self.pdf_ids.append(m.group(1))
-          def probe(label, url, byte_range=None):
+          EXPECTED_BYTES = 870536
+          def probe(label, url, redirects=False):
               with tempfile.TemporaryDirectory() as d:
-                  body, hdr = pathlib.Path(d)/"body", pathlib.Path(d)/"headers"
-                  args = ["curl","--silent","--show-error","--max-time","25","--connect-timeout","8","--user-agent",UA,"--dump-header",str(hdr),"--output",str(body),"--write-out",r"%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total} %{size_download}",url]
-                  if byte_range:
-                      args += ["--range", byte_range, "--max-filesize", "1048576"]
-                  p = subprocess.run(args, capture_output=True, text=True)
-                  print(label, "http/dns/connect/tls/ttfb/total/bytes:", p.stdout.strip(), "curl_exit:", p.returncode)
-                  headers = {}
+                  body = pathlib.Path(d)/"body"
+                  hdr = pathlib.Path(d)/"headers"
+                  args = ["curl", "--silent", "--show-error", "--max-time", "20",
+                          "--connect-timeout", "8", "--max-filesize", "2000000",
+                          "--proto", "=https", "--user-agent", UA, "--dump-header", str(hdr),
+                          "--output", str(body), "--write-out",
+                          "%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_redirect} %{time_starttransfer} %{time_total} %{size_download}"]
+                  if redirects:
+                      args += ["--location", "--max-redirs", "1", "--proto-redir", "=https"]
+                  p = subprocess.run(args + [url], capture_output=True, text=True)
+                  print(label, "http/dns/connect/tls/redirect/ttfb/total/bytes:", p.stdout.strip(), "curl_exit:", p.returncode)
+                  hops = []
                   if hdr.exists():
                       for line in hdr.read_text(errors="replace").splitlines():
                           if line.startswith("HTTP/"):
-                              headers = {}
-                          elif ":" in line:
-                              key, val = line.split(":",1)
-                              headers[key.lower().strip()] = val.strip()
-                  for key in ("server-timing","cache-control","cf-cache-status","age","content-type","content-range","x-tftt-gate"):
-                      if key in headers:
-                          print("  ",key+":",headers[key])
+                              hops.append({})
+                              hops[-1]["status"] = line
+                          elif ":" in line and hops:
+                              key, val = line.split(":", 1)
+                              hops[-1][key.lower().strip()] = val.strip()
+                  for i, h in enumerate(hops):
+                      print("  hop", i+1, h.get("status"))
+                      for k in ("server-timing", "cache-control", "cf-cache-status", "age", "content-type", "content-length", "content-disposition", "etag"):
+                          if k in h:
+                              print(" ", k+":", h[k])
                   data = body.read_bytes() if body.exists() else b""
                   status = int(p.stdout.split()[0]) if p.stdout.split() else 0
-                  return status, headers, data
-          # Compare the two published hosts and the project's preview independently.
-          # Use the app's own cache-busting convention; do not follow access gates.
-          for name, origin in [
-              ("custom-domain", BASE),
-              ("lovable-published", "https://torahforthetable.lovable.app"),
-              ("lovable-preview", "https://id-preview--ecc2dc14-06c9-413d-8b78-6436ae57c98e.lovable.app"),
-          ]:
-              status, h, data = probe("release-"+name, origin + "/api/site-version?fresh=" + str(time.time_ns()))
-              if status == 200:
-                  try:
-                      print("release_marker", name, ":", json.loads(data).get("build_id"))
-                  except (ValueError, AttributeError):
-                      print("release_marker", name, ": invalid JSON")
-              elif status in (301, 302, 307, 308):
-                  print("release_redirect", name, ":", urllib.parse.urlsplit(h.get("location", "")).hostname)
-              else:
-                  print("release_unavailable", name, ":", status)
-          parser = Links()
-          for i in range(3):
-              status, h, data = probe("homepage-"+str(i+1), BASE + "/")
-              if status == 200 and not parser.pdf_ids:
-                  parser.feed(data.decode("utf-8",errors="replace"))
-              if status in (403, 429, 503):
-                  print("Probe stopped by application or edge; respect protection.")
-                  break
-          print("optimized_preconnect_present:", parser.preconnect)
-          print("published_pdf_links_found:", len(parser.pdf_ids))
-          if not parser.pdf_ids:
-              print("No publication links accessible; cannot verify PDF delivery.")
-              raise SystemExit(1)
-          publication = parser.pdf_ids[0]
-          for suffix in ("pdf","download"):
-              status, headers, _ = probe("pdf-"+suffix, BASE+"/view/"+publication+"/"+suffix)
-              loc = headers.get("location", "")
-              parsed = urllib.parse.urlsplit(loc)
-              if status == 302 and parsed.scheme == "https" and parsed.hostname == STORAGE:
-                  print("  redirect target matches configured storage host")
-                  if suffix == "pdf":
-                      for n in range(2):
-                          probe("storage-range-"+str(n+1),loc,"0-65535")
-              else:
-                  print("  expected storage redirect not observed; no follow-up fetch")
-          if not parser.preconnect:
-              print("New HTML preconnect not observed; release not verified.")
+                  if status == 200 and data.startswith(b"%PDF"):
+                      print("  PDF bytes:", len(data), "sha256:", hashlib.sha256(data).hexdigest())
+                  return status, hops[-1] if hops else {}, data, p.returncode
+          route = BASE + "/view/" + FILE_ID
+          targets = {}
+          for kind in ("download", "pdf"):
+              status, h, _, code = probe("route-"+kind, route+"/"+kind)
+              loc = urllib.parse.urlsplit(h.get("location", ""))
+              if code or status != 302 or loc.scheme != "https" or loc.hostname != HOST or not loc.path.startswith("/storage/v1/object/public/pdfs/"):
+                  print("Expected public storage redirect not observed; stopping.")
+                  raise SystemExit(1)
+              targets[kind] = loc.geturl()
+              print("  attachment query present:", "download" in urllib.parse.parse_qs(loc.query))
+          # End-to-end requests reproduce the actual /download route including the
+          # Supabase attachment URL, not merely an inline preview or byte range.
+          hashes = []
+          for i in range(2):
+              status, h, data, code = probe("full-download-"+str(i+1), route+"/download", redirects=True)
+              if code or status != 200 or len(data) != EXPECTED_BYTES or not data.startswith(b"%PDF"):
+                  print("Full file transfer mismatch or access gate; stop.")
+                  raise SystemExit(1)
+              hashes.append(hashlib.sha256(data).hexdigest())
+          for kind in ("download", "pdf"):
+              status, h, data, code = probe("direct-storage-"+kind, targets[kind])
+              if code or status != 200 or len(data) != EXPECTED_BYTES or not data.startswith(b"%PDF"):
+                  raise SystemExit(1)
+              hashes.append(hashlib.sha256(data).hexdigest())
+          print("All full transfers byte-identical:", len(set(hashes)) == 1)
+          if len(set(hashes)) != 1:
               raise SystemExit(1)
           PY
