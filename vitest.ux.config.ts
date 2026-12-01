@@ -30,5 +30,6 @@ export default defineConfig({
     "src/integrations/supabase/admin-analytics-canonical.test.ts",
     "src/lib/publication-filter.test.ts", "src/lib/publication-quality.test.ts", "src/lib/publication-slug.test.ts",
     "src/lib/pdf-image-optimize.test.ts",
+    "src/lib/pdf-download-route.test.ts",
   ] },
 });
