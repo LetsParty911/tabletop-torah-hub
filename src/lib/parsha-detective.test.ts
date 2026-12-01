@@ -19,7 +19,7 @@ describe("eight active weekly originals", () => {
   it("uses the verified publication IDs and stable fixed order", () => {
     expect(TFTT_ORIGINAL_SERIES.map((s) => s.id)).toEqual([PC, ST, IM, PP]);
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.title)).toEqual([
-      "The Parsha in Pictures",
+      "The Illustrated Parsha",
       "Insights from the Chizkuni",
       "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
