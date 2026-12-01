@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickStarterSelections, pickStartHereSelections, type ChooserResource } from "./table-chooser";
+import { pickStarterSelections, pickStartHereSelections, pickWeeklyHiddenGem, HIDDEN_GEM_ROTATION, type ChooserResource } from "./table-chooser";
 import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "./tftt-originals";
 
 type Row = ChooserResource & { publication_id: string | null };
@@ -48,42 +48,32 @@ describe("homepage starter selections (TFTT originals only)", () => {
 });
 
 describe("compact Start Here shortcuts", () => {
-  const questions = FORTHCOMING_TFTT_ORIGINALS.questions.id;
-  const ramban = TFTT_ORIGINAL_SERIES[3].id;
-  it("selects the four editorial roles in order using canonical publication IDs", () => {
-    const rows = [
-      make("insight", "Renamed Ramban issue", ramban),
-      weeklyDvar,
-      make("discussion", "Renamed questions issue", questions),
-      make("story", "Renamed stories issue", STORIES),
-      make("qa", "Parsha Questions & Answers", PARSHA),
-      make("margins", "In the Margins", MARGINS),
-    ];
-    expect(pickStartHereSelections(rows).map(p => [p.key, p.label, p.resource.id])).toEqual([
-      ["discussion", "A Question for the Table", "discussion"],
-      ["insight", "A Torah Insight", "margins"],
-      ["ramban", "A Pearl from the Ramban", "insight"],
-      ["story", "A Story to Share", "story"],
-    ]);
+  const PICS = FORTHCOMING_TFTT_ORIGINALS.pictures.id!;
+  const week = (id: string, pub: string, parsha_key = "Vayeishev", jewish_year = 5787) =>
+    ({ ...make(id, id, pub), parsha_key, jewish_year });
+  const all = HIDDEN_GEM_ROTATION.map((id) => week(`gem-${id}`, id));
+  const rows = [week("pics", PICS), week("qa", PARSHA), week("story", STORIES), ...all];
+
+  it("keeps flagship first, one Hidden Gem, then the two favorites", () => {
+    const picks = pickStartHereSelections(rows);
+    expect(picks.map((p) => p.key)).toEqual(["pictures", "gem", "favorite", "story"]);
+    expect(picks[0]!.resource.id).toBe("pics");
+    expect(HIDDEN_GEM_ROTATION).not.toContain(PARSHA);
+    expect(HIDDEN_GEM_ROTATION).not.toContain(STORIES);
+    expect(HIDDEN_GEM_ROTATION).not.toContain(PICS);
   });
-  it("omits absent roles instead of substituting look-alikes or other originals", () => {
-    const rows = [
-      otherStories,
-      make("fake", "Questions Beneath the Surface", null),
-      make("margins", "In the Margins", MARGINS),
-      make("ramban", "Parsha Pearls from the Ramban", ramban),
-    ];
-    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["margins", "ramban"]);
+
+  it("is stable within a week and rotates without repeating next week", () => {
+    const a = pickWeeklyHiddenGem(rows)?.id;
+    expect(pickWeeklyHiddenGem([...rows].reverse())?.id).toBe(a);
+    const next = [week("p2", PICS, "Mikeitz"), ...HIDDEN_GEM_ROTATION.map((id) => week(`n-${id}`, id, "Mikeitz"))];
+    expect(pickWeeklyHiddenGem(next)?.id).not.toBe(a);
+  });
+
+  it("skips unpublished candidates and never substitutes look-alikes", () => {
+    const only = [week("pics", PICS), week("m", MARGINS)];
+    expect(pickWeeklyHiddenGem(only)?.id).toBe(MARGINS);
+    expect(pickWeeklyHiddenGem([week("pics", PICS), { ...week("fake", "x"), title: "In the Margins" }])).toBeNull();
     expect(pickStartHereSelections([])).toEqual([]);
-  });
-  it("puts The Parsha in Pictures first and keeps at most four shortcuts", () => {
-    const rows = [
-      make("story", "Stories", STORIES),
-      make("margins", "In the Margins", MARGINS),
-      make("ramban", "Ramban", ramban),
-      make("discussion", "Questions", questions),
-      make("pictures", "Pictures", FORTHCOMING_TFTT_ORIGINALS.pictures.id),
-    ];
-    expect(pickStartHereSelections(rows).map(p => p.resource.id)).toEqual(["pictures", "discussion", "margins", "ramban"]);
   });
 });

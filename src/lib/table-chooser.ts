@@ -7,7 +7,8 @@
 import { normalizeAudience, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
-import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, TFTT_ORIGINAL_EDITORIAL_ORDER, type TfttOriginalSeries } from "@/lib/tftt-originals";
+import { readingChronoIndex } from "@/lib/parshiyos";
 
 export type ChooserResource = {
   id: string;
@@ -200,22 +201,58 @@ export function pickStarterSelections<T extends ChooserResource & { publication_
  * The caller supplies the server-selected collection (live or explicitly
  * labeled fallback). Never use title matching or reach into another edition.
  */
-export function pickStartHereSelections<T extends ChooserResource & { publication_id?: string | null }>(
+export function pickStartHereSelections<T extends ChooserResource & { publication_id?: string | null; parsha_key?: string | null; jewish_year?: number | null }>(
   resources: readonly T[],
 ) {
+  const gem = pickWeeklyHiddenGem(resources);
   const definitions = [
-    { key: "pictures", label: "The Parsha in Pictures", series: FORTHCOMING_TFTT_ORIGINALS.pictures },
-    { key: "discussion", label: "A Question for the Table", series: FORTHCOMING_TFTT_ORIGINALS.questions },
-    { key: "insight", label: "A Torah Insight", series: TFTT_ORIGINAL_SERIES[2] },
-    { key: "ramban", label: "A Pearl from the Ramban", series: TFTT_ORIGINAL_SERIES[3] },
+    { key: "pictures", label: "Start Here", series: FORTHCOMING_TFTT_ORIGINALS.pictures },
+    { key: "gem", label: "This Week's Hidden Gem", series: gem ?? { id: null, title: "" } },
+    { key: "favorite", label: "Family Favorite", series: TFTT_ORIGINAL_SERIES[0] },
     { key: "story", label: "A Story to Share", series: TFTT_ORIGINAL_SERIES[1] },
   ] as const;
 
-  // At most four shortcuts keep the existing layout; earlier roles win.
+  // At most four shortcuts keep the existing layout.
   return definitions.flatMap(({ key, label, series }) => {
     const resource = series.id ? resources.find(row => row.publication_id === series.id) : undefined;
     return resource ? [{ key, label, seriesTitle: series.title, resource }] : [];
   }).slice(0, 4);
+}
+
+/**
+ * Hidden Gem candidates: the underexposed originals, excluding the flagship
+ * and the two favorites that keep their own shortcuts. Fixed editorial
+ * rotation order (stable within a Parsha week, next candidate the next week).
+ */
+export const HIDDEN_GEM_ROTATION: readonly string[] = TFTT_ORIGINAL_EDITORIAL_ORDER.filter(
+  (id) => id !== FORTHCOMING_TFTT_ORIGINALS.pictures.id && id !== TFTT_ORIGINAL_SERIES[0].id && id !== TFTT_ORIGINAL_SERIES[1].id,
+);
+
+/** Stable week number from the edition's own parsha + year (no clock, no click data). */
+export function hiddenGemWeekIndex(parshaKey: string | null | undefined, jewishYear: number | null | undefined): number | null {
+  if (!parshaKey || typeof jewishYear !== "number") return null;
+  const chrono = readingChronoIndex(parshaKey);
+  return chrono < 0 ? null : jewishYear * 100 + chrono;
+}
+
+/**
+ * One available Hidden Gem for the displayed week. Editorial fallback rotation
+ * (no impression data at render): consecutive weeks start on consecutive
+ * candidates, so a week only repeats last week's gem when nothing else is
+ * published. Returns null when no candidate edition is available.
+ */
+export function pickWeeklyHiddenGem<T extends { publication_id?: string | null; parsha_key?: string | null; jewish_year?: number | null }>(
+  resources: readonly T[],
+): TfttOriginalSeries | null {
+  const first = resources.find((r) => r.parsha_key && typeof r.jewish_year === "number");
+  const week = hiddenGemWeekIndex(first?.parsha_key, first?.jewish_year);
+  if (week === null) return null;
+  const n = HIDDEN_GEM_ROTATION.length;
+  for (let step = 0; step < n; step += 1) {
+    const id = HIDDEN_GEM_ROTATION[(week + step) % n]!;
+    if (resources.some((r) => r.publication_id === id)) return TFTT_ORIGINAL_EDITION_SERIES.find((s) => s.id === id) ?? null;
+  }
+  return null;
 }
 
 /**

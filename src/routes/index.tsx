@@ -1102,7 +1102,7 @@ function Index() {
             </p>
             <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
               {starterSelections.map(({ key, label, seriesTitle, resource }) => {
-                const Icon = key === "story" ? BookOpen : key === "discussion" ? MessagesSquare : Lightbulb;
+                const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
                 const href = pdfActionHrefs(resource.id).open;
                 return (
                   <li key={key} className="min-w-0">

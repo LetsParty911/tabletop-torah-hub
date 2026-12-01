@@ -1,3 +1,4 @@
+import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launch-badge";
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
@@ -342,6 +343,18 @@ async function buildResources(
   const smallPaths = inventory.smallPaths;
   const orderMap = await getTitleSortOrderMap(admin);
   const canonical = await getCanonicalByPdfId(admin);
+  // Published original editions decide the restrained launch NEW badge.
+  let launchEditions: LaunchEditionRow[] = [];
+  try {
+    const { data } = await admin.from("pdfs")
+      .select("publication_id, parsha_key, jewish_year")
+      .eq("published", true)
+      .in("publication_id", TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id))
+      .limit(1000);
+    launchEditions = (data as LaunchEditionRow[] | null) ?? [];
+  } catch {
+    launchEditions = [];
+  }
   const displayTitle = (r: any): string => pdfDisplayTitle(r.title, tfttOriginalSeriesById(r.publication_id)?.title ?? canonical.get(r.id as string)?.name, r.publication_id);
   const orderFor = (title: string): number => {
     const v = orderMap.get(sortTitleKey(title));
@@ -376,7 +389,7 @@ async function buildResources(
         format_type: (r.format_type as string | null) ?? null,
         content_type: (r.content_type as string | null) ?? null,
         page_count: typeof r.page_count === "number" ? r.page_count : null,
-        badge: (r.badge as string | null) ?? null,
+        badge: launchEditions.length ? originalLaunchBadge(r, (r.badge as string | null) ?? null, launchEditions) : ((r.badge as string | null) ?? null),
         featured_slot: (r.featured_slot as string | null) ?? null,
         // Each published PDF has its own automatically uploaded first-page preview.
         thumb_url: pdfThumbUrl(r.id as string, (r.publication_id as string | null) ?? null, inventory.originalVersions.get(r.id)),

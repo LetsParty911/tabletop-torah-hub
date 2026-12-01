@@ -1,5 +1,6 @@
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
 import { summarizeBundleDownloads } from "@/lib/bundle-reporting";
+import { summarizeOriginalsReadership } from "@/lib/originals-readership";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
 import { summarizeNoahideResources } from "@/lib/noahide-resources-analytics";
 import { countSukkahSignDownloads } from "@/lib/sukkah-sign-downloads";
@@ -645,6 +646,10 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     noahideResources: summarizeNoahideResources(rows, priorVisitors, classified),
     homepageSharing: summarizeHomepageSharing(keptRows, countedRows),
     bundleDownloads: summarizeBundleDownloads(keptRows),
+    originalsReadership: summarizeOriginalsReadership(
+      keptRows,
+      new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),
+    ),
     readingJourney: buildReadingJourney(rows, keptIds),
     metrics: {
       people: canonical.uniqueVisitors,
