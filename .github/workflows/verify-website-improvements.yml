@@ -144,5 +144,7 @@ jobs:
         run: bunx vitest run --config vitest.ux.config.ts src/lib/original-bundles.test.ts src/lib/original-bundle-pdf.test.ts src/components/OriginalBundleChooser.test.tsx src/routes/api/-events.bundle.test.ts src/lib/pdf-route-diagnostics.test.ts src/components/DownloadToPrintButton.test.tsx
       - name: Verify PDF upload byte preservation
         run: bunx vitest run --config vitest.ux.config.ts src/lib/pdf-image-optimize.test.ts
+      - name: Verify fresh PDF redirects and emergency maintenance gate
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/pdf-download-route.test.ts
       - name: Build application
         run: bun run build
