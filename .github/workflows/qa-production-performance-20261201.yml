@@ -14,7 +14,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import hashlib, pathlib, subprocess, tempfile, urllib.parse
+          import hashlib, json, pathlib, subprocess, tempfile, urllib.parse, time
           BASE = "https://torahforthetable.com"
           FILE_ID = "7ac5f882-6cf4-42ad-bab8-41fb28a59352"
           HOST = "kwdeyzumetmjcvtbqnzl.supabase.co"
@@ -52,6 +52,13 @@ jobs:
                   if status == 200 and data.startswith(b"%PDF"):
                       print("  PDF bytes:", len(data), "sha256:", hashlib.sha256(data).hexdigest())
                   return status, hops[-1] if hops else {}, data, p.returncode
+          status, _, data, code = probe("release", BASE+"/api/site-version?fresh="+str(time.time_ns()))
+          if code or status != 200:
+              print("Public build marker unavailable; do not bypass access controls.")
+              raise SystemExit(1)
+          marker = json.loads(data).get("build_id")
+          print("Live build marker:", marker)
+          print("Different from previous verified build:", marker not in (None, "mx4p6jao"))
           route = BASE + "/view/" + FILE_ID
           targets = {}
           timing_present = True
