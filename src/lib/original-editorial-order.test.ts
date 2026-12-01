@@ -4,7 +4,7 @@ import { ORIGINAL_PROMOTION_SERIES } from "./originals-promotion";
 import { pickStartHereSelections } from "./table-chooser";
 
 const ORDER = [
-  "The Parsha in Pictures", "Insights from the Chizkuni", "Parsha Pearls from the Ramban",
+  "The Illustrated Parsha", "Insights from the Chizkuni", "Parsha Pearls from the Ramban",
   "Treasures from the Medrash", "Questions Beneath the Surface", "In the Margins",
   "Stories for the Shabbos Table", "Parsha Questions & Answers",
 ];
@@ -20,11 +20,11 @@ describe("original editorial order", () => {
     expect(editorialSortValue("third-party-id", 7)).toBe(7);
     expect(editorialSortValue(null, 3, "Parsha Challenge-lookalike")).toBe(3);
   });
-  it("makes The Parsha in Pictures the first start-here pick", () => {
+  it("makes The Illustrated Parsha the first start-here pick", () => {
     const picks = pickStartHereSelections([
       { id: "a", title: "x", publication_id: "805a1953-841e-4e12-a9fd-cc17a7ad3200" },
       { id: "b", title: "y", publication_id: PARSHA_IN_PICTURES_PUBLICATION_ID },
     ] as never);
-    expect(picks[0]?.seriesTitle).toBe("The Parsha in Pictures");
+    expect(picks[0]?.seriesTitle).toBe("The Illustrated Parsha");
   });
 });
