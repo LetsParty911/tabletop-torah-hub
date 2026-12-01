@@ -1,4 +1,4 @@
-name: Read-only TFTT full PDF transfer verification
+name: Read-only TFTT PDF transfer and middleware timing verification
 on:
   pull_request:
     branches: [main]
@@ -54,6 +54,8 @@ jobs:
                   return status, hops[-1] if hops else {}, data, p.returncode
           route = BASE + "/view/" + FILE_ID
           targets = {}
+          timing_present = True
+          expected_metrics = {"vpn_gate", "geo_gate", "maintenance_traffic", "app_total"}
           for kind in ("download", "pdf"):
               status, h, _, code = probe("route-"+kind, route+"/"+kind)
               loc = urllib.parse.urlsplit(h.get("location", ""))
@@ -62,6 +64,10 @@ jobs:
                   raise SystemExit(1)
               targets[kind] = loc.geturl()
               print("  attachment query present:", "download" in urllib.parse.parse_qs(loc.query))
+              timing = {entry.strip().split(";")[0]: entry.strip() for entry in h.get("server-timing", "").split(",")}
+              missing = sorted(expected_metrics - timing.keys())
+              print("  middleware timing metrics missing:", missing)
+              timing_present = timing_present and not missing
           # End-to-end requests reproduce the actual /download route including the
           # Supabase attachment URL, not merely an inline preview or byte range.
           hashes = []
@@ -78,5 +84,8 @@ jobs:
               hashes.append(hashlib.sha256(data).hexdigest())
           print("All full transfers byte-identical:", len(set(hashes)) == 1)
           if len(set(hashes)) != 1:
+              raise SystemExit(1)
+          print("New middleware timing instrumentation present on both PDF redirects:", timing_present)
+          if not timing_present:
               raise SystemExit(1)
           PY
