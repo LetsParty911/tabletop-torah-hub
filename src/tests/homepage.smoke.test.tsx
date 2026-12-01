@@ -420,7 +420,7 @@ it("keeps individual audience filtering after removing all public bundles", () =
   expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
-  expect(screen.getByRole("heading", { name: "The Parsha in Pictures" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
   expect(screen.getAllByText("For Children and Families")).toHaveLength(2);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
@@ -476,7 +476,7 @@ it("places the four edition-specific Start Here links between the originals intr
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
-    "Open PDF: Start Here — The Parsha in Pictures",
+    "Open PDF: Start Here — The Illustrated Parsha",
     "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
     "Open PDF: Family Favorite — Parsha Questions & Answers",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
