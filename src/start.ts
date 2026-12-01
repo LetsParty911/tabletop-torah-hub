@@ -2,27 +2,29 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { getLegacyPublicRedirect } from "@/lib/legacy-public-redirects";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
-import { isPdfTimingRequest, withPdfTimings, type PdfTimingMetric } from "@/lib/pdf-middleware-timing";
-
-// Keep all gate behavior and existing response metadata unchanged. Only
-// successful PDF redirects receive rounded, request-local timing durations.
-function appendPdfTiming<T extends object>(result: T, request: Request, metric: PdfTimingMetric, duration: number): T {
-  if (!isPdfTimingRequest(request)) return result;
-  const response = (result as { response?: Response }).response;
-  if (!(response instanceof Response)) return result;
-  const measured = withPdfTimings(response, [{ metric, duration }]);
-  return measured === response ? result : { ...result, response: measured };
-}
+import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
 // All methods and paths reaching Start, before redirects/auth/security/telemetry.
 // No admin, internal-device or trusted-VPN exemptions. Not a static-assets WAF.
 const countryGate = createMiddleware().server(async ({ next, request }) => {
   const started = performance.now();
-  const { checkCountryBlock } = await import("@/lib/country-block.server");
-  const denied = checkCountryBlock(request);
-  if (denied) return { response: denied } as never;
-  const result = await next();
-  return appendPdfTiming(result, request, "app_total", performance.now() - started);
+  const timings = beginPdfTiming(request);
+  try {
+    const { checkCountryBlock } = await import("@/lib/country-block.server");
+    const denied = checkCountryBlock(request);
+    if (denied) return { response: denied } as never;
+    const result = await next();
+    // Only the outermost middleware writes headers. Inner response
+    // replacements can be discarded by the deployed framework adapter.
+    if (!timings) return result;
+    recordPdfTiming(request, "app_total", performance.now() - started);
+    const response = (result as { response?: Response }).response;
+    if (!(response instanceof Response)) return result;
+    const measured = withPdfTimings(response, timings);
+    return measured === response ? result : { ...result, response: measured };
+  } finally {
+    endPdfTiming(request);
+  }
 });
 
 /**
@@ -102,7 +104,8 @@ const geoBlock = createMiddleware().server(async ({ next, request }) => {
   const blocked = await checkGeoBlock(request);
   const duration = performance.now() - started;
   if (blocked) return { response: blocked } as never;
-  return appendPdfTiming(await next(), request, "geo_gate", duration);
+  recordPdfTiming(request, "geo_gate", duration);
+  return next();
 });
 
 /**
@@ -115,7 +118,8 @@ const vpnGate = createMiddleware().server(async ({ next, request }) => {
   const denied = await checkVpnBlock(request);
   const duration = performance.now() - started;
   if (denied) return { response: denied } as never;
-  return appendPdfTiming(await next(), request, "vpn_gate", duration);
+  recordPdfTiming(request, "vpn_gate", duration);
+  return next();
 });
 
 /**
@@ -134,7 +138,8 @@ const maintenanceTraffic = createMiddleware().server(async ({ next, request }) =
   } catch {
     /* never break the request */
   }
-  return appendPdfTiming(result, request, "maintenance_traffic", performance.now() - started);
+  recordPdfTiming(request, "maintenance_traffic", performance.now() - started);
+  return result;
 });
 
 // Recover explicitly known public URLs before rendering or analytics.
