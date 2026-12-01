@@ -323,25 +323,25 @@ export default function PdfListSection({
                             onClick={() => onRecompressPdf(p.id)}
                             disabled={recompressingId !== null}
                             className="inline-flex items-center gap-1 rounded-md border border-accent/60 px-3 py-1.5 text-xs font-medium text-primary hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
-                            title="Re-run image compression on the file already in storage (safe: only replaces it if genuinely smaller)"
+                            title="Download a compression candidate for visual and text review; the published file stays unchanged"
                           >
-                            {recompressingId === p.id ? "Compressing…" : "Recompress"}
+                            {recompressingId === p.id ? "Preparing…" : "Compression preview"}
                           </button>
                         </div>
                         {recompressResult && recompressResult.id === p.id && (
                           <div className="mt-2 text-xs">
                             {"error" in recompressResult ? (
                               <span className="text-destructive">
-                                Recompress failed: {recompressResult.error}
+                                Compression preview failed: {recompressResult.error}
                               </span>
                             ) : recompressResult.changed ? (
                               <span className="text-primary">
-                                Shrunk {formatKB(recompressResult.originalBytes)} → {formatKB(recompressResult.newBytes)} (
-                                {Math.round((1 - recompressResult.newBytes / recompressResult.originalBytes) * 100)}% smaller)
+                                Candidate downloaded: {formatKB(recompressResult.originalBytes)} → {formatKB(recompressResult.newBytes)} (
+                                {Math.round((1 - recompressResult.newBytes / recompressResult.originalBytes) * 100)}% smaller). Review before replacing; the original remains unchanged.
                               </span>
                             ) : (
                               <span className="text-muted-foreground">
-                                No change ({formatKB(recompressResult.originalBytes)}) — likely CMYK images, already optimized, or the reduction was too small to be worth swapping the file
+                                No useful reduction ({formatKB(recompressResult.originalBytes)}). Original unchanged.
                               </span>
                             )}
                           </div>
