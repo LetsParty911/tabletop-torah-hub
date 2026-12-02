@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteLogoStacked } from "@/components/SiteLogo";
+import { TFTT_ORIGINAL_EDITION_SERIES } from "@/lib/tftt-originals";
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,
@@ -82,9 +83,8 @@ function AboutPage() {
                   <li>Publishes weekly Torah resources</li>
                   <li>Organizes Divrei Torah from multiple respected sources</li>
                   <li>
-                    Creates eight original weekly series: The Illustrated Parsha, Insights from the Chizkuni,
-                    Parsha Pearls from the Ramban, Treasures from the Medrash, Questions Beneath the Surface,
-                    In the Margins, Stories for the Shabbos Table, and Parsha Questions & Answers
+                    Creates {TFTT_ORIGINAL_EDITION_SERIES.length} original weekly series:{" "}
+                    {TFTT_ORIGINAL_EDITION_SERIES.map((series) => series.title).join(", ")}
                   </li>
                   <li>Provides content for children, families, and deeper Torah learning</li>
                   <li>Helps visitors easily download and print materials before Shabbos</li>
@@ -93,6 +93,16 @@ function AboutPage() {
                 <p className="mt-3 font-serif text-base text-foreground leading-relaxed">
                   Materials from outside publishers are displayed with permission and proper
                   attribution.
+                </p>
+              </section>
+
+              <section>
+                <h2 className="font-serif text-2xl font-bold text-primary">Editorial Responsibility</h2>
+                <p className="mt-2 font-serif text-base text-foreground leading-relaxed">
+                  Torah For The Table is responsible for its original publications and the curation of the weekly collection.
+                  We aim to make Torah sources clear and preserve the attribution of every independent publication.
+                  For questions about sources, authorship, or corrections, please use our{" "}
+                  <Link to="/contact" className="text-accent hover:text-primary underline">contact page</Link>.
                 </p>
               </section>
 
