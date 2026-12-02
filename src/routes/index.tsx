@@ -137,6 +137,7 @@ type LoaderData = {
   label: string;
   parshaKey: string | null;
   resources: Resource[];
+  missingPublications?: string[];
   isFallback: boolean;
   fallbackParshaLabel: string | null;
   fallbackParshaKey: string | null;
@@ -178,12 +179,14 @@ async function loadCurrentWeek(): Promise<LoaderData> {
 
   const hiddenGemPromise = getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
   let resources: Resource[] = [];
+  let missingPublications: string[] = [];
   let isFallback = false;
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
   try {
     const r = await listHomepageWeek({ data: { parshaKey } });
     resources = r.resources;
+    missingPublications = r.missingPublications ?? [];
     isFallback = r.isFallback;
     if (r.isFallback && r.fallbackParshaKey) {
       fallbackParshaKey = r.fallbackParshaKey;
@@ -219,6 +222,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     label,
     parshaKey,
     resources,
+    missingPublications,
     isFallback,
     fallbackParshaLabel,
     fallbackParshaKey,
@@ -382,6 +386,7 @@ function Index() {
   // has newer published PDFs. A client-side server-function refresh ensures readers
   // see the current published collection without requiring a hard refresh.
   const [resources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
+  const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
@@ -413,6 +418,7 @@ function Index() {
           return;
         }
         setResources(latest.resources as Resource[]);
+        setMissingPublications(latest.missingPublications ?? []);
       } catch (error) {
         console.error("Failed to refresh current collection", error);
       }
@@ -432,7 +438,8 @@ function Index() {
   }, [currentParshaKey, isFallback, fallbackParshaKey, router]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
-  }, [loaderData.resources]);
+    setMissingPublications(loaderData.missingPublications ?? []);
+  }, [loaderData.resources, loaderData.missingPublications]);
 
   // Refresh cached server-rendered progress after hydration so a completed
   // collection cannot retain a stale “more coming” status.
@@ -731,6 +738,14 @@ function Index() {
               </div>
             )}
           </div>
+        </section>
+        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Your Shabbos Torah. Every Thursday."
+            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
         </section>
         {(isFallback || resources.length === 0) && (
           <UpdateCountdown
@@ -1135,13 +1150,7 @@ function Index() {
           </section>
         )}
 
-        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/30 bg-card/60 px-3 py-3 sm:px-5">
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Get next week's Divrei Torah in your inbox."
-          />
-        </section>
+
 
         {!isFallback && tableThought && (
           <section
@@ -1163,6 +1172,20 @@ function Index() {
             <p lang="he" dir="rtl" className="mt-3 font-serif text-sm text-muted-foreground">
               {tableThought.sourceHebrew}
             </p>
+          </section>
+        )}
+        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
+          <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
+            <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Expected selections for {currentLabel}. New PDFs appear as they become available.</p>
+            <ul className="mt-3 space-y-2">
+              {missingPublications.map((title) => (
+                <li key={title} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-accent/20 pt-2 text-sm">
+                  <span className="font-medium text-foreground">{title}</span>
+                  <span className="text-xs font-medium text-muted-foreground">Coming this week</span>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         <ThursdayProgressMeter
