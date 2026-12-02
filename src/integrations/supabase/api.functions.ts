@@ -828,7 +828,7 @@ export const getPdfById = createServerFn({ method: "GET" })
       return { pdf: null as null | PublicPdf };
     }
     // Prefer the canonical publication name when the row is linked.
-    let displayTitle = renameLegacySeriesText(row.title);
+    let displayTitle = pdfDisplayTitle(row.title, null, null);
     let publisher: string | null = null;
     let publicationId: string | null = null;
     try {
@@ -846,7 +846,7 @@ export const getPdfById = createServerFn({ method: "GET" })
           .eq("id", pubId)
           .maybeSingle();
         const name = (pub.data as any)?.name as string | undefined;
-        if (name) displayTitle = pdfDisplayTitle(row.title, tfttOriginalSeriesById(pubId)?.title ?? name, pubId);
+        displayTitle = pdfDisplayTitle(row.title, tfttOriginalSeriesById(pubId)?.title ?? name, pubId);
         publisher = ((pub.data as any)?.publisher as string | null) ?? null;
       }
     } catch {
