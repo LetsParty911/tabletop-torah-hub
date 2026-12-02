@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 // Real homepage component, with only the data and nested services replaced.
 // No network calls, real subscriber email, database credentials, or maintenance bypass.
@@ -79,6 +79,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -464,7 +465,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
-it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the signup before the edition-specific Start Here links and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -521,26 +522,31 @@ it("hides Start Here when no editorial pick is available", () => {
 });
 
 it("polls actual publications and invalidates when the first current PDF goes live", async () => {
-  vi.useFakeTimers();
+  // Invoke the real polling callback without waiting a minute or faking
+  // React's scheduler timers (which can hang asynchronous act()).
+  const interval = vi.spyOn(window, "setInterval");
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   try {
     setHomepage(true);
-    render(<Homepage />);
-    const { act } = await import("@testing-library/react");
-    await act(async () => {});
+    await act(async () => { render(<Homepage />); });
     state.invalidate.mockClear();
-    const { listHomepageWeek } = await import("@/integrations/supabase/api.functions");
-    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], isFallback: false, fallbackParshaKey: null } as any);
-    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const poll = interval.mock.calls.find((call) => call[1] === 60_000)?.[0];
+    expect(typeof poll).toBe("function");
+    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    await act(async () => { await (poll as () => Promise<void>)(); });
     expect(state.invalidate).toHaveBeenCalledTimes(1);
-  } finally { vi.useRealTimers(); }
+  } finally {
+    interval.mockRestore();
+    visibility.mockRestore();
+  }
 });
 
 
-it("lists expected weekly publications separately from available PDFs", () => {
+it("lists expected weekly publications separately from available PDFs", async () => {
   setHomepage(false);
   state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
   state.loader.progressFillStep = null;
-  render(<Homepage />);
+  await act(async () => { render(<Homepage />); });
   const upcoming = screen.getByRole("region", { name: "Coming this week" });
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
