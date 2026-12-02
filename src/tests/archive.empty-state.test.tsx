@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const state = vi.hoisted(() => ({
-  search: { q: "zzzxq", audience: "Children", year: 5787 },
+  search: { q: "zzzxq", audience: "Children", year: 5787 } as Record<string, unknown>,
   navigate: vi.fn(),
+  multiPage: false,
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -14,10 +15,10 @@ vi.mock("@tanstack/react-router", async () => {
       ...options,
       fullPath: "/archive",
       useLoaderData: () => ({
-        years: [], yearOptions: [5787], allParshiyos: ["Vayishlach"],
+        years: state.multiPage ? [{ year: 5787, parshiyos: [] }] : [], yearOptions: [5787], allParshiyos: ["Vayishlach", "Vayeishev"],
         typeOptions: ["Stories"], publicationOptions: ["Sample"],
         audienceCounts: { All: 0, Children: 0, Families: 0, Adults: 0 },
-        totalPdfs: 0, totalPages: 1, safePage: 1, archiveTotal: 491,
+        totalPdfs: state.multiPage ? 513 : 0, totalPages: state.multiPage ? 11 : 1, safePage: 1, archiveTotal: 513,
       }),
       useSearch: () => state.search,
     }),
@@ -42,7 +43,11 @@ vi.mock("@/components/SiteFooter", () => ({ SiteFooter: () => null }));
 import { Route } from "../routes/archive";
 const Archive = (Route as any).component as React.ComponentType;
 
-beforeEach(() => state.navigate.mockClear());
+beforeEach(() => {
+  state.navigate.mockClear();
+  state.search = { q: "zzzxq", audience: "Children", year: 5787 };
+  state.multiPage = false;
+});
 afterEach(() => cleanup());
 
 describe("archive empty result recovery", () => {
@@ -60,5 +65,41 @@ describe("archive empty result recovery", () => {
     if (!panel) throw new Error("Missing empty state");
     fireEvent.click(within(panel).getByRole("button", { name: "Clear all filters" }));
     expect(state.navigate).toHaveBeenLastCalledWith({ search: {}, resetScroll: false });
+  });
+});
+
+describe("Pally archive usability", () => {
+  it("shows and removes individual collapsed filters without clearing other selections", () => {
+    state.search = { year: 5787, parsha: "Vayeishev", audience: "Families", page: 3 };
+    render(<Archive />);
+    expect(screen.getByRole("button", { name: "Show Filters" }).getAttribute("aria-expanded")).toBe("false");
+    const chips = screen.getByRole("list", { name: "Selected archive filters" });
+    expect(within(chips).getByRole("button", { name: "Remove filter: Year: 5787" })).toBeTruthy();
+    expect(within(chips).getByRole("button", { name: /Remove filter: Vayeishev/i })).toBeTruthy();
+    fireEvent.click(within(chips).getByRole("button", { name: "Remove filter: Families" }));
+    const nav = state.navigate.mock.calls.at(-1)?.[0];
+    expect(nav.search(state.search)).toEqual({ year: 5787, parsha: "Vayeishev" });
+    fireEvent.click(screen.getByRole("button", { name: "Show Filters" }));
+    expect(screen.queryByRole("list", { name: "Selected archive filters" })).toBeNull();
+  });
+
+  it("uses full-opacity foreground placeholders in both search inputs", () => {
+    render(<Archive />);
+    for (const input of screen.getAllByRole("searchbox")) {
+      expect(input.className).toContain("placeholder:text-foreground");
+      expect(input.className).toContain("placeholder:opacity-100");
+    }
+  });
+
+  it("provides page selection above and below results while retaining filters", () => {
+    state.multiPage = true;
+    state.search = { year: 5787 };
+    render(<Archive />);
+    const top = screen.getByRole("navigation", { name: "Archive pages (top)" });
+    const bottom = screen.getByRole("navigation", { name: "Archive pages", exact: true });
+    expect(top.compareDocumentPosition(bottom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(within(top).getByRole("combobox", { name: "Go to archive page (top)" }), { target: { value: "4" } });
+    const nav = state.navigate.mock.calls.at(-1)?.[0];
+    expect(nav.search(state.search)).toEqual({ year: 5787, page: 4 });
   });
 });
