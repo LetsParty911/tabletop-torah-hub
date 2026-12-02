@@ -1,6 +1,6 @@
 import { createFileRoute, Link, stripSearchParams, useNavigate, useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { LENGTH_OPTIONS } from "@/lib/length-filter";
-import { Search, SlidersHorizontal, ChevronDown, Loader2 } from "lucide-react";
+import { Search, SlidersHorizontal, ChevronDown, Loader2, X } from "lucide-react";
 import {
   nextArchiveSearch,
   parseArchiveSearch,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/archive-search";
 import { claimHardReload, isStaleBuildError, withNavigationTimeout } from "@/lib/navigation-recovery";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
-import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE, PUBLIC_FILTER_COUNT_TONE, PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER } from "@/lib/public-filter-styles";
+import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE, PUBLIC_FILTER_COUNT_TONE, PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER, PUBLIC_ARCHIVE_SEARCH_TONE } from "@/lib/public-filter-styles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ArchiveYearAll as ArchiveYear, type ArchiveParshaAll as ArchiveParsha, type ArchivePdfAll as ArchivePdf } from "@/integrations/supabase/archive-all.functions";
 import { listArchiveAll, type ArchivePageInput } from "@/integrations/supabase/archive-all.functions";
@@ -305,6 +305,49 @@ function ArchivePage() {
     typeFilter !== "All" ||
     pubFilter !== "All";
 
+  // These chips describe the requested URL state, not the previous loader result.
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (yearFilter !== "all") activeChips.push({ key: "year", label: `Year: ${yearFilter}`, clear: () => setYearFilter("all") });
+  if (parshaFilter !== "all") activeChips.push({ key: "parsha", label: displayReadingName(parshaFilter), clear: () => setParshaFilter("all") });
+  if (audienceFilter !== "All") activeChips.push({ key: "audience", label: audienceLabel(audienceFilter), clear: () => setAudienceFilter("All") });
+  if (lengthFilter !== "All") activeChips.push({ key: "length", label: LENGTH_OPTIONS.find((option) => option.key === lengthFilter)?.label ?? "5+ Pages (legacy)", clear: () => setLengthFilter("All") });
+  if (typeFilter !== "All") activeChips.push({ key: "type", label: typeFilter, clear: () => setTypeFilter("All") });
+  if (pubFilter !== "All") activeChips.push({ key: "pub", label: publicationLabel(pubFilter) ?? pubFilter, clear: () => setPubFilter("All") });
+  if (query.trim()) activeChips.push({ key: "q", label: `Search: ${query}`, clear: () => {
+    setQueryDraft("");
+    lastPushedQuery.current = "";
+    setSearch({ q: "" }, true);
+  } });
+
+  const renderPagination = (position: "top" | "bottom") => filteredYears.length > 0 && totalPages > 1 ? (
+          <nav aria-label={position === "top" ? "Archive pages (top)" : "Archive pages"} className="flex flex-wrap items-center justify-center gap-3">
+            {safePage > 1 && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setSearch({ page: safePage - 1 })}
+                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
+              >
+                ← Previous
+              </button>
+            )}
+            <span className="text-sm text-muted-foreground">
+              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${pagedYears.reduce((sum, y) => sum + y.parshiyos.reduce((n, reading) => n + reading.pdfs.length, 0), 0)} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
+            </span>
+            <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label={position === "top" ? "Go to archive page (top)" : "Go to archive page"} disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
+            {safePage < totalPages && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setSearch({ page: safePage + 1 })}
+                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
+              >
+                Next →
+              </button>
+            )}
+          </nav>
+        ) : null;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-5 md:px-8 md:py-8 space-y-3 sm:space-y-5 md:space-y-6">
@@ -362,16 +405,29 @@ function ArchivePage() {
                   <input id="archive-mobile-search" type="search" value={queryDraft}
                     onChange={(event) => setQueryDraft(event.target.value)}
                     placeholder={PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER}
-                    className={`min-h-11 w-full rounded-lg border-2 py-2 pl-9 pr-3 text-sm ${PUBLIC_FILTER_FIELD_TONE}`} />
+                    className={`min-h-11 w-full rounded-lg border-2 py-2 pl-9 pr-3 text-sm ${PUBLIC_ARCHIVE_SEARCH_TONE}`} />
                 </div>
                 <button type="button" aria-expanded={mobileFiltersOpen} aria-controls="archive-mobile-filter-options"
                   onClick={() => setMobileFiltersOpen((open) => !open)}
                   className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-accent/50 bg-background px-3 py-2 text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
                   {mobileFiltersOpen ? "Hide Filters" : "Show Filters"}
-                  {hasActiveFilters && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs">Active</span>}
                   <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`} />
                 </button>
+                {!mobileFiltersOpen && activeChips.length > 0 && (
+                  <ul aria-label="Selected archive filters" className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {activeChips.map((chip) => (
+                      <li key={chip.key} className="max-w-full min-w-0">
+                        <button type="button" onClick={chip.clear}
+                          aria-label={`Remove filter: ${chip.label}`}
+                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                          <span className="min-w-0 break-words text-left">{chip.label}</span>
+                          <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <p className="mt-2 text-sm text-muted-foreground">
                   {`${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
                 </p>
@@ -451,7 +507,7 @@ function ArchivePage() {
                       value={queryDraft}
                       onChange={(e) => setQueryDraft(e.target.value)}
                       placeholder={PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER}
-                      className={`min-h-11 w-full rounded-lg border-2 pl-9 pr-3 py-2 font-serif text-sm ${PUBLIC_FILTER_FIELD_TONE}`}
+                      className={`min-h-11 w-full rounded-lg border-2 pl-9 pr-3 py-2 font-serif text-sm ${PUBLIC_ARCHIVE_SEARCH_TONE}`}
                     />
                   </div>
                 </label>
@@ -591,6 +647,8 @@ function ArchivePage() {
             <span>{`${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${onPageCount} on this page`}</span>
           )}
         </div>
+
+        {renderPagination("top")}
 
         <div aria-busy={isUpdating}>
         {isUpdating ? (
@@ -753,34 +811,7 @@ function ArchivePage() {
 
         </div>
 
-        {filteredYears.length > 0 && totalPages > 1 && (
-          <nav aria-label="Archive pages" className="flex flex-wrap items-center justify-center gap-3">
-            {safePage > 1 && (
-              <button
-                type="button"
-                disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage - 1 })}
-                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
-              >
-                ← Previous
-              </button>
-            )}
-            <span className="text-sm text-muted-foreground">
-              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${pagedYears.reduce((sum, y) => sum + y.parshiyos.reduce((n, reading) => n + reading.pdfs.length, 0), 0)} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
-            </span>
-            <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label="Go to archive page" disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
-            {safePage < totalPages && (
-              <button
-                type="button"
-                disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage + 1 })}
-                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
-              >
-                Next →
-              </button>
-            )}
-          </nav>
-        )}
+        {renderPagination("bottom")}
 
         <BackToTop collectionId="archive-results" />
         <SiteFooter />
