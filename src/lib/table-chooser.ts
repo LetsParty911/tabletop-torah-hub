@@ -4,7 +4,7 @@
 // logic stays testable. Chooser categories derive from resource metadata; the
 // homepage starter row uses the canonical TFTT original publication IDs.
 
-import { normalizeAudience, audienceLabel } from "@/lib/audience";
+import { normalizeAudiences, audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
 import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, TFTT_ORIGINAL_EDITORIAL_ORDER, type TfttOriginalSeries } from "@/lib/tftt-originals";
@@ -12,6 +12,7 @@ import { readingChronoIndex } from "@/lib/parshiyos";
 
 export type ChooserResource = {
   id: string;
+  publication_id?: string | null;
   title: string;
   publisher: string | null;
   subtitle: string | null;
@@ -63,7 +64,7 @@ function haystack(r: ChooserResource): string {
 
 function score(r: ChooserResource, key: ChooserKey): number {
   const text = haystack(r);
-  const audience = normalizeAudience(r.audience, r.title);
+  const audiences = normalizeAudiences(r.audience, r.title, r.publication_id);
   const pages = typeof r.page_count === "number" ? r.page_count : null;
   const slot = (r.featured_slot ?? "").trim().toLowerCase();
   const chooser = CHOOSERS.find((c) => c.key === key);
@@ -78,20 +79,20 @@ function score(r: ChooserResource, key: ChooserKey): number {
       if (/long study|in depth|in-depth/.test(text)) s -= 20;
       break;
     case "kids":
-      if (audience === "Children") s += 45;
+      if (audiences.includes("Children")) s += 45;
       if (/child|kid|question|quiz|game|story/.test(text)) s += 20;
-      if (audience === "Adults") s -= 25;
+      if (audiences.includes("Adults")) s -= 25;
       break;
     case "family":
-      if (audience === "Families") s += 45;
+      if (audiences.includes("Families")) s += 45;
       if (/family|table|all ages|everyone/.test(text)) s += 18;
       break;
     case "story":
       if (/stor(y|ies)|mashal|maaseh|tale/.test(text)) s += 45;
-      if (audience === "Families" || audience === "Children") s += 10;
+      if (audiences.includes("Families") || audiences.includes("Children")) s += 10;
       break;
     case "deeper":
-      if (audience === "Adults") s += 35;
+      if (audiences.includes("Adults")) s += 35;
       if (/depth|iyun|analysis|essay|shiur|halach|machshav|study/.test(text)) s += 22;
       if (pages !== null && pages >= 8) s += 18;
       if (pages !== null && pages <= 2) s -= 15;
@@ -113,8 +114,6 @@ function structuredTerms(r: ChooserResource): string[] {
 
 const STORY = /^(stories|story|good_story|maaseh|maasei|maasim|mashal|meshalim|tale|tales)$/;
 const QUICK = /^(brief_insights|short_vorts?|quick_vorts?|quick|vorts?|brief|quickest)$/;
-const KIDS = /^(children|child|kids|kid|for_the_kids)$/;
-const FAMILY = /^(families|family|family_table|all_ages)$/;
 
 /**
  * Exhaustive category membership from explicit structured metadata.
@@ -122,20 +121,20 @@ const FAMILY = /^(families|family|family_table|all_ages)$/;
  */
 function qualifies(r: ChooserResource, key: ChooserKey): boolean {
   const terms = structuredTerms(r);
-  const audience = normalizeAudience(r.audience, r.title);
+  const audiences = normalizeAudiences(r.audience, r.title, r.publication_id);
   const slot = norm(r.featured_slot);
   const has = (re: RegExp) => terms.some((t) => re.test(t));
   switch (key) {
     case "quick":
       return slot === "quickest" || has(QUICK);
     case "kids":
-      return slot === "children" || audience === "Children" || has(KIDS);
+      return audiences.includes("Children");
     case "family":
-      return slot === "family" || audience === "Families" || has(FAMILY);
+      return audiences.includes("Families");
     case "story":
       return has(STORY);
     case "deeper":
-      return slot === "deeper" || (audience === "Adults" && (has(/^(essays|essay|iyun|in_depth|deeper)$/) || (r.page_count ?? 0) >= 5));
+      return audiences.includes("Adults");
   }
 }
 
@@ -266,16 +265,16 @@ export function chooseReason(r: ChooserResource): string {
   if (description) return description;
 
   const text = haystack(r);
-  const audience = normalizeAudience(r.audience, r.title);
+  const audiences = normalizeAudiences(r.audience, r.title, r.publication_id);
   const pages = typeof r.page_count === "number" ? r.page_count : null;
 
-  if (audience === "Children" || /question|child|kid/.test(text))
+  if (audiences.includes("Children") || /question|child|kid/.test(text))
     return "Questions that make it easy to get children participating at the table.";
   if (/stor(y|ies)|maaseh|mashal/.test(text))
     return "A memorable story to share around the family table.";
   if ((pages !== null && pages <= 2) || /vort|short|brief insight/.test(text))
     return "A short piece you can read and share in just a few minutes.";
-  if (audience === "Adults" || (pages !== null && pages >= 8))
+  if (audiences.includes("Adults") || (pages !== null && pages >= 8))
     return "A more substantial piece for deeper Shabbos learning.";
   return "A handpicked Dvar Torah for this week's Shabbos table.";
 }
@@ -283,7 +282,7 @@ export function chooseReason(r: ChooserResource): string {
 /** Compact "Children · Brief Insights · 3 pages" style meta line. */
 export function chooserMetaLine(r: ChooserResource): string | null {
   const parts = [
-    audienceLabel(normalizeAudience(r.audience, r.title)) ?? r.audience,
+    audienceDisplay(r.audience, r.title, r.publication_id),
     displayContentType(r.content_type, r.format_type, formatTypeLabel),
     typeof r.page_count === "number" ? `${r.page_count} ${r.page_count === 1 ? "page" : "pages"}` : null,
   ].filter(Boolean);
