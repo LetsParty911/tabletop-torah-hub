@@ -12,6 +12,13 @@ export function usesIndividualPdfTitle(publicationId: string | null | undefined)
   return !!publicationId && INDIVIDUAL_TITLED_SERIES.has(publicationId);
 }
 
+/** Humanize filename-shaped titles for display only; preserve ordinary punctuation. */
+export function readablePdfTitle(value: string | null | undefined): string {
+  const name = (value ?? "").trim().replace(/\.pdf$/i, "");
+  const fileShaped = !/\s/.test(name) && (name.match(/[-_]/g)?.length ?? 0) >= 3;
+  return renameLegacySeriesText(fileShaped ? name.replace(/[-_]+/g, " ").trim() : name);
+}
+
 export function pdfDisplayTitle(
   storedTitle: string | null | undefined,
   canonicalName: string | null | undefined,
@@ -19,7 +26,7 @@ export function pdfDisplayTitle(
 ): string {
   const uploadedTitle = storedTitle?.trim() ?? "";
   if (usesIndividualPdfTitle(publicationId) && uploadedTitle) {
-    return renameLegacySeriesText(uploadedTitle);
+    return readablePdfTitle(uploadedTitle);
   }
-  return renameLegacySeriesText(canonicalName?.trim() || uploadedTitle);
+  return readablePdfTitle(canonicalName?.trim() || uploadedTitle);
 }
