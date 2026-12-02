@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ORIGINAL_PROMOTION_SERIES, NEW_ORIGINAL_SERIES, canShowOriginalsLaunch, promotionSeriesById, originalsPromotionDescription, latestPromotionEdition, resolveListingCover } from "./originals-promotion";
-import { TFTT_ORIGINAL_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
+import { TFTT_ORIGINAL_SERIES, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("Originals promotional catalog", () => {
   it("lists eight unique editorial titles in the approved order", () => {
@@ -17,6 +17,21 @@ describe("Originals promotional catalog", () => {
       "Parsha Questions & Answers",
     ]);
     expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(8);
+  });
+  it("keeps the public originals count and description aligned with the canonical catalogue, excluding independent series", () => {
+    expect(ORIGINAL_PROMOTION_SERIES.map(s => s.publicationId)).toEqual(TFTT_ORIGINAL_EDITION_SERIES.map(s => s.id));
+    expect(ORIGINAL_PROMOTION_SERIES.map(s => s.title)).toEqual(TFTT_ORIGINAL_EDITION_SERIES.map(s => s.title));
+    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(8);
+    const description = originalsPromotionDescription();
+    for (const series of TFTT_ORIGINAL_EDITION_SERIES) expect(description).toContain(series.title);
+    expect(description).not.toContain("Mi Ka'amcha Yisroel");
+    const page = readFileSync("src/routes/originals.tsx", "utf8");
+    expect(page).toContain("{ORIGINAL_PROMOTION_SERIES.length} original weekly series");
+    expect(page).toContain("Featured Independent Series");
+    expect(page).not.toContain("Seven weekly series");
+    const llms = readFileSync("public/llms.txt", "utf8");
+    expect(llms).toContain("Eight original weekly series");
+    for (const series of TFTT_ORIGINAL_EDITION_SERIES) expect(llms).toContain(series.title);
   });
   it("uses only verified IDs and preserves archive searches", () => {
     expect(TFTT_ORIGINAL_SERIES.every((o) => ORIGINAL_PROMOTION_SERIES.some((s) => s.publicationId === o.id))).toBe(true);
