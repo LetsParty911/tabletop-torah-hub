@@ -12,12 +12,15 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", async () => {
   const { createElement } = await import("react");
+  // The real router instance is stable across renders. A fresh mock object
+  // restarts effects on each state update and creates an artificial polling loop.
+  const router = { invalidate: state.invalidate };
   return {
     createFileRoute: () => (options: Record<string, unknown>) => ({
       ...options,
       useLoaderData: () => state.loader,
     }),
-    useRouter: () => ({ invalidate: state.invalidate }),
+    useRouter: () => router,
     useRouterState: ({ select }: any) => select({ location: { href: "/", hash: "" } }),
     Link: ({ to, params, children, ...props }: any) =>
       createElement(
@@ -112,6 +115,7 @@ function setHomepage(isFallback: boolean) {
     label: "Parshas Lech-Lecha",
     parshaKey: "Lech-Lecha",
     resources: [1, 2, 3, 4].map((n) => example(n, selectedParsha)),
+    missingPublications: [],
     isFallback,
     fallbackParshaLabel: isFallback ? "Parshas Noach" : null,
     fallbackParshaKey: isFallback ? "Noach" : null,
