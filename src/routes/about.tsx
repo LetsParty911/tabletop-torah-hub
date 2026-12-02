@@ -154,12 +154,9 @@ function AboutPage() {
                 <h2 className="font-serif text-2xl font-bold text-primary">Privacy Policy</h2>
                 <div className="mt-2 font-serif text-base text-foreground leading-relaxed space-y-3">
                   <p>
-                    The site collects an email address when you join the weekly notification list,
-                    and uses site analytics for usage such as page views and downloads. First-party
-                    analytics may include approximate network-derived country, state or region,
-                    city, and postal code; this can be inaccurate, and the canonical analytics table
-                    does not retain raw IP addresses. Emails are used to send the weekly
-                    notification when new Divrei Torah are posted. Details are on the{" "}
+                    We use your email to send weekly notifications when new Divrei Torah are posted.
+                    We also use site analytics to understand usage and improve the website.
+                    Details about the information collected, how it is used, and your choices are on the{" "}
                     <Link
                       to="/privacy"
                       className="text-accent underline hover:text-primary transition-colors"

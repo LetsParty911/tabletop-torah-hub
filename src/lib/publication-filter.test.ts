@@ -79,3 +79,10 @@ describe("weekly publication choices", () => {
     expect(weeklyPublicationFilterName({ publication_name: "Toras Avigdor", title: "A weekly essay" })).toBe("Toras Avigdor");
   });
 });
+
+
+it("offers an explicit Chukai Chaim issue even without a linked catalog entry", () => {
+  expect(weeklyPublicationFilterName({ title: "Chukai Chaim - Halachos Of Chanukah" })).toBe("Chukai Chaim");
+  expect(weeklyPublicationFilterName({ title: "A thought about Chukai Chaim" })).toBeNull();
+  expect(weeklyPublicationFilterName({ title: "Chukai Chaim - Halachos Of Chanukah", publication_name: "Other publisher" })).toBe("Other publisher");
+});

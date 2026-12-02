@@ -58,5 +58,8 @@ export function weeklyPublicationFilterName(r: PublicationFilterResource): strin
   if (series === KLEIN_PUBLICATION_FILTER || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
     return renameLegacySeriesText(r.title?.trim() || "") || series;
   }
+  // A clearly titled, unlinked Chukai Chaim issue must still be discoverable.
+  // This is a display facet only; never infer or assign a publication ID.
+  if (!series && /^Chukai Chaim(?:\s*[-—–:]|$)/i.test(r.title?.trim() ?? "")) return "Chukai Chaim";
   return series;
 }
