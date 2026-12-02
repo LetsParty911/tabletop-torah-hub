@@ -1,3 +1,4 @@
+import { cleanUploadedDisplayTitle } from "@/lib/pdf-display-title";
 import { originalDescriptionFallback } from "@/lib/tftt-originals";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -150,7 +151,7 @@ export const getPublicationPage = createServerFn({ method: "GET" })
       },
       editions: (rows ?? []).map((r: any) => ({
         id: r.id as string,
-        title: renameLegacySeriesText(r.title as string),
+        title: cleanUploadedDisplayTitle(renameLegacySeriesText(r.title as string)),
         subtitle: renameLegacySeriesText(standardizeCopy((r.subtitle as string | null) ?? null)),
         description: originalDescriptionFallback(publication.id, renameLegacySeriesText(standardizeCopy((r.description as string | null) ?? null))),
         audience: (r.audience as string | null) ?? null,

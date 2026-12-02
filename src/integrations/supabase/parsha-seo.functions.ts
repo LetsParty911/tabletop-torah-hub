@@ -1,3 +1,4 @@
+import { cleanUploadedDisplayTitle } from "@/lib/pdf-display-title";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
@@ -102,7 +103,7 @@ export const getParshaSeoPage = createServerFn({ method: "GET" })
 
     const resources: ParshaSeoResource[] = matches.map((row: any) => ({
       id: row.id as string,
-      title: tfttOriginalSeriesById(row.publication_id)?.title ?? renameLegacySeriesText(row.title as string),
+      title: tfttOriginalSeriesById(row.publication_id)?.title ?? cleanUploadedDisplayTitle(renameLegacySeriesText(row.title as string)),
       description: originalDescriptionFallback(row.publication_id, renameLegacySeriesText(standardizeCopy((row.description as string | null) ?? null))),
       summary_quick: renameLegacySeriesText(standardizeCopy((row.summary_quick as string | null) ?? null)),
       audience: audienceDisplay(row.audience ?? null, row.title, row.publication_id),

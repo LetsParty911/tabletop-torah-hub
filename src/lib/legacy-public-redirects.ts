@@ -21,6 +21,17 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: LEGACY_SENDER_TARGET };
   }
 
+  // One canonical search interface; no alternate results or arbitrary destinations.
+  if (path === "/search") {
+    const target = new URL("/archive", SITE);
+    const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+    if (q) target.searchParams.set("q", q);
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+      for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
+    }
+    return { status: 302, location: target.toString() };
+  }
+
   const contentPath = path === "/your-toldos-page"
     ? "/parsha/toldos/5787"
     : path === "/vayetzei/parsha-q-a-1"

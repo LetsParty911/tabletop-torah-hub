@@ -1,3 +1,4 @@
+import { cleanUploadedDisplayTitle } from "@/lib/pdf-display-title";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
@@ -166,7 +167,7 @@ export const getReadingCollection = createServerFn({ method: "GET" })
       const fallbackPublication = (r.publication as string | null) ?? null;
       return {
         id: r.id as string,
-        title: tfttOriginalSeriesById(pubId)?.title ?? r.title as string,
+        title: tfttOriginalSeriesById(pubId)?.title ?? cleanUploadedDisplayTitle(r.title as string),
         subtitle: standardizeCopy((r.subtitle as string | null) ?? null),
         description: originalDescriptionFallback(pubId, standardizeCopy((r.description as string | null) ?? null)),
         summary_quick: standardizeCopy((r.summary_quick as string | null) ?? null),

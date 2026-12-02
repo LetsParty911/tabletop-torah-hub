@@ -1,3 +1,4 @@
+import { cleanUploadedDisplayTitle } from "@/lib/pdf-display-title";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -79,7 +80,7 @@ export const getItemPublicationContext = createServerFn({ method: "GET" })
       },
       related: (rows ?? []).map((row: any) => ({
         id: row.id as string,
-        title: renameLegacySeriesText(row.title as string),
+        title: cleanUploadedDisplayTitle(renameLegacySeriesText(row.title as string)),
         parsha_key: row.parsha_key as string,
         jewish_year: typeof row.jewish_year === "number" ? row.jewish_year : null,
         description: renameLegacySeriesText(standardizeCopy((row.description as string | null) ?? null)),

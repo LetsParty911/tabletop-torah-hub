@@ -1,3 +1,4 @@
+import { cleanUploadedDisplayTitle, cleanUploadedTitlePrefix } from "@/lib/pdf-display-title";
 import { standardizeCopy } from "@/lib/standardize-copy";
 import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
 
@@ -13,6 +14,20 @@ function stripFileArtifact(rest: string): string {
   return rest.replace(FILE_ARTIFACT_LEAD, "");
 }
 
+/** The reported synopsis is unverified for this specific article. Hide only
+ * the identified mismatched metadata until the source PDF is editorially checked.
+ * Preserve any other synopsis and all author text.
+ */
+export function safePublicationDescription(title: string | null | undefined, copy: string | null | undefined): string | null {
+  if (!copy?.trim()) return null;
+  const normalized = cleanUploadedTitlePrefix(copy.trim());
+  const article = title ? cleanUploadedDisplayTitle(title) : "";
+  if (article.startsWith("Shmoozing During the Rabbi’s Speech") &&
+      /Yaakov[’']s unwavering belief in Yosef/i.test(normalized) &&
+      /parent[’']s trust and example/i.test(normalized)) return null;
+  return normalized;
+}
+
 /**
  * Begin public-facing descriptions and summaries with the displayed title.
  *
@@ -23,9 +38,9 @@ export function leadWithPublicationTitle(
   title: string | null | undefined,
   copy: string | null | undefined,
 ): string | null {
-  const body = standardizeCopy(copy)?.trim();
+  const body = standardizeCopy(safePublicationDescription(title, copy))?.trim();
   if (!body) return null;
-  const name = title?.trim();
+  const name = title ? cleanUploadedDisplayTitle(title) : undefined;
   if (!name) return body;
 
   // Do not prepend the name twice or alter a proper name's capitalization.
@@ -82,6 +97,7 @@ const ORIGINAL_CARD_BENEFITS = [
  * or the longer edition-specific summaries on reader pages.
  */
 export function homepageCardDescription(resource: {
+  title?: string | null;
   publication_id?: string | null;
   summary_quick?: string | null;
   subtitle?: string | null;
@@ -92,5 +108,6 @@ export function homepageCardDescription(resource: {
     : undefined;
   if (benefit) return benefit;
   return [resource.summary_quick, resource.subtitle, resource.description]
-    .find(copy => !!copy?.trim())?.trim() ?? null;
+    .map(copy => safePublicationDescription(resource.title, copy))
+    .find(copy => !!copy) ?? null;
 }
