@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteLogoStacked } from "@/components/SiteLogo";
+import { TFTT_ORIGINAL_EDITION_SERIES } from "@/lib/tftt-originals";
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,
@@ -82,9 +83,10 @@ function AboutPage() {
                   <li>Publishes weekly Torah resources</li>
                   <li>Organizes Divrei Torah from multiple respected sources</li>
                   <li>
-                    Creates eight original weekly series: The Illustrated Parsha, Insights from the Chizkuni,
-                    Parsha Pearls from the Ramban, Treasures from the Medrash, Questions Beneath the Surface,
-                    In the Margins, Stories for the Shabbos Table, and Parsha Questions & Answers
+                    Creates {TFTT_ORIGINAL_EDITION_SERIES.length === 8 ? "eight" : TFTT_ORIGINAL_EDITION_SERIES.length} original weekly series:
+                    <ul className="mt-2 list-disc pl-5 space-y-1">
+                      {TFTT_ORIGINAL_EDITION_SERIES.map((series) => <li key={series.id}>{series.title}</li>)}
+                    </ul>
                   </li>
                   <li>Provides content for children, families, and deeper Torah learning</li>
                   <li>Helps visitors easily download and print materials before Shabbos</li>
