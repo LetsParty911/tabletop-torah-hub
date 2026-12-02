@@ -58,7 +58,7 @@ export const PARSHA_IN_PICTURES_PUBLICATION_ID = "19ad2855-de08-47b2-a327-c3191a
 export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
-    title: "Insights from the Chizkuni",
+    title: "Chizkuni Insights",
     brief: "Distinctive explanations of familiar pesukim",
     shortDescription: "Explore the Chizkuni's distinctive readings of the Torah and the textual difficulties his explanations address.",
     expectation: "Focused insights from the Chizkuni's commentary.",
@@ -161,8 +161,9 @@ export const PARSHA_DETECTIVE_SERIES_COPY = {
 export function renameLegacySeriesText<T extends string | null | undefined>(value: T): T {
   return (typeof value === "string"
     ? value
-        .replace(/\bParsha Challenge\b/gi, TFTT_ORIGINAL_SERIES[0].title)
-        .replace(/\bChizkuni Insights\b/gi, FORTHCOMING_TFTT_ORIGINALS.chizkuni.title)
+        .replace(/\bParsha (?:Challenge|Questions and Answers)\b/gi, TFTT_ORIGINAL_SERIES[0].title)
+        .replace(/\b(?:Insights from the Chizkuni|Chizkuni Insights)\b/gi, FORTHCOMING_TFTT_ORIGINALS.chizkuni.title)
+        .replace(/\b(?:The )?Parsha in Pictures\b/gi, FORTHCOMING_TFTT_ORIGINALS.pictures.title)
         .replace(/\bVayeitzei\b/g, "Vayetzei")
         .replace(/\bVAYEITZEI\b/g, "VAYETZEI")
     : value) as T;
