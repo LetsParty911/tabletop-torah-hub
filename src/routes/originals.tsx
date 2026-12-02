@@ -269,7 +269,7 @@ function ResourcesPage() {
               <h1 className="mt-4 font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-primary">
                 Torah For The Table Originals
               </h1>
-              <p className="mt-2 text-base text-muted-foreground">Seven weekly series for children, families and deeper learning.</p>
+              <p className="mt-2 text-base text-muted-foreground">{ORIGINAL_PROMOTION_SERIES.length} weekly original series for children, families and deeper learning.</p>
             </div>
 
             <h2 className="sr-only">Our Original Weekly Series</h2>
