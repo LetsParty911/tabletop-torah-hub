@@ -22,6 +22,21 @@ describe("individual weekly article titles", () => {
         .toBe("Nissi Merenstein — Parsha in Poetry");
     }
   });
+  it("cleans the observed Nissi Merenstein filename-style titles without losing attribution or edition details", () => {
+    const id = "6a7d9744-96ef-4728-b329-eb7a4b2dba32";
+    const canonical = "Nissi Merenstein — Parsha in Poetry";
+    expect(pdfDisplayTitle("Parsha-in-Poetry- Nissi-Merenstein", canonical, id)).toBe("Parsha in Poetry — Nissi Merenstein");
+    expect(pdfDisplayTitle("Take-Responsibility- Nissi-Merenstein", canonical, id)).toBe("Take Responsibility — Nissi Merenstein");
+    expect(pdfDisplayTitle("Parsha-in-Poetry-Vayeishev-5787-Nissi-Merenstein.pdf", canonical, id)).toBe("Parsha in Poetry Vayeishev 5787 — Nissi Merenstein");
+    expect(pdfDisplayTitle("Take Responsibility — Nissi Merenstein", canonical, id)).toBe("Take Responsibility — Nissi Merenstein");
+    expect(pdfDisplayTitle("A New View — Toldos", canonical, id)).toBe("A New View — Toldos");
+    expect(pdfDisplayTitle("A Well-Known Lesson — Other Author", null, null)).toBe("A Well-Known Lesson — Other Author");
+  });
+  it("normalizes the specific Chanukah title without changing other Chukai Chaim issues", () => {
+    expect(pdfDisplayTitle("Chukai Chaim - Halachos Of Chanukah", null, null)).toBe("Chukai Chaim — Halachos of Chanukah");
+    expect(pdfDisplayTitle("Unrelated upload", "Chukai Chaim - Halachos Of Chanukah", null)).toBe("Chukai Chaim — Halachos of Chanukah");
+    expect(pdfDisplayTitle("Chukai Chaim — Other Halachos", null, null)).toBe("Chukai Chaim — Other Halachos");
+  });
   it("preserves canonical publication titles for standard recurring sheets", () => {
     expect(pdfDisplayTitle("Toras Avigdor - Chayei Sarah 5787", "Toras Avigdor", "99999999-9999-4999-8999-999999999999"))
       .toBe("Toras Avigdor");
