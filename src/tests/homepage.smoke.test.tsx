@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 // Real homepage component, with only the data and nested services replaced.
 // No network calls, real subscriber email, database credentials, or maintenance bypass.
@@ -12,12 +12,15 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", async () => {
   const { createElement } = await import("react");
+  // The real router instance is stable across renders. A fresh mock object
+  // restarts effects on each state update and creates an artificial polling loop.
+  const router = { invalidate: state.invalidate };
   return {
     createFileRoute: () => (options: Record<string, unknown>) => ({
       ...options,
       useLoaderData: () => state.loader,
     }),
-    useRouter: () => ({ invalidate: state.invalidate }),
+    useRouter: () => router,
     useRouterState: ({ select }: any) => select({ location: { href: "/", hash: "" } }),
     Link: ({ to, params, children, ...props }: any) =>
       createElement(
@@ -39,6 +42,7 @@ vi.mock("@/integrations/supabase/api.functions", () => ({
   getThursdayProgress: vi.fn(async () => ({ fillStep: null })),
   listHomepageWeek: vi.fn(async () => ({
     resources: state.loader.resources,
+    missingPublications: state.loader.missingPublications ?? [],
     isFallback: state.loader.isFallback,
     fallbackParshaKey: state.loader.fallbackParshaKey,
   })),
@@ -78,6 +82,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -110,6 +115,7 @@ function setHomepage(isFallback: boolean) {
     label: "Parshas Lech-Lecha",
     parshaKey: "Lech-Lecha",
     resources: [1, 2, 3, 4].map((n) => example(n, selectedParsha)),
+    missingPublications: [],
     isFallback,
     fallbackParshaLabel: isFallback ? "Parshas Noach" : null,
     fallbackParshaKey: isFallback ? "Noach" : null,
@@ -124,7 +130,16 @@ function setHomepage(isFallback: boolean) {
 
 const Homepage = (Route as any).component as React.ComponentType;
 
-beforeEach(() => state.invalidate.mockClear());
+beforeEach(() => {
+  state.invalidate.mockClear();
+  // A failed polling test must not leak its queued response into another test.
+  vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
+    resources: state.loader.resources,
+    missingPublications: state.loader.missingPublications ?? [],
+    isFallback: state.loader.isFallback,
+    fallbackParshaKey: state.loader.fallbackParshaKey,
+  }));
+});
 afterEach(() => cleanup());
 
 describe("homepage publication and discovery smoke test with isolated data", () => {
@@ -175,7 +190,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("form", { name: /Weekly Torah signup/i }).compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -224,7 +239,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
-  it("uses concise original benefits and one cover frame without rewriting third-party descriptions", () => {
+  it("uses issue-specific original copy and one cover frame without rewriting third-party descriptions", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
@@ -245,9 +260,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
     }
-    expect(weekly.getByText("One Ramban, fully unpacked.")).toBeTruthy();
-    expect(weekly.getByText("Challenging questions. Classical Torah sources. Surprising answers.")).toBeTruthy();
-    expect(weekly.queryByText("Long edition-specific description.")).toBeNull();
+    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(8);
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
     expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(10);
@@ -463,7 +476,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
-it("places the four edition-specific Start Here links between the originals intro and signup, and tracks deliberate PDF opens", () => {
+it("places the signup before the edition-specific Start Here links and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -486,8 +499,9 @@ it("places the four edition-specific Start Here links between the originals intr
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);
@@ -520,16 +534,64 @@ it("hides Start Here when no editorial pick is available", () => {
 });
 
 it("polls actual publications and invalidates when the first current PDF goes live", async () => {
-  vi.useFakeTimers();
+  // Invoke the real polling callback without waiting a minute or faking
+  // React's scheduler timers (which can hang asynchronous act()).
+  const interval = vi.spyOn(window, "setInterval");
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   try {
     setHomepage(true);
-    render(<Homepage />);
-    const { act } = await import("@testing-library/react");
-    await act(async () => {});
+    await act(async () => { render(<Homepage />); });
     state.invalidate.mockClear();
-    const { listHomepageWeek } = await import("@/integrations/supabase/api.functions");
-    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], isFallback: false, fallbackParshaKey: null } as any);
-    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    // Child components (including HiddenGemTeaser) also schedule 60-second
+    // timers. Invoke all matching callbacks rather than assuming the first
+    // timer belongs to the catalogue. Verify the real catalogue RPC ran.
+    const polls = interval.mock.calls.filter(call => call[1] === 60_000).map(call => call[0]).filter((cb): cb is () => Promise<void> => typeof cb === "function");
+    expect(polls.length).toBeGreaterThan(0);
+    vi.mocked(listHomepageWeek).mockClear();
+    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    await act(async () => { for (const poll of polls) await poll(); });
+    expect(listHomepageWeek).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
-  } finally { vi.useRealTimers(); }
+  } finally {
+    interval.mockRestore();
+    visibility.mockRestore();
+  }
+});
+
+
+it("lists expected weekly publications separately from available PDFs", async () => {
+  setHomepage(false);
+  state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
+  state.loader.progressFillStep = null;
+  await act(async () => { render(<Homepage />); });
+  const upcoming = screen.getByRole("region", { name: "Coming this week" });
+  expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
+  expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
+  expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
+});
+
+
+it("synchronizes guided choices and catalogue filters, including both dual-audience originals", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => ({ ...example(n, "Lech-Lecha"), audience: "Families" }));
+  state.loader.resources[0] = { ...state.loader.resources[0], title: "Parsha Questions & Answers", publication_id: TFTT_ORIGINAL_SERIES[0].id };
+  state.loader.resources[1] = { ...state.loader.resources[1], title: "Stories for the Shabbos Table", publication_id: TFTT_ORIGINAL_SERIES[1].id };
+  state.loader.resources[2] = { ...state.loader.resources[2], content_type: "Brief Insights", format_type: "Short Vorts" };
+  render(<Homepage />);
+  const guide = screen.getByRole("group", { name: "Guided choices" });
+  const quick = screen.getByRole("group", { name: "Quick filters" });
+  const kids = within(guide).getByRole("button", { name: "Guide: For the Kids" });
+  expect(kids.textContent).toContain("(2)");
+  fireEvent.click(kids);
+  expect(within(quick).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
+  expect(screen.getByText("2 of 6 selections")).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
+  fireEvent.click(within(guide).getByRole("button", { name: "Guide: Quick Vort" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(within(quick).getByRole("button", { name: "All" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
+  expect(kids.getAttribute("aria-pressed")).toBe("false");
 });

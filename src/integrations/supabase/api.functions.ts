@@ -17,6 +17,7 @@ import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isSupabaseQuotaRestricted } from "@/lib/supabase-quota";
 import { isOverrideCurrent, validateParshaOverride } from "@/lib/parsha-override";
 import { bindCompletedProgressEta, currentYearRows } from "@/lib/collection-status";
+import { missingWeeklySources } from "@/lib/publication-identity";
 
 // Recompresses safe embedded JPEGs (grayscale/RGB, never CMYK) via MozJPEG.
 // Small PDFs and files without actual image savings remain byte-identical. See
@@ -503,9 +504,31 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
       fetchAllPublishedRows(admin),
     ]);
     const displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
-    const resources = await buildResources(admin, displayed.rows, allRows);
+    // Use only active recurring checklist entries and current-year published rows.
+    // Hide expectations on query failures rather than making false promises.
+    const missingPromise = (async (): Promise<string[]> => {
+      if (!current.jewishYear || !data.parshaKey || !liveComparable.length || !allRows.length) return [];
+      try {
+        const [sources, skips] = await Promise.all([
+          admin.from("checklist_sources").select("title, publication_id").eq("active", true).order("sort_order", { ascending: true }),
+          admin.from("weekly_skips").select("parsha_key, title_key").eq("jewish_year", current.jewishYear),
+        ]);
+        if (sources.error || skips.error) return [];
+        const expected = sources.data ?? [];
+        const skipped = (skips.data ?? []).filter((row) => liveComparable.includes(toParshaComparableKey(row.parsha_key))).map((row) => row.title_key);
+        const published = currentYearRows(allRows, liveComparable, current.jewishYear, toParshaComparableKey);
+        return [...new Set(missingWeeklySources(expected, published, skipped).map((title) => renameLegacySeriesText(title)))];
+      } catch {
+        return [];
+      }
+    })();
+    const [resources, missingPublications] = await Promise.all([
+      buildResources(admin, displayed.rows, allRows),
+      missingPromise,
+    ]);
     return {
       resources,
+      missingPublications,
       isFallback: displayed.isFallback,
       fallbackParshaKey: displayed.isFallback ? displayed.parshaKey : null,
     };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle, homepageCardDescription } from "./publication-description";
+import { leadWithPublicationTitle, homepageCardDescription, homepageDisplayHeading } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("title-first publication descriptions", () => {
@@ -67,7 +67,7 @@ describe("approved Originals description fallback", () => {
 describe("homepage publication card copy", () => {
   it("uses the eight concise series benefits by verified ID, in editorial order", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
-      publication_id: series.id, summary_quick: "Edition-specific summary retained on reader page.",
+      publication_id: series.id, summary_quick: null,
     }))).toEqual([
       "An illustrated journey through the Parsha and Rashi.",
       "Discover distinctive explanations of familiar pesukim.",
@@ -92,6 +92,18 @@ describe("homepage publication card copy", () => {
   });
 });
 
+
+describe("edition-first homepage copy and explicit filename bylines", () => {
+  it("prefers issue-specific metadata over original series boilerplate", () => {
+    expect(homepageCardDescription({ publication_id: TFTT_ORIGINAL_EDITION_SERIES[0]!.id, summary_quick: "This week's illustrated topic." })).toBe("This week's illustrated topic.");
+  });
+  it("splits the observed Nissi Merenstein filename title without mutating unrelated hyphenated titles", () => {
+    expect(homepageDisplayHeading("Take-Responsibility- Nissi-Merenstein", null)).toEqual({title:"Take Responsibility", publisher:"Nissi Merenstein"});
+    expect(homepageDisplayHeading("Parsha-in-Poetry-Vayeishev-5787-Nissi-Merenstein", null)).toEqual({title:"Parsha in Poetry Vayeishev 5787", publisher:"Nissi Merenstein"});
+    expect(homepageDisplayHeading("A Two-Part Story", "Author")).toEqual({title:"A Two-Part Story", publisher:"Author"});
+  });
+});
+
 describe("Folk review: public metadata corrections", () => {
   it("does not repeat a filename-derived title after it has been cleaned", () => {
     expect(leadWithPublicationTitle("Take Responsibility — Nissi Merenstein", "Take-Responsibility- Nissi-Merenstein is a poem."))
@@ -104,5 +116,12 @@ describe("Folk review: public metadata corrections", () => {
     expect(homepageCardDescription({ title, summary_quick: description, description })).toBeNull();
     expect(leadWithPublicationTitle("Trust in Yosef", description)).not.toBeNull();
     expect(homepageCardDescription({ title, summary_quick: description, description: "Editorially checked summary." })).toBe("Editorially checked summary.");
+  });
+});
+
+
+describe("reconciled homepage author credits", () => {
+  it("splits a normalized title without leaving the em dash in the heading", () => {
+    expect(homepageDisplayHeading("Take Responsibility — Nissi Merenstein", null)).toEqual({title:"Take Responsibility", publisher:"Nissi Merenstein"});
   });
 });

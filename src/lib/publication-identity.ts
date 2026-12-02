@@ -23,6 +23,8 @@ export const normalizeTitleKey = (value: string | null | undefined): string =>
 // the PDF itself may use a Yom Tov-specific title.
 const TITLE_KEY_ALIASES: Record<string, string> = {
   parshachallenge: "parshaquestionsanswers",
+  theparshainpictures: "theillustratedparsha",
+  parshainpictures: "theillustratedparsha",
   roshhashanahqa: "parshaquestionsanswers",
   roshhashanahquestionsanswers: "parshaquestionsanswers",
   storiesfortheyomtovtable: "storiesfortheshabbostable",
@@ -63,4 +65,21 @@ export function matchesSource(pdf: IdentityRow, source: IdentityRow): boolean {
 
   const srcKeys = new Set(titleKeysOf(source));
   return titleKeysOf(pdf).some((k) => srcKeys.has(k));
+}
+
+
+/** Only active, unskipped checklist slots with no published current-week PDF. */
+export function missingWeeklySources(
+  sources: readonly (IdentityRow & { title: string })[],
+  published: readonly IdentityRow[],
+  skippedKeys: readonly string[],
+): string[] {
+  const skipped = new Set(skippedKeys.map(canonicalTitleKey));
+  const missing = new Map<string, string>();
+  for (const source of sources) {
+    const key = canonicalTitleKey(source.title);
+    if (!key || skipped.has(key) || published.some((pdf) => matchesSource(pdf, source))) continue;
+    missing.set(key, source.title);
+  }
+  return [...missing.values()];
 }

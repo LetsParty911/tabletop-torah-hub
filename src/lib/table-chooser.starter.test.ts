@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickStarterSelections, pickStartHereSelections, pickWeeklyHiddenGem, HIDDEN_GEM_ROTATION, type ChooserResource } from "./table-chooser";
+import { pickStarterSelections, pickRecommendations, pickStartHereSelections, pickWeeklyHiddenGem, HIDDEN_GEM_ROTATION, type ChooserResource } from "./table-chooser";
 import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "./tftt-originals";
 
 type Row = ChooserResource & { publication_id: string | null };
@@ -75,5 +75,15 @@ describe("compact Start Here shortcuts", () => {
     expect(pickWeeklyHiddenGem(only)?.id).toBe(MARGINS);
     expect(pickWeeklyHiddenGem([week("pics", PICS), { ...week("fake", "x"), title: "In the Margins" }])).toBeNull();
     expect(pickStartHereSelections([])).toEqual([]);
+  });
+});
+
+
+describe("guided audience choices use the canonical multi-audience catalogue", () => {
+  it("includes both family-tagged originals in children and family results", () => {
+    const rows = [make("qa", "Parsha Questions & Answers", PARSHA), make("story", "Stories for the Shabbos Table", STORIES), make("deep", "In the Margins", MARGINS), make("family", "Family sheet", null)];
+    expect(pickRecommendations(rows, "kids").map(r => r.id).sort()).toEqual(["qa", "story"]);
+    expect(pickRecommendations(rows, "family").map(r => r.id).sort()).toEqual(["family", "qa", "story"]);
+    expect(pickRecommendations(rows, "deeper").map(r => r.id)).toEqual(["deep"]);
   });
 });
