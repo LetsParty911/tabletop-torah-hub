@@ -21,11 +21,18 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: LEGACY_SENDER_TARGET };
   }
 
-  const contentPath = path === "/your-toldos-page"
-    ? "/parsha/toldos/5787"
-    : path === "/vayetzei/parsha-q-a-1"
-      ? "/view/72dd2c29-aa71-4341-8d32-2711b9a4f3a2"
-      : undefined;
+  // Recover the two observed historical filenames using the stable edition ID.
+  // The canonical PDF endpoint resolves the current published storage object.
+  const illustratedVayeishevPdf =
+    path === "/pdf/torahforthetable-vayeishev-5787-parshainpictures.pdf" ||
+    path === "/pdf/torahforthetable-vayeishev-5787-the-parsha-in-pictures.pdf";
+  const contentPath = illustratedVayeishevPdf
+    ? "/view/7ac5f882-6cf4-42ad-bab8-41fb28a59352/pdf"
+    : path === "/your-toldos-page"
+      ? "/parsha/toldos/5787"
+      : path === "/vayetzei/parsha-q-a-1"
+        ? "/view/72dd2c29-aa71-4341-8d32-2711b9a4f3a2"
+        : undefined;
   if (!contentPath) return undefined;
 
   // Preserve campaign attribution only; never accept a redirect destination
