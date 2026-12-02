@@ -29,6 +29,8 @@ describe("Originals promotional catalog", () => {
     expect(page).toContain("{ORIGINAL_PROMOTION_SERIES.length} original weekly series");
     expect(page).toContain("Featured Independent Series");
     expect(page).not.toContain("Seven weekly series");
+    expect(readFileSync("src/routes/index.tsx", "utf8")).toContain("{TFTT_ORIGINAL_EDITION_SERIES.length} original weekly publications");
+    expect(readFileSync("src/routes/about.tsx", "utf8")).toContain("{TFTT_ORIGINAL_EDITION_SERIES.length} original weekly series");
     const llms = readFileSync("public/llms.txt", "utf8");
     expect(llms).toContain("Eight original weekly series");
     for (const series of TFTT_ORIGINAL_EDITION_SERIES) expect(llms).toContain(series.title);
