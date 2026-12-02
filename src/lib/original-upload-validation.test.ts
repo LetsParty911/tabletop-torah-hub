@@ -23,6 +23,11 @@ describe("original upload association", () => {
   it("recognizes legacy Q&A and Medrash titles without guessing by partial matches", () => {
     expect(originalPublicationError("Parsha Challenge", null)).toContain("Parsha Questions & Answers");
     expect(originalPublicationError("Chizkuni Insights", null)).toContain("Insights from the Chizkuni");
+    for (const title of ["The Parsha in Pictures", "Parsha in Pictures"]) {
+      const series = TFTT_ORIGINAL_EDITION_SERIES.find(s => s.title === "The Illustrated Parsha")!;
+      expect(originalPublicationError(title, null)).toContain("The Illustrated Parsha");
+      expect(originalPublicationError(title, series.id)).toBeNull();
+    }
     expect(originalPublicationError("Treasures of the Medrash", null)).toContain("Treasures from the Medrash");
     expect(originalPublicationError("A new perspective on Parsha Pearls", null)).toBeNull();
     expect(originalPublicationError("An outside publisher", null)).toBeNull();
