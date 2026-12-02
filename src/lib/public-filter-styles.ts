@@ -19,4 +19,7 @@ export const PUBLIC_FILTER_FIELD_TONE =
 export const PUBLIC_FILTER_COUNT_TONE = (active: boolean) =>
   active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-accent/10 text-accent-readable";
 
+// Explicit foreground and full opacity avoid the low-contrast default placeholder.
+export const PUBLIC_ARCHIVE_SEARCH_TONE = `${PUBLIC_FILTER_FIELD_TONE} placeholder:text-foreground placeholder:opacity-100`;
+
 export const PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER = "Search title or topic";
