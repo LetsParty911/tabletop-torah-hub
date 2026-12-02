@@ -806,7 +806,7 @@ function Index() {
                     </div>
                   </section>
                 )}
-        {starterSelections.length > 0 && (
+        {starterSelections.length > 0 && activeFilterCount === 0 && (
           <section aria-labelledby="start-here-heading" className="mt-3 rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
               Not Sure Where to Start?

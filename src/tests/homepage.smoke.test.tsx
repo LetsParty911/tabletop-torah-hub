@@ -230,7 +230,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
-  it("uses concise original benefits and one cover frame without rewriting third-party descriptions", () => {
+  it("uses issue-specific original copy and one cover frame without rewriting third-party descriptions", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
@@ -251,9 +251,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
     }
-    expect(weekly.getByText("One Ramban, fully unpacked.")).toBeTruthy();
-    expect(weekly.getByText("Challenging questions. Classical Torah sources. Surprising answers.")).toBeTruthy();
-    expect(weekly.queryByText("Long edition-specific description.")).toBeNull();
+    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(8);
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
     expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(10);
