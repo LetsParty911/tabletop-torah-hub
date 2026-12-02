@@ -14,6 +14,7 @@ export function parseCollectionFilters(input: Record<string, unknown>): Collecti
 }
 
 export type ReaderListOrigin =
+  | { kind: "weekly"; resourceId: string }
   | { kind: "archive"; resourceId: string; search: ArchiveSearch }
   | { kind: "parsha" | "yom-tov"; resourceId: string; slug: string; year: string; search: CollectionFilters };
 
@@ -30,7 +31,7 @@ export function matchingReaderOrigin(
   canonicalCollection: ReaderBackLink,
 ): ReaderListOrigin | undefined {
   if (!origin || origin.resourceId !== resourceId) return undefined;
-  if (origin.kind === "archive") return origin;
+  if (origin.kind === "archive" || origin.kind === "weekly") return origin;
   if (
     canonicalCollection.kind === origin.kind &&
     canonicalCollection.slug === origin.slug &&
