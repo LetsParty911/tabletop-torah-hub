@@ -38,3 +38,17 @@ describe("individual weekly article titles", () => {
       .toBe("Uploaded article");
   });
 });
+
+
+describe("filename-style poetry titles", () => {
+  it("cleans both observed hyphenated formats while retaining the byline and edition", () => {
+    expect(pdfDisplayTitle("Take-Responsibility- Nissi-Merenstein", "Poetry", "6a7d9744-96ef-4728-b329-eb7a4b2dba32"))
+      .toBe("Take Responsibility — Nissi Merenstein");
+    expect(pdfDisplayTitle("Parsha-in-Poetry-Vayeishev-5787-Nissi-Merenstein.pdf", "Poetry", "3213db01-2e86-49bc-9ef1-16f977c02336"))
+      .toBe("Parsha in Poetry Vayeishev 5787 — Nissi Merenstein");
+    expect(pdfDisplayTitle("Parsha Poetry - Nissi Merenstein", "Poetry", "3213db01-2e86-49bc-9ef1-16f977c02336"))
+      .toBe("Parsha Poetry - Nissi Merenstein");
+    expect(pdfDisplayTitle("Take-Responsibility- Nissi-Merenstein", null, null))
+      .toBe("Take-Responsibility- Nissi-Merenstein");
+  });
+});

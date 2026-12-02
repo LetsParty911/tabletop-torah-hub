@@ -12,6 +12,20 @@ export function usesIndividualPdfTitle(publicationId: string | null | undefined)
   return !!publicationId && INDIVIDUAL_TITLED_SERIES.has(publicationId);
 }
 
+// Only the two verified poetry slots receive filename-style cleanup. Keep
+// actual article wording, reading/year qualifiers and author attribution.
+const POETRY_IDS = new Set([
+  "6a7d9744-96ef-4728-b329-eb7a4b2dba32",
+  "3213db01-2e86-49bc-9ef1-16f977c02336",
+]);
+
+function poetryDisplayTitle(title: string, publicationId: string | null | undefined): string {
+  if (!publicationId || !POETRY_IDS.has(publicationId)) return title;
+  const fileLike = title.match(/^([^\s]+?)\s*-\s*Nissi[- ]Merenstein(?:\.pdf)?$/i);
+  if (!fileLike || !fileLike[1].includes("-")) return title;
+  return fileLike[1].replace(/-+/g, " ") + " — Nissi Merenstein";
+}
+
 export function pdfDisplayTitle(
   storedTitle: string | null | undefined,
   canonicalName: string | null | undefined,
@@ -19,7 +33,7 @@ export function pdfDisplayTitle(
 ): string {
   const uploadedTitle = storedTitle?.trim() ?? "";
   if (usesIndividualPdfTitle(publicationId) && uploadedTitle) {
-    return renameLegacySeriesText(uploadedTitle);
+    return renameLegacySeriesText(poetryDisplayTitle(uploadedTitle, publicationId));
   }
   return renameLegacySeriesText(canonicalName?.trim() || uploadedTitle);
 }

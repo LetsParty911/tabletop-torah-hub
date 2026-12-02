@@ -91,9 +91,10 @@ export function SharePublicationButton({
             variant="ghost"
             className={`min-h-11 min-w-11 shrink-0 rounded-full border border-accent/50 text-primary hover:bg-accent/10 ${className}`}
             aria-label={`Share ${title}`}
-            title="Share"
+            title="Share on WhatsApp or copy link"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
+            <span className="text-xs">Share</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
@@ -151,7 +152,7 @@ export function SharePublicationButton({
         aria-label={`Share ${title} on WhatsApp`}
       >
         <Share2 className="h-3.5 w-3.5" />
-        Share
+        WhatsApp
       </button>
       <span className="text-accent/40" aria-hidden>
         |

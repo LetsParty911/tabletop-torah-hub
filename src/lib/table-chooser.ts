@@ -4,7 +4,7 @@
 // logic stays testable. Chooser categories derive from resource metadata; the
 // homepage starter row uses the canonical TFTT original publication IDs.
 
-import { normalizeAudience, audienceLabel } from "@/lib/audience";
+import { normalizeAudience, normalizeAudiences, audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
 import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, TFTT_ORIGINAL_EDITORIAL_ORDER, type TfttOriginalSeries } from "@/lib/tftt-originals";
@@ -19,6 +19,7 @@ export type ChooserResource = {
   content_type: string | null;
   primary_category: string | null;
   publication: string | null;
+  publication_id?: string | null;
   tags: string[];
   description: string | null;
   audience: string | null;
@@ -113,29 +114,28 @@ function structuredTerms(r: ChooserResource): string[] {
 
 const STORY = /^(stories|story|good_story|maaseh|maasei|maasim|mashal|meshalim|tale|tales)$/;
 const QUICK = /^(brief_insights|short_vorts?|quick_vorts?|quick|vorts?|brief|quickest)$/;
-const KIDS = /^(children|child|kids|kid|for_the_kids)$/;
-const FAMILY = /^(families|family|family_table|all_ages)$/;
 
 /**
- * Exhaustive category membership from explicit structured metadata.
- * Page count and prose never force an item into a category.
+ * Audience choices use exactly the same effective memberships as the weekly
+ * audience filter. Featured slots influence ranking, not audience eligibility.
+ * Quick Vort and A Good Story remain separate structured content choices.
  */
 function qualifies(r: ChooserResource, key: ChooserKey): boolean {
   const terms = structuredTerms(r);
-  const audience = normalizeAudience(r.audience, r.title);
+  const audiences = normalizeAudiences(r.audience, r.title, r.publication_id);
   const slot = norm(r.featured_slot);
   const has = (re: RegExp) => terms.some((t) => re.test(t));
   switch (key) {
     case "quick":
       return slot === "quickest" || has(QUICK);
     case "kids":
-      return slot === "children" || audience === "Children" || has(KIDS);
+      return audiences.includes("Children");
     case "family":
-      return slot === "family" || audience === "Families" || has(FAMILY);
+      return audiences.includes("Families");
     case "story":
       return has(STORY);
     case "deeper":
-      return slot === "deeper" || (audience === "Adults" && (has(/^(essays|essay|iyun|in_depth|deeper)$/) || (r.page_count ?? 0) >= 5));
+      return audiences.includes("Adults");
   }
 }
 
@@ -283,7 +283,7 @@ export function chooseReason(r: ChooserResource): string {
 /** Compact "Children · Brief Insights · 3 pages" style meta line. */
 export function chooserMetaLine(r: ChooserResource): string | null {
   const parts = [
-    audienceLabel(normalizeAudience(r.audience, r.title)) ?? r.audience,
+    audienceDisplay(r.audience, r.title, r.publication_id),
     displayContentType(r.content_type, r.format_type, formatTypeLabel),
     typeof r.page_count === "number" ? `${r.page_count} ${r.page_count === 1 ? "page" : "pages"}` : null,
   ].filter(Boolean);

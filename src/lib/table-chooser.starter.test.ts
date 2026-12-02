@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickStarterSelections, pickStartHereSelections, pickWeeklyHiddenGem, HIDDEN_GEM_ROTATION, type ChooserResource } from "./table-chooser";
+import { pickStarterSelections, pickStartHereSelections, pickWeeklyHiddenGem, pickRecommendations, HIDDEN_GEM_ROTATION, type ChooserResource } from "./table-chooser";
 import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "./tftt-originals";
 
 type Row = ChooserResource & { publication_id: string | null };
@@ -75,5 +75,22 @@ describe("compact Start Here shortcuts", () => {
     expect(pickWeeklyHiddenGem(only)?.id).toBe(MARGINS);
     expect(pickWeeklyHiddenGem([week("pics", PICS), { ...week("fake", "x"), title: "In the Margins" }])).toBeNull();
     expect(pickStartHereSelections([])).toEqual([]);
+  });
+});
+
+
+describe("guided audience choices match weekly filters", () => {
+  const rows: Row[] = [
+    { ...make("qa", "Parsha Questions & Answers", PARSHA), audience: "Children" },
+    { ...make("stories", "Stories", STORIES), audience: "Families" },
+    { ...make("medrash", "Medrash", FORTHCOMING_TFTT_ORIGINALS.medrash.id), audience: "Adults" },
+    { ...make("both", "Independent sheet", null), audience: "Children and Families" },
+    { ...make("deeper", "Short insight", null), audience: "Deeper Learning", format_type: "Brief Insights" },
+    { ...make("slot", "Adult essay", null), audience: "Adults", featured_slot: "children" },
+  ];
+  it("includes the same multi-audience and registered original memberships", () => {
+    expect(pickRecommendations(rows, "kids").map(r => r.id).sort()).toEqual(["both", "qa", "stories"]);
+    expect(pickRecommendations(rows, "family").map(r => r.id).sort()).toEqual(["both", "medrash", "qa", "stories"]);
+    expect(pickRecommendations(rows, "deeper").map(r => r.id).sort()).toEqual(["deeper", "medrash", "slot"]);
   });
 });
