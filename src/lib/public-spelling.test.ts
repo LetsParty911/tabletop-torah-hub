@@ -14,6 +14,12 @@ describe("public spelling", () => {
     expect(renameLegacySeriesText("CHIZKUNI INSIGHTS — Vayeishev")).toBe("Insights from the Chizkuni — Vayeishev");
     expect(renameLegacySeriesText("Insights from the Chizkuni")).toBe("Insights from the Chizkuni");
   });
+  it("normalizes the former Illustrated Parsha names in display text and filenames", () => {
+    expect(renameLegacySeriesText("The Parsha in Pictures")).toBe("The Illustrated Parsha");
+    expect(renameLegacySeriesText("PARSHA IN PICTURES — Vayeishev")).toBe("The Illustrated Parsha — Vayeishev");
+    expect(renameLegacySeriesText("The Illustrated Parsha")).toBe("The Illustrated Parsha");
+    expect(buildDownloadFilename("Vayeishev", "The Parsha in Pictures")).toBe("Parshas-Vayeishev_The-Illustrated-Parsha.pdf");
+  });
   it("leaves other text alone", () => {
     expect(renameLegacySeriesText("Vayeira")).toBe("Vayeira");
     expect(renameLegacySeriesText(null)).toBeNull();
