@@ -77,6 +77,18 @@ const ORIGINAL_CARD_BENEFITS = [
   [FORTHCOMING_TFTT_ORIGINALS.pictures.id, "An illustrated journey through the Parsha and Rashi."],
 ] as const;
 
+/** Shorten at whitespace boundaries, never in the middle of a word. */
+export function compactCardCopy(copy: string, maxChars = 220): string {
+  if (copy.length <= maxChars) return copy;
+  let text = "";
+  for (const word of copy.split(/\s+/)) {
+    const next = text ? `${text} ${word}` : word;
+    if (next.length > maxChars) break;
+    text = next;
+  }
+  return text ? `${text}…` : copy;
+}
+
 /** Homepage cards only. Third-party and historical copy remains the supplied
  * edition text (first nonblank value). Never alter stored descriptions, PDFs,
  * or the longer edition-specific summaries on reader pages.
@@ -91,6 +103,7 @@ export function homepageCardDescription(resource: {
     ? ORIGINAL_CARD_BENEFITS.find(([id]) => id === resource.publication_id)?.[1]
     : undefined;
   if (benefit) return benefit;
-  return [resource.summary_quick, resource.subtitle, resource.description]
-    .find(copy => !!copy?.trim())?.trim() ?? null;
+  const copy = [resource.summary_quick, resource.subtitle, resource.description]
+    .find(copy => !!copy?.trim())?.trim();
+  return copy ? compactCardCopy(copy) : null;
 }
