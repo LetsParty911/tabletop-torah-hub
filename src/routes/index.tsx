@@ -24,7 +24,7 @@ import { HiddenGemTeaser } from "@/components/HiddenGem";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
-import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, tfttOriginalSeriesById, renameLegacySeriesText } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
 import { homepageCardDescription } from "@/lib/publication-description";
@@ -258,7 +258,7 @@ export const Route = createFileRoute("/")({
   head: () => {
     const title = "Torah For The Table | Printable Weekly Divrei Torah";
     const description =
-      "Eight original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
+      `${TFTT_ORIGINAL_EDITION_SERIES.length} original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.`;
     const url = "https://torahforthetable.com/";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
@@ -527,7 +527,8 @@ function Index() {
         ? r.title.replace(/^Parsha Challenge/i, series.title)
         : isHaazinuWeek && r.title === "Parsha Questions & Answers" ? haazinuQaTitle : r.title;
     const qualifier = holidayQualifier(r);
-    return qualifier ? `${base} — ${qualifier}` : base;
+    const normalized = renameLegacySeriesText(base);
+    return qualifier ? `${normalized} — ${qualifier}` : normalized;
   };
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
@@ -1072,7 +1073,7 @@ function Index() {
             className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
           >
             <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Eight original weekly publications for children, families, and deeper learning.</p>
+            <p className="mt-1 text-sm text-muted-foreground">{TFTT_ORIGINAL_EDITION_SERIES.length} original weekly publications for children, families, and deeper learning.</p>
             <Link
               to="/originals"
               className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
