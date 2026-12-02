@@ -17,6 +17,13 @@ describe("collection navigation", () => {
     expect(matchingReaderOrigin(undefined, "a", collection)).toBeUndefined();
   });
 
+  it("recognizes a weekly-list origin only for the opened resource", () => {
+    const fallback = readerBackLink({ isCurrentWeek: false, parshaKey: null, jewishYear: null });
+    const origin: ReaderListOrigin = { kind: "weekly", resourceId: "a" };
+    expect(matchingReaderOrigin(origin, "a", fallback)).toEqual(origin);
+    expect(matchingReaderOrigin(origin, "b", fallback)).toBeUndefined();
+  });
+
   it("returns global archive results with the original search, audience and page", () => {
     const origin: ReaderListOrigin = { kind: "archive", resourceId: "a", search: { audience: "Children", q: "stories", page: 2 } };
     const fallback = readerBackLink({ isCurrentWeek: false, parshaKey: null, jewishYear: null });

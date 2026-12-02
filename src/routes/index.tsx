@@ -33,7 +33,8 @@ import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { LENGTH_OPTIONS, matchesPageLength, type LengthFilter } from "@/lib/length-filter";
-import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
+import { isWeeklyCollectionHash, readWeeklyReturn, saveWeeklyReturn, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
+import type { MouseEvent } from "react";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
 import { trackHomepageJourneyStart, useHomepageSectionImpression } from "@/hooks/use-homepage-section-impression";
@@ -90,12 +91,13 @@ type Resource = {
 const WEEKLY_COVER_FRAME = "h-[100px] w-20 sm:h-[140px] sm:w-28";
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
-function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false }: {
+function StarterThumb({ src, smallSrc, alt, title, resourceId, onReaderClick, compactOnMobile = false, seriesCover = false, eager = false }: {
   src: string;
   smallSrc?: string | null;
   alt: string;
   title: string;
   resourceId: string;
+  onReaderClick: (event: MouseEvent<HTMLAnchorElement>) => void;
   compactOnMobile?: boolean;
   seriesCover?: boolean;
   eager?: boolean;
@@ -113,6 +115,8 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
     <Link
       to="/view/$id"
       params={{ id: resourceId }}
+      state={{ tfttReaderOrigin: { kind: "weekly", resourceId } }}
+      onClick={onReaderClick}
       aria-label={`View publication: ${title}`}
       title={`View publication: ${title}`}
       className={`block shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${sizeClass}`}
@@ -475,6 +479,7 @@ function Index() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllResources, setShowAllResources] = useState(false);
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
+  const [returnScrollY, setReturnScrollY] = useState<number | null>(null);
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const collectionHash = useRouterState({ select: (s) => s.location.hash });
   // When a guided-chooser category is active the page enters focused mode and
@@ -484,6 +489,12 @@ function Index() {
   const [showRecommendationChooser, setShowRecommendationChooser] = useState(false);
 
   const sortedResources = resources;
+  const weeklyReadingKey = JSON.stringify([readingDate, displayedParshaKey, isFallback, resources[0]?.jewish_year ?? null]);
+  const rememberReaderReturn = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    saveWeeklyReturn({ readingKey: weeklyReadingKey, audience: audienceFilter, length: lengthFilter,
+      type: contentTypeFilter, pub: publicationFilter, filtersOpen, scrollY: window.scrollY });
+  };
   // The server returns exactly one published parsha/year group on fallback.
   const hasAvailableFallback = isFallback && !!fallbackParshaKey && !!fallbackParshaLabel && resources.length > 0;
   const fallbackYear = hasAvailableFallback ? resources[0]?.jewish_year : null;
@@ -630,6 +641,7 @@ function Index() {
         alt={cover.series ? `${cover.series.title} permanent cover` : isMiKaamcha ? "Mi Ka'amcha Yisroel permanent cover" : `Cover for ${displayTitle(r)} for ${r.parsha_key ?? displayedParshaKey ?? "this week"}`}
         title={displayTitle(r)}
         resourceId={r.id}
+        onReaderClick={rememberReaderReturn}
       />
     );
   };
@@ -649,13 +661,33 @@ function Index() {
     setCollectionScrollRequest((n) => n + 1);
   };
   useEffect(() => {
+    const previous = readWeeklyReturn(weeklyReadingKey);
+    if (previous) {
+      setAudienceFilter(previous.audience);
+      setLengthFilter(previous.length);
+      setContentTypeFilter(previous.type);
+      setPublicationFilter(previous.pub);
+      setFiltersOpen(previous.filtersOpen);
+      setReturnScrollY(previous.scrollY);
+      return;
+    }
     if (!isWeeklyCollectionHash(collectionHash)) return;
     clearFilters();
     setActiveChooser(null);
     setShowRecommendationChooser(false);
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
-  }, [locationHref]);
+  }, [locationHref, weeklyReadingKey]);
+  useEffect(() => {
+    if (returnScrollY === null) return;
+    // Restore after the filtered list has committed; the router can otherwise
+    // restore against the taller unfiltered layout during a history pop.
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: returnScrollY, behavior: "auto" });
+      setReturnScrollY(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [returnScrollY]);
   useEffect(() => {
     document.addEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
@@ -676,9 +708,9 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <AnnouncementBanner initialBanner={Route.useLoaderData().announcement} />
-      <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-4 md:px-8 md:py-5 space-y-3 sm:space-y-4 md:space-y-5">
+      <div className="mx-auto max-w-5xl px-3 py-2 sm:px-4 sm:py-4 md:px-8 md:py-5 space-y-2 sm:space-y-4 md:space-y-5">
         <section className="border-b border-accent/30">
-          <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
+          <div className="px-2 pb-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
             </p>
@@ -691,7 +723,7 @@ function Index() {
                   ? sukkosSeasonTitle
                   : isFallback
                     ? `${currentLabel} — This Week's Parsha`
-                    : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
+                    : <><span>{currentLabel}</span><span> — </span><span className="text-base sm:text-inherit">Weekly Divrei Torah</span></>}
             </h1>
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
@@ -711,7 +743,7 @@ function Index() {
               <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{heroDateLine}</p>
             )}
             {showMoreComingNotice && (
-              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-1 max-w-xl text-xs leading-snug text-muted-foreground sm:mt-2 sm:text-sm sm:leading-relaxed">
                 New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">{releaseDateLabel} at 8 PM ET</strong>.
               </p>
             )}
@@ -724,9 +756,9 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                <p className="mt-1.5 text-sm font-medium text-muted-foreground">No account needed. Browse, read and print.</p>
-                <p className="mt-1.5 text-sm text-muted-foreground">
-                  {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
+                <p className="mt-1 text-xs leading-snug text-muted-foreground sm:mt-1.5 sm:text-sm">
+                  <span className="font-medium sm:block">No account needed. Browse, read and print.</span>{" "}
+                  <span className="sm:mt-1.5 sm:block">{resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}</span>
                 </p>
               </div>
             )}
@@ -1004,7 +1036,7 @@ function Index() {
                             ) : null;
                           })()}
                           <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
-                            <Link to="/view/$id" params={{ id: r.id }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
+                            <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: { kind: "weekly", resourceId: r.id } }} onClick={rememberReaderReturn} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
                           </h4>

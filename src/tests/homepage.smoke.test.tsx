@@ -78,6 +78,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { readWeeklyReturn } from "@/lib/weekly-navigation";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -532,4 +533,44 @@ it("polls actual publications and invalidates when the first current PDF goes li
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
+});
+
+
+describe("weekly history return", () => {
+  it("restores the original audience and advanced filters after opening a title, without leaking to a fresh entry", () => {
+    setHomepage(false);
+    state.loader.resources = [1, 2, 5, 6].map((n) => example(n, "Lech-Lecha"));
+    const oldState = window.history.state;
+    const key = "weekly-return-smoke";
+    window.history.replaceState({ key }, "");
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      const first = render(<Homepage />);
+      fireEvent.click(screen.getByRole("button", { name: "Children" }));
+      fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+      fireEvent.click(screen.getByRole("button", { name: "Filter by length: Under 5 Pages" }));
+      const title = screen.getByRole("link", { name: "Sample Torah Sheet 1" });
+      const preventNavigation = (event: Event) => event.preventDefault();
+      document.addEventListener("click", preventNavigation, { once: true });
+      fireEvent.click(title);
+      const readingKey = JSON.stringify([state.loader.readingDate, state.loader.parshaKey, false, null]);
+      expect(readWeeklyReturn(readingKey)).toMatchObject({ audience: "Children", length: "short", filtersOpen: true });
+      first.unmount();
+      const returned = render(<Homepage />);
+      expect(screen.getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: "Filter by length: Under 5 Pages" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+      expect(readWeeklyReturn("new-week")).toBeNull();
+      returned.unmount();
+      window.history.replaceState({ key: "fresh-weekly-entry" }, "");
+      render(<Homepage />);
+      expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
+    } finally {
+      cleanup();
+      window.history.replaceState(oldState, "");
+      window.sessionStorage.removeItem("tftt:weekly-return:v1:" + key);
+      scroll.mockRestore();
+    }
+  });
 });

@@ -35,6 +35,7 @@ function ReaderBack({ link, origin, className, children }: { link: ReaderBackLin
     event.preventDefault();
     window.history.back();
   };
+  if (origin?.kind === "weekly") return <Link to="/" hash="this-weeks-collection" onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "archive") return <Link to="/archive" search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
@@ -216,7 +217,7 @@ function ViewPdf() {
   const [mounted, setMounted] = useState(false);
   // History state is client-only; keep SSR and first hydration render consistent.
   const origin = mounted ? matchingReaderOrigin(historyOrigin, pdf.id, canonicalCollection) : undefined;
-  const backLabel = origin?.kind === "archive" ? "Back to Archive Results" : origin ? canonicalCollection.label : backLink.label;
+  const backLabel = origin?.kind === "weekly" ? (backLink.kind === "current" ? backLink.label : "Back to Weekly Selections") : origin?.kind === "archive" ? "Back to Archive Results" : origin ? canonicalCollection.label : backLink.label;
   const [thumbFailed, setThumbFailed] = useState(false);
   const pdfOpenTrackedRef = useRef<string | null>(null);
   const pdfFocusTrackedRef = useRef<string | null>(null);
