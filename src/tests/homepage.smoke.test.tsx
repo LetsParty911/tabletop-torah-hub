@@ -39,6 +39,7 @@ vi.mock("@/integrations/supabase/api.functions", () => ({
   getThursdayProgress: vi.fn(async () => ({ fillStep: null })),
   listHomepageWeek: vi.fn(async () => ({
     resources: state.loader.resources,
+    missingPublications: state.loader.missingPublications ?? [],
     isFallback: state.loader.isFallback,
     fallbackParshaKey: state.loader.fallbackParshaKey,
   })),
@@ -175,7 +176,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("form", { name: /Weekly Torah signup/i }).compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -487,7 +488,7 @@ it("places the four edition-specific Start Here links between the originals intr
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
   expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);
@@ -532,4 +533,16 @@ it("polls actual publications and invalidates when the first current PDF goes li
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
+});
+
+
+it("lists expected weekly publications separately from available PDFs", () => {
+  setHomepage(false);
+  state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
+  state.loader.progressFillStep = null;
+  render(<Homepage />);
+  const upcoming = screen.getByRole("region", { name: "Coming this week" });
+  expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
+  expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
+  expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
 });
