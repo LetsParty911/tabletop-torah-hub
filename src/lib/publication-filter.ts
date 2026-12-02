@@ -1,4 +1,6 @@
 import { renameLegacySeriesText, tfttOriginalSeriesById } from "@/lib/tftt-originals";
+import { publicationLabel } from "@/lib/badges";
+import { readablePdfTitle } from "@/lib/pdf-display-title";
 
 /** Reader-facing publication/source facet.
  *
@@ -47,7 +49,7 @@ export function publicationFilterName(r: PublicationFilterResource): string | nu
     return KLEIN_PUBLICATION_FILTER;
   }
 
-  return renameLegacySeriesText(publication) || null;
+  return renameLegacySeriesText(publicationLabel(publication)) || null;
 }
 
 
@@ -56,7 +58,8 @@ export function publicationFilterName(r: PublicationFilterResource): string | nu
 export function weeklyPublicationFilterName(r: PublicationFilterResource): string | null {
   const series = publicationFilterName(r);
   if (series === KLEIN_PUBLICATION_FILTER || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
-    return renameLegacySeriesText(r.title?.trim() || "") || series;
+    return readablePdfTitle(r.title) || series;
   }
-  return series;
+  // Keep published but unlinked issues selectable; this does not assign ownership.
+  return series || readablePdfTitle(r.title) || null;
 }
