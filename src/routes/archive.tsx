@@ -344,7 +344,7 @@ function ArchivePage() {
           </section>
         )}
 
-        {years.length > 0 && (
+        {(archiveTotal > 0 || hasActiveFilters || isUpdating) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
               <div className="sm:hidden">
@@ -618,8 +618,13 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different Parshas or year.
+                Try clearing the search or choosing a different parsha or year.
               </p>
+              <button type="button" onClick={() => {
+                setQueryDraft("");
+                lastPushedQuery.current = "";
+                void navigate({ search: {} as never, resetScroll: false });
+              }} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Clear all filters</button>
             </div>
           </section>
         ) : (
