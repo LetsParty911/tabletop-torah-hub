@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 // Real homepage component, with only the data and nested services replaced.
 // No network calls, real subscriber email, database credentials, or maintenance bypass.
@@ -537,13 +537,15 @@ it("polls actual publications and invalidates when the first current PDF goes li
 
 
 describe("weekly history return", () => {
-  it("restores the original audience and advanced filters after opening a title, without leaking to a fresh entry", () => {
+  it("restores the original audience and advanced filters after opening a title, without leaking to a fresh entry", async () => {
     setHomepage(false);
-    state.loader.resources = [1, 2, 5, 6].map((n) => example(n, "Lech-Lecha"));
+    state.loader.resources = [1, 2, 5, 6, 7, 8].map((n) => example(n, "Lech-Lecha"));
     const oldState = window.history.state;
     const key = "weekly-return-smoke";
     window.history.replaceState({ key }, "");
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 420 });
     try {
       const first = render(<Homepage />);
       fireEvent.click(screen.getByRole("button", { name: "Children" }));
@@ -554,22 +556,25 @@ describe("weekly history return", () => {
       document.addEventListener("click", preventNavigation, { once: true });
       fireEvent.click(title);
       const readingKey = JSON.stringify([state.loader.readingDate, state.loader.parshaKey, false, null]);
-      expect(readWeeklyReturn(readingKey)).toMatchObject({ audience: "Children", length: "short", filtersOpen: true });
+      expect(readWeeklyReturn(readingKey)).toMatchObject({ audience: "Children", length: "short", filtersOpen: true, scrollY: 420 });
       first.unmount();
       const returned = render(<Homepage />);
       expect(screen.getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByRole("button", { name: "Filter by length: Under 5 Pages" }).getAttribute("aria-pressed")).toBe("true");
       expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+      await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 420, behavior: "auto" }));
       expect(readWeeklyReturn("new-week")).toBeNull();
       returned.unmount();
       window.history.replaceState({ key: "fresh-weekly-entry" }, "");
       render(<Homepage />);
       expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-      expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
+      expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
     } finally {
       cleanup();
       window.history.replaceState(oldState, "");
       window.sessionStorage.removeItem("tftt:weekly-return:v1:" + key);
+      if (originalScrollY) Object.defineProperty(window, "scrollY", originalScrollY);
+      else Reflect.deleteProperty(window, "scrollY");
       scroll.mockRestore();
     }
   });
