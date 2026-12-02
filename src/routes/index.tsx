@@ -28,6 +28,7 @@ import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
 import { homepageCardDescription } from "@/lib/publication-description";
+import { readablePdfTitle } from "@/lib/pdf-display-title";
 import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
@@ -521,11 +522,12 @@ function Index() {
   };
   const displayTitle = (r: Resource) => {
     const series = promotionSeriesById(r.publication_id);
+    const cleanTitle = readablePdfTitle(r.title);
     const base = series?.key === "ramban"
-      ? r.title.replace(/^Parsha Pearls(?:\s+(?:from|on)\s+the\s+Ramban)?\b/i, series.title)
+      ? cleanTitle.replace(/^Parsha Pearls(?:\s+(?:from|on)\s+the\s+Ramban)?\b/i, series.title)
       : series?.key === "qa"
-        ? r.title.replace(/^Parsha Challenge/i, series.title)
-        : isHaazinuWeek && r.title === "Parsha Questions & Answers" ? haazinuQaTitle : r.title;
+        ? cleanTitle.replace(/^Parsha Challenge/i, series.title)
+        : isHaazinuWeek && r.title === "Parsha Questions & Answers" ? haazinuQaTitle : cleanTitle;
     const qualifier = holidayQualifier(r);
     return qualifier ? `${base} — ${qualifier}` : base;
   };
@@ -558,8 +560,7 @@ function Index() {
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
   );
 
-  const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
-    sortedResources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
+  const lengthHasChoice = sortedResources.length > 0;
   const contentTypeHasChoice = contentTypeOptions.length > 1;
 
   // Keep filter state valid when the weekly collection refreshes after hydration.
@@ -870,7 +871,7 @@ function Index() {
                           {(() => {
                             const options = LENGTH_OPTIONS.map((option) => ({ ...option,
                               count: lengthScoped.filter((r) => matchesPageLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesPageLength(r.page_count, o.key)));
+                            }));
                             return options.map((o) => {
                               const active = lengthFilter === o.key;
                               return (
@@ -1017,7 +1018,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1037,7 +1038,7 @@ function Index() {
                         />
                         <SharePublicationButton
                           pdfId={r.id}
-                          title={r.title}
+                          title={displayTitle(r)}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           variant="menu"
                         />
