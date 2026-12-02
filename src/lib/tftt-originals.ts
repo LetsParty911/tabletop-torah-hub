@@ -163,6 +163,7 @@ export function renameLegacySeriesText<T extends string | null | undefined>(valu
     ? value
         .replace(/\bParsha Challenge\b/gi, TFTT_ORIGINAL_SERIES[0].title)
         .replace(/\bChizkuni Insights\b/gi, FORTHCOMING_TFTT_ORIGINALS.chizkuni.title)
+        .replace(/\b(?:The\s+)?Parsha\s+in\s+Pictures\b/gi, FORTHCOMING_TFTT_ORIGINALS.pictures.title)
         .replace(/\bVayeitzei\b/g, "Vayetzei")
         .replace(/\bVAYEITZEI\b/g, "VAYETZEI")
     : value) as T;

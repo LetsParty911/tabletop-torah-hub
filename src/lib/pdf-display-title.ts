@@ -12,6 +12,24 @@ export function usesIndividualPdfTitle(publicationId: string | null | undefined)
   return !!publicationId && INDIVIDUAL_TITLED_SERIES.has(publicationId);
 }
 
+/** Repair the observed filename-style titles for presentation only.
+ * Keep the supplied article, edition and author text; never infer attribution,
+ * rewrite other titles, change publication IDs or touch PDF filenames.
+ */
+function formatKnownFilenameTitle(title: string): string {
+  const nissi = title.match(/^((?:Parsha[-_ ]+in[-_ ]+Poetry|Take[-_ ]+Responsibility)(?:[-_ ]+[A-Za-z0-9]+)*?)[-_ ]+Nissi[-_ ]+Merenstein(?:\.pdf)?$/i);
+  if (nissi && /[-_]/.test(title)) {
+    const article = nissi[1].replace(/[-_ ]+/g, " ").trim()
+      .replace(/^parsha in poetry\b/i, "Parsha in Poetry")
+      .replace(/^take responsibility\b/i, "Take Responsibility");
+    return article + " — Nissi Merenstein";
+  }
+  if (/^Chukai Chaim\s*[-–—]\s*Halachos Of Chanukah$/i.test(title)) {
+    return "Chukai Chaim — Halachos of Chanukah";
+  }
+  return title;
+}
+
 export function pdfDisplayTitle(
   storedTitle: string | null | undefined,
   canonicalName: string | null | undefined,
@@ -19,7 +37,7 @@ export function pdfDisplayTitle(
 ): string {
   const uploadedTitle = storedTitle?.trim() ?? "";
   if (usesIndividualPdfTitle(publicationId) && uploadedTitle) {
-    return renameLegacySeriesText(uploadedTitle);
+    return formatKnownFilenameTitle(renameLegacySeriesText(uploadedTitle));
   }
-  return renameLegacySeriesText(canonicalName?.trim() || uploadedTitle);
+  return formatKnownFilenameTitle(renameLegacySeriesText(canonicalName?.trim() || uploadedTitle));
 }

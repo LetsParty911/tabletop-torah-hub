@@ -36,7 +36,7 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     publicationId: TFTT_ORIGINAL_SERIES[0].id,
     archiveQuery: TFTT_ORIGINAL_SERIES[0].title,
     title: "Parsha Questions & Answers",
-    tagline: "How well do you know the Parsha?",
+    tagline: "Interactive Rashi-based Parsha review.",
     brief: "Twenty Rashi-based questions for the whole table",
     description: "Twenty Rashi-based questions and answers make Parsha review interactive, giving children and families a way to learn and participate together.",
     audience: "Children · Families",
@@ -96,7 +96,7 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     publicationId: FORTHCOMING_TFTT_ORIGINALS.questions.id,
     archiveQuery: FORTHCOMING_TFTT_ORIGINALS.questions.id ? FORTHCOMING_TFTT_ORIGINALS.questions.title : null,
     title: "Questions Beneath the Surface",
-    tagline: "Look closer. Think deeper.",
+    tagline: "In-depth questions and Torah-source analysis.",
     brief: "Deep questions and carefully researched answers",
     description: "Investigate challenging Parsha questions through carefully researched Torah sources and clear reasoning, for readers who want to think deeper.",
     audience: "Families · Deeper Learning",
@@ -145,7 +145,7 @@ export function canShowOriginalsLaunch(publishedIds: readonly string[]): boolean
 }
 
 export function originalsPromotionDescription(): string {
-  return "Discover Torah For The Table original weekly series — eight in all: The Illustrated Parsha, Chizkuni, Ramban, Medrash, in-depth questions, classical Meforshim, stories and Parsha questions.";
+  return `Discover Torah For The Table original weekly series: ${ORIGINAL_PROMOTION_SERIES.map((series) => series.title).join(", ")}.`;
 }
 
 /** Latest published edition by verified canonical publication ID, never title. */

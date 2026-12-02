@@ -20,6 +20,8 @@ alias("Parsha Pearls", TFTT_ORIGINAL_SERIES[3].id);
 alias("Parsha Pearls from the Ramban", TFTT_ORIGINAL_SERIES[3].id);
 alias("Parsha Pearls on the Ramban", TFTT_ORIGINAL_SERIES[3].id);
 alias("Chizkuni Insights", FORTHCOMING_TFTT_ORIGINALS.chizkuni.id ?? "");
+alias("The Parsha in Pictures", FORTHCOMING_TFTT_ORIGINALS.pictures.id ?? "");
+alias("Parsha in Pictures", FORTHCOMING_TFTT_ORIGINALS.pictures.id ?? "");
 alias("Treasures of the Medrash", TFTT_ORIGINAL_EDITION_SERIES.find(s => s.title === "Treasures from the Medrash")?.id ?? "");
 
 export function requiredOriginalSeries(title: string): TfttOriginalSeries | undefined {
