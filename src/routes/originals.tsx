@@ -269,7 +269,7 @@ function ResourcesPage() {
               <h1 className="mt-4 font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-primary">
                 Torah For The Table Originals
               </h1>
-              <p className="mt-2 text-base text-muted-foreground">Seven weekly series for children, families and deeper learning.</p>
+              <p className="mt-2 text-base text-muted-foreground">{ORIGINAL_PROMOTION_SERIES.length} original weekly series for children, families and deeper learning.</p>
             </div>
 
             <h2 className="sr-only">Our Original Weekly Series</h2>
@@ -278,7 +278,7 @@ function ResourcesPage() {
 
             <h2 className="mt-10 text-center font-serif text-2xl font-bold text-primary">Featured Independent Series</h2>
             <p className="mx-auto mt-2 max-w-2xl text-center font-serif text-sm sm:text-base text-muted-foreground">
-              Series by other authors that we're glad to share. They are not written by Torah For The Table.
+              Series by other authors that we're glad to share. These are not Torah For The Table originals and are not included in the count above.
             </p>
             <SeriesGrid items={FEATURED_SERIES} />
 
