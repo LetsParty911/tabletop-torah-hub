@@ -1,4 +1,5 @@
 import { CalendarPlus, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { SITE_URL } from "@/lib/site-url";
 
 const TIME_ZONE = "America/New_York";
@@ -56,7 +57,7 @@ export function weeklyCalendarLinks(now: number) {
     "RRULE:" + RRULE,
     "SUMMARY:" + TITLE,
     "DESCRIPTION:Check the weekly Parsha collection and print for Shabbos.",
-    "  Holiday schedules may vary.",
+    "  Holiday schedules may vary.\\n" + SITE_URL + "/",
     "URL:" + SITE_URL + "/",
     "TRANSP:TRANSPARENT",
     "BEGIN:VALARM",
@@ -85,10 +86,12 @@ export function weeklyCalendarLinks(now: number) {
 
 /** A user-initiated calendar reminder; no accounts, tracking, or network work on page load. */
 export function WeeklyCalendarReminder({ initialNow }: { initialNow?: number }) {
-  const { downloadHref, googleHref } = weeklyCalendarLinks(initialNow ?? Date.now());
+  const [now, setNow] = useState(initialNow ?? 0);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const { downloadHref, googleHref } = weeklyCalendarLinks(now);
 
   return (
-    <details className="mx-auto mt-2 max-w-xl text-sm">
+    <details className="mx-auto mt-2 max-w-xl text-sm" onToggle={(event) => { if (event.currentTarget.open) setNow(Date.now()); }}>
       <summary className="mx-auto inline-flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full px-3 font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
         Add a weekly reminder to your calendar
