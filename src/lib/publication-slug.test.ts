@@ -25,6 +25,14 @@ describe("canonical publication URL identity", () => {
     expect(findPublicationBySlug([series], "chizkuni-insights")).toEqual(series);
     expect(findPublicationBySlug([series], "insights-from-the-chizkuni")).toEqual(series);
   });
+  it("preserves both former Illustrated Parsha URLs after the rename", () => {
+    const series = { id: FORTHCOMING_TFTT_ORIGINALS.pictures.id!, name: "The Illustrated Parsha" };
+    expect(canonicalPublicationSlug(series)).toBe("the-illustrated-parsha");
+    expect(canonicalPublicationName({ ...series, name: "The Parsha in Pictures" })).toBe(series.name);
+    for (const slug of ["the-parsha-in-pictures", "parsha-in-pictures", "the-illustrated-parsha"]) {
+      expect(findPublicationBySlug([series], slug)).toEqual(series);
+    }
+  });
   it("keeps unrelated publication identity and prefers real current names over aliases", () => {
     const other = { id: "other", name: "Parsha Pearls" };
     expect(canonicalPublicationName(other)).toBe("Parsha Pearls");
