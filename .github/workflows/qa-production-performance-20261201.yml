@@ -1,0 +1,98 @@
+name: Read-only TFTT PDF transfer and middleware timing verification
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/qa-production-performance-20261201.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Compare actual attachment and inline file transfers, including CDN response headers
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess, tempfile, urllib.parse, time
+          BASE = "https://torahforthetable.com"
+          FILE_ID = "7ac5f882-6cf4-42ad-bab8-41fb28a59352"
+          HOST = "kwdeyzumetmjcvtbqnzl.supabase.co"
+          UA = "TFTT-ReleaseCheckBot/1.0"
+          EXPECTED_BYTES = 870536
+          def probe(label, url, redirects=False):
+              with tempfile.TemporaryDirectory() as d:
+                  body = pathlib.Path(d)/"body"
+                  hdr = pathlib.Path(d)/"headers"
+                  args = ["curl", "--silent", "--show-error", "--max-time", "20",
+                          "--connect-timeout", "8", "--max-filesize", "2000000",
+                          "--proto", "=https", "--user-agent", UA, "--dump-header", str(hdr),
+                          "--output", str(body), "--write-out",
+                          "%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_redirect} %{time_starttransfer} %{time_total} %{size_download}"]
+                  if redirects:
+                      args += ["--location", "--max-redirs", "1", "--proto-redir", "=https"]
+                  p = subprocess.run(args + [url], capture_output=True, text=True)
+                  print(label, "http/dns/connect/tls/redirect/ttfb/total/bytes:", p.stdout.strip(), "curl_exit:", p.returncode)
+                  hops = []
+                  if hdr.exists():
+                      for line in hdr.read_text(errors="replace").splitlines():
+                          if line.startswith("HTTP/"):
+                              hops.append({})
+                              hops[-1]["status"] = line
+                          elif ":" in line and hops:
+                              key, val = line.split(":", 1)
+                              hops[-1][key.lower().strip()] = val.strip()
+                  for i, h in enumerate(hops):
+                      print("  hop", i+1, h.get("status"))
+                      for k in ("server-timing", "cache-control", "cf-cache-status", "age", "content-type", "content-length", "content-disposition", "etag"):
+                          if k in h:
+                              print(" ", k+":", h[k])
+                  data = body.read_bytes() if body.exists() else b""
+                  status = int(p.stdout.split()[0]) if p.stdout.split() else 0
+                  if status == 200 and data.startswith(b"%PDF"):
+                      print("  PDF bytes:", len(data), "sha256:", hashlib.sha256(data).hexdigest())
+                  return status, hops[-1] if hops else {}, data, p.returncode
+          status, _, data, code = probe("release", BASE+"/api/site-version?fresh="+str(time.time_ns()))
+          if code or status != 200:
+              print("Public build marker unavailable; do not bypass access controls.")
+              raise SystemExit(1)
+          marker = json.loads(data).get("build_id")
+          print("Live build marker:", marker)
+          print("Different from previous verified build:", marker not in (None, "mx4p6jao"))
+          route = BASE + "/view/" + FILE_ID
+          targets = {}
+          timing_present = True
+          expected_metrics = {"vpn_gate", "geo_gate", "maintenance_traffic", "app_total"}
+          for kind in ("download", "pdf"):
+              status, h, _, code = probe("route-"+kind, route+"/"+kind)
+              loc = urllib.parse.urlsplit(h.get("location", ""))
+              if code or status != 302 or loc.scheme != "https" or loc.hostname != HOST or not loc.path.startswith("/storage/v1/object/public/pdfs/"):
+                  print("Expected public storage redirect not observed; stopping.")
+                  raise SystemExit(1)
+              targets[kind] = loc.geturl()
+              print("  attachment query present:", "download" in urllib.parse.parse_qs(loc.query))
+              timing = {entry.strip().split(";")[0]: entry.strip() for entry in h.get("server-timing", "").split(",")}
+              missing = sorted(expected_metrics - timing.keys())
+              print("  middleware timing metrics missing:", missing)
+              timing_present = timing_present and not missing
+          # End-to-end requests reproduce the actual /download route including the
+          # Supabase attachment URL, not merely an inline preview or byte range.
+          hashes = []
+          for i in range(2):
+              status, h, data, code = probe("full-download-"+str(i+1), route+"/download", redirects=True)
+              if code or status != 200 or len(data) != EXPECTED_BYTES or not data.startswith(b"%PDF"):
+                  print("Full file transfer mismatch or access gate; stop.")
+                  raise SystemExit(1)
+              hashes.append(hashlib.sha256(data).hexdigest())
+          for kind in ("download", "pdf"):
+              status, h, data, code = probe("direct-storage-"+kind, targets[kind])
+              if code or status != 200 or len(data) != EXPECTED_BYTES or not data.startswith(b"%PDF"):
+                  raise SystemExit(1)
+              hashes.append(hashlib.sha256(data).hexdigest())
+          print("All full transfers byte-identical:", len(set(hashes)) == 1)
+          if len(set(hashes)) != 1:
+              raise SystemExit(1)
+          print("New middleware timing instrumentation present on both PDF redirects:", timing_present)
+          if not timing_present:
+              raise SystemExit(1)
+          PY
