@@ -29,6 +29,8 @@ const LEGACY_ORIGINAL_SLUGS: Readonly<Record<string, string | null>> = {
   "parsha-pearls-on-the-ramban": TFTT_ORIGINAL_SERIES[3].id,
   "chizkuni-insights": FORTHCOMING_TFTT_ORIGINALS.chizkuni.id,
   "treasures-of-the-medrash": FORTHCOMING_TFTT_ORIGINALS.medrash.id,
+  "the-parsha-in-pictures": FORTHCOMING_TFTT_ORIGINALS.pictures.id,
+  "parsha-in-pictures": FORTHCOMING_TFTT_ORIGINALS.pictures.id,
 };
 
 export function findPublicationBySlug<T extends PublicationIdentity>(
