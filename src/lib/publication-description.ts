@@ -62,7 +62,7 @@ export function leadWithPublicationTitle(
   return name + " — " + body;
 }
 
-/** Concise, display-only benefits for the seven active TFTT originals.
+/** Concise, display-only benefits for the eight active TFTT originals.
  * Use canonical catalog identity, not title matching. These lines describe
  * the series, not unverified details of an individual weekly issue.
  */
@@ -77,9 +77,9 @@ const ORIGINAL_CARD_BENEFITS = [
   [FORTHCOMING_TFTT_ORIGINALS.pictures.id, "An illustrated journey through the Parsha and Rashi."],
 ] as const;
 
-/** Homepage cards only. Third-party and historical copy remains the supplied
- * edition text (first nonblank value). Never alter stored descriptions, PDFs,
- * or the longer edition-specific summaries on reader pages.
+/** Homepage cards prefer supplied issue-specific editorial copy. The approved
+ * series benefit is a fallback when an original has no issue copy.
+ * Never modify stored metadata or the underlying PDF.
  */
 export function homepageCardDescription(resource: {
   publication_id?: string | null;
@@ -90,7 +90,18 @@ export function homepageCardDescription(resource: {
   const benefit = resource.publication_id
     ? ORIGINAL_CARD_BENEFITS.find(([id]) => id === resource.publication_id)?.[1]
     : undefined;
-  if (benefit) return benefit;
   return [resource.summary_quick, resource.subtitle, resource.description]
-    .find(copy => !!copy?.trim())?.trim() ?? null;
+    .find(copy => !!copy?.trim())?.trim() ?? benefit ?? null;
+}
+
+
+/** Only normalize the observed, explicitly credited filename convention.
+ * Do not remove ordinary hyphens or infer authors from arbitrary titles.
+ * Preserve raw titles and publishers for identity and analytics.
+ */
+export function homepageDisplayHeading(title: string, publisher: string | null) {
+  const match = title.match(/^(.+?)[\s-]+Nissi[\s-]+Merenstein(?:\.pdf)?\s*$/i);
+  if (!match) return { title, publisher };
+  const heading = match[1]!.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return heading ? { title: heading, publisher: "Nissi Merenstein" } : { title, publisher };
 }

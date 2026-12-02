@@ -492,7 +492,8 @@ it("places the signup before the edition-specific Start Here links and tracks de
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
-  expect(originals.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
@@ -555,4 +556,30 @@ it("lists expected weekly publications separately from available PDFs", async ()
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
   expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
+});
+
+
+it("synchronizes guided choices and catalogue filters, including both dual-audience originals", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => ({ ...example(n, "Lech-Lecha"), audience: "Families" }));
+  state.loader.resources[0] = { ...state.loader.resources[0], title: "Parsha Questions & Answers", publication_id: TFTT_ORIGINAL_SERIES[0].id };
+  state.loader.resources[1] = { ...state.loader.resources[1], title: "Stories for the Shabbos Table", publication_id: TFTT_ORIGINAL_SERIES[1].id };
+  state.loader.resources[2] = { ...state.loader.resources[2], content_type: "Brief Insights", format_type: "Short Vorts" };
+  render(<Homepage />);
+  const guide = screen.getByRole("group", { name: "Guided choices" });
+  const quick = screen.getByRole("group", { name: "Quick filters" });
+  const kids = within(guide).getByRole("button", { name: "Guide: For the Kids" });
+  expect(kids.textContent).toContain("(2)");
+  fireEvent.click(kids);
+  expect(within(quick).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
+  expect(screen.getByText("2 of 6 selections")).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
+  fireEvent.click(within(guide).getByRole("button", { name: "Guide: Quick Vort" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(within(quick).getByRole("button", { name: "All" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
+  expect(kids.getAttribute("aria-pressed")).toBe("false");
 });

@@ -27,7 +27,7 @@ import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
-import { homepageCardDescription } from "@/lib/publication-description";
+import { homepageCardDescription, homepageDisplayHeading } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
@@ -57,8 +57,7 @@ import {
 import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
-import { TableChooser } from "@/components/TableChooser";
-import { pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
+import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 
 type Resource = {
   id: string;
@@ -484,11 +483,9 @@ function Index() {
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const collectionHash = useRouterState({ select: (s) => s.location.hash });
-  // When a guided-chooser category is active the page enters focused mode and
-  // the full weekly collection (plus its filter controls) is hidden.
-  const [activeChooser, setActiveChooser] = useState<string | null>(null);
+  // Audience shortcuts use the actual audience filter; content-intent shortcuts
+  // narrow the same publication list, never rendering a second set of cards.
   const [selectedChooser, setSelectedChooser] = useState<ChooserKey | null>(null);
-  const [showRecommendationChooser, setShowRecommendationChooser] = useState(false);
 
   const sortedResources = resources;
   // The server returns exactly one published parsha/year group on fallback.
@@ -534,7 +531,8 @@ function Index() {
         ? r.title.replace(/^Parsha Challenge/i, series.title)
         : isHaazinuWeek && r.title === "Parsha Questions & Answers" ? haazinuQaTitle : r.title;
     const qualifier = holidayQualifier(r);
-    return qualifier ? `${base} — ${qualifier}` : base;
+    const heading = homepageDisplayHeading(base, r.publisher).title;
+    return qualifier ? `${heading} — ${qualifier}` : heading;
   };
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
@@ -561,7 +559,10 @@ function Index() {
     new Set(sortedResources.map((r) => resourceContentType(r)).filter((v): v is string => !!v)),
   ).sort((a, b) => a.localeCompare(b));
 
-  const filteredResources = sortedResources.filter(
+  const guideAudience = { kids: "Children", family: "Families", deeper: "Adults" } as const;
+  const activeGuide = selectedChooser ?? (audienceFilter === "Children" ? "kids" : audienceFilter === "Families" ? "family" : audienceFilter === "Adults" ? "deeper" : null);
+  const guidedResources = selectedChooser ? pickRecommendations(sortedResources, selectedChooser) : sortedResources;
+  const filteredResources = guidedResources.filter(
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
   );
 
@@ -603,7 +604,7 @@ function Index() {
     publicationFilter,
   ]);
 
-  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All");
+  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All") + Number(selectedChooser !== null);
 
   const pageCountLabel = (r: Resource) => {
     if (typeof r.page_count !== "number") return null;
@@ -650,16 +651,12 @@ function Index() {
 
   const browseAllSelections = () => {
     clearFilters();
-    setActiveChooser(null);
-    setShowRecommendationChooser(false);
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   };
   useEffect(() => {
     if (!isWeeklyCollectionHash(collectionHash)) return;
     clearFilters();
-    setActiveChooser(null);
-    setShowRecommendationChooser(false);
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   }, [locationHref]);
@@ -784,40 +781,80 @@ function Index() {
             ) : showCompleteCollection ? (
               <>
                 {sortedResources.length >= 6 && (
+                  <section aria-label="Guided choices" className="mt-3 rounded-xl border border-accent/35 bg-card/60 p-3 sm:p-4">
+                    <h3 className="text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
+                    <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap justify-center gap-2">
+                      {CHOOSERS.map(({ key, label, blurb }) => {
+                        const recommendations = pickRecommendations(sortedResources, key);
+                        if (!recommendations.length) return null;
+                        const active = activeGuide === key;
+                        return (
+                          <Button key={key} type="button" variant="ghost" aria-label={`Guide: ${label}`} aria-pressed={active}
+                            title={blurb} className={`min-h-11 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(active)}`}
+                            onClick={() => {
+                              clearFilters();
+                              if (active) return;
+                              if (key === "kids" || key === "family" || key === "deeper") setAudienceFilter(guideAudience[key]);
+                              else setSelectedChooser(key);
+                              trackFp("chooser_select", { metadata: { chooser: key, label } });
+                              trackFp("recommendation_view", { metadata: { chooser: key, count: recommendations.length, publication_ids: recommendations.map(r => r.id) } });
+                            }}>
+                            {label} <span aria-hidden="true" className="ml-1 tabular-nums">({recommendations.length})</span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+        {starterSelections.length > 0 && (
+          <section aria-labelledby="start-here-heading" className="mt-3 rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
+            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
+              Not Sure Where to Start?
+            </h2>
+            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
+            </p>
+            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
+                const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
+                const href = pdfActionHrefs(resource.id).open;
+                return (
+                  <li key={key} className="min-w-0">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="nofollow noopener noreferrer"
+                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
+                      onClick={event => recordPdfAction(event, "open_pdf", href, {
+                        publicationId: resource.id,
+                        publicationName: displayPublicationName(resource),
+                        publicationTitle: displayTitle(resource),
+                        publicationSeries: resource.publication,
+                        publisher: resource.publisher,
+                        parsha: resource.parsha_key ?? displayedParshaKey,
+                        jewishYear: resource.jewish_year ?? null,
+                      })}
+                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug">{label}</span>
+                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+                {sortedResources.length >= 6 && (
                   <>
-                <div className="hidden text-center sm:block">
-                  <button
-                    type="button"
-                    aria-expanded={showRecommendationChooser}
-                    aria-controls="weekly-recommendation-chooser"
-                    onClick={() => {
-                      if (showRecommendationChooser) {
-                        setSelectedChooser(null);
-                        setActiveChooser(null);
-                      }
-                      setShowRecommendationChooser((open) => !open);
-                    }}
-                    className="inline-flex min-h-11 items-center justify-center rounded-full border border-accent/45 bg-background px-5 py-2.5 font-serif text-sm font-semibold text-primary hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {showRecommendationChooser ? "Hide guided suggestions" : "Need help choosing? See guided suggestions"}
-                  </button>
-                </div>
-                <div id="weekly-recommendation-chooser" className="hidden sm:block">
-                  {showRecommendationChooser && (
-                    <TableChooser
-                      resources={sortedResources}
-                      parshaKey={displayedParshaKey}
-                      displayTitle={(r) => displayTitle(r as Resource)}
-                      displayPublicationName={(r) => displayPublicationName(r as Resource)}
-                      selected={selectedChooser}
-                      onSelectedChange={setSelectedChooser}
-                      onActiveChooserChange={setActiveChooser}
-                    />
-                  )}
-                </div>
-
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-lg border border-accent/35 bg-card/60 px-2 py-2 sm:mt-4 sm:rounded-xl sm:px-4 sm:py-3">
-                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content</p>
+                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
                     {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
                       const available = row.filter((choice) => choice === "All" || (choice === "Brief Insights"
@@ -1023,7 +1060,7 @@ function Index() {
                               {displayTitle(r)}
                             </Link>
                           </h4>
-                          {!isTfttOriginal(r) && r.publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {r.publisher}</p>}
+                          {!isTfttOriginal(r) && homepageDisplayHeading(r.title, r.publisher).publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {homepageDisplayHeading(r.title, r.publisher).publisher}</p>}
                           <PublicationQuickFacts
                             audience={audienceDisplay(r.audience, displayTitle(r), r.publication_id)}
                             format={resourceContentType(r)}
@@ -1103,54 +1140,6 @@ function Index() {
             )}
           </section>
         )}
-
-        {starterSelections.length > 0 && (
-          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
-            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
-              Not Sure Where to Start?
-            </h2>
-            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF.
-            </p>
-            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
-              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
-                const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
-                const href = pdfActionHrefs(resource.id).open;
-                return (
-                  <li key={key} className="min-w-0">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="nofollow noopener noreferrer"
-                      aria-label={`Open PDF: ${label} — ${seriesTitle}`}
-                      onClick={event => recordPdfAction(event, "open_pdf", href, {
-                        publicationId: resource.id,
-                        publicationName: displayPublicationName(resource),
-                        publicationTitle: displayTitle(resource),
-                        publicationSeries: resource.publication,
-                        publisher: resource.publisher,
-                        parsha: resource.parsha_key ?? displayedParshaKey,
-                        jewishYear: resource.jewish_year ?? null,
-                      })}
-                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-snug">{label}</span>
-                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-
 
         {!isFallback && tableThought && (
           <section
