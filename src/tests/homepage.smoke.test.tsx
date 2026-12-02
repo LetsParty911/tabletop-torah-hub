@@ -130,7 +130,16 @@ function setHomepage(isFallback: boolean) {
 
 const Homepage = (Route as any).component as React.ComponentType;
 
-beforeEach(() => state.invalidate.mockClear());
+beforeEach(() => {
+  state.invalidate.mockClear();
+  // A failed polling test must not leak its queued response into another test.
+  vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
+    resources: state.loader.resources,
+    missingPublications: state.loader.missingPublications ?? [],
+    isFallback: state.loader.isFallback,
+    fallbackParshaKey: state.loader.fallbackParshaKey,
+  }));
+});
 afterEach(() => cleanup());
 
 describe("homepage publication and discovery smoke test with isolated data", () => {
@@ -533,10 +542,15 @@ it("polls actual publications and invalidates when the first current PDF goes li
     setHomepage(true);
     await act(async () => { render(<Homepage />); });
     state.invalidate.mockClear();
-    const poll = interval.mock.calls.find((call) => call[1] === 60_000)?.[0];
-    expect(typeof poll).toBe("function");
+    // Child components (including HiddenGemTeaser) also schedule 60-second
+    // timers. Invoke all matching callbacks rather than assuming the first
+    // timer belongs to the catalogue. Verify the real catalogue RPC ran.
+    const polls = interval.mock.calls.filter(call => call[1] === 60_000).map(call => call[0]).filter((cb): cb is () => Promise<void> => typeof cb === "function");
+    expect(polls.length).toBeGreaterThan(0);
+    vi.mocked(listHomepageWeek).mockClear();
     vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
-    await act(async () => { await (poll as () => Promise<void>)(); });
+    await act(async () => { for (const poll of polls) await poll(); });
+    expect(listHomepageWeek).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally {
     interval.mockRestore();
