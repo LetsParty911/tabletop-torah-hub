@@ -23,7 +23,7 @@ describe("homepage weekly email signup", () => {
     expect(html).toContain("You can unsubscribe at any time.");
   });
 
-  it("renders exactly one compact homepage signup after the PDF collection filters", () => {
+  it("renders exactly one compact homepage signup before the PDF collection filters", () => {
     const homepage = readFileSync("src/routes/index.tsx", "utf8");
     const countdown = readFileSync("src/components/UpdateCountdown.tsx", "utf8");
     expect((homepage.match(/<WeeklyEmailSignup\b/g) ?? []).length).toBe(1);
@@ -32,10 +32,10 @@ describe("homepage weekly email signup", () => {
     const signup = homepage.match(/<WeeklyEmailSignup\b[\s\S]*?\/>/)?.[0];
     expect(signup).toBeDefined();
     expect(signup).toContain('variant="compact"');
-    expect(signup).toContain('ctaLabel="Get next week\'s Divrei Torah in your inbox."');
+    expect(signup).toContain('ctaLabel="Your Shabbos Torah. Every Thursday."');
     const filters = homepage.indexOf('id="filters"');
     expect(filters).toBeGreaterThan(-1);
-    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(filters);
+    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeLessThan(filters);
     expect(homepage).toContain("Browse This Week's Printables");
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
