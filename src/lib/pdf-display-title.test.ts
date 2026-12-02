@@ -47,6 +47,12 @@ describe("individual weekly article titles", () => {
     expect(pdfDisplayTitle("Parsha Challenge — Toldos", null, null))
       .toBe("Parsha Questions & Answers — Toldos");
   });
+  it("normalizes the former illustrated-series display name while preserving suffixes", () => {
+    const id = "19ad2855-de08-47b2-a327-c3191a6e67b9";
+    expect(pdfDisplayTitle("The Parsha in Pictures", "The Parsha in Pictures", id)).toBe("The Illustrated Parsha");
+    expect(pdfDisplayTitle("PARSHA IN PICTURES — Vayeishev", null, null)).toBe("The Illustrated Parsha — Vayeishev");
+    expect(pdfDisplayTitle("The Illustrated Parsha", null, null)).toBe("The Illustrated Parsha");
+  });
   it("keeps original title when canonical metadata is missing", () => {
     expect(pdfDisplayTitle("Special Edition", null, null)).toBe("Special Edition");
     expect(pdfDisplayTitle("  Uploaded article  ", "Recurring slot", "c3fa24ef-b7a8-42d1-a237-480bc24cba57"))
