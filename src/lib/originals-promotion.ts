@@ -57,8 +57,8 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     archiveQuery: TFTT_ORIGINAL_SERIES[2].title,
     title: "In the Margins",
     tagline: "Discover what you may have overlooked.",
-    brief: "Overlooked insights from three classical Meforshim",
-    description: "Discover overlooked insights from the Malbim, Ohr HaChaim and Kli Yakar, with a fresh perspective on familiar pesukim.",
+    brief: "Overlooked insights from three classical Meforshim (commentators)",
+    description: "Discover overlooked insights from the Malbim, Ohr HaChaim and Kli Yakar, with a fresh perspective on familiar pesukim (verses).",
     audience: "Deeper Learning",
   },
   {
@@ -87,7 +87,7 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     archiveQuery: FORTHCOMING_TFTT_ORIGINALS.medrash.id ? FORTHCOMING_TFTT_ORIGINALS.medrash.title : null,
     title: "Treasures from the Medrash",
     tagline: "Ancient teachings. Timeless discoveries.",
-    brief: "Teachings of Chazal behind the pesukim",
+    brief: "Teachings of Chazal (our Sages) behind the pesukim",
     description: "Discover remarkable teachings from the Medrash that illuminate the Parsha’s events and reveal layers of meaning beyond the pesukim.",
     audience: "Families · Deeper Learning",
   },
@@ -145,7 +145,7 @@ export function canShowOriginalsLaunch(publishedIds: readonly string[]): boolean
 }
 
 export function originalsPromotionDescription(): string {
-  return "Discover Torah For The Table original weekly series — eight in all: The Illustrated Parsha, Chizkuni, Ramban, Medrash, in-depth questions, classical Meforshim, stories and Parsha questions.";
+  return `Discover Torah For The Table original weekly series — ${ORIGINAL_PROMOTION_SERIES.length} in all: ${ORIGINAL_PROMOTION_SERIES.map(series => series.title).join(", ")}.`;
 }
 
 /** Latest published edition by verified canonical publication ID, never title. */

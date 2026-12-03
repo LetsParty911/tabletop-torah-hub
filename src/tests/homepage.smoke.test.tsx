@@ -500,7 +500,9 @@ it("places the signup before the edition-specific Start Here links and tracks de
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
   expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("Free to read and print. No account required.")).toBeTruthy();
   expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
@@ -587,6 +589,8 @@ it("synchronizes guided choices and catalogue filters, including both dual-audie
   expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
   expect(screen.getByText("2 of 6 selections")).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Not Sure Where to Start?" })).toBeTruthy();
+  expect(screen.getByText("Filter by audience or content — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
   fireEvent.click(within(guide).getByRole("button", { name: "Guide: Quick Vort" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
