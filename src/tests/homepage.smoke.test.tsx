@@ -476,7 +476,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
-it("places the signup before the edition-specific Start Here links and tracks deliberate PDF opens", () => {
+it("places the edition-specific Start Here links before signup and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -489,7 +489,7 @@ it("places the signup before the edition-specific Start Here links and tracks de
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
-    "Open PDF: Start Here — The Illustrated Parsha",
+    "Open The Illustrated Parsha (1-page PDF)",
     "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
     "Open PDF: Family Favorite — Parsha Questions & Answers",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
@@ -501,7 +501,9 @@ it("places the signup before the edition-specific Start Here links and tracks de
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
   expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(signup.compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(region).getByText("Open The Illustrated Parsha (1-page PDF)")).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);
@@ -512,6 +514,17 @@ it("places the signup before the edition-specific Start Here links and tracks de
     metadata: expect.objectContaining({ action: "open_pdf" }),
   }));
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(1);
+});
+
+it("uses the actual flagship PDF page count and omits a missing flagship", () => {
+  setHomepage(false);
+  state.loader.resources = [{ ...example(3, "Lech-Lecha"), publication_id: ORIGINAL_PROMOTION_SERIES[0].publicationId }];
+  render(<Homepage />);
+  expect(screen.getByRole("link", { name: "Open The Illustrated Parsha (3-page PDF)" }).getAttribute("href")).toBe("/view/example-3/pdf");
+  cleanup();
+  setHomepage(false);
+  render(<Homepage />);
+  expect(screen.queryByRole("link", { name: /Open The Illustrated Parsha/ })).toBeNull();
 });
 
 it("only recommends available originals in a labeled fallback edition", () => {
