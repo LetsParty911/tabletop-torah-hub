@@ -15,6 +15,11 @@ describe("announcement banner display", () => {
   it("shows the saved text exactly (trimmed) with no link", () => {
     expect(resolveAnnouncementDisplay({ ...base, text: "  Hello  " })).toEqual({ text: "Hello", linkUrl: null, linkLabel: null, isExternal: false });
   });
+  it("normalizes the old Illustrated Parsha name in saved announcement text and link labels without rewriting URLs", () => {
+    expect(resolveAnnouncementDisplay({ ...base, text: "Introducing The Parsha in Pictures", linkLabel: "Open Parsha in Pictures", linkUrl: "/publication/parsha-in-pictures" })).toEqual({
+      text: "Introducing The Illustrated Parsha", linkLabel: "Open The Illustrated Parsha", linkUrl: "/publication/parsha-in-pictures", isExternal: false,
+    });
+  });
   it("uses the saved link and marks external links", () => {
     const d = resolveAnnouncementDisplay({ ...base, linkUrl: "https://x.org", linkLabel: "Read" });
     expect(d).toMatchObject({ linkUrl: "https://x.org", linkLabel: "Read", isExternal: true });
