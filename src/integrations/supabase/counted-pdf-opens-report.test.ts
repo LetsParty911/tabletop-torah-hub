@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAnalyticsReport, summarizeCanonical, type EventRow } from "./admin-analytics-canonical";
 import { buildObservations } from "@/lib/admin-reports";
+import { attributePdfAccessRows } from "@/lib/pdf-access";
 
 let n = 0;
 const ev = (o: Partial<EventRow> = {}): EventRow => ({
@@ -21,6 +22,23 @@ const ev = (o: Partial<EventRow> = {}): EventRow => ({
 const win = { start: "2026-10-08T00:00:00Z", end: "2026-10-09T00:00:00Z" };
 
 describe("Counted PDF attempted opens wired into canonical reports", () => {
+  it("keeps daily and combined canonical headline, publication and since-last totals reconciled", () => {
+    const context = [
+      ev({ event_id: "before-midnight", event_name: "download", occurred_at: "2026-10-08T23:59:59Z", metadata: { action_id: "boundary" }, publication_id: "p" }),
+      ev({ event_id: "after-midnight", event_name: "download_served", occurred_at: "2026-10-09T00:00:01Z", metadata: { action_id: "boundary" }, publication_id: "p" }),
+      ev({ event_id: "qualifying-evidence", event_name: "publication_click", occurred_at: "2026-10-09T00:00:02Z", metadata: { action: "read_now" }, publication_id: "p" }),
+    ];
+    const first = attributePdfAccessRows(context.slice(0, 1), context);
+    const second = attributePdfAccessRows(context.slice(1), context);
+    const combined = attributePdfAccessRows(context, context);
+    expect(buildAnalyticsReport(first, new Set()).metrics.countedPdfOpens).toBe(1);
+    expect(buildAnalyticsReport(second, new Set()).metrics.countedPdfOpens).toBe(0);
+    expect(buildAnalyticsReport(combined, new Set()).metrics.countedPdfOpens).toBe(1);
+    expect(buildAnalyticsReport(second, new Set()).publicationActivity.publications.reduce((sum, p) => sum + p.deliberateOpens + p.historicalDownloads + p.historicalRedirects, 0)).toBe(0);
+    expect(summarizeCanonical(second).countedPdfOpens).toBe(0);
+    // The historical/raw redirect remains available, even when not a new action.
+    expect(buildAnalyticsReport(second, new Set()).metrics.downloadsServed).toBe(1);
+  });
   it("keeps a click, viewer load, paired request/redirect and route outcome separate", () => {
     n = 0;
     const rows = [

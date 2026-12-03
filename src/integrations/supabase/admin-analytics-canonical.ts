@@ -26,6 +26,7 @@ import { isOpenPdfClick, openPdfClicksForReport, shapeOpenPdfClickDetails } from
 import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
 import { pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
+import { withGlobalPdfAttribution } from "@/lib/pdf-attribution-context.server";
 import { buildOverview } from "@/lib/overview-analytics";
 import { summarizeVisitorInsights } from "@/lib/visitor-insights";
 import { summarizeGeoInsights } from "@/lib/geo-insights";
@@ -82,6 +83,7 @@ export type EventRow = {
   network_type?: string | null;
   as_organization?: string | null;
   metadata?: Record<string, unknown> | null;
+  pdfAccessAttribution?: import("@/lib/pdf-access").PdfAccessRow["pdfAccessAttribution"];
   user_agent?: string | null;
   accept_language?: string | null;
 };
@@ -184,7 +186,7 @@ async function fetchEventsBetween(start: string, end: string): Promise<EventRow[
     out.push(...page);
     if (page.length < pageSize) break;
   }
-  return out;
+  return withGlobalPdfAttribution(out, admin);
 }
 
 export type UsedTorahReason = "Opened a PDF" | "Requested a download" | "Clicked Open PDF" | "Shared Torah" | "Signed up";
@@ -986,7 +988,7 @@ type VisitorEventRow = EventRow & {
 };
 
 const VISITOR_SELECT_BASE =
-  "event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign";
+  "event_id, event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign";
 
 // Extended geo columns may not exist yet in the analytics project; the fetcher
 // falls back to the base projection when they are missing.
@@ -1093,7 +1095,7 @@ async function fetchVisitorEvents(start: string, end: string): Promise<VisitorEv
     out.push(...page);
     if (page.length < pageSize) break;
   }
-  return out;
+  return withGlobalPdfAttribution(out, admin);
 }
 
 function pushUnique(list: string[], value: string | null | undefined) {

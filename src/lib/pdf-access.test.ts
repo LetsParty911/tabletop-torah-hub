@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfAccessActions, pdfOpenRate, summarizePdfAccess, type PdfAccessRow } from "./pdf-access";
+import { attributePdfAccessRows, pdfAccessActions, pdfOpenRate, summarizePdfAccess, type PdfAccessRow } from "./pdf-access";
 
 let n = 0;
 const at = (m: number) => new Date(Date.UTC(2026, 9, 8, 12, m)).toISOString();
@@ -17,6 +17,85 @@ const click = (o: Partial<PdfAccessRow> = {}): PdfAccessRow => ({
 const kept = (...ids: string[]) => new Set(ids);
 
 describe("counted PDF opens", () => {
+  const periodCount = (context: PdfAccessRow[], start: string, end: string) => {
+    const rows = context.filter(r => Date.parse(r.occurred_at) >= Date.parse(start) && Date.parse(r.occurred_at) < Date.parse(end));
+    return summarizePdfAccess(attributePdfAccessRows(rows, context), kept("s1", "s2")).counted;
+  };
+
+  it.each([
+    ["midnight Eastern", "2026-12-03T23:59:59-05:00", "2026-12-04T00:00:00-05:00", "2026-12-04T00:00:01-05:00"],
+    ["Sunday weekly boundary", "2026-12-05T23:59:59-05:00", "2026-12-06T00:00:00-05:00", "2026-12-06T00:00:01-05:00"],
+    ["monthly boundary", "2026-11-30T23:59:59-05:00", "2026-12-01T00:00:00-05:00", "2026-12-01T00:00:01-05:00"],
+    ["DST spring gap", "2026-03-08T01:59:59-05:00", "2026-03-08T03:00:00-04:00", "2026-03-08T03:00:01-04:00"],
+    ["DST repeated hour", "2026-11-01T01:59:59-04:00", "2026-11-01T01:00:00-05:00", "2026-11-01T01:00:01-05:00"],
+  ])("assigns one action to one instant across %s", (_label, before, boundary, after) => {
+    const rows = [
+      click({ event_name: "download", event_id: "client", occurred_at: before, metadata: { action_id: "one" } }),
+      click({ event_name: "download_served", event_id: "server", occurred_at: after, metadata: { action_id: "one" } }),
+    ];
+    const start = new Date(Date.parse(before) - 1000).toISOString();
+    const end = new Date(Date.parse(after) + 1000).toISOString();
+    expect(periodCount(rows, start, boundary)).toBe(1);
+    expect(periodCount(rows, boundary, end)).toBe(0);
+    expect(periodCount(rows, start, end)).toBe(1);
+    expect(rows[0]?.pdfAccessAttribution).toBeUndefined();
+  });
+
+  it("keeps delayed redirects and retries in the original period without losing repeated legitimate clicks", () => {
+    const rows = [
+      click({ event_name: "download", event_id: "first", occurred_at: "2026-10-01T23:59:59Z", metadata: { action_id: "a" } }),
+      click({ event_name: "download", event_id: "retry", occurred_at: "2026-10-02T00:00:01Z", metadata: { action_id: "a" } }),
+      click({ event_name: "download", event_id: "legitimate", occurred_at: "2026-10-02T00:00:02Z", metadata: { action_id: "b" } }),
+      click({ event_name: "download_served", session_id: "s2", occurred_at: "2026-11-15T12:00:00Z", metadata: { action_id: "a" } }),
+    ];
+    expect(periodCount(rows, "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z")).toBe(1);
+    expect(periodCount(rows, "2026-10-02T00:00:00Z", "2026-12-01T00:00:00Z")).toBe(1);
+    expect(periodCount(rows, "2026-10-01T00:00:00Z", "2026-12-01T00:00:00Z")).toBe(2);
+  });
+
+  it("matches the existing view's earliest evidence date even when the server precedes the client", () => {
+    const rows = [
+      click({ event_name: "download_served", event_id: "server-first", occurred_at: "2026-12-03T23:59:59Z", metadata: { action_id: "a" } }),
+      click({ event_name: "download", event_id: "client-later", occurred_at: "2026-12-04T00:00:01Z", metadata: { action_id: "a" } }),
+    ];
+    expect(periodCount(rows, "2026-12-03T00:00:00Z", "2026-12-04T00:00:00Z")).toBe(1);
+    expect(periodCount(rows, "2026-12-04T00:00:00Z", "2026-12-05T00:00:00Z")).toBe(0);
+  });
+
+  it("keeps ambiguous historical redirects audit-only on both sides of midnight", () => {
+    const rows = [
+      click({ event_name: "download", event_id: "old-1", occurred_at: "2026-12-03T23:59:58Z", metadata: {} }),
+      click({ event_name: "download", event_id: "old-2", occurred_at: "2026-12-03T23:59:59Z", metadata: {} }),
+      click({ event_name: "download_served", event_id: "ambiguous", occurred_at: "2026-12-04T00:00:01Z", metadata: { action_id: "uncertain" } }),
+    ];
+    expect(periodCount(rows, "2026-12-03T00:00:00Z", "2026-12-04T00:00:00Z")).toBe(2);
+    expect(periodCount(rows, "2026-12-04T00:00:00Z", "2026-12-05T00:00:00Z")).toBe(0);
+    const projected = attributePdfAccessRows([rows[2]], rows);
+    expect(summarizePdfAccess(projected, kept("s1")).possibleLegacyOverlapRedirects).toBe(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.metadata).toEqual({});
+  });
+
+  it("reconciles daily, weekly, monthly and custom windows on identical qualifying evidence", () => {
+    const rows: PdfAccessRow[] = Array.from({ length: 90 }, (_, day) => {
+      const at = new Date(Date.UTC(2026, 8, 1 + day, 23, 59, 59)).toISOString();
+      return click({ event_id: `day-${day}`, event_name: "download", occurred_at: at, metadata: { action_id: `day-${day}` } });
+    });
+    const context = rows.flatMap((r, i) => [r, { ...r, event_name: "download_served", event_id: `served-${i}`, occurred_at: new Date(Date.parse(r.occurred_at) + 2000).toISOString() }]);
+    const countChunks = (days: number) => {
+      let count = 0;
+      for (let d = 0; d < 90; d += days) count += periodCount(context, new Date(Date.UTC(2026, 8, 1 + d)).toISOString(), new Date(Date.UTC(2026, 8, 1 + Math.min(d + days, 90))).toISOString());
+      return count;
+    };
+    expect(countChunks(1)).toBe(90);
+    expect(countChunks(7)).toBe(90);
+    expect(countChunks(30)).toBe(90);
+    expect(countChunks(90)).toBe(90);
+    const months = ["2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", "2026-11-30T00:00:00Z"];
+    expect(months.slice(0, -1).reduce((total, start, i) => total + periodCount(context, start, months[i + 1]), 0)).toBe(90);
+    const custom = ["2026-09-01T00:00:00Z", "2026-09-17T08:43:21Z", "2026-10-22T17:12:00Z", "2026-11-30T00:00:00Z"];
+    expect(custom.slice(0, -1).reduce((total, start, i) => total + periodCount(context, start, custom[i + 1]), 0)).toBe(90);
+  });
   it("counts tagged clicks but never automatic pdf_open previews or untagged clicks", () => {
     const s = summarizePdfAccess(
       [click(), click({ event_name: "pdf_open", metadata: null }), click({ metadata: {} })],

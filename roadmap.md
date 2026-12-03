@@ -166,3 +166,11 @@
 - [ ] Existing admin create/edit/import/preview/publish and public dated archive/homepage
 - [ ] Test dates, gematria, draft/non-admin access and real desktop/mobile admin/public flow
 - [ ] Publish once, verify custom domain/version/headers, report cost and workflow
+
+## 2026-12-03 PDF reporting release blockers (no publish)
+- [x] Canonical cross-period action attribution, boundary/retry/ambiguity regressions, preserved raw evidence
+- [x] Required CI suites execute and missing/skipped coverage fails closed
+- [x] Benchmark 7/30/90-day historical matching and verify external reporting-view parity
+- [x] Security review, regressions, automatic compilation and real admin/public verification
+- [x] Consolidated readiness audit in docs/verification/pdf-reporting-release-blockers-2026-12-03.md
+- [ ] Publication clearance — blocked by 15 existing deep-security warnings requiring scoped remediation or owner risk acceptance; no publish authorized this turn

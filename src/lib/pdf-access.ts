@@ -34,6 +34,8 @@ export type PdfAccessRow = {
   source_group?: string | null;
   device_type?: string | null;
   metadata?: Record<string, unknown> | null;
+  /** Server-only report projection, never accepted from analytics metadata. */
+  pdfAccessAttribution?: { key: string; kind: PdfAccessKind; counted: boolean; possibleLegacyOverlap: boolean };
 };
 
 export type PdfAccessKind = "open_pdf_click" | "download" | "download_served";
@@ -110,6 +112,7 @@ export function possibleLegacyOverlapRedirectIds(rows: PdfAccessRow[]): Set<stri
     times.push(time);
     legacyByContext.set(key, times);
   }
+  for (const times of legacyByContext.values()) times.sort((a, b) => a - b);
   const overlaps = new Set<string>();
   for (const row of rows) {
     if (row.event_name !== "download_served") continue;
@@ -117,11 +120,50 @@ export function possibleLegacyOverlapRedirectIds(rows: PdfAccessRow[]): Set<stri
     const key = context(row);
     const time = Date.parse(row.occurred_at);
     if (!id || taggedDownloads.has(id) || !key || !Number.isFinite(time)) continue;
-    if ((legacyByContext.get(key) ?? []).some((clickTime) =>
-      time - clickTime >= -3000 && time - clickTime <= 10000
-    )) overlaps.add(id);
+    const times = legacyByContext.get(key) ?? [];
+    // The buckets are sorted once below, not scanned for every redirect.
+    let lo = 0, hi = times.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (times[mid] < time - 10000) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo < times.length && times[lo] <= time + 3000) overlaps.add(id);
   }
   return overlaps;
+}
+
+/** Resolve against global context BEFORE slicing any reporting window.
+ * Shared IDs use the earliest recorded evidence instant (the existing DB view's
+ * rule), with explicit requests taking precedence for kind. Legacy clicks keep
+ * their own event identities; uncertain redirects never manufacture a match.
+ * The raw rows and timestamps remain unchanged. */
+export function attributePdfAccessRows<T extends PdfAccessRow>(rows: T[], context: PdfAccessRow[]): T[] {
+  const ordered = [...context].sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at) || str(a.event_id).localeCompare(str(b.event_id)));
+  const overlaps = possibleLegacyOverlapRedirectIds(ordered);
+  const first = new Map<string, PdfAccessRow>();
+  const downloads = new Set<string>();
+  const identity = (r: PdfAccessRow): string => str(r.metadata?.["action_id"]) || `legacy:${str(r.event_id) || `${r.session_id ?? ""}|${r.publication_id ?? ""}|${r.occurred_at}`}`;
+  for (const row of ordered) {
+    if (row.event_name !== "download" && row.event_name !== "download_served") continue;
+    if (row.event_name === "download_served" && !str(row.metadata?.["action_id"])) continue;
+    const key = identity(row);
+    if (!first.has(key)) first.set(key, row);
+    if (row.event_name === "download") downloads.add(key);
+  }
+  return rows.map(row => {
+    if (row.event_name !== "download" && row.event_name !== "download_served") return row;
+    const key = identity(row);
+    const canonical = first.get(key);
+    const ambiguous = overlaps.has(key) && !downloads.has(key);
+    const same = canonical && Date.parse(row.occurred_at) === Date.parse(canonical.occurred_at) && str(row.event_id) === str(canonical.event_id);
+    return { ...row, pdfAccessAttribution: {
+      key: `action:${key}`,
+      kind: downloads.has(key) ? "download" : "download_served",
+      counted: Boolean(same && !ambiguous && (row.event_name === "download" || str(row.metadata?.["action_id"]))),
+      possibleLegacyOverlap: ambiguous,
+    } };
+  });
 }
 
 /** Deduplicated PDF-access actions (all sessions, unfiltered), chronological. */
@@ -140,7 +182,11 @@ export function pdfAccessActions<T extends PdfAccessRow>(rows: T[]): CountedPdfA
     const eventId = str(row.event_id);
     const actionId = str(row.metadata?.["action_id"]);
     const fallback = `${row.session_id ?? ""}|${row.publication_id ?? ""}|${row.occurred_at}`;
-    if (isTaggedOpenPdfClick(row)) {
+    if (row.pdfAccessAttribution) {
+      if (!row.pdfAccessAttribution.counted) continue;
+      kind = row.pdfAccessAttribution.kind;
+      key = row.pdfAccessAttribution.key;
+    } else if (isTaggedOpenPdfClick(row)) {
       kind = "open_pdf_click";
       key = `click:${eventId || fallback}`;
     } else if (row.event_name === "download") {
@@ -221,7 +267,10 @@ export function summarizePdfAccess<T extends PdfAccessRow>(
       }))
       .sort((x, y) => y.opens - x.opens || y.lastAt.localeCompare(x.lastAt)),
     automaticPreviews: rows.filter((r) => r.event_name === "pdf_open" && isKept(r)).length,
-    possibleLegacyOverlapRedirects: possibleLegacyOverlapRedirectIds(rows.filter(isKept)).size,
+    possibleLegacyOverlapRedirects: new Set([
+      ...possibleLegacyOverlapRedirectIds(rows.filter(isKept)),
+      ...rows.filter(r => isKept(r) && r.pdfAccessAttribution?.possibleLegacyOverlap).map(r => str(r.metadata?.["action_id"])),
+    ]).size,
     legacyDownloadRequestsWithoutActionId: counted.filter((a) => a.kind === "download" && !str(a.row.metadata?.["action_id"])).length,
   };
 }
