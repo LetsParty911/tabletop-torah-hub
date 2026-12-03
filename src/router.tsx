@@ -72,6 +72,18 @@ export const getRouter = () => {
     context: {},
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    // Route-specific pending components take precedence; archive filter updates
+    // retain their own immediate results skeleton and controls.
+    defaultPendingMs: 0,
+    defaultPendingMinMs: 0,
+    defaultPendingComponent: () => (
+      <div role="status" aria-live="polite" aria-busy="true" className="mx-auto min-h-[55vh] max-w-5xl px-4 py-10">
+        <p className="mb-5 text-center font-serif text-xl font-semibold text-primary">Loading page…</p>
+        <div aria-hidden="true" className="space-y-4">
+          {[0, 1, 2].map(i => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />)}
+        </div>
+      </div>
+    ),
     defaultErrorComponent: DefaultErrorComponent,
   });
 
