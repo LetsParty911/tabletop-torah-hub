@@ -55,6 +55,8 @@ export function publicationFilterName(r: PublicationFilterResource): string | nu
  * retains stable series/author facets across editions and years. */
 export function weeklyPublicationFilterName(r: PublicationFilterResource): string | null {
   const series = publicationFilterName(r);
+  // Explicitly credited, unlinked Chukai Chaim issues must be discoverable.
+  if (!series && /^Chukai Chaim(?:\s*[-—–:]|$)/i.test(r.title?.trim() ?? "")) return "Chukai Chaim";
   if (series === KLEIN_PUBLICATION_FILTER || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
     return renameLegacySeriesText(r.title?.trim() || "") || series;
   }
