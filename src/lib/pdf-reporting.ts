@@ -4,7 +4,7 @@ export const PDF_REPORTING = {
   distinctClicked: "Distinct PDFs clicked",
   viewerLoads: "PDF viewer loads",
   redirects: "PDF redirects issued (not confirmed downloads)",
-  attemptedDefinition: "Every distinct human-qualified Open PDF click or historical download request, including correlated unpaired historical redirects. Retries and paired download/redirect records count once. No per-visitor limit. These are attempted opens, not completed downloads or proof of reading.",
+  attemptedDefinition: "Every distinct human-qualified Open PDF click or historical download request, including correlated unpaired historical redirects. Retries and paired download/redirect records count once. Possible historical overlaps without shared IDs are excluded from the headline and remain available for audit. No per-visitor limit. These are attempted opens, not completed downloads or proof of reading.",
   clickedDefinition: "Distinct nonempty publication IDs among human-qualified tagged Open PDF clicks. Missing IDs are excluded; titles are never used to infer IDs. Attempted opens, not verified reading.",
   usedTorahDefinition: "Distinct visitor IDs in human-qualified sessions with a tagged Open PDF click, PDF viewer load, historical download request/served redirect, share, or signup. Existing qualification and priority are unchanged. Not proof of reading, completed transfer, or printing.",
   transferNote: "A 302 only confirms that the application issued a redirect. Completed file transfers and printing are not measured. Redirects are never added to their paired action as a second successful download.",

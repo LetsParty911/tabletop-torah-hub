@@ -718,6 +718,9 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       bySource: toCountRows(pdfBySource),
       byCampaign: toCountRows(pdfByCampaign),
       automaticPreviews: pdfAccess.automaticPreviews,
+      byKind: pdfAccess.byKind,
+      possibleLegacyOverlapRedirects: pdfAccess.possibleLegacyOverlapRedirects,
+      legacyDownloadRequestsWithoutActionId: pdfAccess.legacyDownloadRequestsWithoutActionId,
     },
     openPdfClicks: {
       total: openPdf.total,
@@ -943,9 +946,9 @@ export const adminDownloadActionsTodayEt = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
-    // Canonical reporting view: one action_id = one real download, with
-    // internal traffic already excluded. Do not use the legacy raw
-    // download_events feed for headline metrics.
+    // Conservative action evidence, not completed downloads. Exact shared IDs
+    // count once; possible legacy overlaps remain audit-only. Internal traffic
+    // is excluded by the view. Do not use legacy download_events for headlines.
     const { count, error } = await admin
       .from("fsr_download_actions")
       .select("action_id", { count: "exact", head: true })

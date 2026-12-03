@@ -515,7 +515,7 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
         ]);
         if (sources.error || skips.error) return [];
         const expected = sources.data ?? [];
-        const skipped = (skips.data ?? []).filter((row) => liveComparable.includes(toParshaComparableKey(row.parsha_key))).map((row) => row.title_key);
+        const skipped = ((skips.data ?? []) as { parsha_key: string; title_key: string }[]).filter((row) => liveComparable.includes(toParshaComparableKey(row.parsha_key))).map((row) => row.title_key);
         const published = currentYearRows(allRows, liveComparable, current.jewishYear, toParshaComparableKey);
         return [...new Set(missingWeeklySources(expected, published, skipped).map((title) => renameLegacySeriesText(title)))];
       } catch {

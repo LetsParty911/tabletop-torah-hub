@@ -47,6 +47,26 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
         <Fig label="Distinct PDFs requested" value={m.countedUniquePdfs} />
         <Fig label="PDF attempted-open rate" value={formatCountRate(m.countedPdfOpenSessions, m.sessions).split(" · ")[0]} note={`${m.countedPdfOpenSessions} of ${m.sessions} visits`} />
       </div>
+      <div className="rounded-md border border-border bg-muted/20 p-3 space-y-3">
+        <h4 className="text-sm font-semibold">PDF activity — separate measures</h4>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Fig label="Open PDF clicks" value={access.byKind.open_pdf_click} note="Deliberate clicks" />
+          <Fig label="Explicit download requests" value={access.byKind.download} note="Download button actions" />
+          <Fig label="Standalone download redirects" value={access.byKind.download_served} note="No matching recorded click; included once" />
+          <Fig label="Open PDF redirects issued" value={m.pdfRedirectsIssued} note="Server validation, not a saved file" />
+          <Fig label="Automatic viewer loads" value={access.automaticPreviews} note="Not deliberate clicks" />
+          <Fig label="Open PDF route failures" value={m.pdfRouteFailures} note="Recorded 404/500 outcomes" />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Completed file saves, native PDF-viewer downloads and printing cannot be verified by website events.
+          {" "}Shared action IDs pair client and server records; do not add redirects to requests.
+        </p>
+        {(access.possibleLegacyOverlapRedirects > 0 || access.legacyDownloadRequestsWithoutActionId > 0) && (
+          <p className="text-xs text-muted-foreground">
+            Historical measurement warning: {access.legacyDownloadRequestsWithoutActionId} explicit download requests lack an action ID; {access.possibleLegacyOverlapRedirects} nearby server redirects with possible overlap are excluded from the headline, not treated as proven matches.
+          </p>
+        )}
+      </div>
       <p className="text-xs text-muted-foreground">{pdfAccessAuditLine(m)}{m.pdfAccessMissingPublicationId > 0 ? ` ${m.pdfAccessMissingPublicationId} counted actions have no publication ID and are excluded from the ranking.` : ""}</p>
       {showRanking && (access.byPublication.length === 0 ? (
         <p className="text-sm text-muted-foreground">No counted PDF attempted opens in this period.</p>

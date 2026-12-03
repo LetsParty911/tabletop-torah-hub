@@ -38,6 +38,34 @@ describe("counted PDF opens", () => {
     expect(summarizePdfAccess(rows, kept("s1")).counted).toBe(2);
   });
 
+  it("withholds possible historical overlaps without inventing action IDs", () => {
+    const t = "2026-11-22T12:00:00.000Z";
+    const rows = [
+      click({ event_name: "download", occurred_at: t, metadata: null }),
+      click({ event_name: "download", occurred_at: "2026-11-22T12:00:01.000Z", metadata: {} }),
+      click({ event_name: "download_served", occurred_at: "2026-11-22T12:00:02.000Z", metadata: { action_id: "old1" } }),
+      click({ event_name: "download_served", occurred_at: "2026-11-22T12:00:03.000Z", metadata: { action_id: "old2" } }),
+      click({ event_name: "download_served", occurred_at: "2026-11-22T12:00:20.000Z", metadata: { action_id: "separate" } }),
+      click({ event_name: "download_served", occurred_at: "2026-11-22T12:00:02.000Z", publication_id: "other", metadata: { action_id: "other" } }),
+    ];
+    const summary = summarizePdfAccess(rows, kept("s1"));
+    expect(summary.counted).toBe(4);
+    expect(summary.possibleLegacyOverlapRedirects).toBe(2);
+    expect(summary.legacyDownloadRequestsWithoutActionId).toBe(2);
+    expect(summary.byKind.download_served).toBe(2);
+  });
+
+  it("does not suppress an independent explicitly tagged action near legacy clicks", () => {
+    const rows = [
+      click({ event_name: "download", occurred_at: "2026-11-22T12:00:00Z", metadata: {} }),
+      click({ event_name: "download", occurred_at: "2026-11-22T12:00:01Z", metadata: { action_id: "new" } }),
+      click({ event_name: "download_served", occurred_at: "2026-11-22T12:00:02Z", metadata: { action_id: "new" } }),
+    ];
+    const summary = summarizePdfAccess(rows, kept("s1"));
+    expect(summary.counted).toBe(2);
+    expect(summary.possibleLegacyOverlapRedirects).toBe(0);
+  });
+
   it("collapses duplicate event IDs but keeps repeat deliberate clicks distinct", () => {
     const first = click({ event_id: "same" });
     const s = summarizePdfAccess([first, { ...first }, click(), click()], kept("s1"));
