@@ -6,6 +6,9 @@ import { renameLegacySeriesText } from "./tftt-originals";
 const KNOWN_DISPLAY_TITLE_CORRECTIONS = [
   ["Take-Responsibility- Nissi-Merenstein", "Take Responsibility — Nissi Merenstein"],
   ["Parsha-in-Poetry- Nissi-Merenstein", "Parsha in Poetry — Nissi Merenstein"],
+  ["Parsha-in-Poetry-Vayeishev-5787-Nissi-Merenstein", "Parsha in Poetry Vayeishev 5787 — Nissi Merenstein"],
+  ["Parsha-in-Poetry-Vayeishev-5787-Nissi-Merenstein.pdf", "Parsha in Poetry Vayeishev 5787 — Nissi Merenstein"],
+  ["Chukai Chaim - Halachos Of Chanukah", "Chukai Chaim — Halachos of Chanukah"],
   ["The Dignity of Another Jew R Yehuda Zev Klein", "The Dignity of Another Jew — R' Yehuda Zev Klein"],
   ["Shmoozing During the Rabbis Speech - R' Yehuda Zev Klein", "Shmoozing During the Rabbi’s Speech — R' Yehuda Zev Klein"],
   ["Shmoozing During the Rabbis Speech", "Shmoozing During the Rabbi’s Speech"],
