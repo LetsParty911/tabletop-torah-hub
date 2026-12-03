@@ -566,8 +566,7 @@ function Index() {
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
   );
 
-  const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
-    sortedResources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
+  const lengthHasChoice = sortedResources.length > 0;
   const contentTypeHasChoice = contentTypeOptions.length > 1;
 
   // Keep filter state valid when the weekly collection refreshes after hydration.
@@ -922,7 +921,7 @@ function Index() {
                           {(() => {
                             const options = LENGTH_OPTIONS.map((option) => ({ ...option,
                               count: lengthScoped.filter((r) => matchesPageLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesPageLength(r.page_count, o.key)));
+                            }));
                             return options.map((o) => {
                               const active = lengthFilter === o.key;
                               return (
@@ -1069,7 +1068,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
