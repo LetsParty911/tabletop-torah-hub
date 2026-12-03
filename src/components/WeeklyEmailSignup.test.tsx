@@ -23,7 +23,7 @@ describe("homepage weekly email signup", () => {
     expect(html).toContain("You can unsubscribe at any time.");
   });
 
-  it("renders exactly one compact homepage signup before the PDF collection filters", () => {
+  it("renders exactly one compact homepage signup after the featured picks and before the PDF collection filters", () => {
     const homepage = readFileSync("src/routes/index.tsx", "utf8");
     const countdown = readFileSync("src/components/UpdateCountdown.tsx", "utf8");
     expect((homepage.match(/<WeeklyEmailSignup\b/g) ?? []).length).toBe(1);
@@ -36,6 +36,9 @@ describe("homepage weekly email signup", () => {
     const filters = homepage.indexOf('id="filters"');
     expect(filters).toBeGreaterThan(-1);
     expect(homepage.indexOf("<WeeklyEmailSignup")).toBeLessThan(filters);
+    const featured = homepage.indexOf('aria-labelledby="start-here-heading"');
+    expect(featured).toBeGreaterThan(-1);
+    expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(featured);
     expect(homepage).toContain("Browse This Week's Printables");
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
