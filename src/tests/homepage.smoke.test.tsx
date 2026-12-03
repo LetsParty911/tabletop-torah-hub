@@ -476,7 +476,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
-it("places the signup before the edition-specific Start Here links and tracks deliberate PDF opens", () => {
+it("places edition-specific Start Here links before signup and tracks deliberate PDF opens", () => {
   setHomepage(false);
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
@@ -503,7 +503,7 @@ it("places the signup before the edition-specific Start Here links and tracks de
   expect(region.compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText("Free to read and print. No account required.")).toBeTruthy();
-  expect(signup.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);

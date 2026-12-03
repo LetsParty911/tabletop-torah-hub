@@ -736,14 +736,6 @@ function Index() {
             )}
           </div>
         </section>
-        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
-        </section>
         {(isFallback || resources.length === 0) && (
           <UpdateCountdown
             compact
@@ -762,7 +754,7 @@ function Index() {
               Not Sure Where to Start?
             </h2>
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. These quick picks are separate from the catalogue filters.
+              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF, or filter the full collection below.
             </p>
             <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
               {starterSelections.map(({ key, label, seriesTitle, resource }) => {
@@ -801,6 +793,15 @@ function Index() {
             </ul>
           </section>
         )}
+
+        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Your Shabbos Torah. Every Thursday."
+            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
+        </section>
 
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
