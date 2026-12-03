@@ -245,7 +245,11 @@ export const Route = createFileRoute("/")({
         <div className="parchment-frame max-w-md w-full">
           <div className="parchment-panel text-center">
             <h1 className="font-serif text-2xl text-primary">Something went wrong</h1>
-            <p className="mt-3 text-sm text-muted-foreground">Please refresh the page.</p>
+            <p className="mt-3 text-sm text-muted-foreground">The weekly collection could not be loaded. Try again or browse the archive.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <a href="/" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground">Try again</a>
+              <a href="/archive" className="inline-flex min-h-11 items-center rounded-lg border border-accent/50 px-4 font-semibold text-primary">Browse archive</a>
+            </div>
           </div>
         </div>
       </div>
@@ -566,8 +570,7 @@ function Index() {
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
   );
 
-  const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
-    sortedResources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
+  const lengthHasChoice = sortedResources.length > 0;
   const contentTypeHasChoice = contentTypeOptions.length > 1;
 
   // Keep filter state valid when the weekly collection refreshes after hydration.
@@ -922,7 +925,7 @@ function Index() {
                           {(() => {
                             const options = LENGTH_OPTIONS.map((option) => ({ ...option,
                               count: lengthScoped.filter((r) => matchesPageLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesPageLength(r.page_count, o.key)));
+                            }));
                             return options.map((o) => {
                               const active = lengthFilter === o.key;
                               return (
@@ -1069,13 +1072,13 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
                       </div>
 
-                      <div className="mt-auto flex items-center gap-2 pt-2 sm:pt-4">
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-2 sm:pt-4">
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}

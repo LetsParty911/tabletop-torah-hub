@@ -595,3 +595,29 @@ it("synchronizes guided choices and catalogue filters, including both dual-audie
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
   expect(kids.getAttribute("aria-pressed")).toBe("false");
 });
+
+it("keeps the complete length range visible, including zero-count categories", () => {
+  setHomepage(false);
+  state.loader.resources = [1, 2, 3, 4, 5, 6].map((n) => ({ ...example(n, "Lech-Lecha"), page_count: n === 6 ? 24 : 1 }));
+  render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const medium = screen.getByRole("button", { name: "Filter by length: 5–19 Pages" }) as HTMLButtonElement;
+  expect(medium.disabled).toBe(true);
+  expect(medium.textContent).toContain("(0)");
+  fireEvent.click(screen.getByRole("button", { name: "Filter by length: 20+ Pages" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+});
+
+it("offers the unlinked Chukai Chaim issue and does not clip editorial descriptions", () => {
+  setHomepage(false);
+  const copy = "A full editorial description should remain readable, even when it takes several lines on a narrow phone.";
+  state.loader.resources = [1, 2, 3, 4, 5, 6].map(n => example(n, "Lech-Lecha"));
+  state.loader.resources[0] = { ...state.loader.resources[0], title: "Chukai Chaim - Halachos Of Chanukah", publication: null, publisher: null, subtitle: null, description: copy };
+  render(<Homepage />);
+  expect(screen.getByText(copy).className).not.toContain("line-clamp");
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const select = screen.getByLabelText("By publication");
+  expect(within(select).getByRole("option", { name: "Chukai Chaim" })).toBeTruthy();
+  fireEvent.change(select, { target: { value: "Chukai Chaim" } });
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+});

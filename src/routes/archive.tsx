@@ -273,6 +273,36 @@ function ArchivePage() {
   const pagedYears = filteredYears;
   const onPageCount = pagedYears.reduce((count, year) => count + year.parshiyos.reduce((sum, parsha) => sum + parsha.pdfs.length, 0), 0);
 
+  const renderPagination = (position: "top" | "bottom") =>
+    filteredYears.length > 0 && totalPages > 1 ? (
+      <nav aria-label={`Archive pages (${position})`} className="flex flex-wrap items-center justify-center gap-3">
+            {safePage > 1 && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setSearch({ page: safePage - 1 })}
+                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
+              >
+                ← Previous
+              </button>
+            )}
+            <span className="text-sm text-muted-foreground">
+              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${onPageCount} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
+            </span>
+            <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label={`Go to archive page (${position})`} disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
+            {safePage < totalPages && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setSearch({ page: safePage + 1 })}
+                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
+              >
+                Next →
+              </button>
+            )}
+          </nav>
+    ) : null;
+
   usePrewarmDownloads(
     useMemo(
       () =>
@@ -592,6 +622,8 @@ function ArchivePage() {
           )}
         </div>
 
+        {renderPagination("top")}
+
         <div aria-busy={isUpdating}>
         {isUpdating ? (
           <div aria-hidden="true" className="min-h-48 space-y-4 rounded-xl border border-accent/30 bg-card/50 p-4 sm:p-6">
@@ -753,34 +785,7 @@ function ArchivePage() {
 
         </div>
 
-        {filteredYears.length > 0 && totalPages > 1 && (
-          <nav aria-label="Archive pages" className="flex flex-wrap items-center justify-center gap-3">
-            {safePage > 1 && (
-              <button
-                type="button"
-                disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage - 1 })}
-                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
-              >
-                ← Previous
-              </button>
-            )}
-            <span className="text-sm text-muted-foreground">
-              {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${pagedYears.reduce((sum, y) => sum + y.parshiyos.reduce((n, reading) => n + reading.pdfs.length, 0), 0)} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
-            </span>
-            <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label="Go to archive page" disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
-            {safePage < totalPages && (
-              <button
-                type="button"
-                disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage + 1 })}
-                className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
-              >
-                Next →
-              </button>
-            )}
-          </nav>
-        )}
+        {renderPagination("bottom")}
 
         <BackToTop collectionId="archive-results" />
         <SiteFooter />
