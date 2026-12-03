@@ -103,3 +103,25 @@ describe("edition-first homepage copy and explicit filename bylines", () => {
     expect(homepageDisplayHeading("A Two-Part Story", "Author")).toEqual({title:"A Two-Part Story", publisher:"Author"});
   });
 });
+
+describe("Folk review: public metadata corrections", () => {
+  it("does not repeat a filename-derived title after it has been cleaned", () => {
+    expect(leadWithPublicationTitle("Take Responsibility — Nissi Merenstein", "Take-Responsibility- Nissi-Merenstein is a poem."))
+      .toBe("Take Responsibility — Nissi Merenstein is a poem.");
+  });
+  it("withholds the reported unrelated synopsis without inventing a replacement", () => {
+    const title = "Shmoozing During the Rabbis Speech - R' Yehuda Zev Klein";
+    const description = "Yaakov’s unwavering belief in Yosef teaches how a parent’s trust and example can empower children to overcome challenges.";
+    expect(leadWithPublicationTitle(title, description)).toBeNull();
+    expect(homepageCardDescription({ title, summary_quick: description, description })).toBeNull();
+    expect(leadWithPublicationTitle("Trust in Yosef", description)).not.toBeNull();
+    expect(homepageCardDescription({ title, summary_quick: description, description: "Editorially checked summary." })).toBe("Editorially checked summary.");
+  });
+});
+
+
+describe("reconciled homepage author credits", () => {
+  it("splits a normalized title without leaving the em dash in the heading", () => {
+    expect(homepageDisplayHeading("Take Responsibility — Nissi Merenstein", null)).toEqual({title:"Take Responsibility", publisher:"Nissi Merenstein"});
+  });
+});

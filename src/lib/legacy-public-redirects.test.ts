@@ -17,6 +17,15 @@ describe("legacy public redirects", () => {
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
     expect(config.redirects.find((r: { source: string }) => r.source === "/sn").destination).toBe(LEGACY_SENDER_TARGET);
   });
+  it("recovers /search using the canonical archive without accepting a redirect destination", () => {
+    expect(getLegacyPublicRedirect(origin + "/search?q=Yosef%20and%20Chanukah&utm_source=email&next=https://example.com")).toEqual({
+      status: 302, location: origin + "/archive?q=Yosef+and+Chanukah&utm_source=email",
+    });
+    expect(getLegacyPublicRedirect(origin + "/search", "HEAD")).toEqual({ status: 302, location: origin + "/archive" });
+    expect(getLegacyPublicRedirect(origin + "/search?q=x", "POST")).toBeUndefined();
+    const long = getLegacyPublicRedirect(origin + "/search?q=" + "a".repeat(150));
+    expect(new URL(long!.location).searchParams.get("q")).toHaveLength(100);
+  });
   it("restores the Toldos collection and attribution without unsafe query parameters", () => {
     const result = getLegacyPublicRedirect(origin + "/YOUR-TOLDOS-PAGE?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787&next=https://example.com");
     expect(result).toEqual({

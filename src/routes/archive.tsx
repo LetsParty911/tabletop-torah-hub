@@ -263,6 +263,12 @@ function ArchivePage() {
     return () => clearTimeout(t);
   }, [queryDraft, query]);
 
+  const clearFilters = () => {
+    setQueryDraft("");
+    lastPushedQuery.current = "";
+    void navigate({ search: {} as never, resetScroll: false });
+  };
+
   const filteredYears = years as ArchiveYear[];
   const pagedYears = filteredYears;
   const onPageCount = pagedYears.reduce((count, year) => count + year.parshiyos.reduce((sum, parsha) => sum + parsha.pdfs.length, 0), 0);
@@ -308,7 +314,7 @@ function ArchivePage() {
               Archive
             </h1>
             <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
-              Past weeks' Divrei Torah, organized by Jewish year and Parshas.
+              Divrei Torah from current and past weeks, organized by Jewish year and Parsha.
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
@@ -344,9 +350,11 @@ function ArchivePage() {
           </section>
         )}
 
-        {years.length > 0 && (
+        {/* Filters belong to the library, not just the current result set. */}
+        {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
+              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search titles, publications and descriptions. Full PDF text is not yet searchable.</p>
               <div className="sm:hidden">
                 <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search Divrei Torah</label>
                 <div className="relative">
@@ -368,11 +376,7 @@ function ArchivePage() {
                   {`${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
                 </p>
                 {hasActiveFilters && (
-                  <button type="button" onClick={() => {
-                    setQueryDraft("");
-                    lastPushedQuery.current = "";
-                    void navigate({ search: {} as never, resetScroll: false });
-                  }} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
+                  <button type="button" onClick={clearFilters} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
                     Clear all filters
                   </button>
                 )}
@@ -460,7 +464,6 @@ function ArchivePage() {
                 <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-accent/40 bg-background/70 p-1 shadow-sm">
                   {(["All", "Children", "Families", "Adults"] as const)
                     .map((audience) => ({ audience, count: audienceCounts[audience] }))
-                    .filter(({ audience, count }) => audience === "All" || count > 0)
                     .map(({ audience, count }) => {
                       const active = audienceFilter === audience;
                       return (
@@ -566,11 +569,7 @@ function ArchivePage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setQueryDraft("");
-                      lastPushedQuery.current = "";
-                      void navigate({ search: {} as never, resetScroll: false });
-                    }}
+                    onClick={clearFilters}
                     className="inline-flex min-h-11 items-center text-accent hover:text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Clear filters
@@ -618,8 +617,12 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different Parshas or year.
+                Try clearing the search or choosing a different parsha or year. Search covers titles, publication names and available descriptions, not the full text of PDFs.
               </p>
+              <button type="button" onClick={clearFilters}
+                className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Clear all filters
+              </button>
             </div>
           </section>
         ) : (

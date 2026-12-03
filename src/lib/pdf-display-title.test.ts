@@ -38,3 +38,17 @@ describe("individual weekly article titles", () => {
       .toBe("Uploaded article");
   });
 });
+
+describe("documented upload-title corrections", () => {
+  it.each([
+    ["Take-Responsibility- Nissi-Merenstein", "Take Responsibility — Nissi Merenstein", "6a7d9744-96ef-4728-b329-eb7a4b2dba32"],
+    ["Parsha-in-Poetry- Nissi-Merenstein", "Parsha in Poetry — Nissi Merenstein", "3213db01-2e86-49bc-9ef1-16f977c02336"],
+    ["The Dignity of Another Jew R Yehuda Zev Klein", "The Dignity of Another Jew — R' Yehuda Zev Klein", "c3fa24ef-b7a8-42d1-a237-480bc24cba57"],
+    ["Shmoozing During the Rabbis Speech - R' Yehuda Zev Klein", "Shmoozing During the Rabbi’s Speech — R' Yehuda Zev Klein", "4d5f000c-6e90-4d58-aa9f-fd73fc005115"],
+  ])("cleans %s without losing credit", (raw, clean, id) => {
+    expect(pdfDisplayTitle(raw, "Recurring slot", id)).toBe(clean);
+  });
+  it("does not rewrite an unrelated hyphenated title", () => {
+    expect(pdfDisplayTitle("A Well-Deserved Rest", null, null)).toBe("A Well-Deserved Rest");
+  });
+});

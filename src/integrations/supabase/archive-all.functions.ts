@@ -11,6 +11,7 @@ import { editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, ori
 import { matchesPageLength, type LengthFilter } from "@/lib/length-filter";
 import { pdfThumbUrl } from "@/integrations/supabase/api.functions";
 import { pdfDisplayTitle } from "@/lib/pdf-display-title";
+import { safePublicationDescription } from "@/lib/publication-description";
 import { publicationFilterName } from "@/lib/publication-filter";
 import { readThumbnailInventory } from "@/lib/verified-thumbnails.server";
 import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
@@ -161,8 +162,8 @@ export const listArchiveAll = createServerFn({ method: "GET" })
             ? publicationLabel(row.publication as string)
             : (row.publication as string | null) ?? null)
         ),
-        subtitle: renameLegacySeriesText(standardizeCopy((row.subtitle as string | null) ?? null)),
-        description: originalDescriptionFallback(row.publication_id, renameLegacySeriesText(standardizeCopy((row.description as string | null) ?? null))),
+        subtitle: safePublicationDescription(row.title, renameLegacySeriesText(standardizeCopy((row.subtitle as string | null) ?? null))),
+        description: originalDescriptionFallback(row.publication_id, safePublicationDescription(row.title, renameLegacySeriesText(standardizeCopy((row.description as string | null) ?? null)))),
         audience: audienceDisplay(row.audience ?? null, row.title, row.publication_id),
         format_type: (row.format_type as string | null) ?? null,
         content_type: (row.content_type as string | null) ?? null,
