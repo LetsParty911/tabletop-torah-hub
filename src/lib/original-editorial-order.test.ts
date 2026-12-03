@@ -4,7 +4,7 @@ import { ORIGINAL_PROMOTION_SERIES } from "./originals-promotion";
 import { pickStartHereSelections } from "./table-chooser";
 
 const ORDER = [
-  "The Illustrated Parsha", "Insights from the Chizkuni", "Parsha Pearls from the Ramban",
+  "The Illustrated Parsha", "Chizkuni Insights", "Parsha Pearls from the Ramban",
   "Treasures from the Medrash", "Questions Beneath the Surface", "In the Margins",
   "Stories for the Shabbos Table", "Parsha Questions & Answers",
 ];
