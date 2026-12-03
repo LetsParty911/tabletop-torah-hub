@@ -56,6 +56,7 @@ import {
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
+import { WeeklyCalendarReminder } from "@/components/WeeklyCalendarReminder";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 
@@ -734,6 +735,7 @@ function Index() {
                 </p>
               </div>
             )}
+            <WeeklyCalendarReminder initialNow={loaderData.renderedAt} />
           </div>
         </section>
         {(isFallback || resources.length === 0) && (
