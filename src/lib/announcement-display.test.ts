@@ -15,6 +15,11 @@ describe("announcement banner display", () => {
   it("shows the saved text exactly (trimmed) with no link", () => {
     expect(resolveAnnouncementDisplay({ ...base, text: "  Hello  " })).toEqual({ text: "Hello", linkUrl: null, linkLabel: null, isExternal: false });
   });
+  it("normalizes the former series name in public text without changing the saved URL", () => {
+    const saved = { ...base, text: "Read The Parsha in Pictures", linkLabel: "The Parsha in Pictures", linkUrl: "/publication/parsha-in-pictures" };
+    expect(resolveAnnouncementDisplay(saved)).toMatchObject({ text: "Read The Illustrated Parsha", linkLabel: "The Illustrated Parsha", linkUrl: saved.linkUrl });
+    expect(saved.text).toBe("Read The Parsha in Pictures");
+  });
   it("uses the saved link and marks external links", () => {
     const d = resolveAnnouncementDisplay({ ...base, linkUrl: "https://x.org", linkLabel: "Read" });
     expect(d).toMatchObject({ linkUrl: "https://x.org", linkLabel: "Read", isExternal: true });

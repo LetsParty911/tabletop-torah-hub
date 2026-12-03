@@ -99,6 +99,16 @@ function AboutPage() {
               </section>
 
               <section>
+                <h2 className="font-serif text-2xl font-bold text-primary">How We Curate the Library</h2>
+                <p className="mt-2 font-serif text-base text-foreground leading-relaxed">
+                  We distinguish our original publications from independently authored materials. We organize weekly selections by Parsha, audience and content so readers can find a suitable Dvar Torah. Publishers retain attribution, and readers and authors can use our contact page to flag corrections or suggest materials.
+                </p>
+                <p className="mt-2 font-serif text-base text-foreground leading-relaxed">
+                  New to some of our terminology? Meforshim are Torah commentators, pesukim are verses, and Chazal refers to our Sages.
+                </p>
+              </section>
+
+              <section>
                 <h2 className="font-serif text-2xl font-bold text-primary">Who We Serve</h2>
                 <ul className="mt-2 list-disc pl-6 space-y-1 font-serif text-base text-foreground leading-relaxed">
                   <li>Individuals preparing for Shabbos</li>

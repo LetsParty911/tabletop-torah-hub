@@ -323,6 +323,9 @@ function ArchivePage() {
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
+              The full library includes all available editions. Not every Parsha has selections yet; more are added as the library grows.
+            </p>
             <div className="mt-1">
               <Link
                 to="/"
