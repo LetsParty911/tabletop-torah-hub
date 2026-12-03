@@ -28,6 +28,9 @@ const LEGACY_ORIGINAL_SLUGS: Readonly<Record<string, string | null>> = {
   "parsha-pearls": TFTT_ORIGINAL_SERIES[3].id,
   "parsha-pearls-on-the-ramban": TFTT_ORIGINAL_SERIES[3].id,
   "chizkuni-insights": FORTHCOMING_TFTT_ORIGINALS.chizkuni.id,
+  "insights-from-the-chizkuni": FORTHCOMING_TFTT_ORIGINALS.chizkuni.id,
+  "parsha-in-pictures": FORTHCOMING_TFTT_ORIGINALS.pictures.id,
+  "the-parsha-in-pictures": FORTHCOMING_TFTT_ORIGINALS.pictures.id,
   "treasures-of-the-medrash": FORTHCOMING_TFTT_ORIGINALS.medrash.id,
 };
 
