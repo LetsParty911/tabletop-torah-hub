@@ -4,6 +4,15 @@ const SITE = "https://torahforthetable.com";
 export const LEGACY_SENDER_TARGET =
   SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787";
 
+// Permanent campaign labels; redirects stay temporary so destinations can be updated.
+const BEIT_SHEMESH_SOURCES = new Map<string, string>([
+  ["/bs", "beit_shemesh"],
+  ["/rbsa", "rbs_aleph"],
+  ["/rbsg", "rbs_gimmel"],
+  ["/sunshine", "sunshine_magazine"],
+  ["/shemeshlist", "shemeshlist"],
+]);
+
 type LegacyRedirect = { status: 301 | 302; location: string };
 
 export function getLegacyPublicRedirect(
@@ -19,6 +28,14 @@ export function getLegacyPublicRedirect(
   }
   if (path === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
+  }
+
+  const outreachSource = BEIT_SHEMESH_SOURCES.get(path);
+  if (outreachSource) {
+    return {
+      status: 302,
+      location: SITE + "/?utm_source=" + outreachSource + "&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+    };
   }
 
   // One canonical search interface; no alternate results or arbitrary destinations.
