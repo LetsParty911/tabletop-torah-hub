@@ -7,6 +7,34 @@ import { getSenderNetRedirectTarget } from "./sender-net-redirects";
 const origin = "https://torahforthetable.com";
 
 describe("legacy public redirects", () => {
+  it.each([
+    ["/beit", "beit_shemesh"],
+    ["/rbsa", "rbs_aleph"],
+    ["/rbsg", "rbs_gimmel"],
+    ["/sunshine", "sunshine_magazine"],
+    ["/shemeshlist", "shemeshlist"],
+  ])("tracks Beit Shemesh outreach %s with a fixed source", (path, source) => {
+    const destination = origin + "/?utm_source=" + source + "&utm_medium=referral&utm_campaign=beit_shemesh_outreach";
+    for (const method of ["GET", "HEAD"]) {
+      for (const variant of [path, path.toUpperCase(), path + "/"]) {
+        expect(getLegacyPublicRedirect(origin + variant + "?utm_source=wrong&next=https://example.com", method)).toEqual({
+          status: 302, location: destination,
+        });
+      }
+    }
+    expect(getLegacyPublicRedirect(origin + path, "POST")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + path + "/extra")).toBeUndefined();
+    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+    expect(config.redirects.filter((r: { source: string }) => r.source === path)).toEqual([
+      { source: path, destination, permanent: false },
+    ]);
+  });
+  it("does not create the rejected /bs redirect", () => {
+    expect(getLegacyPublicRedirect(origin + "/bs")).toBeUndefined();
+    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+    expect(config.redirects.some((r: { source: string }) => r.source === "/bs")).toBe(false);
+  });
+
   it.each(["/k", "/K", "/k/", "/K*", "/k%2A"])("recovers OurKehilla %s", (path) => {
     expect(getLegacyPublicRedirect(origin + path + "?utm_source=wrong")).toEqual({
       status: 302, location: K_REDIRECT_TARGET,

@@ -37,6 +37,31 @@
       "permanent": false
     },
     {
+      "source": "/beit",
+      "destination": "https://torahforthetable.com/?utm_source=beit_shemesh&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+      "permanent": false
+    },
+    {
+      "source": "/rbsa",
+      "destination": "https://torahforthetable.com/?utm_source=rbs_aleph&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+      "permanent": false
+    },
+    {
+      "source": "/rbsg",
+      "destination": "https://torahforthetable.com/?utm_source=rbs_gimmel&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+      "permanent": false
+    },
+    {
+      "source": "/sunshine",
+      "destination": "https://torahforthetable.com/?utm_source=sunshine_magazine&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+      "permanent": false
+    },
+    {
+      "source": "/shemeshlist",
+      "destination": "https://torahforthetable.com/?utm_source=shemeshlist&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [
         {
