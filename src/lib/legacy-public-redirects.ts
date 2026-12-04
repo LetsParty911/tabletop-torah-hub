@@ -6,7 +6,7 @@ export const LEGACY_SENDER_TARGET =
 
 // Permanent campaign labels; redirects stay temporary so destinations can be updated.
 const BEIT_SHEMESH_SOURCES = new Map<string, string>([
-  ["/bs", "beit_shemesh"],
+  ["/beit", "beit_shemesh"],
   ["/rbsa", "rbs_aleph"],
   ["/rbsg", "rbs_gimmel"],
   ["/sunshine", "sunshine_magazine"],
