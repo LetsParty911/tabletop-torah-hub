@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  WEEKLY_REMINDER_SHOWN_KEY,
+  WEEKLY_SUBSCRIBER_KNOWN_KEY,
+  markKnownWeeklySubscriber,
+  markWeeklyReminderShown,
+  nextWeeklyRelease,
+  shouldShowWeeklyReminder,
+  weeklyReminderCalendar,
+} from "./weekly-reminder";
+
+function memoryStorage() {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+}
+
+describe("weekly engagement reminder state", () => {
+  it("shows at most once for one browser and reading week", () => {
+    const storage = memoryStorage();
+    expect(shouldShowWeeklyReminder("vayeishev-5787", storage)).toBe(true);
+    markWeeklyReminderShown("vayeishev-5787", storage);
+    expect(storage.getItem(WEEKLY_REMINDER_SHOWN_KEY)).toBe("vayeishev-5787");
+    expect(shouldShowWeeklyReminder("vayeishev-5787", storage)).toBe(false);
+    expect(shouldShowWeeklyReminder("mikeitz-5787", storage)).toBe(true);
+  });
+
+  it("suppresses only the reminder after a confirmed signup, not the existing form", () => {
+    const storage = memoryStorage();
+    markKnownWeeklySubscriber(storage);
+    expect(storage.getItem(WEEKLY_SUBSCRIBER_KNOWN_KEY)).toBe("confirmed");
+    expect(shouldShowWeeklyReminder("vayeishev-5787", storage)).toBe(false);
+  });
+
+  it("fails closed when storage or a week identity is unavailable", () => {
+    expect(shouldShowWeeklyReminder(null, memoryStorage())).toBe(false);
+    expect(shouldShowWeeklyReminder("vayeishev-5787", null)).toBe(false);
+  });
+});
+
+describe("weekly calendar reminder", () => {
+  it("uses the next future Thursday 8 PM Eastern rather than a past deadline", () => {
+    expect(nextWeeklyRelease("2026-12-05", Date.parse("2026-12-04T15:00:00Z"))?.toISOString()).toBe(
+      "2026-12-11T01:00:00.000Z",
+    );
+    expect(nextWeeklyRelease("2026-12-05", Date.parse("2026-12-01T15:00:00Z"))?.toISOString()).toBe(
+      "2026-12-04T01:00:00.000Z",
+    );
+  });
+
+  it("stays at 8 PM across the spring DST transition", () => {
+    expect(nextWeeklyRelease("2027-03-06", Date.parse("2027-03-12T02:00:00Z"))?.toISOString()).toBe(
+      "2027-03-19T00:00:00.000Z",
+    );
+  });
+
+  it("creates a standard standalone event without any subscription fields", () => {
+    const calendar = weeklyReminderCalendar("2026-12-05", Date.parse("2026-12-04T15:00:00Z"));
+    expect(calendar).toContain("BEGIN:VCALENDAR\r\nVERSION:2.0");
+    expect(calendar).toContain("DTSTART:20261211T010000Z");
+    expect(calendar).toContain("SUMMARY:New Divrei Torah from Torah For The Table");
+    expect(calendar).not.toContain("email");
+    expect(calendar?.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("omits the calendar when no valid reading date is available", () => {
+    expect(weeklyReminderCalendar(null, 0)).toBeNull();
+    expect(weeklyReminderCalendar("not-a-date", 0)).toBeNull();
+  });
+});

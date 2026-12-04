@@ -174,3 +174,11 @@
 - [x] Security review, regressions, automatic compilation and real admin/public verification
 - [x] Consolidated readiness audit in docs/verification/pdf-reporting-release-blockers-2026-12-03.md
 - [ ] Publication clearance — blocked by 15 existing deep-security warnings requiring scoped remediation or owner risk acceptance; no publish authorized this turn
+
+## 2026-12-04 first-time visitor retention package (preview only)
+- [x] Audit current 360/390/430px homepage, collection landing, PDF open/back and signup journeys with baseline screenshots/metrics
+- [x] Add one dynamic current-week one-page featured pick with direct and all-selections actions; preserve single publication list
+- [x] Add one engagement-gated weekly reminder using the existing signup, optional consent-free calendar file, and browser/week suppression
+- [x] Fix only demonstrated mobile friction; preserve desktop, ordering, filters, PDF/security/analytics semantics and pending release hold
+- [x] Run responsive/accessibility/routing/rollover/empty/signup/PDF regressions; capture after screenshots and report preview/commit/gaps
+- [x] Keep unpublished: no migrations, edge functions, live settings, subscriber export/email or production deployment

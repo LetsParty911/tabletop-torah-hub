@@ -3,6 +3,7 @@ import { subscribeEmail } from "@/integrations/supabase/api.functions";
 import { trackEvent, trackEventOnce } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
 import { Button } from "@/components/ui/button";
+import { markKnownWeeklySubscriber, WEEKLY_SUBSCRIBED_EVENT } from "@/lib/weekly-reminder";
 
 type WeeklyEmailSignupProps = {
   /** Distinguishes the once-per-page analytics key across routes. */
@@ -60,6 +61,10 @@ export function WeeklyEmailSignup({
     try {
       const r = await subscribeEmail({ data: { email, consent: true, source: sourceId } });
       if (r.ok) {
+        // Only a confirmed response teaches this browser to hide the separate
+        // engagement reminder. The visible signup and all analytics stay intact.
+        markKnownWeeklySubscriber();
+        window.dispatchEvent(new Event(WEEKLY_SUBSCRIBED_EVENT));
         setDone(true);
         trackEventOnce(
           "newsletter_signup",

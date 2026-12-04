@@ -9,6 +9,7 @@ vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
 import { subscribeEmail } from "@/integrations/supabase/api.functions";
 import { trackEvent, trackEventOnce } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
+import { WEEKLY_SUBSCRIBER_KNOWN_KEY } from "@/lib/weekly-reminder";
 import { WeeklyEmailSignup } from "./WeeklyEmailSignup";
 
 beforeEach(() => vi.clearAllMocks());
@@ -40,6 +41,7 @@ for (const placement of placements) {
         await userEvent.click(screen.getByRole("checkbox"));
         await userEvent.type(screen.getByRole("textbox"), "{Enter}");
         await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Thank you"));
+        expect(window.localStorage.getItem(WEEKLY_SUBSCRIBER_KNOWN_KEY)).toBe("confirmed");
         expect(subscribeEmail).toHaveBeenCalledExactlyOnceWith({
           data: { email: "reader@example.test", consent: true, source: placement.sourceId },
         });

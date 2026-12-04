@@ -72,6 +72,7 @@ vi.mock("@/components/MobileCollectionControlsBar", () => ({ MobileCollectionCon
 vi.mock("@/components/WeeklyEmailSignup", () => ({
   WeeklyEmailSignup: () => <form aria-label="Weekly Torah signup — homepage"><input aria-label="Email address" /></form>,
 }));
+vi.mock("@/components/WeeklyEngagementReminder", () => ({ WeeklyEngagementReminder: () => null }));
 vi.mock("@/components/SiteFooter", () => ({ SiteFooter: () => null }));
 vi.mock("@/components/BackToTop", () => ({ BackToTop: () => null }));
 vi.mock("@/components/FeaturedAudioBookCard", () => ({
@@ -433,7 +434,7 @@ it("keeps individual audience filtering after removing all public bundles", () =
   expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
-  expect(screen.getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
   expect(screen.getAllByText("For Children and Families")).toHaveLength(2);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
@@ -489,7 +490,7 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
-    "Open PDF: Start Here — The Illustrated Parsha",
+    "Read this week’s pick: The Illustrated Parsha",
     "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
     "Open PDF: Family Favorite — Parsha Questions & Answers",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
@@ -516,6 +517,15 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(1);
 });
 
+it("never labels an available previous-week one-page PDF as this week's pick", () => {
+  setHomepage(true);
+  state.loader.resources = [{ ...example(1, "Noach"), title: "Older story issue", publication_id: TFTT_ORIGINAL_SERIES[1].id, jewish_year: 5787 }];
+  render(<Homepage />);
+  const region = within(screen.getByRole("region", { name: "Not Sure Where to Start?" }));
+  expect(region.queryByRole("article", { name: "This week's one-page pick" })).toBeNull();
+  expect(region.getByRole("link", { name: /A Story to Share/ })).toBeTruthy();
+});
+
 it("only recommends available originals in a labeled fallback edition", () => {
   setHomepage(true);
   state.loader.resources = [
@@ -529,10 +539,22 @@ it("only recommends available originals in a labeled fallback edition", () => {
   expect(region.getByRole("link", { name: /A Story to Share/ }).getAttribute("href")).toBe("/view/example-1/pdf");
 });
 
-it("hides Start Here when no editorial pick is available", () => {
+it("offers one dynamic one-page pick even when no original shortcut is available", () => {
   setHomepage(false);
   render(<Homepage />);
+  const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
+  expect(within(region).getAllByRole("article")).toHaveLength(1);
+  expect(within(region).getByRole("link", { name: "Read this week’s pick: Sample Torah Sheet 1" }).getAttribute("href")).toBe("/view/example-1/pdf");
+  expect(within(region).getByRole("button", { name: "See all selections" })).toBeTruthy();
+  expect(within(region).queryByRole("list", { name: "More easy places to start" })).toBeNull();
+});
+
+it("omits the featured pick and Start Here safely for an empty collection", () => {
+  setHomepage(false);
+  state.loader.resources = [];
+  render(<Homepage />);
   expect(screen.queryByRole("region", { name: "Not Sure Where to Start?" })).toBeNull();
+  expect(screen.queryByRole("article", { name: "This week's one-page pick" })).toBeNull();
 });
 
 it("polls actual publications and invalidates when the first current PDF goes live", async () => {

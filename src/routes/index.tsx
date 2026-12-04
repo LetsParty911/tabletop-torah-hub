@@ -58,6 +58,8 @@ import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
+import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
+import { WeeklyEngagementReminder } from "@/components/WeeklyEngagementReminder";
 
 type Resource = {
   id: string;
@@ -498,6 +500,15 @@ function Index() {
   const starterSelections = !isCurrentYomKippur && (!isFallback || hasAvailableFallback)
     ? pickStartHereSelections(sortedResources)
     : [];
+  // A current-week one-page pick lives inside the existing Start Here section.
+  // Never present a previous-week fallback as this week's pick.
+  const featuredPick = !isFallback && !isCurrentYomKippur ? pickWeeklyOnePage(sortedResources) : null;
+  const remainingStarterSelections = featuredPick
+    ? starterSelections.filter(({ resource }) => resource.id !== featuredPick.id)
+    : starterSelections;
+  const reminderWeekKey = displayedParshaKey && typeof sortedResources[0]?.jewish_year === "number"
+    ? `${displayedParshaKey.toLowerCase()}-${sortedResources[0].jewish_year}`
+    : null;
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
@@ -748,7 +759,7 @@ function Index() {
           />
         )}
 
-        {starterSelections.length > 0 && (
+        {(featuredPick || starterSelections.length > 0) && (
           <section aria-labelledby="start-here-heading" className="mt-3 rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
@@ -756,41 +767,81 @@ function Index() {
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
               Handpicked from {availableEditionLabel}. Choose a selection to open its PDF, or filter the full collection below.
             </p>
-            <ul className={`mt-3 grid gap-2 ${starterSelections.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : starterSelections.length === 3 ? "sm:grid-cols-3" : starterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
-              {starterSelections.map(({ key, label, seriesTitle, resource }) => {
-                const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
-                const href = pdfActionHrefs(resource.id).open;
-                return (
-                  <li key={key} className="min-w-0">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="nofollow noopener noreferrer"
-                      aria-label={`Open PDF: ${isFallback && key === "gem" ? "Hidden Gem" : label} — ${seriesTitle}`}
-                      onClick={event => recordPdfAction(event, "open_pdf", href, {
-                        publicationId: resource.id,
-                        publicationName: displayPublicationName(resource),
-                        publicationTitle: displayTitle(resource),
-                        publicationSeries: resource.publication,
-                        publisher: resource.publisher,
-                        parsha: resource.parsha_key ?? displayedParshaKey,
-                        jewishYear: resource.jewish_year ?? null,
-                      })}
-                      className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-snug">{isFallback && key === "gem" ? "Hidden Gem" : label}</span>
-                        <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            {featuredPick && (
+              <article aria-label="This week's one-page pick" className="mt-3 rounded-xl border border-accent/45 bg-background p-3 text-left">
+                <div className="flex items-start gap-3">
+                  {originalCover(featuredPick, true)}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-accent-readable">This week’s one-page pick</p>
+                    <h3 className="mt-1 break-words font-serif text-lg font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
+                    <p className="mt-1 text-xs font-medium text-muted-foreground">One page · {displayPublicationName(featuredPick)}</p>
+                    {homepageCardDescription(featuredPick) && (
+                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <a
+                    href={pdfActionHrefs(featuredPick.id).open}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    aria-label={`Read this week’s pick: ${displayTitle(featuredPick)}`}
+                    onClick={event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
+                      publicationId: featuredPick.id,
+                      publicationName: displayPublicationName(featuredPick),
+                      publicationTitle: displayTitle(featuredPick),
+                      publicationSeries: featuredPick.publication,
+                      publisher: featuredPick.publisher,
+                      parsha: featuredPick.parsha_key ?? displayedParshaKey,
+                      jewishYear: featuredPick.jewish_year ?? null,
+                    })}
+                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 py-2.5 text-center font-serif text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    Read this week’s pick
+                  </a>
+                  <Button type="button" variant="outline" onClick={browseAllSelections} className="min-h-11 rounded-full px-4 py-2.5 font-serif text-sm font-semibold">
+                    See all selections
+                  </Button>
+                </div>
+              </article>
+            )}
+            {remainingStarterSelections.length > 0 && (
+              <ul aria-label="More easy places to start" className={`mt-3 grid gap-2 ${remainingStarterSelections.length >= 3 ? "sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+                {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
+                  const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
+                  const href = pdfActionHrefs(resource.id).open;
+                  return (
+                    <li key={key} className="min-w-0">
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="nofollow noopener noreferrer"
+                        aria-label={`Open PDF: ${isFallback && key === "gem" ? "Hidden Gem" : label} — ${seriesTitle}`}
+                        onClick={event => recordPdfAction(event, "open_pdf", href, {
+                          publicationId: resource.id,
+                          publicationName: displayPublicationName(resource),
+                          publicationTitle: displayTitle(resource),
+                          publicationSeries: resource.publication,
+                          publisher: resource.publisher,
+                          parsha: resource.parsha_key ?? displayedParshaKey,
+                          jewishYear: resource.jewish_year ?? null,
+                        })}
+                        className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold leading-snug">{isFallback && key === "gem" ? "Hidden Gem" : label}</span>
+                          <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         )}
 
@@ -1274,6 +1325,7 @@ function Index() {
         </section>
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
         <SiteFooter />
       </div>
     </div>

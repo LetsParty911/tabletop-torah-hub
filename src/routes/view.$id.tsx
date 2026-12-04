@@ -26,6 +26,7 @@ import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { hebrewYearOf, readerBackLink, type ReaderBackLink } from "@/lib/reader-back-link";
 import { matchingReaderOrigin, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
+import { WeeklyEngagementReminder } from "@/components/WeeklyEngagementReminder";
 
 /** For a same-tab arrival from a list, pop its actual history entry so the router
  * restores scroll as well as URL filters. Direct/shared reader links keep canonical fallbacks. */
@@ -64,9 +65,9 @@ export const Route = createFileRoute("/view/$id")({
 
     let isCurrentWeek = false;
     let currentJewishYear: number | null = null;
+    let liveReadingDate: string | null = null;
     try {
       let liveKey: string | null = null;
-      let liveReadingDate: string | null = null;
       const o = await getParshaOverride();
       if (o.override && o.isActive) liveKey = o.override;
       if (!liveKey) {
@@ -83,7 +84,7 @@ export const Route = createFileRoute("/view/$id")({
       // ignore — default to archived-style link, which is always accurate
     }
 
-    return { pdf: r.pdf, isCurrentWeek, currentJewishYear, publicationContext, relatedParsha, originalHtml };
+    return { pdf: r.pdf, isCurrentWeek, currentJewishYear, currentReadingDate: liveReadingDate, publicationContext, relatedParsha, originalHtml };
   },
   head: ({ loaderData, params }) => {
     const title = loaderData?.pdf?.title ?? "View PDF";
@@ -190,7 +191,7 @@ export const Route = createFileRoute("/view/$id")({
 });
 
 function ViewPdf() {
-  const { pdf, isCurrentWeek, currentJewishYear, publicationContext, relatedParsha, originalHtml } = Route.useLoaderData();
+  const { pdf, isCurrentWeek, currentJewishYear, currentReadingDate, publicationContext, relatedParsha, originalHtml } = Route.useLoaderData();
   const backLink = readerBackLink({ isCurrentWeek, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
   const canonicalCollection = readerBackLink({ isCurrentWeek: false, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
   const historyOrigin = useRouterState({ select: (s) => s.location.state.tfttReaderOrigin });
@@ -279,6 +280,19 @@ function ViewPdf() {
     .filter(Boolean)
     .join(" · ");
 
+  const reminderReadingDate = (() => {
+    const week = pdf.weekOf?.slice(0, 10);
+    if (!week || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return null;
+    const date = new Date(`${week}T12:00:00Z`);
+    if (!Number.isFinite(date.getTime())) return null;
+    date.setUTCDate(date.getUTCDate() + ((6 - date.getUTCDay() + 7) % 7));
+    return date.toISOString().slice(0, 10);
+  })();
+  const reminderWeekKey = pdf.parsha_key && typeof pdf.jewish_year === "number"
+    ? `${pdf.parsha_key.toLowerCase()}-${pdf.jewish_year}`
+    : null;
+  const reminderReadingDateWithCurrent = reminderReadingDate ?? (isCurrentWeek ? currentReadingDate : null);
+
   // Separate conversion event: an article reader deliberately opens the current
   // weekly collection. This is never counted as a PDF open or download.
   const trackExploreCollection = () => {
@@ -345,7 +359,7 @@ function ViewPdf() {
                 <Link
                   to="/publication/$slug"
                   params={{ slug: publication.slug }}
-                  className="font-medium text-accent underline hover:text-primary"
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {displayPublicationName}
                 </Link>
@@ -622,6 +636,7 @@ function ViewPdf() {
         <div className="mt-10">
           <WeeklyEmailSignup sourceId="view" />
         </div>
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={reminderReadingDateWithCurrent} />
       </div>
       <SiteFooter />
     </div>
