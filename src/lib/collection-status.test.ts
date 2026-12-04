@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentBriefInsights, collectionCountLine, displayContentType, hasDisplayedCollectionChanged, isCollectionComplete, pdfActionHrefs } from "./collection-status";
-import { formatTypeLabel } from "./format-labels";
+import { formatTypeLabel, publicFormatLabel } from "./format-labels";
+import { FORMAT_TYPE_OPTIONS } from "./pdf-constants";
 
 describe("collection status", () => {
   it("is complete only at 100% with live published items", () => {
@@ -25,9 +26,19 @@ describe("PDF actions", () => {
   });
 });
 
-describe("Questions & Answers label", () => {
-  it("wins over Short Vorts/Brief Insights format", () => {
-    expect(displayContentType("Questions & Answers", "Short Vorts", formatTypeLabel)).toBe("Questions & Answers");
+describe("Six primary publication formats", () => {
+  it("offers exactly the six approved public labels", () => {
+    expect(FORMAT_TYPE_OPTIONS.map(formatTypeLabel)).toEqual(["Brief Insights", "Parsha Q&A", "Essays", "Stories", "Halacha", "Illustrated Torah"]);
+  });
+  it("preserves the primary format when legacy metadata conflicts", () => {
+    expect(publicFormatLabel("Essays", "Questions & Answers")).toBe("Essays");
+    expect(publicFormatLabel("Illustrated Torah", "Stories")).toBe("Illustrated Torah");
+    expect(publicFormatLabel("Parsha Q&A", "Brief Insights")).toBe("Parsha Q&A");
+    expect(publicFormatLabel(null, "Questions & Answers")).toBe("Parsha Q&A");
+    expect(publicFormatLabel(null, "Mixed Collection")).toBeNull();
+  });
+  it("does not override the explicit Short Vorts/Brief Insights format", () => {
+    expect(displayContentType("Questions & Answers", "Short Vorts", formatTypeLabel)).toBe("Brief Insights");
     expect(displayContentType("Brief Insights", "Short Vorts", formatTypeLabel)).toBe("Brief Insights");
     expect(displayContentType(null, "Stories", formatTypeLabel)).toBe("Stories");
   });
@@ -72,7 +83,8 @@ describe("current Brief Insights editions", () => {
     { id: "a", format_type: "Short Vorts", content_type: null },
     { id: "b", format_type: "Brief Insights", content_type: null },
     { id: "c", format_type: null, content_type: "Brief Insights" },
-    { id: "d", format_type: "Short Vorts", content_type: "Questions & Answers" },
+    { id: "d", format_type: "Parsha Q&A", content_type: "Questions & Answers" },
+    { id: "f", format_type: "Illustrated Torah", content_type: "Stories" },
     { id: "e", format_type: "Essays", content_type: null },
   ];
   it("returns every matching edition in canonical weekly order using the same filter as the homepage", () => {

@@ -31,6 +31,11 @@ describe("archive URL state", () => {
     expect(s.length).toBe("All");
   });
 
+  it("normalizes legacy bookmarks and both new formats", () => {
+    expect(parseArchiveSearch({ type: "Questions & Answers" }).type).toBe("Parsha Q&A");
+    expect(parseArchiveSearch({ type: "Short Vorts" }).type).toBe("Brief Insights");
+    expect(parseArchiveSearch({ type: "Illustrated Torah" }).type).toBe("Illustrated Torah");
+  });
   it("labels audience counts as selections, not publications", () => {
     expect(selectionCountLabel(1)).toBe("1 selection");
     expect(selectionCountLabel(4)).toBe("4 selections");

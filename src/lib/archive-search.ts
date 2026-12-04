@@ -1,3 +1,4 @@
+import { normalizeFormatFilter } from "@/lib/format-labels";
 import type { AudienceKey } from "@/lib/audience";
 import type { LengthFilter } from "@/lib/length-filter";
 
@@ -48,7 +49,7 @@ export function parseArchiveSearch(input: Record<string, unknown>): ResolvedArch
       : "All",
     q: str(input["q"]).slice(0, 100),
     length: (LENGTH_VALUES as readonly string[]).includes(length) ? (length as LengthFilter) : "All",
-    type: str(input["type"]).slice(0, 60) || "All",
+    type: normalizeFormatFilter(str(input["type"]).slice(0, 60)),
     pub: str(input["pub"]).slice(0, 120) || "All",
     page: Math.max(1, Math.min(999, Number.parseInt(str(input["page"]), 10) || 1)),
   };

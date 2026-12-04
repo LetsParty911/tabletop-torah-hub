@@ -1,4 +1,4 @@
-import { formatTypeLabel } from "./format-labels";
+import { formatTypeLabel, publicFormatLabel } from "./format-labels";
 
 /**
  * Pure helpers for the public weekly-collection status and PDF action links.
@@ -27,14 +27,13 @@ export function pdfActionHrefs(publicationId: string) {
   return { open: `/view/${id}/pdf`, download: `/view/${id}/download` };
 }
 
-/** "Questions & Answers" content type always wins over brief-insight format labels. */
+/** A valid primary format wins over legacy content type. */
 export function displayContentType(
   contentType: string | null | undefined,
   formatType: string | null | undefined,
   formatLabel: (v: string | null | undefined) => string | null,
 ): string | null {
-  if (contentType === "Questions & Answers") return "Questions & Answers";
-  return formatLabel(formatType) ?? formatLabel(contentType);
+  return publicFormatLabel(formatLabel(formatType), formatLabel(contentType));
 }
 
 /**
