@@ -55,8 +55,7 @@ import {
   type AnnouncementBanner as AnnouncementBannerData,
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
-import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
-import { WeeklyCalendarReminder } from "@/components/WeeklyCalendarReminder";
+import { WeeklyNotificationOptions } from "@/components/WeeklyNotificationOptions";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
@@ -846,15 +845,7 @@ function Index() {
           </section>
         )}
 
-        <section id="stay-connected" aria-label="Stay connected" className="mx-auto w-full max-w-2xl scroll-mt-8 rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
-          <WeeklyCalendarReminder initialNow={loaderData.renderedAt} />
-        </section>
+        <WeeklyNotificationOptions initialNow={loaderData.renderedAt} />
 
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">

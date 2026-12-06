@@ -23,6 +23,24 @@ export function nextThursdayDate(now: number): string {
   return day.toISOString().slice(0, 10).replace(/-/g, "");
 }
 
+// RFC 5545 §3.1: fold long content lines at 75 UTF-8 octets, counting
+// continuation whitespace and never splitting a Unicode code point.
+function foldIcsLine(line: string): string {
+  let output = "";
+  let octets = 0;
+  for (const character of line) {
+    const cp = character.codePointAt(0)!;
+    const size = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    if (octets + size > 75) {
+      output += "\r\n ";
+      octets = 1;
+    }
+    output += character;
+    octets += size;
+  }
+  return output;
+}
+
 export function weeklyCalendarLinks(now: number) {
   const day = nextThursdayDate(now);
   const start = day + "T200000";
@@ -57,8 +75,7 @@ export function weeklyCalendarLinks(now: number) {
     "DTEND;TZID=" + TIME_ZONE + ":" + end,
     "RRULE:" + RRULE,
     "SUMMARY:" + TITLE,
-    "DESCRIPTION:Check the weekly Parsha collection and print for Shabbos.",
-    "  Holiday schedules may vary.\\n" + REMINDER_URL,
+    "DESCRIPTION:" + DESCRIPTION + "\\n" + REMINDER_URL,
     "URL:" + REMINDER_URL,
     "TRANSP:TRANSPARENT",
     "BEGIN:VALARM",
@@ -69,7 +86,7 @@ export function weeklyCalendarLinks(now: number) {
     "END:VEVENT",
     "END:VCALENDAR",
     "",
-  ].join("\r\n");
+  ].map(foldIcsLine).join("\r\n");
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: TITLE,

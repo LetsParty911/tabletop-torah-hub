@@ -6,6 +6,6 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   test: {
     environment: "jsdom",
-    include: ["src/components/*Signup*.test.tsx", "src/lib/sender.server.test.ts", "src/components/UpdateCountdown.test.tsx", "src/components/WeeklyCalendarReminder.test.tsx", "src/tests/homepage.smoke.test.tsx", "src/lib/temporary-bot-rejection-audit.test.ts"],
+    include: ["src/components/*Signup*.test.tsx", "src/lib/sender.server.test.ts", "src/components/UpdateCountdown.test.tsx", "src/components/WeeklyCalendarReminder.test.tsx", "src/components/WeeklyNotificationOptions.test.tsx", "src/tests/homepage.smoke.test.tsx", "src/lib/temporary-bot-rejection-audit.test.ts"],
   },
 });

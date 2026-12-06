@@ -22,7 +22,10 @@ describe("weekly calendar reminder", () => {
     expect(ics).toContain("BEGIN:VTIMEZONE");
     expect(ics).toContain("TZOFFSETTO:-0400");
     expect(ics).toContain("TZOFFSETTO:-0500");
-    expect(ics).toContain("URL:https://torahforthetable.com/?utm_source=calendar&utm_medium=reminder&utm_campaign=weekly-torah");
+    const unfolded = ics.replace(/\r\n[ \t]/g, "");
+    expect(unfolded).toContain("URL:https://torahforthetable.com/?utm_source=calendar&utm_medium=reminder&utm_campaign=weekly-torah");
+    expect(unfolded).toContain("DESCRIPTION:Check the weekly Parsha collection and print for Shabbos. Holiday schedules may vary.\\nhttps://torahforthetable.com/?utm_source=calendar&utm_medium=reminder&utm_campaign=weekly-torah");
+    expect(ics.split("\r\n").every(line => Buffer.byteLength(line, "utf8") <= 75)).toBe(true);
     expect(ics).toContain("TRIGGER:PT0S");
     expect(ics).toContain("TRANSP:TRANSPARENT");
     expect(ics).toContain("DTSTAMP:20261202T140000Z");

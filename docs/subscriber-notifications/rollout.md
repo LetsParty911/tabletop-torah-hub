@@ -30,3 +30,8 @@ Torah For The Table Inc.
 Use aggregate referral tags for email, SMS, WhatsApp and calendar; compare actual returning visits, PDF engagement and opt-outs over four weeks, not raw email opens alone. No new paid services or automatic outreach from this PR.
 
 Zero Lovable credits.
+
+## Preference entry point
+The homepage now uses a reusable WeeklyNotificationOptions component. The email form and calendar controls remain usable independently. SMS and WhatsApp links are explicitly off by default; enable only a reviewed, working HTTPS SMS opt-in URL and official WhatsApp Channel URL (never a group link). No placeholders, phone fields, third-party scripts or provider requests at page load. Calendar ICS content lines are folded according to RFC 5545 §3.1; tests verify round-trip unfolding and the complete attributed destination.
+
+Provider alternatives evaluated: Sender (existing account, requires account verification and paid plan); Twilio (usage-based but requires secure subscription and suppression backend, verified toll-free number, operational maintenance); SimpleTexting and Textedly (managed alternatives with higher published minimum monthly plans). Compare account-specific fees and phone-only opt-in before selecting; no provider purchased. Sources: https://www.sender.net/help/sms-marketing/toll-free-number-verification/ ; https://www.twilio.com/en-us/sms/pricing/us ; https://simpletexting.com/pricing/ ; https://www.textedly.com/pricing .
