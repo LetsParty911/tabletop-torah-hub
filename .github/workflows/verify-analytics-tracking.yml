@@ -8,6 +8,10 @@ on:
       - "src/lib/traffic-quality-report*"
       - "src/components/admin/TrafficQualityPanel.tsx"
       - "src/components/admin/AdminAnalyticsReport.tsx"
+      - "src/components/admin/AggregateEngagementPanel.tsx"
+      - "src/lib/aggregate-engagement*"
+      - "src/integrations/supabase/admin-analytics-canonical*"
+      - "vitest.ux.config.ts"
       - "src/components/admin/OwnerSummary.tsx"
       - "src/lib/first-party-analytics.ts"
       - "src/lib/first-party-analytics.test.ts"
@@ -34,3 +38,6 @@ jobs:
         run: bun test src/lib/human-sessions.test.ts src/lib/traffic-confidence.test.ts src/lib/maintenance-traffic.test.ts src/lib/visitor-alert.test.ts src/lib/traffic-quality-report.test.ts
       - name: Verify UTM attribution regression
         run: bunx vitest run src/lib/first-party-analytics.test.ts
+
+      - name: Verify aggregate engagement and canonical report regressions
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/aggregate-engagement.test.ts src/integrations/supabase/admin-analytics-canonical.test.ts
