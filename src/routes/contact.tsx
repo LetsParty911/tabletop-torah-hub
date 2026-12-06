@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Mail, Send } from "lucide-react";
+import { VisitorFeedbackForm } from "@/components/VisitorFeedbackForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { submitContactMessage } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
@@ -101,6 +102,7 @@ function ContactPage() {
           </p>
         </header>
 
+        <VisitorFeedbackForm />
         <section className="rounded-xl border border-accent/25 p-4">
           <h2 className="font-serif text-xl font-bold text-primary">Submitting a Dvar Torah</h2>
           <p className="mt-2 text-sm text-muted-foreground">Please include the Parsha or Yom Tov, title, author attribution and Torah sources. Paste a short selection below, or email longer documents to the address on this page. Submissions are reviewed for Torah content, source clarity and print readiness; submission does not guarantee publication. We will contact you if further information is needed.</p>
