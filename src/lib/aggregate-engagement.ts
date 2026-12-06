@@ -7,6 +7,7 @@ export type EngagementEvent = {
   occurred_at: string;
   path?: string | null;
   publication_id?: string | null;
+  publication_title?: string | null;
   city?: string | null;
   region?: string | null;
   country?: string | null;
@@ -52,6 +53,8 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
   const downloadActions = new Map<string, { requested: boolean; served: boolean }>();
   const devices = new Map<string, { stats: DeviceStats; samples: number[] }>();
   const communities = new Map<string, { sessions: number; browserIds: Set<string> }>();
+  const publicationTotals = new Map<string, { publicationId: string; title: string; impressions: number; matchedClicks: number; unmatchedClicks: number }>();
+  const titles = new Map<string,string>();
   let impressions = 0, matchedClicks = 0, clicksWithoutImpression = 0;
   let weeklyReached = 0, originalsReached = 0, audienceFilter = 0, searched = 0, zeroSearch = 0, shared = 0, errors = 0, signup = 0;
   for (const session of qualified.values()) {
@@ -65,6 +68,8 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
     for (const e of events) {
       const at = Date.parse(e.occurred_at), pub = e.publication_id?.trim();
       if (pub && (e.event_name === "publication_impression" || e.event_name === "publication_click")) {
+        const title = e.publication_title?.trim();
+        if (title && !titles.has(pub)) titles.set(pub,title);
         const pair = pairs.get(pub) ?? { seen:false, clicked:false };
         if (e.event_name === "publication_impression") pair.seen = true;
         else {
@@ -113,10 +118,12 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
     if (accesses.size) funnel.accessed++;
     if (events.some(e => { const p=e.publication_id?.trim(); return e.event_name === "download" && !!p && accesses.has(p) && Date.parse(e.occurred_at)>=accesses.get(p)!; })) funnel.requestedDownload++;
     if (events.some(e => e.event_name === "pdf_open" && (!home || Date.parse(e.occurred_at)<homeAt))) funnel.viewerBeforeOrWithoutHome++;
-    for (const pair of pairs.values()) {
-      if (pair.seen) impressions++;
-      if (pair.seen && pair.clicked) matchedClicks++;
-      if (pair.clicked && !pair.seen) clicksWithoutImpression++;
+    for (const [publicationId,pair] of pairs) {
+      const total=publicationTotals.get(publicationId) ?? { publicationId, title:"Untitled publication", impressions:0, matchedClicks:0, unmatchedClicks:0 };
+      if (pair.seen) { impressions++; total.impressions++; }
+      if (pair.seen && pair.clicked) { matchedClicks++; total.matchedClicks++; }
+      if (pair.clicked && !pair.seen) { clicksWithoutImpression++; total.unmatchedClicks++; }
+      publicationTotals.set(publicationId,total);
     }
     if (depth>0) scroll.measured++;
     if (depth>=25) scroll.reached25++;
@@ -150,6 +157,7 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
   return {
     qualifiedSessions:qualified.size,funnel,scroll,
     publicationImpressions:impressions,matchedPublicationClicks:matchedClicks,clickPairsWithoutImpression:clicksWithoutImpression,
+    publications:[...publicationTotals.values()].filter(p=>p.impressions>=10).map(p=>({...p,title:titles.get(p.publicationId) ?? p.title})).sort((x,y)=>y.matchedClicks-x.matchedClicks||y.impressions-x.impressions||x.publicationId.localeCompare(y.publicationId)).slice(0,20),
     weeklyReached,originalsReached,audienceFilter,searched,zeroSearch,shared,errors,signup,
     devices:[...devices.values()].filter(e=>e.stats.sessions>=10).map(e=>({...e.stats,medianDetailSeconds:median(e.samples)})).sort((x,y)=>y.sessions-x.sessions||x.device.localeCompare(y.device)),
     communities:[...communities.entries()].filter(([,c])=>c.browserIds.size>=10).map(([place,c])=>({place,sessions:c.sessions,browserIds:c.browserIds.size})).sort((x,y)=>y.sessions-x.sessions||x.place.localeCompare(y.place)).slice(0,20),
