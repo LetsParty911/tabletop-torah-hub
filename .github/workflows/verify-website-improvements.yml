@@ -15,6 +15,9 @@ on:
       - "src/routes/hidden-gems.tsx"
       - "src/routes/noahide-resources.tsx"
       - "src/routes/divrei-torah-parsha.tsx"
+      - "src/routes/chanukah.tsx"
+      - "src/lib/chanukah-content*.ts"
+      - "src/integrations/supabase/chanukah.functions.ts"
       - "src/routes/parsha.$slug.tsx"
       - "src/routes/brief-insights.tsx"
       - "src/integrations/supabase/parsha-seo.functions.ts"
@@ -143,6 +146,8 @@ jobs:
         run: bunx vitest run --config vitest.ux.config.ts src/lib/original-upload-validation.test.ts src/lib/publication-quality.test.ts src/tests/admin-upload-form.test.tsx
       - name: Verify complete reading library, audience defaults and accessible search
         run: bunx vitest run --config vitest.ux.config.ts src/lib/reading-library.test.ts src/lib/publication-filter.test.ts src/lib/length-filter.test.ts src/components/HeaderSearchToggle.test.tsx
+      - name: Verify permanent Chanukah topic discovery and canonical internal links
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/chanukah-content.test.ts
       - name: Verify reader returns and homepage originals visibility
         run: bunx vitest run --config vitest.ux.config.ts src/lib/reader-back-link.test.ts src/lib/reading-collection-navigation.test.ts src/lib/homepage-original-covers.test.ts
       - name: Verify homepage audience bundles and PDF merging

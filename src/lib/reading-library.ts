@@ -7,6 +7,13 @@ export function canonicalLibraryReading(raw: string): string | undefined {
   const key = toParshaComparableKey(raw);
   return PARSHIYOS.find(name => toParshaComparableKey(name) === key);
 }
+
+/** Resolve only a known permanent parsha route; never manufacture URLs for
+ * unknown labels, holidays or alternate stored spellings. */
+export function permanentParshaSlug(raw: string | null | undefined): string | undefined {
+  const canonical = raw?.trim() ? canonicalLibraryReading(raw) : undefined;
+  return canonical && !isYomTovReading(canonical) ? readingSlug(canonical) : undefined;
+}
 /** Every archive-eligible PDF contributes once; aliases merge only when they identify the same reading. Unknown readings still get an archive link. */
 export function summarizeReadingLibrary(rows: readonly ReadingRow[]) {
   const groups = new Map<string, { parsha_key: string; slug: string; label: string; count: number; years: Set<number>; permanentParsha: boolean }>();

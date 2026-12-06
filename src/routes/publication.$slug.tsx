@@ -6,7 +6,8 @@ import { audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { publicationShareImages, publicationShareImageMeta } from "@/lib/publication-share-image";
-import { isYomTovReading, readingSlug } from "@/lib/reading-page";
+import { permanentParshaSlug } from "@/lib/reading-library";
+import { chanukahRelevance } from "@/lib/chanukah-content";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
@@ -121,6 +122,7 @@ function PublicationPage() {
 
   const EditionCard = ({ edition, prominent = false }: { edition: (typeof editions)[number]; prominent?: boolean }) => {
     const reading = formatReadingLabel(edition.parsha_key);
+    const parshaSlug = permanentParshaSlug(edition.parsha_key);
     const label = edition.jewish_year ? `${reading} ${edition.jewish_year}` : reading;
     const meta = editionMeta(edition);
     const editionTitle = tfttOriginalSeriesById(publication.id)?.title ?? edition.title;
@@ -136,10 +138,10 @@ function PublicationPage() {
           <PdfCoverThumbnail pdfId={edition.id} seriesPublicationId={publication.id} coverContext={prominent ? "listing" : "archive"} thumbnailUrl={edition.thumb_url} title={editionTitle} publicationName={displayName} publisher={publication.publisher} parsha={edition.parsha_key} jewishYear={edition.jewish_year} />
         </div>
         <p className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-accent-readable">
-          {!isYomTovReading(edition.parsha_key) ? (
+          {parshaSlug ? (
             <Link
               to="/parsha/$slug"
-              params={{ slug: readingSlug(edition.parsha_key) }}
+              params={{ slug: parshaSlug }}
               className="underline decoration-accent/60 underline-offset-4 hover:text-primary"
             >
               {label}
@@ -155,6 +157,7 @@ function PublicationPage() {
         </h3>
         {meta && <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{meta}</p>}
         {description && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>}
+        {chanukahRelevance(edition) && <p className="mt-2 text-sm"><Link to="/chanukah" className="font-medium text-primary underline">More Chanukah Divrei Torah</Link></p>}
         <div className="mt-4">
           <DownloadAndPrintButtons
             href={`/view/${edition.id}/pdf`}
