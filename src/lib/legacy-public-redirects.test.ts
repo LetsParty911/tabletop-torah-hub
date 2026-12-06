@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getLegacyPublicRedirect, LEGACY_SENDER_TARGET } from "./legacy-public-redirects";
 import { K_REDIRECT_TARGET } from "./k-redirect";
 import { getSenderNetRedirectTarget } from "./sender-net-redirects";
+import { captureEventAttribution, captureFirstTouch, getFirstTouch, getSessionId } from "./first-party-analytics";
 
 const origin = "https://torahforthetable.com";
 
@@ -16,8 +17,8 @@ describe("legacy public redirects", () => {
   ])("tracks Beit Shemesh outreach %s with a fixed source", (path, source) => {
     const destination = origin + "/?utm_source=" + source + "&utm_medium=referral&utm_campaign=beit_shemesh_outreach";
     for (const method of ["GET", "HEAD"]) {
-      for (const variant of [path, path.toUpperCase(), path + "/"]) {
-        expect(getLegacyPublicRedirect(origin + variant + "?utm_source=wrong&next=https://example.com", method)).toEqual({
+      for (const variant of [path, path.toUpperCase(), path + "/", path.toUpperCase() + "/"]) {
+        expect(getLegacyPublicRedirect(origin + variant + "?utm_source=wrong&utm_medium=wrong&utm_campaign=wrong&utm_content=wrong&utm_term=wrong&next=https://example.com&admin=1", method)).toEqual({
           status: 302, location: destination,
         });
       }
@@ -25,9 +26,45 @@ describe("legacy public redirects", () => {
     expect(getLegacyPublicRedirect(origin + path, "POST")).toBeUndefined();
     expect(getLegacyPublicRedirect(origin + path + "/extra")).toBeUndefined();
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
-    expect(config.redirects.filter((r: { source: string }) => r.source === path)).toEqual([
-      { source: path, destination, permanent: false },
-    ]);
+    // Vercel redirects append unmatched inbound query parameters. Keep these
+    // aliases exclusively in request middleware so only fixed UTMs are emitted.
+    expect(config.redirects.filter((r: { source: string }) => r.source === path)).toEqual([]);
+  });
+  it.each([
+    ["/beit", "beit_shemesh"],
+    ["/rbsa", "rbs_aleph"],
+    ["/rbsg", "rbs_gimmel"],
+    ["/sunshine", "sunshine_magazine"],
+    ["/shemeshlist", "shemeshlist"],
+  ])("retains campaign %s on a returning session and subsequent publication actions", (path, source) => {
+    localStorage.clear();
+    document.cookie = "tftt_vid=; Path=/; Max-Age=0";
+    window.history.replaceState({}, "", "/");
+    try {
+      const first = captureFirstTouch("/");
+      const session = getSessionId();
+      const target = new URL(getLegacyPublicRedirect(origin + path)!.location);
+      window.history.replaceState({}, "", target.pathname + target.search);
+      const campaign = captureEventAttribution("/");
+      expect(campaign).toMatchObject({
+        utm_source: source,
+        utm_medium: "referral",
+        utm_campaign: "beit_shemesh_outreach",
+        utm_content: null,
+      });
+      expect(getSessionId()).toBe(session);
+      expect(getFirstTouch()?.utm_campaign).toBe(first.utm_campaign);
+      window.history.replaceState({}, "", "/view/example");
+      expect(captureEventAttribution("/view/example")).toMatchObject({
+        utm_source: source,
+        utm_medium: "referral",
+        utm_campaign: "beit_shemesh_outreach",
+      });
+    } finally {
+      localStorage.clear();
+      document.cookie = "tftt_vid=; Path=/; Max-Age=0";
+      window.history.replaceState({}, "", "/");
+    }
   });
   it("does not create the rejected /bs redirect", () => {
     expect(getLegacyPublicRedirect(origin + "/bs")).toBeUndefined();
