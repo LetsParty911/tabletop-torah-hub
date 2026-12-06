@@ -52,12 +52,12 @@ describe("UploadPdfForm actions", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("offers Puzzles & Activities in the upload format dropdown", () => {
-    const props = renderForm();
-    const option = screen.getByRole("option", { name: "Puzzles & Activities" }) as HTMLOptionElement;
-    expect(option.value).toBe("Puzzles & Activities");
-    fireEvent.change(option.parentElement!, { target: { value: option.value } });
-    expect(props.onUploadFormatTypeChange).toHaveBeenCalledWith("Puzzles & Activities");
+  it.each(["Questions & Answers", "Illustrated Torah", "Puzzles & Activities"])("offers %s in the expanded upload format dropdown", (format) => {
+    const props = renderForm({ showUploadDetails: true });
+    const option = screen.getByRole("option", { name: format }) as HTMLOptionElement;
+    expect(option.value).toBe(format);
+    fireEvent.change(option.parentElement!, { target: { value: format } });
+    expect(props.onUploadFormatTypeChange).toHaveBeenCalledWith(format);
   });
   it("default form submit (Enter) triggers onSubmit (publish), not draft", () => {
     const props = renderForm();
