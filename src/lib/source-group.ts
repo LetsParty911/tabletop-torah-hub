@@ -22,6 +22,7 @@ export function normalizeSourceGroup(input: SourceGroupInput): string {
   const any = [host, src, med].join(" ");
 
   if (isShulPosterSource(input)) return "Shul Poster";
+  if (src.trim() === "music_video" && med.trim() === "referral") return "Music Videos";
   if (/whatsapp|wa\.me|chat\.whatsapp/.test(any)) return "WhatsApp";
   if (/(^|\W)(email|newsletter|mail)(\W|$)/.test(" " + med + " ") || /email|newsletter|sender|resend|mailchimp/.test(src))
     return "Email";
