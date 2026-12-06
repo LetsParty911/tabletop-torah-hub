@@ -13,11 +13,14 @@ export function isPdfTimingRequest(request: Request): boolean {
 // on nested middleware Response replacements surviving framework merging.
 // WeakMap keys are Request objects, never IPs, URLs, cookies or identities.
 const requestTimings = new WeakMap<Request, PdfTiming[]>();
+const requestStarts = new WeakMap<Request, number>();
+export type PdfPreparationTimings = { app_prepare: number; vpn_gate?: number; geo_gate?: number; maintenance?: number; pdf_lookup?: number };
 
 export function beginPdfTiming(request: Request): PdfTiming[] | undefined {
   if (!isPdfTimingRequest(request)) return;
   const timings: PdfTiming[] = [];
   requestTimings.set(request, timings);
+  requestStarts.set(request, performance.now());
   return timings;
 }
 
@@ -27,6 +30,26 @@ export function recordPdfTiming(request: Request, metric: PdfTimingMetric, durat
 
 export function endPdfTiming(request: Request): void {
   requestTimings.delete(request);
+  requestStarts.delete(request);
+}
+
+// Snapshot before existing analytics work is scheduled. No extra I/O.
+// app_prepare is elapsed middleware-to-redirect-preparation time, not TTFB,
+// final response time, CDN transfer time or viewer render time.
+export function snapshotPdfPreparation(request: Request, now = performance.now()): PdfPreparationTimings | undefined {
+  const started = requestStarts.get(request);
+  const timings = requestTimings.get(request);
+  if (started === undefined || !timings) return;
+  const quantize = (ms: number) => Number.isFinite(ms) && ms >= 0 ? Math.min(60000, Math.round(ms / 25) * 25) : undefined;
+  const total = quantize(now - started);
+  if (total === undefined) return;
+  const snapshot: PdfPreparationTimings = { app_prepare: total };
+  for (const { metric, duration } of timings) {
+    if (metric !== "vpn_gate" && metric !== "geo_gate" && metric !== "maintenance" && metric !== "pdf_lookup") continue;
+    const value = quantize(duration);
+    if (value !== undefined && snapshot[metric] === undefined) snapshot[metric] = value;
+  }
+  return snapshot;
 }
 
 // Durations are intentionally rounded to 25 ms and bounded. Only attach to
