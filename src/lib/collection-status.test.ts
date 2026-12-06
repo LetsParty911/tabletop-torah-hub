@@ -31,6 +31,9 @@ describe("Questions & Answers label", () => {
     expect(displayContentType("Brief Insights", "Short Vorts", formatTypeLabel)).toBe("Brief Insights");
     expect(displayContentType(null, "Stories", formatTypeLabel)).toBe("Stories");
     expect(displayContentType(null, "Puzzles & Activities", formatTypeLabel)).toBe("Puzzles & Activities");
+    expect(displayContentType(null, "Illustrated Torah", formatTypeLabel)).toBe("Illustrated Torah");
+    expect(displayContentType(null, "Questions & Answers", formatTypeLabel)).toBe("Questions & Answers");
+    expect(displayContentType("Questions & Answers", "Questions & Answers", formatTypeLabel)).toBe("Questions & Answers");
   });
 });
 
