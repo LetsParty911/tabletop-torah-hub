@@ -2,6 +2,7 @@ import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launc
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
+import { FORMAT_TYPE_OPTIONS } from "@/lib/pdf-constants";
 import { activeOriginalSeriesIds, groupOriginalEditions, type OriginalEditionRow } from "@/lib/original-editions";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
@@ -1389,7 +1390,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
         tags: z.array(z.string().min(1).max(60)).max(20).nullable().optional(),
         description: z.string().max(500).nullable().optional(),
         audience: z.enum(["Adults", "Families", "Children"]).nullable().optional(),
-        formatType: z.enum(["Short Vorts", "Stories", "Halacha", "Essays"]).nullable().optional(),
+        formatType: z.enum(FORMAT_TYPE_OPTIONS).nullable().optional(),
         pageCount: z.number().int().min(0).max(10000).nullable().optional(),
         badge: z.enum(["Recommended", "Quick Read", "Kids' Pick"]).nullable().optional(),
         featuredSlot: z.enum(["children", "family", "quickest", "deeper"]).nullable().optional(),
@@ -1618,7 +1619,7 @@ export const adminUpdatePdfMeta = createServerFn({ method: "POST" })
         tags: z.array(z.string().min(1).max(60)).max(20).nullable().optional(),
         description: z.string().max(500).nullable().optional(),
         audience: z.enum(["Adults", "Families", "Children"]).nullable().optional(),
-        formatType: z.enum(["Short Vorts", "Stories", "Halacha", "Essays"]).nullable().optional(),
+        formatType: z.enum(FORMAT_TYPE_OPTIONS).nullable().optional(),
         pageCount: z.number().int().min(0).max(10000).nullable().optional(),
         badge: z.enum(["Recommended", "Quick Read", "Kids' Pick"]).nullable().optional(),
         featuredSlot: z.enum(["children", "family", "quickest", "deeper"]).nullable().optional(),
@@ -2588,7 +2589,7 @@ Respond ONLY with a JSON object with exactly these keys:
 {
   "description": string,      // one short sentence (max 200 chars) describing this publication's style/content
   "audience": string,          // exactly one of: "Adults", "Families", "Children"
-  "format_type": string        // exactly one of: "Short Vorts", "Stories", "Halacha", "Essays"
+  "format_type": string        // exactly one of: ${FORMAT_TYPE_OPTIONS.map(value => JSON.stringify(value)).join(", ")}
 }
 The description MUST start with the exact publication title provided by the user, followed by a natural descriptive verb such as offers, explores, provides, or shares. Never start with 'This publication', 'This Dvar Torah', or another generic subject. Keep the substance specific to the attached PDF. Choose the single best value for audience and format_type. No prose, no code fences.`;
     const userPrompt = `Publication title: ${row.title}${row.subtitle ? ` — ${row.subtitle}` : ""}
@@ -2658,7 +2659,7 @@ Analyze the attached PDF and return the json object described in the system prom
     }
 
     const audienceAllowed = ["Adults", "Families", "Children"];
-    const formatAllowed = ["Short Vorts", "Stories", "Halacha", "Essays"];
+    const formatAllowed: readonly string[] = FORMAT_TYPE_OPTIONS;
     const description =
       typeof parsed.description === "string" && parsed.description.trim().length > 0
         ? parsed.description.trim().slice(0, 500)
