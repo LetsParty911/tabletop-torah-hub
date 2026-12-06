@@ -9,6 +9,11 @@ describe("effective audience memberships", () => {
       expect(audienceDisplay("Families", series.title, series.id)).toBe("Children and Families");
     }
   });
+  it("includes the separate Puzzles series in both Children and Families", () => {
+    const series = FORTHCOMING_TFTT_ORIGINALS.puzzles;
+    expect(normalizeAudiences("Children", series.title, series.id)).toEqual(["Children", "Families"]);
+    expect(normalizeAudiences("Children", series.title, "unrelated")).toEqual(["Children"]);
+  });
   it("includes Family bundle discussion material in Families and Deeper Learning", () => {
     for (const series of [FORTHCOMING_TFTT_ORIGINALS.medrash, FORTHCOMING_TFTT_ORIGINALS.questions]) {
       expect(normalizeAudiences("Adults", series.title, series.id)).toEqual(["Families", "Adults"]);

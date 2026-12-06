@@ -55,7 +55,9 @@ export function seriesBrief(series: TfttOriginalSeries): string {
  */
 export const PARSHA_IN_PICTURES_PUBLICATION_ID = "19ad2855-de08-47b2-a327-c3191a6e67b9";
 
-export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
+export const PARSHA_PUZZLES_PUBLICATION_ID = "acb756a2-fceb-4380-a678-40853c58340d";
+
+export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures" | "puzzles", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
     title: "Insights from the Chizkuni",
@@ -77,6 +79,13 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
     shortDescription: "Explore challenging Parsha questions through carefully researched Torah sources and clear reasoning.",
     expectation: "In-depth questions, analysis, and answers.",
   },
+  puzzles: {
+    id: PARSHA_PUZZLES_PUBLICATION_ID,
+    title: "Parsha Puzzles",
+    brief: "Six no-writing puzzles for the Shabbos table",
+    shortDescription: "Six Shabbos-friendly parsha puzzles featuring visual challenges, logical reasoning and Torah discovery. No writing required. Answers and optional bonus challenges included.",
+    expectation: "Six puzzles, optional bonus challenges and a reverse-side answer key.",
+  },
   pictures: {
     id: PARSHA_IN_PICTURES_PUBLICATION_ID,
     title: "The Illustrated Parsha",
@@ -93,6 +102,7 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
  */
 export const TFTT_ORIGINAL_EDITORIAL_ORDER: readonly string[] = [
   PARSHA_IN_PICTURES_PUBLICATION_ID,
+  PARSHA_PUZZLES_PUBLICATION_ID,
   "a247e4ef-b79f-4967-b2a8-8000c8278ecb", // Insights from the Chizkuni
   "81b9fadd-3f96-43a2-b21d-6619567e8b1b", // Parsha Pearls from the Ramban
   "40e5fe38-3ca5-4f29-8d97-6542b3bd7899", // Treasures from the Medrash

@@ -32,6 +32,16 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     audience: "Families",
   },
   {
+    key: "puzzles", coverSrc: "", accentColor: "#1f3a5f",
+    publicationId: FORTHCOMING_TFTT_ORIGINALS.puzzles.id,
+    archiveQuery: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    title: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    tagline: "Look. Think. Discover.",
+    brief: "Six no-writing puzzles for the Shabbos table",
+    description: FORTHCOMING_TFTT_ORIGINALS.puzzles.shortDescription,
+    audience: "Children · Families",
+  },
+  {
     key: "qa", coverSrc: "/original-series-covers/parsha-questions-and-answers.5a57741b75.webp", accentColor: "#24558a",
     publicationId: TFTT_ORIGINAL_SERIES[0].id,
     archiveQuery: TFTT_ORIGINAL_SERIES[0].title,

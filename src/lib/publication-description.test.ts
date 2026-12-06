@@ -65,11 +65,12 @@ describe("approved Originals description fallback", () => {
 });
 
 describe("homepage publication card copy", () => {
-  it("uses the eight concise series benefits by verified ID, in editorial order", () => {
+  it("uses the nine concise series benefits by verified ID, in editorial order", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
       publication_id: series.id, summary_quick: null,
     }))).toEqual([
       "An illustrated journey through the Parsha and Rashi.",
+      "Solve six visual and logical Torah puzzles, no writing required.",
       "Discover distinctive explanations of familiar pesukim.",
       "One Ramban, fully unpacked.",
       "Explore the remarkable teachings of Chazal behind the parsha.",

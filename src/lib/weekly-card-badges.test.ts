@@ -19,9 +19,10 @@ describe("homepage weekly card badges", () => {
 });
 
 describe("homepage originals intro lines", () => {
-  it("explains each of the eight series in one short line", () => {
+  it("explains each of the nine series in one short line", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => [s.title, seriesBrief(s)])).toEqual([
       ["The Illustrated Parsha", "An illustrated journey through the Parsha and Rashi"],
+      ["Parsha Puzzles", "Six no-writing puzzles for the Shabbos table"],
       ["Insights from the Chizkuni", "Distinctive explanations of familiar pesukim"],
       ["Parsha Pearls from the Ramban", "One Ramban explained in depth"],
       ["Treasures from the Medrash", "Discover the teachings behind the Parsha"],
