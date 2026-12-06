@@ -1,4 +1,5 @@
 import { K_REDIRECT_TARGET } from "./k-redirect";
+import { SG_REDIRECT_TARGET } from "./sg-redirect";
 
 const SITE = "https://torahforthetable.com";
 export const LEGACY_SENDER_TARGET =
@@ -16,6 +17,9 @@ export function getLegacyPublicRedirect(
 
   if (path === "/k" || path === "/k*" || path === "/k%2a") {
     return { status: 302, location: K_REDIRECT_TARGET };
+  }
+  if (path === "/sg") {
+    return { status: 302, location: SG_REDIRECT_TARGET };
   }
   if (path === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
