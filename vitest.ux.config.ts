@@ -37,7 +37,7 @@ export default defineConfig({
     "src/lib/pdf-image-optimize.test.ts",
     "src/lib/pdf-download-route.test.ts",
     "src/lib/pdf-middleware-timing.test.ts",
-    "src/lib/weekly-featured-pick.test.ts", "src/lib/weekly-reminder.test.ts",
+    "src/lib/visitor-feedback.test.ts", "src/lib/weekly-featured-pick.test.ts", "src/lib/weekly-reminder.test.ts",
     "src/components/WeeklyEngagementReminder.test.tsx",
   ] },
 });
