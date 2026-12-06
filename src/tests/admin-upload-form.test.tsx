@@ -52,6 +52,13 @@ describe("UploadPdfForm actions", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("offers Puzzles & Activities in the upload format dropdown", () => {
+    const props = renderForm();
+    const option = screen.getByRole("option", { name: "Puzzles & Activities" }) as HTMLOptionElement;
+    expect(option.value).toBe("Puzzles & Activities");
+    fireEvent.change(option.parentElement!, { target: { value: option.value } });
+    expect(props.onUploadFormatTypeChange).toHaveBeenCalledWith("Puzzles & Activities");
+  });
   it("default form submit (Enter) triggers onSubmit (publish), not draft", () => {
     const props = renderForm();
     const form = document.querySelector("form");
