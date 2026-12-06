@@ -30,6 +30,7 @@ describe("Questions & Answers label", () => {
     expect(displayContentType("Questions & Answers", "Short Vorts", formatTypeLabel)).toBe("Questions & Answers");
     expect(displayContentType("Brief Insights", "Short Vorts", formatTypeLabel)).toBe("Brief Insights");
     expect(displayContentType(null, "Stories", formatTypeLabel)).toBe("Stories");
+    expect(displayContentType(null, "Puzzles & Activities", formatTypeLabel)).toBe("Puzzles & Activities");
   });
 });
 
