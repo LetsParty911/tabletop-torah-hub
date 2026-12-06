@@ -112,6 +112,8 @@ import {
 export type { PdfRow };
 export { AUDIENCE_OPTIONS, FORMAT_TYPE_OPTIONS, CONTENT_TYPE_OPTIONS, BADGE_OPTIONS };
 
+import { VisitorFeedbackPanel } from "@/components/admin/VisitorFeedbackPanel";
+
 type ContactMessageRow = {
   id: string;
   name: string | null;
@@ -1756,6 +1758,7 @@ function AdminPage() {
             />
           </div>
         </section>
+        {accessToken && <VisitorFeedbackPanel accessToken={accessToken} />}
         <section className="parchment-frame">
           <div className="parchment-panel">
             <h2 className="font-serif text-2xl font-semibold text-primary">
