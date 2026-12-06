@@ -44,3 +44,35 @@ describe("Hark review: directory and public filenames", () => {
   });
   it("uses Vayeishev in newly served filenames", () => { expect(buildDownloadFilename("Vayeshev", "Questions Beneath the Surface")).toMatch(/^Parshas-Vayeishev_/); });
 });
+
+import { evergreenParshaSlugs, permanentParshaIndexable, permanentParshaVorts } from "./permanent-parsha-content";
+import { toParshaComparableKey, matchesParshaSearch } from "./parsha-normalize";
+import { hebcalToParshaKey } from "./parshiyos";
+
+describe("permanent content eligibility and Mikeitz spelling", () => {
+  it("merges publication spelling variants without changing canonical URLs or counts", () => {
+    const names = ["Mikeitz", "Miketz", "Mikketz", "Mikaitz"];
+    for (const name of names) {
+      expect(toParshaComparableKey(name)).toBe(toParshaComparableKey("Mikeitz"));
+      expect(matchesParshaSearch(name, {parshaKey: "Mikeitz", title: "Torah"})).toBe(true);
+      expect(hebcalToParshaKey("Parashat " + name)).toBe("Mikeitz");
+    }
+    const entries = summarizeReadingLibrary(names.map(parsha_key => ({parsha_key, jewish_year: 5787})));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({slug:"mikeitz", count:4});
+  });
+  it("includes useful source-linked content even before any PDFs are published", () => {
+    expect(permanentParshaVorts("Mikeitz")).toHaveLength(3);
+    expect(permanentParshaVorts("Miketz")).toHaveLength(3);
+    expect(permanentParshaIndexable("Mikeitz", 0)).toBe(true);
+    expect(evergreenParshaSlugs()).toContain("mikeitz");
+    expect(evergreenParshaSlugs()).not.toContain("miketz");
+    expect(new Set(evergreenParshaSlugs()).size).toBe(evergreenParshaSlugs().length);
+  });
+  it("retains noindex for empty placeholders and includes actual published collections", () => {
+    expect(permanentParshaIndexable("Not a parsha", 0)).toBe(false);
+    const empty = PARSHIYOS_54.find(name => !permanentParshaIndexable(name, 0));
+    expect(empty).toBeDefined();
+    expect(permanentParshaIndexable(empty!, 1)).toBe(true);
+  });
+});

@@ -19,6 +19,35 @@ export type ParshaVorts = {
 
 export const VORTS: ParshaVorts[] = [
   {
+    parshaKey: "Mikeitz",
+    vorts: [
+      {
+        id: "mikeitz-credit-and-ability",
+        title: "Who Gets the Credit?",
+        text: "Pharaoh summons Yosef from prison because he has heard of Yosef’s ability to interpret dreams. Instead of claiming the credit, Yosef immediately attributes the answer to Hashem. He still uses his abilities and speaks before Pharaoh. The contrast gives us something to consider: acknowledging the source of our abilities need not stop us from putting them to good use.",
+        source: "Bereishis 41:14–16",
+        sourceUrl: "https://www.sefaria.org/Genesis.41.14-16",
+        discussion: "What is the difference between acknowledging a talent and taking all the credit for it?",
+      },
+      {
+        id: "mikeitz-hearing-another",
+        title: "When Hearing Is Not Enough",
+        text: "When the brothers face trouble in Egypt, they recall Yosef’s distress and the pleas they did not heed. Their own words distinguish seeing another person’s pain from responding to it. At our Shabbos table, this raises a practical question about how we listen when someone needs our help.",
+        source: "Bereishis 42:21",
+        sourceUrl: "https://www.sefaria.org/Genesis.42.21",
+        discussion: "How can we show someone that we have really listened to what is bothering them?",
+      },
+      {
+        id: "mikeitz-personal-responsibility",
+        title: "Taking Personal Responsibility",
+        text: "When the family needs to return to Egypt with Binyamin, Yehudah asks Yaakov to entrust Binyamin to him. He personally accepts responsibility for bringing his brother back. His words invite us to consider the difference between making a promise and accepting accountability for its outcome.",
+        source: "Bereishis 43:8–9",
+        sourceUrl: "https://www.sefaria.org/Genesis.43.8-9",
+        discussion: "What makes a promise dependable when keeping it may be difficult?",
+      },
+    ],
+  },
+  {
     parshaKey: "Vayeishev",
     vorts: [
       {

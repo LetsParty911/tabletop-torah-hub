@@ -81,3 +81,18 @@ describe("legacy public redirects", () => {
     expect(source).toContain("getLegacyPublicRedirect(request.url, request.method)");
   });
 });
+
+describe("Mikeitz permanent URL aliases", () => {
+  it.each(["miketz", "mikketz", "mikaitz"])("redirects %s to the established canonical URL", slug => {
+    const url = origin + "/parsha/" + slug + "?utm_source=email&next=https://example.com";
+    for (const method of ["GET", "HEAD"]) {
+      expect(getLegacyPublicRedirect(url, method)).toEqual({ status: 301, location: origin + "/parsha/mikeitz?utm_source=email" });
+    }
+    expect(getLegacyPublicRedirect(url, "POST")).toBeUndefined();
+  });
+  it("does not redirect the canonical URL or invent collections", () => {
+    expect(getLegacyPublicRedirect(origin + "/parsha/mikeitz")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/parsha/miketz/5787")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/parsha/unknown")).toBeUndefined();
+  });
+});

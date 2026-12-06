@@ -6,6 +6,7 @@ const PARSHA_PREFIX_RE = /^(parshas|parashat|parsha)\s+/i;
 
 const PARSHA_VARIANT_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bvayera\b/g, "vayeira"],
+  [/\b(?:miketz|mikketz|mikeitz|mikaitz|mikez)\b/g, "mikeitz"],
   // Keep older indexed uploads searchable under the preferred Vayetzei spelling.
   [/\bvayeitzei\b/g, "vayetzei"],
   [/\bachrei\b/g, "acharei"],
@@ -51,7 +52,7 @@ export function toParshaComparableKey(value: string): string {
  * only; publication titles and the preferred visible spelling are untouched.
  */
 function normalizeSearchSpelling(text: string): string {
-  return text.toLowerCase().replace(/\bvayera\b/g, "vayeira").replace(/\bvayeitzei\b/g, "vayetzei");
+  return text.toLowerCase().replace(/\bvayera\b/g, "vayeira").replace(/\bvayeitzei\b/g, "vayetzei").replace(/\b(?:miketz|mikketz|mikeitz|mikaitz|mikez)\b/g, "mikeitz");
 }
 
 export function matchesParshaSearch(
