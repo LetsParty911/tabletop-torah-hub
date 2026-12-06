@@ -32,6 +32,7 @@ import { summarizeVisitorInsights } from "@/lib/visitor-insights";
 import { summarizeGeoInsights } from "@/lib/geo-insights";
 import { summarizeHomepageSharing } from "@/lib/homepage-sharing";
 import { buildReadingJourney } from "@/lib/reading-journey";
+import { summarizeAggregateEngagement } from "@/lib/aggregate-engagement";
 import {
   classifyAutomation,
   classifyKnownIncident,
@@ -653,6 +654,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),
     ),
     readingJourney: buildReadingJourney(rows, keptIds),
+    aggregateEngagement: summarizeAggregateEngagement(keptRows, keptSessions),
     metrics: {
       people: canonical.uniqueVisitors,
       usedTorah: usedVisitors.size,
