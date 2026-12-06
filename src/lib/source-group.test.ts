@@ -27,3 +27,10 @@ describe("shul poster source attribution", () => {
     expect(classify(null, null)).toBe("Direct");
   });
 });
+
+describe("music video referrals", () => {
+  it("classifies song traffic independently of the browser referrer", () => {
+    expect(classify("music_video", "referral", "www.google.com", "mikeitz_5787_from_the_pit_to_the_palace")).toBe("Music Videos");
+    expect(classify("music_video", "email")).toBe("Email");
+  });
+});
