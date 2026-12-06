@@ -12,6 +12,7 @@ export function VisitorWelcome() {
   const [open,setOpen]=useState(false);
   const [audio,setAudio]=useState(false);
   const played=useRef(false);
+  const [blocked,setBlocked]=useState(false);
   useEffect(()=>{
     setOpen(false);
     if(!isWelcomePath(path)) return;
@@ -25,7 +26,7 @@ export function VisitorWelcome() {
       if(cancelled||!config.enabled||!config.inviteEnabled) return;
       setAudio(config.audioEnabled);
       timer=window.setInterval(()=>{
-        const busy=Boolean(document.querySelector('[role="dialog"], [aria-modal="true"], [data-state="open"][role="menu"]')) || Boolean(document.activeElement?.matches("input,textarea,select,[contenteditable=true]")) || window.innerWidth<640;
+        const busy=Boolean(document.querySelector('[role="dialog"], [aria-modal="true"], [data-state="open"][role="menu"]')) || Boolean(document.activeElement?.matches("input,textarea,select,[contenteditable=true]"));
         let seen=true;
         try {seen=Boolean(localStorage.getItem(WELCOME_SEEN_KEY));} catch { /* fail closed */ }
         if(!canInvite({elapsed:Date.now()-start,engaged,seen,visible:document.visibilityState==="visible",busy})) return;
@@ -43,8 +44,15 @@ export function VisitorWelcome() {
     window.addEventListener("keydown",dismiss);
     return()=>window.removeEventListener("keydown",dismiss);
   },[open]);
-  if(!open||!isWelcomePath(path)) return null;
-  return <aside aria-label="Welcome to our table" className="fixed bottom-5 right-5 z-30 hidden w-80 max-w-[calc(100vw-2.5rem)] rounded-xl border border-accent bg-primary p-4 text-primary-foreground shadow-lg sm:block print:hidden">
+  useEffect(()=>{
+    if(!open)return;
+    const check=()=>setBlocked(Boolean(document.querySelector('[role="dialog"], [aria-modal="true"], [data-state="open"][role="menu"]')) || Boolean(document.activeElement?.matches("input,textarea,select,[contenteditable=true]")));
+    check();
+    const t=window.setInterval(check,250);
+    return()=>clearInterval(t);
+  },[open]);
+  if(!open||blocked||!isWelcomePath(path)) return null;
+  return <aside aria-label="Welcome to our table" className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-accent bg-primary p-3 text-primary-foreground shadow-lg sm:bottom-5 sm:right-5 sm:p-4 print:hidden">
     <button type="button" aria-label="Dismiss welcome" className="absolute right-2 top-2 p-2 rounded-full focus-visible:ring-2 focus-visible:ring-accent" onClick={()=>setOpen(false)}><X size={18}/></button>
     <MessageCircle className="mb-2 text-accent" aria-hidden="true"/>
     <h2 className="font-serif text-xl font-bold pr-6">Welcome to Our Table</h2>
