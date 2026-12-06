@@ -1,3 +1,8 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { render, screen, within, cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+import AggregateEngagementPanel from "../components/admin/AggregateEngagementPanel";
 import { describe, expect, it } from "vitest";
 import { summarizeAggregateEngagement, type EngagementEvent, type EngagementSession } from "./aggregate-engagement";
 
@@ -61,5 +66,55 @@ describe("aggregate engagement", () => {
     expect(summarizeAggregateEngagement([],[])).toMatchObject({qualifiedSessions:0,devices:[],publications:[],communities:[],openActions:{clicks:0,paired:0}});
     const rows=[e("a","page_view",1),e("a","heartbeat",2,{path:"/view/"+pub,metadata:{active_seconds:"NaN"}}),e("a","pdf_open",3,{occurred_at:"invalid"})];
     expect(summarizeAggregateEngagement(rows,[s("a")]).funnel.accessed).toBe(0);
+  });
+});
+
+
+afterEach(cleanup);
+describe("aggregate engagement panel", () => {
+  it("renders populated report sections and correctly labeled values", () => {
+    const sessions=Array.from({length:12},(_,i)=>s(String(i)));
+    const rows=sessions.flatMap((session,i)=>[
+      e(session.id,"page_view",0),
+      e(session.id,"publication_impression",1,{publication_title:"Sample publication",city:"Sample City",region:"NJ",country:"US"}),
+      ...(i<6?[e(session.id,"publication_click",2,{metadata:{action:"open_pdf",action_id:action}}),
+        e(session.id,"pdf_route_result",3,{metadata:{outcome:"redirect_issued",action_id:action}})]:[]),
+      e(session.id,"heartbeat",4,{path:"/view/"+pub,metadata:{active_seconds:20}}),
+    ]);
+    const report=summarizeAggregateEngagement(rows,sessions);
+    render(createElement(AggregateEngagementPanel,{report,rangeLabel:"Synthetic selected range"}));
+    for(const heading of ["Ordered homepage funnel","Homepage activity","Publication interest","PDF access by device","PDF action evidence","Community readership"]){
+      expect(screen.getByRole("heading",{name:heading})).toBeTruthy();
+    }
+    expect(screen.getByText(/Synthetic selected range/)).toBeTruthy();
+    const publications=screen.getByRole("table",{name:"Publication interest ranking"});
+    expect(within(publications).getByRole("rowheader",{name:"Sample publication"})).toBeTruthy();
+    expect(within(publications).getByText("50.0%")).toBeTruthy();
+    const devices=screen.getByRole("table",{name:"PDF access by device"});
+    expect(within(devices).getByText("20 sec")).toBeTruthy();
+    expect(within(devices).getByText("50.0%")).toBeTruthy();
+    expect(within(screen.getByRole("table",{name:"Community readership"})).getByRole("rowheader",{name:"Sample City, NJ, US"})).toBeTruthy();
+    expect(screen.getByText(/A server redirect does not verify PDF delivery/)).toBeTruthy();
+    expect(screen.queryByText("browser-0")).toBeNull();
+  });
+  it("renders a small sample without misleading percentages or geographic details", () => {
+    const report=summarizeAggregateEngagement([e("a","page_view",1),e("a","publication_impression",2,{city:"Small City",region:"NJ",country:"US"})],[s("a")]);
+    render(createElement(AggregateEngagementPanel,{report,rangeLabel:"Small sample range"}));
+    expect(screen.getByText("No publication meets the minimum impression sample.")).toBeTruthy();
+    expect(screen.getByText("Insufficient device-level samples.")).toBeTruthy();
+    expect(screen.getByText("No community meets the reporting threshold in this period.")).toBeTruthy();
+    expect(screen.queryByText("Small City, NJ, US")).toBeNull();
+    expect(screen.queryByText("NaN%")).toBeNull();
+    expect(screen.queryByText("Infinity%")).toBeNull();
+  });
+  it("replaces old figures when the selected report becomes empty", () => {
+    const first=summarizeAggregateEngagement([e("a","page_view",1)],[s("a")]);
+    const view=render(createElement(AggregateEngagementPanel,{report:first,rangeLabel:"First period"}));
+    expect(screen.getByRole("heading",{name:"Ordered homepage funnel"})).toBeTruthy();
+    view.rerender(createElement(AggregateEngagementPanel,{report:summarizeAggregateEngagement([],[]),rangeLabel:"Empty period"}));
+    expect(screen.getByText("No qualified sessions in this period.")).toBeTruthy();
+    expect(screen.getByText(/Empty period/)).toBeTruthy();
+    expect(screen.queryByText(/First period/)).toBeNull();
+    expect(screen.queryByRole("heading",{name:"Ordered homepage funnel"})).toBeNull();
   });
 });
