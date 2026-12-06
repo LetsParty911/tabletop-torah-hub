@@ -22,6 +22,7 @@ import {
 } from "@/lib/first-party-analytics";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
+import { VisitorWelcome } from "@/components/VisitorWelcome";
 import { NavigationStatus } from "@/components/NavigationStatus";
 import { MaintenancePage } from "@/components/MaintenancePage";
 import { isAdminPath } from "@/lib/maintenance";
@@ -501,6 +502,7 @@ function RootComponent() {
       {publicPage && <NavigationStatus />}
       <SiteNav />
       {publicPage ? <main id="main-content" tabIndex={-1}><Outlet /></main> : <Outlet />}
+      {publicPage && <VisitorWelcome />}
     </>
   );
 }
