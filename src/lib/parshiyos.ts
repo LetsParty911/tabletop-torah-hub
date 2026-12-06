@@ -71,6 +71,8 @@ export function hebcalToParshaKey(hebcalTitle: string): string {
     "Vayeitzei": "Vayetzei",
     "Vayeshev": "Vayeishev",
     "Mikketz": "Mikeitz",
+    "Miketz": "Mikeitz",
+    "Mikaitz": "Mikeitz",
     "Shemot": "Shemos",
     "Bereshit": "Bereishis",
     "Chayei Sara": "Chayei Sarah",

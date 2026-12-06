@@ -3,7 +3,7 @@ import { ArrowLeft, FileText } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DownloadToPrintButton } from "@/components/DownloadToPrintButton";
 import { getParshaSeoPage } from "@/integrations/supabase/parsha-seo.functions";
-import { VORTS } from "@/data/vorts";
+import { permanentParshaIndexable, permanentParshaVorts } from "@/lib/permanent-parsha-content";
 import { readingSlug } from "@/lib/reading-page";
 import { PARSHIYOS_54, formatReadingLabel } from "@/lib/parshiyos";
 import { fitPageTitle } from "@/lib/page-title";
@@ -38,11 +38,12 @@ export const Route = createFileRoute("/parsha/$slug")({
         ? `Browse ${count} Divrei Torah on ${label}, including short vorts, printable Torah sheets, family-table material and deeper learning.`
         : `Divrei Torah on ${label}: short vorts, printable Torah sheets, family-table material and deeper learning from Torah For The Table.`;
     const url = `https://torahforthetable.com/parsha/${params.slug}`;
+    const indexable = Boolean(loaderData && permanentParshaIndexable(loaderData.parsha_key, count));
     return {
       meta: [
         { title },
         { name: "description", content: description },
-        ...(count === 0 ? [{ name: "robots", content: "noindex,follow" }] : []),
+        ...(!indexable ? [{ name: "robots", content: "noindex,follow" }] : []),
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
@@ -111,8 +112,7 @@ export const Route = createFileRoute("/parsha/$slug")({
 
 function PermanentParshaPage() {
   const page = Route.useLoaderData();
-  const vorts =
-    VORTS.find((entry) => readingSlug(entry.parshaKey) === page.slug)?.vorts.slice(0, 4) ?? [];
+  const vorts = permanentParshaVorts(page.parsha_key);
   const currentIndex = PARSHIYOS_54.findIndex((name) => readingSlug(name) === page.slug);
   const previousParsha = currentIndex > 0 ? PARSHIYOS_54[currentIndex - 1] : null;
   const nextParsha =
@@ -150,7 +150,7 @@ function PermanentParshaPage() {
             Divrei Torah on {page.label}
           </h1>
           <p className="mx-auto mt-2 max-w-3xl text-base leading-relaxed text-muted-foreground">
-            {page.total_count} {page.total_count === 1 ? "selection" : "selections"} for {page.label}. Open a PDF to read or print, or browse collections by year below.
+            {page.total_count > 0 ? `${page.total_count} ${page.total_count === 1 ? "selection" : "selections"} for ${page.label}. Open a PDF to read or print, or browse collections by year below.` : vorts.length > 0 ? `Explore source-based Torah insights for ${page.label} below. Printable selections will be added as they are published.` : `Printable selections for ${page.label} will appear as they are published.`}
           </p>
         </header>
 
@@ -238,7 +238,8 @@ function PermanentParshaPage() {
                 <article key={vort.id} className="rounded-xl border border-accent/25 bg-card/25 p-5">
                   <h3 className="font-serif text-lg font-bold text-primary">{vort.title}</h3>
                   <p className="mt-3 text-sm leading-relaxed text-foreground">{vort.text}</p>
-                  <p className="mt-3 text-xs italic text-muted-foreground">{vort.source}</p>
+                  <p className="mt-3 text-xs italic text-muted-foreground">{vort.sourceUrl ? <a href={vort.sourceUrl} className="underline underline-offset-2">{vort.source}</a> : vort.source}</p>
+                  {vort.discussion && <p className="mt-3 text-sm text-foreground"><strong>Table Talk:</strong> {vort.discussion}</p>}
                 </article>
               ))}
             </div>

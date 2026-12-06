@@ -4,6 +4,7 @@ import { canonicalPublicationSlug } from "@/lib/publication-slug";
 import { readingPagePath, readingSlug, isYomTovReading } from "@/lib/reading-page";
 import { canonicalLibraryReading } from "@/lib/reading-library";
 import { latestSitemapDate } from "@/lib/sitemap-lastmod";
+import { evergreenParshaSlugs } from "@/lib/permanent-parsha-content";
 
 const SITE_URL = "https://torahforthetable.com";
 
@@ -42,6 +43,8 @@ export const Route = createFileRoute("/sitemap.xml")({
           { loc: `${SITE_URL}/privacy`, lastmod: null, priority: "0.5" },
         ];
 
+        // Source-linked evergreen pages are independent of the current PDF inventory.
+        const permanentParshaDates = new Map<string, string | null>(evergreenParshaSlugs().map(slug => [slug, null]));
         try {
           const admin = getSupabaseAdmin();
 
@@ -122,7 +125,6 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
 
           const collectionDates = new Map<string, string | null>();
-          const permanentParshaDates = new Map<string, string | null>();
           for (const row of rows) {
             const best =
               toLastmod(row.updated_at) ??
@@ -149,10 +151,6 @@ export const Route = createFileRoute("/sitemap.xml")({
             }
           }
 
-          for (const [slug, lastmod] of permanentParshaDates) {
-            urls.push({ loc: `${SITE_URL}/parsha/${slug}`, lastmod, priority: "0.9" });
-          }
-
           for (const [path, lastmod] of collectionDates) {
             urls.push({
               loc: `${SITE_URL}${path}`,
@@ -162,6 +160,10 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         } catch (e) {
           console.error("sitemap unexpected error", e);
+        }
+
+        for (const [slug, lastmod] of permanentParshaDates) {
+          urls.push({ loc: `${SITE_URL}/parsha/${slug}`, lastmod, priority: "0.9" });
         }
 
         const xml = `<?xml version="1.0" encoding="UTF-8"?>

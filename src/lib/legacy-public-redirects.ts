@@ -43,7 +43,9 @@ export function getLegacyPublicRedirect(
       ? "/parsha/toldos/5787"
       : path === "/vayetzei/parsha-q-a-1"
         ? "/view/72dd2c29-aa71-4341-8d32-2711b9a4f3a2"
-        : undefined;
+        : ["/parsha/miketz", "/parsha/mikketz", "/parsha/mikaitz"].includes(path)
+          ? "/parsha/mikeitz"
+          : undefined;
   if (!contentPath) return undefined;
 
   // Preserve campaign attribution only; never accept a redirect destination
