@@ -156,6 +156,9 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getByText("Latest Available Collection")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Get notification/i })).toBeNull();
+    const stayConnected = screen.getByRole("region", { name: "Stay connected" });
+    expect(stayConnected.id).toBe("stay-connected");
+    expect(within(stayConnected).getByText("Add a weekly reminder to your calendar")).toBeTruthy();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
 
     const share = screen.getByRole("link", { name: "Share on WhatsApp" });
