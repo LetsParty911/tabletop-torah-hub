@@ -763,8 +763,8 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
       admin.from("publications").select("id, publisher"),
     ]);
     if (pdfResult.error) throw new Error(pdfResult.error.message);
-    const publisherById = new Map<string,string | null>((seriesResult.data ?? []).map(row => [row.id, row.publisher]));
-    const catalog: PdfCatalogEntry[] = (pdfResult.data ?? []).map(row => ({
+    const publisherById = new Map<string,string | null>(((seriesResult.data ?? []) as Array<{ id: string; publisher: string | null }>).map(row => [row.id, row.publisher]));
+    const catalog: PdfCatalogEntry[] = ((pdfResult.data ?? []) as PdfCatalogEntry[]).map(row => ({
       ...row, series_publisher: row.publication_id ? publisherById.get(row.publication_id) ?? null : null,
     }));
     const windows = buildCollectionWindows((pdfResult.data ?? []) as Array<{ parsha_key: string | null; created_at: string | null }>);
