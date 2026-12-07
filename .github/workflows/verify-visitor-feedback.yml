@@ -1,0 +1,41 @@
+name: Verify visitor feedback
+on:
+  pull_request:
+    paths:
+      - 'src/lib/visitor-feedback*'
+      - 'src/components/Visitor*'
+      - 'src/components/admin/VisitorFeedbackPanel.tsx'
+      - 'src/routes/contact.tsx'
+      - 'src/routes/__root.tsx'
+      - 'docs/visitor-feedback/**'
+      - '.github/workflows/verify-visitor-feedback.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: localtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGPASSWORD: localtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx vitest run --config vitest.ux.config.ts src/lib/visitor-feedback.test.ts
+      - run: bun run build
+      - name: Verify private schema in disposable database
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated; create role service_role bypassrls;"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f docs/visitor-feedback/install.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f docs/visitor-feedback/verify.sql
