@@ -21,7 +21,7 @@ export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  {data&&<div className="mt-4 rounded border border-accent/40 p-3 space-y-2">
  <h3 className="font-semibold text-primary">Owner email notifications</h3>
  <p className="text-sm">Recipient: hello@torahforthetable.com</p>
- <p className="text-sm">{data.emailConfigured?"Email credentials present; delivery not yet verified.":"Email provider not configured. Set server-side RESEND_API_KEY and EMAIL_FROM_ADDRESS first."}</p>
+ <p className="text-sm">{data.emailConfigured?"Email credentials present; delivery not yet verified.":"Email provider not configured. Configure the existing Sender.net API token on the server, or configure Resend and a verified sender address."}</p>
  <button type="button" disabled={busy||!data.emailConfigured} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async()=>{setBusy(true);setTestStatus("");try{const r=await adminTestVisitorFeedbackEmail({data:{accessToken,id:crypto.randomUUID()}});setTestStatus(r.status==="accepted"?"Provider accepted the test. Check your inbox and spam folder; acceptance is not proof of delivery.":r.status==="not_configured"?"Email provider is not configured.":r.status==="rate_limited"?"Too many tests. Please try again later.":"Test failed. Check the provider dashboard.");}catch{setTestStatus("Could not run the email test.");}finally{setBusy(false);}}}>Send test email</button>
  {testStatus&&<p role="status" className="text-sm">{testStatus}</p>}
  </div>}
