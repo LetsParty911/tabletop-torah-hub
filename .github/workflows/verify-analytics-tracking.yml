@@ -10,6 +10,8 @@ on:
       - "src/components/admin/AdminAnalyticsReport.tsx"
       - "src/components/admin/AggregateEngagementPanel.tsx"
       - "src/lib/aggregate-engagement*"
+      - "src/lib/behavioral-intelligence*"
+      - "src/components/admin/BehavioralIntelligencePanel.tsx"
       - "src/integrations/supabase/admin-analytics-canonical*"
       - "vitest.ux.config.ts"
       - "src/components/admin/OwnerSummary.tsx"
@@ -39,5 +41,7 @@ jobs:
       - name: Verify UTM attribution regression
         run: bunx vitest run src/lib/first-party-analytics.test.ts
 
+      - name: Verify behavioral intelligence evidence
+        run: bun test src/lib/behavioral-intelligence.test.ts
       - name: Verify aggregate engagement and canonical report regressions
         run: bunx vitest run --config vitest.ux.config.ts src/lib/aggregate-engagement.test.ts src/integrations/supabase/admin-analytics-canonical.test.ts
