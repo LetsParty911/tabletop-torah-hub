@@ -88,6 +88,9 @@ function PrivacyPage() {
               </p>
 
               <p>
+                When visitor feedback is enabled, you may optionally share your location, how you found us, a message, and contact details. We use this information to improve the site and respond if requested; it does not enroll you in our newsletter. We use the existing first-visit recognition and a local browser preference to avoid repeating the invitation, and count invitation displays, form opens and audio plays separately from feedback text. The feedback feature does not store visitor identifiers with your answers.
+              </p>
+              <p>
                 We may disclose information to service providers that support hosting, analytics,
                 security, data storage, and email delivery.
               </p>

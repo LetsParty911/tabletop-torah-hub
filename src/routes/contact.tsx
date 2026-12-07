@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Mail, Send } from "lucide-react";
+import { VisitorFeedbackForm } from "@/components/VisitorFeedbackForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { submitContactMessage } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
@@ -101,11 +102,12 @@ function ContactPage() {
           </p>
         </header>
 
+        <div id="visitor-feedback" className="scroll-mt-24 empty:hidden"><VisitorFeedbackForm /></div>
         <section className="rounded-xl border border-accent/25 p-4">
           <h2 className="font-serif text-xl font-bold text-primary">Submitting a Dvar Torah</h2>
           <p className="mt-2 text-sm text-muted-foreground">Please include the Parsha or Yom Tov, title, author attribution and Torah sources. Paste a short selection below, or email longer documents to the address on this page. Submissions are reviewed for Torah content, source clarity and print readiness; submission does not guarantee publication. We will contact you if further information is needed.</p>
         </section>
-        <section className="parchment-frame">
+        <section id="contact-form" className="parchment-frame scroll-mt-24">
           <div className="parchment-panel">
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
               <div><label htmlFor="contact-topic" className="block text-sm font-medium text-primary mb-1.5">Topic</label><select id="contact-topic" value={topic} onChange={e => setTopic(e.target.value)} disabled={submitting} className="w-full rounded-md border-2 border-accent/40 bg-background px-3 py-2 text-base">{["General question", "Dvar Torah submission", "Correction", "Suggestion", "Technical issue"].map(option => <option key={option}>{option}</option>)}</select></div>
