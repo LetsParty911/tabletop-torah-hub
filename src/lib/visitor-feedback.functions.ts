@@ -71,17 +71,18 @@ export const adminVisitorFeedback=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>tokenOnly.extend({page:z.number().int().min(0).max(10000).default(0)}).parse(i))
   .handler(async({data})=>{
     await requireAdmin(data.accessToken);
-    const {ownerEmailConfigured}=await import("./visitor-feedback-email.server");
-    const emailConfigured=ownerEmailConfigured();
+    const {ownerEmailProvider}=await import("./visitor-feedback-email.server");
+    const emailProvider=ownerEmailProvider();
+    const emailConfigured=emailProvider!==null;
     const s=await readSettings();
-    if(!s) return {emailConfigured,installed:false,settings:DEFAULT_FEEDBACK_SETTINGS,summary:EMPTY_FEEDBACK_SUMMARY,rows:[] as FeedbackRow[]};
+    if(!s) return {emailProvider,emailConfigured,installed:false,settings:DEFAULT_FEEDBACK_SETTINGS,summary:EMPTY_FEEDBACK_SUMMARY,rows:[] as FeedbackRow[]};
     const admin=await db();
     const [summary,rows]=await Promise.all([
       admin.rpc("visitor_feedback_summary"),
       admin.from("visitor_feedback").select("id,created_at,location,source,message,name,email,status,alert_status").order("created_at",{ascending:false}).order("id",{ascending:false}).range(data.page*50,data.page*50+49),
     ]);
     if(summary.error||rows.error) throw new Error("Could not load visitor feedback.");
-    return {emailConfigured,installed:true,settings:s,summary:summary.data as FeedbackSummary,rows:(rows.data??[]) as FeedbackRow[]};
+    return {emailProvider,emailConfigured,installed:true,settings:s,summary:summary.data as FeedbackSummary,rows:(rows.data??[]) as FeedbackRow[]};
   });
 export const adminSaveVisitorFeedbackSettings=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>tokenOnly.extend({settings:z.object({enabled:z.boolean(),invite_enabled:z.boolean(),email_alerts:z.boolean(),audio_enabled:z.boolean()})}).parse(i))
