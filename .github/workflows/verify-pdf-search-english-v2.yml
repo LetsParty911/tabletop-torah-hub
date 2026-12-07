@@ -1,0 +1,32 @@
+name: Verify protected English search index
+on:
+  pull_request:
+    paths:
+      - "docs/migrations/2026-12-07-pdf-search-english-v2.sql"
+      - "tools/test-pdf-search-english-v2.sql"
+      - ".github/workflows/verify-pdf-search-english-v2.yml"
+permissions:
+  contents: read
+jobs:
+  postgres-security-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: tftt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test v2 permissions, source identity and review gates
+        env:
+          PGPASSWORD: disposable_test_only
+        run: psql -h 127.0.0.1 -U postgres -d tftt_test -v ON_ERROR_STOP=1 -f tools/test-pdf-search-english-v2.sql
