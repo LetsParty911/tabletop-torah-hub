@@ -3,6 +3,8 @@ import { z } from "zod";
 export const WELCOME_SEEN_KEY = "tftt:welcome-to-our-table-seen-v1";
 export const WELCOME_MIN_MS = 12000;
 export const WELCOME_SCROLL_PX = 240;
+export const WELCOME_MAX_MS = 180000;
+export function isFeedbackHash(hash: string): boolean { return hash.replace(/^#/, "") === "visitor-feedback"; }
 export const SOURCE_LABELS = {
   friend: "Friend or family member",
   shul: "Shul or printed publication",
@@ -37,5 +39,5 @@ export function isWelcomePath(path: string): boolean {
   return path === "/" || /^\/(archive|originals|publications|divrei-torah-parsha|parsha|hidden-gems|brief-insights|yom-tov)(\/|$)/.test(path);
 }
 export function canInvite(input:{ elapsed: number; engaged: boolean; seen: boolean; visible: boolean; busy: boolean }): boolean {
-  return input.elapsed >= WELCOME_MIN_MS && input.engaged && !input.seen && input.visible && !input.busy;
+  return input.elapsed >= WELCOME_MIN_MS && input.elapsed <= WELCOME_MAX_MS && input.engaged && !input.seen && input.visible && !input.busy;
 }
