@@ -61,6 +61,8 @@ describe("cross-field archive metadata search", () => {
     expect(matchesParshaSearch("Wellsprings Bereishis 5787", row)).toBe(true);
     expect(matchesParshaSearch("Wellsprings Bereishis 5782", row)).toBe(false);
     expect(matchesParshaSearch("Wellsprings Noach", row)).toBe(false);
+    expect(matchesParshaSearch("Wellsprings Bereishis 5782", { ...row, description: "Based on a talk from 5782" })).toBe(false);
+    expect(matchesParshaSearch("Wellsprings   Bereishis 5787", row)).toBe(true);
   });
   it("preserves Miketz aliases in combined queries", () => {
     expect(matchesParshaSearch("questions Miketz 5787", { ...makeRow("Mikeitz"), year: 5787 })).toBe(true);
