@@ -118,3 +118,20 @@ describe("aggregate engagement panel", () => {
     expect(screen.queryByRole("heading",{name:"Ordered homepage funnel"})).toBeNull();
   });
 });
+
+describe("discovery evidence", () => {
+  it("distinguishes zero, positive and unknown results and deduplicates chooser sessions", () => {
+    const rows = [
+      e("a","search",1,{metadata:{result_count:0}}),
+      e("a","search",2,{metadata:{result_count:3}}),
+      e("a","search",3,{metadata:{}}),
+      e("a","chooser_select",4), e("a","chooser_select",5),
+      e("a","recommendation_view",6), e("a","recommendation_click",7),
+      e("excluded","search",8,{metadata:{result_count:0}}),
+    ];
+    expect(summarizeAggregateEngagement(rows,[s("a")]).discovery).toEqual({
+      chooserSessions:1,recommendationSessions:1,recommendationClickSessions:1,
+      searchEvents:3,zeroResultEvents:1,positiveResultEvents:1,unknownResultEvents:1,
+    });
+  });
+});

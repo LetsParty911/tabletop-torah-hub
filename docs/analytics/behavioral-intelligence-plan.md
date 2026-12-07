@@ -1,0 +1,5 @@
+# Behavioral intelligence implementation — December 7, 2026
+
+Tracking register: #238. Initial read-only production audit found canonical behavioral events and existing admin journey/aggregate panels. The catalogue has no populated extracted article text as of the audit; full-text search requires separate extraction and permissions review. This patch adds cross-field metadata matching (including exact requested year token) and aggregate search/chooser evidence using existing qualified sessions. No new telemetry, permissions, data migrations, demographic collection or production deployment.
+
+Follow-up: verify catalogue failure is not logged as zero results; validate recommendation attribution on PDF buttons; audit canonical qualification vs conservative analyst cohorts; inspect internal-device controls and action-level PDF evidence. Then design bounded PDF extraction with coverage measurement and search relevance tests. Do not infer reading or completed transfers from redirects. Avoid editorial changes on small samples. Preserve raw history and existing URLs.

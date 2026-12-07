@@ -59,6 +59,19 @@ export default function AggregateEngagementPanel({ report, rangeLabel }: { repor
         </div>
       </div>
       <div>
+        <h3 className={heading}>Search and guided discovery</h3>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Metric label="Recorded search events" value={report.discovery.searchEvents}/>
+          <Metric label="Zero-result searches" value={report.discovery.zeroResultEvents}/>
+          <Metric label="Searches with results" value={report.discovery.positiveResultEvents}/>
+          <Metric label="Unknown result count" value={report.discovery.unknownResultEvents}/>
+          <Metric label="Chooser selection sessions" value={report.discovery.chooserSessions}/>
+          <Metric label="Recommendation result sessions" value={report.discovery.recommendationSessions}/>
+          <Metric label="Explicit recommendation click sessions" value={report.discovery.recommendationClickSessions}/>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">Search counts describe recorded queries, including refinements, not unique readers. Recommendation events are separate session counts, not an ordered conversion funnel; ordinary PDF clicks may not carry explicit recommendation attribution.</p>
+      </div>
+      <div>
         <h3 className={heading}>Publication interest</h3>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Metric label="Impressed session/publication pairs" value={report.publicationImpressions}/>

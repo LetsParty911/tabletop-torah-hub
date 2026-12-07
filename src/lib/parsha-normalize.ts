@@ -64,11 +64,12 @@ export function matchesParshaSearch(
     publisher?: string | null;
     subtitle?: string | null;
     description?: string | null;
+    year?: number | string | null;
   },
 ): boolean {
   const needle = normalizeSearchSpelling(query.trim());
   if (!needle) return true;
-  return [
+  const fields = [
     record.parshaKey,
     `Parshas ${record.parshaKey}`,
     record.title,
@@ -76,7 +77,16 @@ export function matchesParshaSearch(
     record.publisher,
     record.subtitle,
     record.description,
-  ].some((field) => !!field && normalizeSearchSpelling(field).includes(needle));
+    record.year == null ? null : String(record.year),
+  ].filter((field): field is string => typeof field === "string" && !!field)
+    .map(normalizeSearchSpelling);
+  if (fields.some(field => field.includes(needle))) return true;
+  // Multi-field queries such as "Wellsprings Bereishis 5787".
+  // Every token must match; never silently ignore an unavailable year.
+  const tokens = needle.split(/\s+/).filter(Boolean);
+  return tokens.length > 1 && tokens.every(token =>
+    fields.some(field => field.includes(token)),
+  );
 }
 
 // ---------------------------------------------------------------------------

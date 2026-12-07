@@ -54,3 +54,15 @@ describe("Vayeira spelling aliases", () => {
     expect(matchesParshaSearch("vayera", makeRow("Va'eira"))).toBe(false);
   });
 });
+
+describe("cross-field archive metadata search", () => {
+  const row = { ...makeRow("Bereishis"), title: "Torah Wellsprings", publication: "Torah Wellsprings", year: 5787 };
+  it("matches a publication, parsha and year across fields", () => {
+    expect(matchesParshaSearch("Wellsprings Bereishis 5787", row)).toBe(true);
+    expect(matchesParshaSearch("Wellsprings Bereishis 5782", row)).toBe(false);
+    expect(matchesParshaSearch("Wellsprings Noach", row)).toBe(false);
+  });
+  it("preserves Miketz aliases in combined queries", () => {
+    expect(matchesParshaSearch("questions Miketz 5787", { ...makeRow("Mikeitz"), year: 5787 })).toBe(true);
+  });
+});
