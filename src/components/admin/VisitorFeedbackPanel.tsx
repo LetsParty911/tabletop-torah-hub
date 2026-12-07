@@ -1,12 +1,13 @@
 import {useEffect,useState} from "react";
-import {adminVisitorFeedback,adminSaveVisitorFeedbackSettings,adminUpdateVisitorFeedback} from "@/lib/visitor-feedback.functions";
+import {adminVisitorFeedback,adminSaveVisitorFeedbackSettings,adminUpdateVisitorFeedback,adminTestVisitorFeedbackEmail} from "@/lib/visitor-feedback.functions";
 import {SOURCE_LABELS,STATUSES,type FeedbackRow,type FeedbackSettings,type FeedbackSummary} from "@/lib/visitor-feedback";
-type Data={installed:boolean;settings:FeedbackSettings;summary:FeedbackSummary;rows:FeedbackRow[]};
+type Data={emailConfigured:boolean;installed:boolean;settings:FeedbackSettings;summary:FeedbackSummary;rows:FeedbackRow[]};
 export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  const [data,setData]=useState<Data|null>(null);
  const [page,setPage]=useState(0);
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
+ const [testStatus,setTestStatus]=useState("");
  const [version,setVersion]=useState(0);
  useEffect(()=>{let active=true;setError("");setData(null);void adminVisitorFeedback({data:{accessToken,page}}).then(r=>{if(active)setData(r);}).catch(()=>{if(active)setError("Unable to load visitor feedback.");});return()=>{active=false;};},[accessToken,page,version]);
  const change=async(status:typeof STATUSES[number]|"delete",id:string)=>{
@@ -17,7 +18,14 @@ export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  return <section className="parchment-frame"><div className="parchment-panel">
  <h2 className="font-serif text-2xl font-semibold text-primary">Visitor Feedback — Welcome to Our Table</h2>
  {error&&<p role="alert" className="text-destructive">{error}</p>}
- {!data?<p>Loading feedback…</p>:!data.installed?<p>Feedback database not installed or unavailable. The public feature remains off.</p>:<>
+ {data&&<div className="mt-4 rounded border border-accent/40 p-3 space-y-2">
+ <h3 className="font-semibold text-primary">Owner email notifications</h3>
+ <p className="text-sm">Recipient: hello@torahforthetable.com</p>
+ <p className="text-sm">{data.emailConfigured?"Email credentials present; delivery not yet verified.":"Email provider not configured. Set server-side RESEND_API_KEY and EMAIL_FROM_ADDRESS first."}</p>
+ <button type="button" disabled={busy||!data.emailConfigured} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async()=>{setBusy(true);setTestStatus("");try{const r=await adminTestVisitorFeedbackEmail({data:{accessToken,id:crypto.randomUUID()}});setTestStatus(r.status==="accepted"?"Provider accepted the test. Check your inbox and spam folder; acceptance is not proof of delivery.":r.status==="not_configured"?"Email provider is not configured.":r.status==="rate_limited"?"Too many tests. Please try again later.":"Test failed. Check the provider dashboard.");}catch{setTestStatus("Could not run the email test.");}finally{setBusy(false);}}}>Send test email</button>
+ {testStatus&&<p role="status" className="text-sm">{testStatus}</p>}
+ </div>}
+ {!data?<p>{error?"Feedback unavailable.":"Loading feedback…"}</p>:!data.installed?<p>Feedback database not installed or unavailable. The public feature remains off.</p>:<>
  <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
  {([["Invitations",data.summary.events.invitation_shown??0],["Form opens",data.summary.events.form_opened??0],["Audio plays",data.summary.events.audio_played??0],["Messages",data.summary.total],["New",data.summary.new]] as const).map(([label,n])=><div className="rounded border p-2" key={label}>{label}: <strong>{n}</strong></div>)}
  </div>
@@ -25,7 +33,7 @@ export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  <h3 className="mt-4 font-semibold">How visitors found us</h3>
  {Object.entries(data.summary.sources).map(([source,count])=><p key={source} className="text-sm">{SOURCE_LABELS[source as keyof typeof SOURCE_LABELS]??source}: {count}</p>)}
  <form className="mt-4 space-y-2" onSubmit={async e=>{e.preventDefault();setBusy(true);setError("");try{await adminSaveVisitorFeedbackSettings({data:{accessToken,settings:data.settings}});setVersion(v=>v+1);}catch{setError("Could not save settings.");}finally{setBusy(false);}}}>
- {([["enabled","Enable feedback"],["invite_enabled","Show welcome invitation"],["email_alerts","Email owner on new feedback"],["audio_enabled","Enable recorded welcome (only after audio uploaded)"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.settings[key]} disabled={busy} onChange={e=>setData({...data,settings:{...data.settings,[key]:e.target.checked}})}/>{label}</label>)}
+ {([["enabled","Enable feedback"],["invite_enabled","Show welcome invitation"],["email_alerts","Email owner on new feedback"],["audio_enabled","Enable recorded welcome (only after audio uploaded)"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.settings[key]} disabled={busy||(key==="email_alerts"&&!data.emailConfigured&&!data.settings.email_alerts)} onChange={e=>setData({...data,settings:{...data.settings,[key]:e.target.checked}})}/>{label}</label>)}
  <button disabled={busy} className="rounded bg-primary px-3 py-2 text-primary-foreground" type="submit">Save feedback settings</button>
  </form>
  <ul className="mt-5 space-y-3">{data.rows.map(r=><li className="rounded border p-3 break-words" key={r.id}>
