@@ -20,8 +20,8 @@ function webpDimensions(path: string) {
 }
 
 describe("publication-specific sharing images", () => {
-  it("uses every original's real permanent cover with accurate dimensions and a PNG alternative", () => {
-    for (const series of ORIGINAL_PROMOTION_SERIES) {
+  it("uses every approved permanent original cover with accurate dimensions and a PNG alternative", () => {
+    for (const series of ORIGINAL_PROMOTION_SERIES.filter(s => s.coverSrc)) {
       expect(series.publicationId).toBeTruthy();
       const images = publicationShareImages({ publicationId: series.publicationId, title: series.title });
       expect(images[0].url).toBe(SITE_URL + series.coverSrc);
@@ -31,6 +31,14 @@ describe("publication-specific sharing images", () => {
     }
   });
 
+  it("uses a title-specific share card for originals without approved permanent artwork", () => {
+    for (const series of ORIGINAL_PROMOTION_SERIES.filter(s => !s.coverSrc)) {
+      const images = publicationShareImages({ publicationId: series.publicationId, title: series.title });
+      expect(new URL(images[0].url).pathname).toBe("/og/image.png");
+      expect(new URL(images[0].url).searchParams.get("title")).toBe(series.title);
+      expect(images[0].mime).toBe("image/png");
+    }
+  });
   it("uses the independent Mi Ka'amcha logo only for its registered publication", () => {
     const logo = "/publication-covers/mi-kaamcha-yisroel-logo-v1.webp";
     const input = { title: "Mi Ka'amcha Yisroel", publicationId: "bd544c49-a810-478d-bf5c-38b94a81bc31" };

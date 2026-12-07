@@ -49,6 +49,7 @@ export function normalizeAudience(
 const SERIES_AUDIENCE_ENTRIES: [string | null, readonly AudienceKey[]][] = [
     [TFTT_ORIGINAL_SERIES[0].id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[1].id, ["Children", "Families"]],
+    [FORTHCOMING_TFTT_ORIGINALS.puzzles.id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[2].id, ["Adults"]],
     [TFTT_ORIGINAL_SERIES[3].id, ["Adults"]],
     [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, ["Adults"]],

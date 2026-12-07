@@ -14,12 +14,14 @@ const CH = "a247e4ef-b79f-4967-b2a8-8000c8278ecb";
 const MD = "40e5fe38-3ca5-4f29-8d97-6542b3bd7899";
 const QB = "805a1953-841e-4e12-a9fd-cc17a7ad3200";
 const PIC = "19ad2855-de08-47b2-a327-c3191a6e67b9";
+const PUZ = "acb756a2-fceb-4380-a678-40853c58340d";
 
-describe("eight active weekly originals", () => {
+describe("nine active weekly originals", () => {
   it("uses the verified publication IDs and stable fixed order", () => {
     expect(TFTT_ORIGINAL_SERIES.map((s) => s.id)).toEqual([PC, ST, IM, PP]);
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.title)).toEqual([
       "The Illustrated Parsha",
+      "Parsha Puzzles",
       "Insights from the Chizkuni",
       "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
@@ -30,9 +32,9 @@ describe("eight active weekly originals", () => {
     ]);
   });
 
-  it("always shows eight series descriptions, even with no current PDF", () => {
-    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, CH, PP, MD, QB, IM, ST, PC]);
-    expect(visibleOriginalSeries(undefined)).toHaveLength(8);
+  it("always shows nine series descriptions, even with no current PDF", () => {
+    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, PUZ, CH, PP, MD, QB, IM, ST, PC]);
+    expect(visibleOriginalSeries(undefined)).toHaveLength(9);
     expect(originalsPageDescription(visibleOriginalSeries([]))).toContain("Parsha Pearls");
     expect(originalsPageDescription(visibleOriginalSeries([]))).not.toContain("The Parsha Detective");
   });

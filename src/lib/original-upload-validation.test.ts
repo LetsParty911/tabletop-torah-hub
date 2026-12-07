@@ -3,14 +3,19 @@ import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES } from "./tftt-origi
 import { originalPublicationError, originalPublicationEditError, requiredOriginalSeries } from "./original-upload-validation";
 
 describe("original upload association", () => {
-  it("requires the correct registered ID for each of the eight reserved titles", () => {
-    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(8);
+  it("requires the correct registered ID for each of the nine reserved titles", () => {
+    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(9);
     for (const series of TFTT_ORIGINAL_EDITION_SERIES) {
       expect(originalPublicationError(series.title, null)).toContain("registered series");
       expect(originalPublicationError(series.title, "")).toContain("registered series");
       expect(originalPublicationError(series.title, "unrelated")).toContain("registered series");
       expect(originalPublicationError(series.title, series.id)).toBeNull();
     }
+  });
+  it("requires the separate Puzzles publication, not the Q&A publication", () => {
+    const series = TFTT_ORIGINAL_EDITION_SERIES.find(s => s.title === "Parsha Puzzles")!;
+    expect(originalPublicationError("Parsha Puzzles", TFTT_ORIGINAL_SERIES[0].id)).toContain("Select \"Parsha Puzzles\"");
+    expect(originalPublicationError("Parsha Puzzles", series.id)).toBeNull();
   });
   it("recognizes the full Ramban title and its historical names, not just Parsha Pearls", () => {
     const id = TFTT_ORIGINAL_SERIES[3].id;
