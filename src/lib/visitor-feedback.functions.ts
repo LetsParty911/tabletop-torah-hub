@@ -19,7 +19,14 @@ async function requireAdmin(token:string) {
 }
 async function allow(scope:string, tracking=false) {
   const {checkRateLimit}=await import("./rate-limit.server");
-  return checkRateLimit(getRequest(),scope,tracking?"TRACKING_RATE_LIMITER":"PUBLIC_FORM_RATE_LIMITER");
+  if (!(await checkRateLimit(getRequest(),scope,tracking?"TRACKING_RATE_LIMITER":"PUBLIC_FORM_RATE_LIMITER"))) return false;
+  // Durable cross-instance quota: missing database/RPC or an error fails closed.
+  // Never rely solely on Cloudflare bindings when deployed on Vercel.
+  try {
+    const admin=await db();
+    const {data,error}=await admin.rpc("take_visitor_feedback_quota",{p_scope:scope});
+    return !error&&data===true;
+  } catch {return false;}
 }
 export const getVisitorFeedbackConfig=createServerFn({method:"GET"}).handler(async()=>{
   try {const s=await readSettings();return {enabled:s?.enabled===true,inviteEnabled:s?.invite_enabled===true,audioEnabled:s?.audio_enabled===true};}
@@ -30,9 +37,9 @@ export const submitVisitorFeedback=createServerFn({method:"POST"})
   .handler(async({data})=>{
     try {
       if (data.website) return {ok:false,error:"Could not submit your message."};
-      if (!(await allow("visitor-feedback"))) return {ok:false,error:"Please try again in a minute."};
       const s=await readSettings();
       if (!s?.enabled) return {ok:false,error:"Feedback is currently unavailable."};
+      if (!(await allow("visitor-feedback"))) return {ok:false,error:"Feedback is temporarily unavailable. Please try again later."};
       const admin=await db();
       const {error}=await admin.from("visitor_feedback").insert({id:data.id,location:data.location||null,source:data.source||null,message:data.message||null,name:data.name||null,email:data.email?data.email.toLowerCase():null,alert_status:s.email_alerts?"pending":"disabled"});
       if(error?.code==="23505") return {ok:true,error:null};
@@ -50,9 +57,9 @@ export const recordVisitorFeedbackMetric=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>z.object({id:z.string().uuid(),kind:z.enum(METRICS)}).parse(i))
   .handler(async({data})=>{
     try {
-      if (!(await allow("visitor-feedback-metric",true))) return {ok:false};
       const s=await readSettings();
       if (!s?.enabled) return {ok:false};
+      if (!(await allow("visitor-feedback-metric",true))) return {ok:false};
       const admin=await db();
       const {error}=await admin.from("visitor_feedback_events").insert(data);
       return {ok:!error||error.code==="23505"};
@@ -63,6 +70,7 @@ export const adminTestVisitorFeedbackEmail=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>tokenOnly.extend({id:z.string().uuid()}).parse(i))
   .handler(async({data})=>{
     await requireAdmin(data.accessToken);
+    if (!(await readSettings())) return {status:"not_installed" as const};
     if (!(await allow("visitor-feedback-email-test"))) return {status:"rate_limited" as const};
     const {sendOwnerFeedbackEmail}=await import("./visitor-feedback-email.server");
     return {status:await sendOwnerFeedbackEmail(data.id,"test")};
