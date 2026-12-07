@@ -79,12 +79,12 @@ function AboutPage() {
                   <div><dt className="inline font-semibold">Legal organization name: </dt><dd className="inline">Torah For The Table Inc.</dd></div>
                   <div><dt className="inline font-semibold">IRS registered name: </dt><dd className="inline">Torah For The Table</dd></div>
                   <div><dt className="inline font-semibold">Federal EIN (Charity ID): </dt><dd className="inline">42-3636540</dd></div>
-                  <div><dt className="inline font-semibold">Based in: </dt><dd className="inline">Passaic, New Jersey, USA</dd></div>
+                  <div><dt className="inline font-semibold">Registered organization address: </dt><dd className="inline">197 Spring Street, Passaic, NJ 07055, USA</dd></div>
                   <div><dt className="inline font-semibold">Official website: </dt><dd className="inline"><a href="https://torahforthetable.com" className="text-accent hover:text-primary underline">TorahForTheTable.com</a></dd></div>
                   <div><dt className="inline font-semibold">Organizational email: </dt><dd className="inline"><a href="mailto:hello@torahforthetable.com" className="text-accent hover:text-primary underline">hello@torahforthetable.com</a></dd></div>
                 </dl>
                 <p className="mt-3 font-serif text-base text-foreground leading-relaxed">
-                  Official registration and address information is available privately upon request for organizational verification.
+                  Official registration documents are available upon request for organizational verification.
                 </p>
               </section>
 
