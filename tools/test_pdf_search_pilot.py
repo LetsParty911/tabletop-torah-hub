@@ -30,6 +30,17 @@ def fixture_pdf(path):
     path.write_bytes(data)
 
 class PilotTests(unittest.TestCase):
+    def test_complete_miketz_pilot_manifest(self):
+        self.assertEqual(len(pilot.SAMPLES), 9)
+        self.assertEqual(sum(sample[2] for sample in pilot.SAMPLES), 18)
+        self.assertEqual({sample[0] for sample in pilot.SAMPLES}, {
+            "In the Margins", "Insights from the Chizkuni",
+            "Parsha Pearls from the Ramban", "Parsha Puzzles",
+            "Parsha Questions & Answers", "Questions Beneath the Surface",
+            "Stories for the Shabbos Table", "The Illustrated Parsha",
+            "Treasures from the Medrash",
+        })
+
     def test_normalization_and_exact_tokens(self):
         self.assertTrue(pilot.matches(pilot.tokens("Yosef in Mikeitz"), "Joseph Miketz"))
         self.assertFalse(pilot.matches(pilot.tokens("dreamer"), "dream"))

@@ -25,6 +25,7 @@ SAMPLES = [
     ("Parsha Pearls from the Ramban", "Mikeitz/1796616357038_TFTT_Ramban_Mikaitz_5787_R5.pdf", 1, 67927),
     ("Parsha Puzzles", "Mikeitz/1796607679429_TFTT_Parsha_Puzzles_Miketz_5787.pdf", 2, 1336085),
     ("Parsha Questions & Answers", "Mikeitz/1796607645228_Parshas_Miketz_Questions_and_Answers_5787_TFTT.pdf", 2, 927897),
+    ("Questions Beneath the Surface", "Mikeitz/1796568710020_TFTT_Questions_Beneath_the_Surface_Miketz_5787.pdf", 4, 479988),
     ("Stories for the Shabbos Table", "Mikeitz/1796679284972_Stories_For_The_Shabbos_Table_Mikeitz_5787.pdf", 3, 5566391),
     ("The Illustrated Parsha", "Mikeitz/1796575426287_TFTT_The_Illustrated_Parsha_Miketz_5787.pdf", 1, 4368754),
     ("Treasures from the Medrash", "Mikeitz/1796617102772_Treasures_from_the_Medrash_Mikeitz_5787.pdf", 1, 5853372),
@@ -147,7 +148,7 @@ def run_live():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True,
-                        help="Read the eight explicitly allowlisted public original PDFs")
+                        help="Read the nine explicitly allowlisted public original PDFs")
     parser.parse_args()
     raise SystemExit(run_live())
 
