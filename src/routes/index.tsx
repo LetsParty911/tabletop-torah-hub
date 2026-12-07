@@ -55,6 +55,8 @@ import {
   type AnnouncementBanner as AnnouncementBannerData,
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
+import { featuredMusicVideo } from "@/lib/parsha-music-video";
+import { FeaturedMusicVideo } from "@/components/FeaturedMusicVideo";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
@@ -368,6 +370,7 @@ function Index() {
     .replace(/^Parshas\s+/i, "")
     .trim()
     .toLowerCase();
+  const musicVideo = featuredMusicVideo(currentParshaKey ?? currentLabel, readingDate);
   const tableThought = TABLE_THOUGHTS[normalizedCollectionKey];
   const isYomTovCollection = [
     "rosh hashanah",
@@ -844,6 +847,8 @@ function Index() {
             )}
           </section>
         )}
+
+        {musicVideo && <FeaturedMusicVideo video={musicVideo} />}
 
         <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <WeeklyEmailSignup
