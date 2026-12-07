@@ -46,6 +46,8 @@ import {
 } from "@/lib/hebcal";
 import { formatReadingLabel } from "@/lib/parshiyos";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
+import { permanentParshaSlug } from "@/lib/reading-library";
+import { chanukahRelevance } from "@/lib/chanukah-content";
 import {
   listHomepageWeek,
   getParshaOverride,
@@ -351,6 +353,8 @@ function Index() {
 
   const displayedLabel = isFallback && fallbackParshaLabel ? fallbackParshaLabel : currentLabel;
   const displayedParshaKey = isFallback && fallbackParshaKey ? fallbackParshaKey : currentParshaKey;
+  const displayedPermanentSlug = permanentParshaSlug(displayedParshaKey);
+  const currentPermanentSlug = permanentParshaSlug(currentParshaKey);
   const heroDateLine = readingDate
     ? new Date(`${readingDate}T12:00:00Z`)
         .toLocaleDateString("en-US", {
@@ -743,6 +747,7 @@ function Index() {
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                 </p>
+                {resources.some(resource => Boolean(chanukahRelevance(resource))) && <p className="mt-2 text-sm"><Link to="/chanukah" className="font-semibold text-primary underline underline-offset-4">Chanukah Divrei Torah &amp; Halachos</Link></p>}
               </div>
             )}
           </div>
@@ -1263,6 +1268,8 @@ function Index() {
           <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted-foreground">
             Permanent parsha pages with short vorts, printable Torah sheets, family material and archive selections.
           </p>
+          <p className="mt-3 text-sm"><Link to="/chanukah" className="font-medium text-primary underline">Chanukah Torah library</Link></p>
+          {currentParshaKey && currentPermanentSlug && currentPermanentSlug !== displayedPermanentSlug && <p className="mt-2 text-sm"><Link to="/parsha/$slug" params={{ slug: currentPermanentSlug }} className="font-medium text-primary underline">Explore {formatReadingLabel(currentParshaKey)}</Link></p>}
           {(
             <div className="mt-6 border-t border-accent/25 pt-5">
               <h2 className="font-serif text-xl font-bold text-primary">Past Collections</h2>
@@ -1276,9 +1283,9 @@ function Index() {
                 >
                   Search Past Editions
                 </Link>
-                {displayedParshaKey && !isYomTovReading(displayedParshaKey) && <Link
+                {displayedParshaKey && displayedPermanentSlug && <Link
                   to="/parsha/$slug"
-                  params={{ slug: readingSlug(displayedParshaKey) }}
+                  params={{ slug: displayedPermanentSlug }}
                   className="inline-flex min-h-11 items-center justify-center rounded-full border border-accent/45 bg-background px-5 py-2.5 text-sm font-semibold text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   All {formatReadingLabel(displayedParshaKey)} Divrei Torah

@@ -5,6 +5,7 @@ import { readingPagePath, readingSlug, isYomTovReading } from "@/lib/reading-pag
 import { canonicalLibraryReading } from "@/lib/reading-library";
 import { latestSitemapDate } from "@/lib/sitemap-lastmod";
 import { evergreenParshaSlugs } from "@/lib/permanent-parsha-content";
+import { CHANUKAH_PATH } from "@/lib/chanukah-content";
 
 const SITE_URL = "https://torahforthetable.com";
 
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { loc: `${SITE_URL}/`, lastmod: null, priority: "1.0" },
           { loc: `${SITE_URL}/archive`, lastmod: null, priority: "0.8" },
           { loc: `${SITE_URL}/divrei-torah-parsha`, lastmod: null, priority: "0.9" },
+          { loc: `${SITE_URL}${CHANUKAH_PATH}`, lastmod: null, priority: "0.8" },
           { loc: `${SITE_URL}/publications`, lastmod: null, priority: "0.7" },
           { loc: `${SITE_URL}/brief-insights`, lastmod: null, priority: "0.5" },
           { loc: `${SITE_URL}/originals`, lastmod: null, priority: "0.7" },

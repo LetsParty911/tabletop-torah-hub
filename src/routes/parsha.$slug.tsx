@@ -13,6 +13,7 @@ import { formatTypeLabel } from "@/lib/format-labels";
 import { mergeLabelCounts } from "@/lib/label-counts";
 import { readingLibraryGroup } from "@/lib/reading-library";
 import { CollectionShare } from "@/components/CollectionShare";
+import { chanukahRelevance } from "@/lib/chanukah-content";
 
 function seferForParsha(parshaKey: string): string {
   const index = PARSHIYOS_54.indexOf(parshaKey.split("-")[0]);
@@ -152,6 +153,7 @@ function PermanentParshaPage() {
           <p className="mx-auto mt-2 max-w-3xl text-base leading-relaxed text-muted-foreground">
             {page.total_count > 0 ? `${page.total_count} ${page.total_count === 1 ? "selection" : "selections"} for ${page.label}. Open a PDF to read or print, or browse collections by year below.` : vorts.length > 0 ? `Explore source-based Torah insights for ${page.label} below. Printable selections will be added as they are published.` : `Printable selections for ${page.label} will appear as they are published.`}
           </p>
+          {(["vayeishev", "mikeitz"].includes(page.slug) || page.resources.some(resource => Boolean(chanukahRelevance(resource)))) && <p className="mt-3 text-sm"><Link to="/chanukah" className="font-medium text-primary underline">Explore Chanukah Divrei Torah &amp; Halachos</Link></p>}
         </header>
 
         <section id="parsha-printables" className="mt-4 scroll-mt-24">

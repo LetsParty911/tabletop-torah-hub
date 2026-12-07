@@ -89,6 +89,7 @@ function DivreiTorahParshaPage() {
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Choose a reading to explore its published selections across available years. Combined Parshiyos and Yom Tov collections are included.
           </p>
+          <div className="mt-4 rounded-xl border border-accent/30 bg-background p-4"><Link to="/chanukah" className="font-serif text-lg font-bold text-primary underline underline-offset-4">Chanukah Divrei Torah &amp; Halachos</Link><p className="mt-1 text-sm text-muted-foreground">Printable Chanukah selections, short vorts and questions for your table.</p></div>
 
           <div className="mt-5 rounded-xl border border-accent/40 bg-background p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">This Week</p>

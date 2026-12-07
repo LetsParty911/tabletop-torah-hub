@@ -17,7 +17,8 @@ import { trackFp } from "@/lib/first-party-analytics";
 import { audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { formatReadingLabel } from "@/lib/parshiyos";
-import { isYomTovReading, readingSlug } from "@/lib/reading-page";
+import { permanentParshaSlug } from "@/lib/reading-library";
+import { chanukahRelevance } from "@/lib/chanukah-content";
 import { DownloadToPrintButton } from "@/components/DownloadToPrintButton";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
@@ -196,6 +197,7 @@ function ViewPdf() {
   const canonicalCollection = readerBackLink({ isCurrentWeek: false, parshaKey: pdf.parsha_key, jewishYear: pdf.jewish_year, currentJewishYear });
   const historyOrigin = useRouterState({ select: (s) => s.location.state.tfttReaderOrigin });
   const publication = publicationContext.publication;
+  const parshaSlug = permanentParshaSlug(pdf.parsha_key);
   const isOriginal = Boolean(tfttOriginalSeriesById(publication?.id));
   const displayPublicationName = tfttOriginalSeriesById(publication?.id)?.title ?? publication?.name ?? pdf.publication ?? pdf.title;
   const related = publicationContext.related;
@@ -325,7 +327,8 @@ function ViewPdf() {
           <div className="min-w-0 flex-1">
             {(pdf.parsha_key || shabbosDate) && (
               <p className="mb-2 text-sm font-semibold text-accent-readable">
-                {[pdf.parsha_key ? formatReadingLabel(pdf.parsha_key) : null, shabbosDate ? `Shabbos, ${shabbosDate}` : null].filter(Boolean).join(" · ")}
+                {pdf.parsha_key && (parshaSlug ? <Link to="/parsha/$slug" params={{ slug: parshaSlug }} className="underline underline-offset-4 hover:text-primary">{formatReadingLabel(pdf.parsha_key)}</Link> : formatReadingLabel(pdf.parsha_key))}
+                {shabbosDate && `${pdf.parsha_key ? " · " : ""}Shabbos, ${shabbosDate}`}
               </p>
             )}
             <div className="flex items-start gap-2">
@@ -352,6 +355,9 @@ function ViewPdf() {
               <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {metaLine}
               </p>
+            )}
+            {chanukahRelevance(pdf) && (
+              <p className="mt-2 text-sm"><Link to="/chanukah" className="font-medium text-primary underline underline-offset-4">Explore more Chanukah Divrei Torah</Link></p>
             )}
             {publication && (
               <p className="mt-3 text-sm text-muted-foreground">
@@ -503,7 +509,7 @@ function ViewPdf() {
           <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </Link>
 
-        {relatedParsha.length === 0 && pdf.parsha_key && !isYomTovReading(pdf.parsha_key) && (
+        {relatedParsha.length === 0 && pdf.parsha_key && parshaSlug && (
           <section className="mt-5 rounded-xl border border-accent/30 bg-background p-4 sm:p-5">
             <p className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable">
               More on this parsha
@@ -512,7 +518,7 @@ function ViewPdf() {
               Browse more Divrei Torah, short vorts, stories and printable material for{" "}
               <Link
                 to="/parsha/$slug"
-                params={{ slug: readingSlug(pdf.parsha_key) }}
+                params={{ slug: parshaSlug }}
                 className="font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent"
               >
                 {formatReadingLabel(pdf.parsha_key)}
@@ -556,10 +562,10 @@ function ViewPdf() {
                 );
               })}
             </div>
-            {pdf.parsha_key && !isYomTovReading(pdf.parsha_key) && (
+            {pdf.parsha_key && parshaSlug && (
               <Link
                 to="/parsha/$slug"
-                params={{ slug: readingSlug(pdf.parsha_key) }}
+                params={{ slug: parshaSlug }}
                 className="mt-4 inline-block text-sm font-medium text-accent underline hover:text-primary"
               >
                 View all {formatReadingLabel(pdf.parsha_key)} Divrei Torah
