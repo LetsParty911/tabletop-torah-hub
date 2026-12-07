@@ -46,4 +46,42 @@ returns jsonb language sql security invoker set search_path = '' as $$
 $$;
 revoke all on function public.visitor_feedback_summary() from public, anon, authenticated;
 grant execute on function public.visitor_feedback_summary() to service_role;
+-- A bounded, shared quota across server instances; no IP, cookie or visitor
+-- identifier is stored. Cloudflare limits remain an additional best-effort layer.
+create table if not exists public.visitor_feedback_limits (
+  scope text primary key check (scope in ('visitor-feedback','visitor-feedback-metric','visitor-feedback-email-test')),
+  window_start bigint not null,
+  attempts integer not null check (attempts > 0)
+);
+alter table public.visitor_feedback_limits enable row level security;
+revoke all on public.visitor_feedback_limits from public, anon, authenticated;
+grant select, insert, update on public.visitor_feedback_limits to service_role;
+create or replace function public.take_visitor_feedback_quota(p_scope text)
+returns boolean language plpgsql security invoker set search_path = '' as $
+declare
+  seconds_per_window integer;
+  max_attempts integer;
+  bucket bigint;
+  allowed boolean;
+begin
+  case p_scope
+    when 'visitor-feedback' then seconds_per_window := 3600; max_attempts := 30;
+    when 'visitor-feedback-metric' then seconds_per_window := 3600; max_attempts := 600;
+    when 'visitor-feedback-email-test' then seconds_per_window := 600; max_attempts := 3;
+    else return false;
+  end case;
+  bucket := floor(extract(epoch from clock_timestamp()) / seconds_per_window)::bigint;
+  insert into public.visitor_feedback_limits as limits(scope, window_start, attempts)
+    values(p_scope, bucket, 1)
+    on conflict (scope) do update
+      set window_start = excluded.window_start,
+          attempts = case when limits.window_start < excluded.window_start then 1 else limits.attempts + 1 end
+      where limits.window_start < excluded.window_start
+         or (limits.window_start = excluded.window_start and limits.attempts < max_attempts)
+    returning true into allowed;
+  return coalesce(allowed, false);
+end;
+$;
+revoke all on function public.take_visitor_feedback_quota(text) from public, anon, authenticated;
+grant execute on function public.take_visitor_feedback_quota(text) to service_role;
 commit;
