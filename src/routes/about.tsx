@@ -68,11 +68,23 @@ function AboutPage() {
 
             <div className="mt-10 pt-8 border-t-2 border-accent/30 space-y-8 max-w-2xl mx-auto text-left">
               <section>
-                <h2 className="font-serif text-2xl font-bold text-primary">Nonprofit Status</h2>
+                <h2 className="font-serif text-2xl font-bold text-primary">Nonprofit Status &amp; Organization Information</h2>
                 <p className="mt-2 font-serif text-base text-foreground leading-relaxed">
-                  Torah For The Table is a New Jersey nonprofit organization established to
-                  promote Torah learning through religious and educational
-                  materials, shared online and through community outreach.
+                  TorahForTheTable.com is the official website of Torah For The Table Inc.,
+                  a New Jersey nonprofit corporation recognized by the IRS as a 501(c)(3)
+                  tax-exempt organization. We promote Torah learning through free religious
+                  and educational materials, shared online and through community outreach.
+                </p>
+                <dl className="mt-4 space-y-2 font-serif text-base text-foreground leading-relaxed">
+                  <div><dt className="inline font-semibold">Legal organization name: </dt><dd className="inline">Torah For The Table Inc.</dd></div>
+                  <div><dt className="inline font-semibold">IRS registered name: </dt><dd className="inline">Torah For The Table</dd></div>
+                  <div><dt className="inline font-semibold">Federal EIN (Charity ID): </dt><dd className="inline">42-3636540</dd></div>
+                  <div><dt className="inline font-semibold">Based in: </dt><dd className="inline">Passaic, New Jersey, USA</dd></div>
+                  <div><dt className="inline font-semibold">Official website: </dt><dd className="inline"><a href="https://torahforthetable.com" className="text-accent hover:text-primary underline">TorahForTheTable.com</a></dd></div>
+                  <div><dt className="inline font-semibold">Organizational email: </dt><dd className="inline"><a href="mailto:hello@torahforthetable.com" className="text-accent hover:text-primary underline">hello@torahforthetable.com</a></dd></div>
+                </dl>
+                <p className="mt-3 font-serif text-base text-foreground leading-relaxed">
+                  Official registration and address information is available privately upon request for organizational verification.
                 </p>
               </section>
 
@@ -123,7 +135,7 @@ function AboutPage() {
               <section>
                 <h2 className="font-serif text-2xl font-bold text-primary">Contact</h2>
                 <div className="mt-2 font-serif text-base text-foreground leading-relaxed space-y-1">
-                  <p>Torah For The Table</p>
+                  <p>Torah For The Table Inc.</p>
                   <p>
                     Email:{" "}
                     <a
