@@ -25,8 +25,7 @@ jobs:
           umask 077
           python3 tools/export-protected-index-pilot.py > "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
           grep '^Verified and encrypted:' "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
-          grep '^TFTT_ENCRYPTED_BATCH_COMPLETE 9
- "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
+          grep -Fx 'TFTT_ENCRYPTED_BATCH_COMPLETE 9' "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
       - name: Upload ciphertext only
         uses: actions/upload-artifact@v4
         with:
