@@ -25,7 +25,7 @@ begin
     raise exception 'Blank feedback accepted';
   exception when check_violation then null; end;
 end $$;
-do $
+do $quota$
 declare i integer;
 begin
   if public.take_visitor_feedback_quota('invalid') then raise exception 'Invalid quota scope'; end if;
@@ -41,5 +41,5 @@ begin
   update public.visitor_feedback_limits set window_start=window_start-1 where scope='visitor-feedback';
   if not public.take_visitor_feedback_quota('visitor-feedback') then raise exception 'Quota did not reset'; end if;
   if (select attempts from public.visitor_feedback_limits where scope='visitor-feedback') <> 1 then raise exception 'Quota counter did not reset'; end if;
-end $;
+end $quota$;
 rollback;
