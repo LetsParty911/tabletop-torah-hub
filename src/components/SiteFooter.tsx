@@ -45,11 +45,8 @@ export function SiteFooter() {
         <Link to="/about" className={linkClass}>
           About
         </Link>
-        <Link to="/contact" className={linkClass}>
-          Contact
-        </Link>
         <Link to="/contact" hash="visitor-feedback" className={linkClass}>
-          We’d Love to Hear From You
+          Contact / Say Hello
         </Link>
         <Link
           to="/noahide-resources"
