@@ -1,0 +1,36 @@
+name: One-time encrypted index handoff
+on:
+  pull_request:
+    paths:
+      - "tools/export-protected-index-pilot.py"
+      - ".github/workflows/protected-index-handoff.yml"
+permissions:
+  contents: read
+jobs:
+  encrypted-handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify extraction tools
+        run: |
+          command -v gpg
+          command -v pdftotext
+          command -v pdfinfo
+      - name: Test extraction on synthetic fixtures
+        run: python3 -m unittest discover -s tools -p test_pdf_search_pilot.py -v
+      - name: Produce encrypted one-time handoff
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 tools/export-protected-index-pilot.py > "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
+          grep '^Verified and encrypted:' "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
+          grep '^TFTT_ENCRYPTED_BATCH_COMPLETE 9
+ "$RUNNER_TEMP/tftt-encrypted-handoff.txt"
+      - name: Upload ciphertext only
+        uses: actions/upload-artifact@v4
+        with:
+          name: tftt-encrypted-index-handoff
+          path: ${{ runner.temp }}/tftt-encrypted-handoff.txt
+          if-no-files-found: error
+          retention-days: 1
