@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bunx vitest run --config vitest.ux.config.ts src/lib/visitor-feedback.test.ts
+      - run: bunx vitest run --config vitest.ux.config.ts src/lib/visitor-feedback.test.ts src/lib/visitor-feedback-email.test.ts
       - run: bun run build
       - name: Verify private schema in disposable database
         run: |
