@@ -285,16 +285,18 @@ function ArchivePage() {
 
   // Search analytics use the committed (loaded) query so result_count always
   // belongs to that query, never to the previous results still on screen.
-  const committedQuery = parseArchiveSearch(committedSearch as Record<string, unknown>).q;
+  const { page: _committedPage, ...committedFilters } = parseArchiveSearch(committedSearch as Record<string, unknown>);
+  const committedQuery = committedFilters.q;
+  const searchKey = JSON.stringify(committedFilters);
   const loggedQuery = useRef<string | null>(null);
   useEffect(() => {
     const q = committedQuery.trim();
-    if (!q) return;
-    if (loggedQuery.current === q) return;
-    loggedQuery.current = q;
+    if (!q) { loggedQuery.current = null; return; }
+    if (loggedQuery.current === searchKey) return;
+    loggedQuery.current = searchKey;
     trackSearch(q, totalPdfs);
     trackFp("search", { metadata: { query: q.slice(0, 200), result_count: totalPdfs } });
-  }, [committedQuery, totalPdfs]);
+  }, [committedQuery, searchKey, totalPdfs]);
 
   const hasActiveFilters =
     yearFilter !== "all" ||

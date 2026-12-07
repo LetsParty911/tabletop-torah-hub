@@ -56,6 +56,8 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
   const publicationTotals = new Map<string, { publicationId: string; title: string; impressions: number; matchedClicks: number; unmatchedClicks: number }>();
   const titles = new Map<string,string>();
   let impressions = 0, matchedClicks = 0, clicksWithoutImpression = 0;
+  let chooserSessions = 0, recommendationSessions = 0, recommendationClickSessions = 0;
+  let searchEvents = 0, zeroResultEvents = 0, positiveResultEvents = 0, unknownResultEvents = 0;
   let weeklyReached = 0, originalsReached = 0, audienceFilter = 0, searched = 0, zeroSearch = 0, shared = 0, errors = 0, signup = 0;
   for (const session of qualified.values()) {
     const events = (grouped.get(session.id) ?? []).sort((a,b) => Date.parse(a.occurred_at)-Date.parse(b.occurred_at));
@@ -133,6 +135,17 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
     if (events.some(e=>e.event_name==="section_impression" && e.path==="/" && e.metadata?.section_id==="weekly_collection")) weeklyReached++;
     if (events.some(e=>e.event_name==="section_impression" && e.path==="/" && e.metadata?.section_id==="originals")) originalsReached++;
     if (events.some(e=>e.event_name==="filter_change" && e.metadata?.filter==="audience")) audienceFilter++;
+    if (events.some(e=>e.event_name==="chooser_select")) chooserSessions++;
+    if (events.some(e=>e.event_name==="recommendation_view")) recommendationSessions++;
+    if (events.some(e=>e.event_name==="recommendation_click")) recommendationClickSessions++;
+    for (const e of events) {
+      if (e.event_name !== "search") continue;
+      searchEvents++;
+      const count = scalar(e.metadata?.result_count);
+      if (count === "0") zeroResultEvents++;
+      else if (/^[1-9][0-9]*$/.test(count)) positiveResultEvents++;
+      else unknownResultEvents++;
+    }
     if (events.some(e=>e.event_name==="search")) searched++;
     if (events.some(e=>e.event_name==="search" && scalar(e.metadata?.result_count)==="0")) zeroSearch++;
     if (events.some(e=>e.event_name==="share_click")) shared++;
@@ -159,6 +172,7 @@ export function summarizeAggregateEngagement(rows: readonly EngagementEvent[], s
     publicationImpressions:impressions,matchedPublicationClicks:matchedClicks,clickPairsWithoutImpression:clicksWithoutImpression,
     publications:[...publicationTotals.values()].filter(p=>p.impressions>=10).map(p=>({...p,title:titles.get(p.publicationId) ?? p.title})).sort((x,y)=>y.matchedClicks-x.matchedClicks||y.impressions-x.impressions||x.publicationId.localeCompare(y.publicationId)).slice(0,20),
     weeklyReached,originalsReached,audienceFilter,searched,zeroSearch,shared,errors,signup,
+    discovery: { chooserSessions, recommendationSessions, recommendationClickSessions, searchEvents, zeroResultEvents, positiveResultEvents, unknownResultEvents },
     devices:[...devices.values()].filter(e=>e.stats.sessions>=10).map(e=>({...e.stats,medianDetailSeconds:median(e.samples)})).sort((x,y)=>y.sessions-x.sessions||x.device.localeCompare(y.device)),
     communities:[...communities.entries()].filter(([,c])=>c.browserIds.size>=10).map(([place,c])=>({place,sessions:c.sessions,browserIds:c.browserIds.size})).sort((x,y)=>y.sessions-x.sessions||x.place.localeCompare(y.place)).slice(0,20),
     openActions:{ clicks:a.filter(x=>x.click).length,redirects:a.filter(x=>x.redirect).length,paired:a.filter(x=>x.click&&x.redirect).length,withError:a.filter(x=>x.click&&x.failed).length,noOutcome:a.filter(x=>x.click&&!x.redirect&&!x.failed).length,redirectWithoutClick:a.filter(x=>x.redirect&&!x.click).length },

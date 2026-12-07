@@ -64,11 +64,19 @@ export function matchesParshaSearch(
     publisher?: string | null;
     subtitle?: string | null;
     description?: string | null;
+    year?: number | string | null;
   },
 ): boolean {
-  const needle = normalizeSearchSpelling(query.trim());
+  const needle = normalizeSearchSpelling(query.trim()).replace(/\s+/g, " ");
   if (!needle) return true;
-  return [
+  // A requested Jewish edition year must match the catalogue year when known.
+  const years = needle.match(/\b5\d{3}\b/g) ?? [];
+  if (record.year != null && years.some(year => year !== String(record.year))) return false;
+  const legacyAlias = [record.title, record.publication].some(value =>
+    value?.toLowerCase().includes("parsha questions & answers"),
+  ) ? "Parsha Challenge" : null;
+  const fields = [
+    legacyAlias,
     record.parshaKey,
     `Parshas ${record.parshaKey}`,
     record.title,
@@ -76,7 +84,16 @@ export function matchesParshaSearch(
     record.publisher,
     record.subtitle,
     record.description,
-  ].some((field) => !!field && normalizeSearchSpelling(field).includes(needle));
+    record.year == null ? null : String(record.year),
+  ].filter((field): field is string => typeof field === "string" && !!field)
+    .map(field => normalizeSearchSpelling(field).replace(/\s+/g, " "));
+  if (fields.some(field => field.includes(needle))) return true;
+  // Multi-field queries such as "Wellsprings Bereishis 5787".
+  // Every token must match; never silently ignore an unavailable year.
+  const tokens = needle.split(/\s+/).filter(Boolean);
+  return tokens.length > 1 && tokens.every(token =>
+    fields.some(field => field.includes(token)),
+  );
 }
 
 // ---------------------------------------------------------------------------

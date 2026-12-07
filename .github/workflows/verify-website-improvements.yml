@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "src/lib/page-title*"
+      - "src/lib/parsha-normalize*"
       - "src/lib/table-chooser*"
       - "src/lib/publication-description*"
       - "src/lib/publication-filter*"
@@ -125,6 +126,8 @@ jobs:
         run: bunx vitest run --config vitest.ux.config.ts src/lib/legacy-public-redirects.test.ts
       - name: Verify emergency PWA cache reset
         run: bunx vitest run --config vitest.ux.config.ts src/pwa-register.test.ts
+      - name: Verify archive metadata search
+        run: bun test src/lib/parsha-normalize.test.ts
       - name: Verify archive empty result recovery
         run: bunx vitest run --config vitest.ux.config.ts src/tests/archive.empty-state.test.tsx
       - name: Verify individual PDF titles and public banner aliases

@@ -105,18 +105,9 @@ export const listArchiveAll = createServerFn({ method: "GET" })
 
     if (error) {
       console.error("listArchiveAll pdfs error", error);
-      return {
-        years: [] as ArchiveYearAll[],
-        yearOptions: [] as number[],
-        allParshiyos: [] as string[],
-        typeOptions: [] as string[],
-        publicationOptions: [] as string[],
-        audienceCounts: { All: 0, Children: 0, Families: 0, Adults: 0 },
-        totalPdfs: 0,
-        totalPages: 1,
-        safePage: 1,
-        archiveTotal: 0,
-      } satisfies ArchivePageResult;
+      // A catalogue failure is not an empty search. Let the existing retry
+      // screen handle it rather than recording false zero-result analytics.
+      throw new Error("Archive catalogue unavailable");
     }
 
     const { data: pubs } = await pubsPromise;

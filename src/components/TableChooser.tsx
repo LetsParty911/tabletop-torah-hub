@@ -95,6 +95,19 @@ export function TableChooser({
     trackFp("chooser_select", { metadata: { chooser: key, label } });
   };
 
+  const recordRecommendationClick = (r: ChooserResource) => {
+    try {
+      trackFp("recommendation_click", {
+        publication_id: r.id,
+        publication_title: r.title,
+        publication_series: r.publication,
+        publisher: r.publisher,
+        parsha: parshaKey,
+        metadata: { chooser: selected },
+      });
+    } catch { /* Never prevent a reader from opening a publication. */ }
+  };
+
   /** Leave focused mode and bring the full weekly collection back into view. */
   const clearSelection = (scrollToCollection = false) => {
     setSelected(null);
@@ -227,16 +240,7 @@ export function TableChooser({
                     <Link
                       to="/view/$id"
                       params={{ id: r.id }}
-                      onClick={() =>
-                        trackFp("recommendation_click", {
-                          publication_id: r.id,
-                          publication_title: r.title,
-                          publication_series: r.publication,
-                          publisher: r.publisher,
-                          parsha: parshaKey,
-                          metadata: { chooser: selected },
-                        })
-                      }
+                      onClick={() => recordRecommendationClick(r)}
                       className="transition-colors hover:text-accent hover:underline"
                     >
                       {displayTitle(r)}
@@ -260,6 +264,7 @@ export function TableChooser({
                       publicationSeries={r.publication}
                       parsha={parshaKey}
                       jewishYear={r.jewish_year ?? null}
+                      onClick={() => recordRecommendationClick(r)}
                       className="w-full px-4 py-2.5 text-sm font-semibold"
                     />
                   </div>
