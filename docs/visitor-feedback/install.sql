@@ -57,7 +57,7 @@ alter table public.visitor_feedback_limits enable row level security;
 revoke all on public.visitor_feedback_limits from public, anon, authenticated;
 grant select, insert, update on public.visitor_feedback_limits to service_role;
 create or replace function public.take_visitor_feedback_quota(p_scope text)
-returns boolean language plpgsql security invoker set search_path = '' as $
+returns boolean language plpgsql security invoker set search_path = '' as $quota$
 declare
   seconds_per_window integer;
   max_attempts integer;
@@ -81,7 +81,7 @@ begin
     returning true into allowed;
   return coalesce(allowed, false);
 end;
-$;
+$quota$;
 revoke all on function public.take_visitor_feedback_quota(text) from public, anon, authenticated;
 grant execute on function public.take_visitor_feedback_quota(text) to service_role;
 commit;
