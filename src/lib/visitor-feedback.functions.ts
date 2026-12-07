@@ -21,17 +21,6 @@ async function allow(scope:string, tracking=false) {
   const {checkRateLimit}=await import("./rate-limit.server");
   return checkRateLimit(getRequest(),scope,tracking?"TRACKING_RATE_LIMITER":"PUBLIC_FORM_RATE_LIMITER");
 }
-// Never send visitor text, identity or email to the notification provider.
-async function ownerAlert(id:string): Promise<string> {
-  const key=process.env.RESEND_API_KEY, from=process.env.EMAIL_FROM_ADDRESS;
-  if (!key || !from) return "not_configured";
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),2500);
-  try {
-    const res=await fetch("https://api.resend.com/emails",{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+key,"Idempotency-Key":"visitor-feedback/"+id},body:JSON.stringify({from:"Torah For The Table <"+from.trim()+">",to:["hello@torahforthetable.com"],subject:"New Torah For The Table visitor feedback",text:"A visitor left feedback. Sign in to https://torahforthetable.com/admin to read it."})});
-    return res.ok?"accepted":"failed";
-  } catch {return "failed";} finally {clearTimeout(timer);}
-}
 export const getVisitorFeedbackConfig=createServerFn({method:"GET"}).handler(async()=>{
   try {const s=await readSettings();return {enabled:s?.enabled===true,inviteEnabled:s?.invite_enabled===true,audioEnabled:s?.audio_enabled===true};}
   catch {return {enabled:false,inviteEnabled:false,audioEnabled:false};}
@@ -49,7 +38,8 @@ export const submitVisitorFeedback=createServerFn({method:"POST"})
       if(error?.code==="23505") return {ok:true,error:null};
       if(error) return {ok:false,error:"Could not send your message. Please try again."};
       if(s.email_alerts) {
-        const result=await ownerAlert(data.id);
+        const {sendOwnerFeedbackEmail}=await import("./visitor-feedback-email.server");
+        const result=await sendOwnerFeedbackEmail(data.id,"feedback");
         // A provider or status-update failure cannot invalidate saved feedback.
         try {await admin.from("visitor_feedback").update({alert_status:result}).eq("id",data.id);} catch {/* saved */}
       }
@@ -69,27 +59,39 @@ export const recordVisitorFeedbackMetric=createServerFn({method:"POST"})
     }catch{return {ok:false};}
   });
 const tokenOnly=z.object({accessToken:z.string().min(10)});
+export const adminTestVisitorFeedbackEmail=createServerFn({method:"POST"})
+  .inputValidator((i:unknown)=>tokenOnly.extend({id:z.string().uuid()}).parse(i))
+  .handler(async({data})=>{
+    await requireAdmin(data.accessToken);
+    if (!(await allow("visitor-feedback-email-test"))) return {status:"rate_limited" as const};
+    const {sendOwnerFeedbackEmail}=await import("./visitor-feedback-email.server");
+    return {status:await sendOwnerFeedbackEmail(data.id,"test")};
+  });
 export const adminVisitorFeedback=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>tokenOnly.extend({page:z.number().int().min(0).max(10000).default(0)}).parse(i))
   .handler(async({data})=>{
     await requireAdmin(data.accessToken);
+    const {ownerEmailConfigured}=await import("./visitor-feedback-email.server");
+    const emailConfigured=ownerEmailConfigured();
     const s=await readSettings();
-    if(!s) return {installed:false,settings:DEFAULT_FEEDBACK_SETTINGS,summary:EMPTY_FEEDBACK_SUMMARY,rows:[] as FeedbackRow[]};
+    if(!s) return {emailConfigured,installed:false,settings:DEFAULT_FEEDBACK_SETTINGS,summary:EMPTY_FEEDBACK_SUMMARY,rows:[] as FeedbackRow[]};
     const admin=await db();
     const [summary,rows]=await Promise.all([
       admin.rpc("visitor_feedback_summary"),
       admin.from("visitor_feedback").select("id,created_at,location,source,message,name,email,status,alert_status").order("created_at",{ascending:false}).order("id",{ascending:false}).range(data.page*50,data.page*50+49),
     ]);
     if(summary.error||rows.error) throw new Error("Could not load visitor feedback.");
-    return {installed:true,settings:s,summary:summary.data as FeedbackSummary,rows:(rows.data??[]) as FeedbackRow[]};
+    return {emailConfigured,installed:true,settings:s,summary:summary.data as FeedbackSummary,rows:(rows.data??[]) as FeedbackRow[]};
   });
 export const adminSaveVisitorFeedbackSettings=createServerFn({method:"POST"})
   .inputValidator((i:unknown)=>tokenOnly.extend({settings:z.object({enabled:z.boolean(),invite_enabled:z.boolean(),email_alerts:z.boolean(),audio_enabled:z.boolean()})}).parse(i))
   .handler(async({data})=>{
     await requireAdmin(data.accessToken);
     const admin=await db();
-    const {error}=await admin.from("visitor_feedback_settings").update(data.settings).eq("id",1);
-    if(error) throw new Error("Could not save feedback settings.");
+    const {ownerEmailConfigured}=await import("./visitor-feedback-email.server");
+    if(data.settings.email_alerts&&!ownerEmailConfigured()) throw new Error("Email provider is not configured.");
+    const {data:row,error}=await admin.from("visitor_feedback_settings").update(data.settings).eq("id",1).select("id").maybeSingle();
+    if(error||!row) throw new Error("Could not save feedback settings.");
     return {ok:true};
   });
 export const adminUpdateVisitorFeedback=createServerFn({method:"POST"})
