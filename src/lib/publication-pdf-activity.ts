@@ -1,7 +1,7 @@
 import { pdfAccessActions, type PdfAccessRow } from './pdf-access';
 import { csvCell } from './open-pdf-clicks';
 
-export type PdfCatalogEntry = { id: string; title: string; parsha_key: string | null; publication?: string | null; created_at?: string | null };
+export type PdfCatalogEntry = { id: string; title: string; parsha_key: string | null; publication?: string | null; created_at?: string | null; publication_id?: string | null; jewish_year?: number | null; published?: boolean | null; series_publisher?: string | null };
 export type PublicationPdfActivity = {
   publicationId: string; title: string; parsha: string | null;
   deliberateOpens: number; automaticLoads: number; historicalDownloads: number; historicalRedirects: number;

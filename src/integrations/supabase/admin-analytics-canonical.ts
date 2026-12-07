@@ -33,6 +33,7 @@ import { summarizeGeoInsights } from "@/lib/geo-insights";
 import { summarizeHomepageSharing } from "@/lib/homepage-sharing";
 import { buildReadingJourney } from "@/lib/reading-journey";
 import { summarizeAggregateEngagement } from "@/lib/aggregate-engagement";
+import { summarizeBehavioralIntelligence } from "@/lib/behavioral-intelligence";
 import {
   classifyAutomation,
   classifyKnownIncident,
@@ -655,6 +656,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     ),
     readingJourney: buildReadingJourney(rows, keptIds),
     aggregateEngagement: summarizeAggregateEngagement(keptRows, keptSessions),
+    behavioralIntelligence: summarizeBehavioralIntelligence(keptRows, keptSessions, catalog),
     metrics: {
       people: canonical.uniqueVisitors,
       usedTorah: usedVisitors.size,
@@ -756,8 +758,15 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
-    const pdfResult = await admin.from("pdfs").select("id, title, parsha_key, publication, created_at");
+    const [pdfResult, seriesResult] = await Promise.all([
+      admin.from("pdfs").select("id, title, parsha_key, publication, created_at, publication_id, jewish_year, published"),
+      admin.from("publications").select("id, publisher"),
+    ]);
     if (pdfResult.error) throw new Error(pdfResult.error.message);
+    const publisherById = new Map<string,string | null>((seriesResult.data ?? []).map(row => [row.id, row.publisher]));
+    const catalog: PdfCatalogEntry[] = (pdfResult.data ?? []).map(row => ({
+      ...row, series_publisher: row.publication_id ? publisherById.get(row.publication_id) ?? null : null,
+    }));
     const windows = buildCollectionWindows((pdfResult.data ?? []) as Array<{ parsha_key: string | null; created_at: string | null }>);
     const range = data.range ?? "collection";
     const window = reportWindow(range, windows[0] ?? null, { start: data.customStart, end: data.customEnd });
@@ -775,7 +784,7 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
       rangeLabel: window.label,
       windowStart: window.start,
       windowEnd: window.end,
-      report: buildAnalyticsReport(rows, priorVisitors, window, (pdfResult.data ?? []) as PdfCatalogEntry[]),
+      report: buildAnalyticsReport(rows, priorVisitors, window, catalog),
       ...(() => {
         const prior = buildAnalyticsReport(priorRows, comparisonPriorVisitors, priorWindow);
         return { comparison: prior.metrics, comparisonHeadline: prior.overview.headline, comparisonWindow: priorWindow };
