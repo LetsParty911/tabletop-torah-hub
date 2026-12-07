@@ -1,0 +1,27 @@
+name: Verify read-only PDF search pilot
+on:
+  pull_request:
+    paths:
+      - "tools/pdf-search-pilot.py"
+      - "tools/test_pdf_search_pilot.py"
+      - ".github/workflows/verify-pdf-search-pilot.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Poppler utilities are available
+        run: |
+          if ! command -v pdftotext >/dev/null || ! command -v pdfinfo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          pdftotext -v
+      - name: Test synthetic PDF extraction and query normalization
+        run: python3 -m unittest discover -s tools -p test_pdf_search_pilot.py -v
+      - name: Audit the allowlisted public original PDFs
+        run: python3 tools/pdf-search-pilot.py --live
