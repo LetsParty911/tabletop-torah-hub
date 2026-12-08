@@ -3,7 +3,7 @@ import { DownloadToPrintButton } from "@/components/DownloadToPrintButton";
 
 type Props = ComponentProps<typeof DownloadToPrintButton>;
 
-/** A single direct Open PDF action used across all public collection cards. */
+/** Primary Open PDF and separate Open to print intent on public collection cards. */
 export function DownloadAndPrintButtons(props: Props) {
   return <DownloadToPrintButton {...props} />;
 }
