@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FileText } from "lucide-react";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
+import { readPdfHref } from "@/lib/integrated-reader-pilot";
 import { resolveListingCover, type ListingCoverContext } from "@/lib/originals-promotion";
 
 /**
@@ -63,7 +64,7 @@ export function PdfCoverThumbnail({
     );
   }
 
-  const href = `/view/${pdfId}/pdf`;
+  const href = readPdfHref(pdfId);
   return (
     <a
       href={href}
