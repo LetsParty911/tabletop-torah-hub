@@ -10,6 +10,7 @@ describe("PDF action accessible names", () => {
     expect(pdfActionLabel("open", "Parsha Questions & Answers", "Noach", 5787))
       .not.toBe(pdfActionLabel("open", "Parsha Questions & Answers", "Toldos", 5787));
     expect(pdfActionLabel("download", "Torah Tavlin", "Vayetzei", null)).toBe("Download PDF: Torah Tavlin, Parshas Vayetzei");
+    expect(pdfActionLabel("print", "Torah Tavlin", "Vayetzei", 5787)).toBe("Open PDF to print in a new tab: Torah Tavlin, Parshas Vayetzei 5787");
   });
 
   it("does not repeat a reading already in the title, and keeps the plain form without context", () => {
