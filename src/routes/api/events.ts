@@ -32,6 +32,7 @@ const ALLOWED_EVENTS = new Set([
   "search",
   "pdf_open",
   "pdf_preview_focus",
+  "pdf_reader_engagement",
   "download",
   "print_click",
   "share_click",
@@ -150,6 +151,15 @@ export const Route = createFileRoute("/api/events")({
                   .slice(0, 20)
                   .map(([k, v]) => [k.slice(0, 40), typeof v === "string" ? v.slice(0, 300) : v]),
               );
+            }
+
+            if (eventName === "pdf_reader_engagement") {
+              const publicationId = str("publication_id", 100);
+              const { isReaderPilotEdition, sanitizeReaderEngagement } = await import("@/lib/integrated-reader-pilot");
+              if (!publicationId || !isReaderPilotEdition(publicationId) || path !== "/view/" + publicationId) continue;
+              const safe = sanitizeReaderEngagement(metadata);
+              if (!safe) continue;
+              metadata = safe;
             }
 
             rows.push({
