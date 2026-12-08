@@ -13,3 +13,10 @@
 - Internal (signed marker) browsers are dropped at ingest and on both routes.
 
 - Individual reader pages also expose an explicit native-viewer fallback for iPhone/iPad: Open PDF to Save or Print. This uses the existing validated inline PDF route and records a normal deliberate open with entry_point=save_or_print, not a download or confirmed save. Collection cards remain unchanged. No user-agent gating is required.
+
+## Explicit print intent (2026-12-08)
+
+- Collection cards and reader pages with a publication ID show an additional secondary Open to print link. It uses the existing inline PDF route in a new tab; the visitor selects Print in the native viewer. No automatic print dialog or completed print is claimed.
+- Each click immediately emits `print_click` with the publication context and `metadata.action=print`; `entry_point` distinguishes `collection_print_button` from `reader_print_button`.
+- The print link does not invoke the Open PDF callback, attach server correlation parameters, or emit `publication_click`, `download`, or `download_served`. Existing PDF-open and download metrics remain separate. Existing print-intent reports consume `print_click` without a database migration.
+- Direct native-viewer print/save actions remain unobservable, and signed internal test browsers remain excluded. Verify with a clean, unmarked browser and confirm the event and publication context; never infer completed printing.
