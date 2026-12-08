@@ -27,7 +27,7 @@ export type PdfRow = {
 };
 
 export const AUDIENCE_OPTIONS = ["Adults", "Families", "Children"] as const;
-export const FORMAT_TYPE_OPTIONS = ["Short Vorts", "Stories", "Halacha", "Essays", "Questions & Answers", "Illustrated Torah", "Puzzles & Activities"] as const;
+export const FORMAT_TYPE_OPTIONS = ["Short Vorts", "Stories", "Halacha", "Essays", "Questions & Answers", "Illustrated Torah", "Puzzles & Activities", "Parsha Summaries", "Poetry on the Parsha"] as const;
 export const CONTENT_TYPE_OPTIONS = [
   "Questions & Answers",
   "Brief Insights",
