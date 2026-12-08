@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {adminVisitorFeedback,adminSaveVisitorFeedbackSettings,adminUpdateVisitorFeedback,adminTestVisitorFeedbackEmail} from "@/lib/visitor-feedback.functions";
 import {SOURCE_LABELS,STATUSES,type FeedbackRow,type FeedbackSettings,type FeedbackSummary} from "@/lib/visitor-feedback";
-type Data={emailProvider:"sender"|"resend"|null;emailConfigured:boolean;installed:boolean;settings:FeedbackSettings;summary:FeedbackSummary;rows:FeedbackRow[]};
+type Data={emailProvider:"sender"|null;emailConfigured:boolean;installed:boolean;settings:FeedbackSettings;summary:FeedbackSummary;rows:FeedbackRow[]};
 export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  const [data,setData]=useState<Data|null>(null);
  const [page,setPage]=useState(0);
@@ -21,7 +21,7 @@ export function VisitorFeedbackPanel({accessToken}:{accessToken:string}){
  {data&&<div className="mt-4 rounded border border-accent/40 p-3 space-y-2">
  <h3 className="font-semibold text-primary">Owner email notifications</h3>
  <p className="text-sm">Recipient: hello@torahforthetable.com</p>
- <p className="text-sm">{data.emailConfigured?(data.emailProvider==="sender"?"Sender.net":"Resend")+" credentials present; delivery not yet verified.":"Email provider not configured. Configure the existing Sender.net API token on the server, or configure Resend and a verified sender address."}</p>
+ <p className="text-sm">{data.emailConfigured?"Sender.net credentials present; delivery not yet verified.":"Sender.net is not configured. Configure the Sender.net API token on the server."}</p>
  <button type="button" disabled={busy||!data.emailConfigured||!data.installed} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async()=>{setBusy(true);setTestStatus("");try{const r=await adminTestVisitorFeedbackEmail({data:{accessToken,id:crypto.randomUUID()}});setTestStatus(r.status==="accepted"?"Provider accepted the test. Check your inbox and spam folder; acceptance is not proof of delivery.":r.status==="not_configured"?"Email provider is not configured.":r.status==="not_installed"?"Install the feedback database before testing.":r.status==="rate_limited"?"Too many tests. Please try again later.":"Test failed. Check the provider dashboard.");}catch{setTestStatus("Could not run the email test.");}finally{setBusy(false);}}}>Send test email</button>
  {testStatus&&<p role="status" className="text-sm">{testStatus}</p>}
  </div>}
