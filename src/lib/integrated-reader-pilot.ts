@@ -23,7 +23,7 @@ export function readPdfHref(id: string, enabled = readerPilotEnabled()): string 
 }
 
 /** Explicit QA access for the three editions; the normal visitor route is off by default. */
-export function useIntegratedReader(id: string, search: string, enabled = readerPilotEnabled()): boolean {
+export function shouldUseIntegratedReader(id: string, search: string, enabled = readerPilotEnabled()): boolean {
   const params = new URLSearchParams(search);
   return isReaderPilotEdition(id) && params.get("reader") !== "native" && (enabled || params.get("reader") === "pilot");
 }
