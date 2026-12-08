@@ -32,6 +32,10 @@ describe("Questions & Answers label", () => {
     expect(displayContentType(null, "Stories", formatTypeLabel)).toBe("Stories");
     expect(displayContentType(null, "Puzzles & Activities", formatTypeLabel)).toBe("Puzzles & Activities");
     expect(displayContentType(null, "Illustrated Torah", formatTypeLabel)).toBe("Illustrated Torah");
+    for (const format of ["Parsha Summaries", "Poetry on the Parsha", "Meforshim & Medrash", "Mixed Collections"]) {
+      expect(displayContentType(null, format, formatTypeLabel)).toBe(format);
+    }
+    expect(displayContentType(null, "Essays", formatTypeLabel)).toBe("Parsha Essays");
     expect(displayContentType(null, "Questions & Answers", formatTypeLabel)).toBe("Questions & Answers");
     expect(displayContentType("Questions & Answers", "Questions & Answers", formatTypeLabel)).toBe("Questions & Answers");
   });
