@@ -48,10 +48,11 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.metadata.action_id).not.toBe(track.mock.calls[0]![1].metadata.action_id);
   });
 
-  it("keeps exactly two reader PDF actions and expandable native viewer instructions", () => {
+  it("keeps three distinct reader PDF actions and expandable native viewer instructions", () => {
     renderReader();
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /^Open PDF to print in a new tab/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Open PDF in a new tab/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /download/i })).toBeTruthy();
     const help = screen.getByText("Saving or printing on iPhone or iPad?");
@@ -60,10 +61,48 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(track).not.toHaveBeenCalled();
   });
 
-  it("shows only the explicit Open PDF action on a collection card", () => {
-    render(<DownloadToPrintButton href={`/view/${ID}/pdf`} publicationId={ID} publicationTitle="Against All Odds" />);
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+  it("records reader print intent without creating an open or download event", () => {
+    renderReader();
+    const print = screen.getByRole("link", { name: /^Open PDF to print in a new tab/i }) as HTMLAnchorElement;
+    expect(print.textContent?.trim()).toBe("Open to print");
+    expect(print.target).toBe("_blank");
+    fireEvent.click(print);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("print_click", expect.objectContaining({
+      publication_id: ID, publication_title: "Against All Odds", parsha: "Vayishlach", jewish_year: 5787,
+      metadata: { action: "print", entry_point: "reader_print_button" },
+    }));
+    expect(new URL(print.href).pathname).toBe(`/view/${ID}/pdf`);
+    expect(new URL(print.href).search).toBe("");
+  });
+
+  it("keeps one primary Open PDF action plus separate print intent on a collection card", () => {
+    const onRead = vi.fn();
+    render(<DownloadToPrintButton href={`/view/${ID}/pdf`} publicationId={ID} publicationTitle="Against All Odds" onClick={onRead} />);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
     expect(screen.getByRole("link", { name: /^Open PDF in a new tab/i }).textContent?.trim()).toBe("Open PDF");
+    expect(screen.queryByRole("link", { name: /^Download PDF/i })).toBeNull();
     expect(screen.queryByText(/Saving or printing on iPhone or iPad/i)).toBeNull();
+    const print = screen.getByRole("link", { name: /^Open PDF to print in a new tab/i });
+    fireEvent.click(print);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("print_click", expect.objectContaining({
+      publication_id: ID, metadata: { action: "print", entry_point: "collection_print_button" },
+    }));
+    expect(onRead).not.toHaveBeenCalled();
+  });
+
+  it("preserves the printable PDF link when analytics fails", () => {
+    renderReader();
+    track.mockImplementationOnce(() => { throw new Error("offline"); });
+    const print = screen.getByRole("link", { name: /^Open PDF to print in a new tab/i }) as HTMLAnchorElement;
+    expect(fireEvent.click(print)).toBe(true);
+    expect(new URL(print.href).pathname).toBe(`/view/${ID}/pdf`);
+  });
+
+  it("does not show print for an unidentified publication", () => {
+    render(<DownloadToPrintButton href="/some-pdf.pdf" />);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /^Open PDF to print/i })).toBeNull();
   });
 });
