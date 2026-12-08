@@ -6,7 +6,7 @@ import { useState } from "react";
 import { BookOpen } from "lucide-react";
 import { listOriginalEditions } from "@/integrations/supabase/api.functions";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
-import { pdfActionHrefs } from "@/lib/collection-status";
+import { readPdfHref } from "@/lib/integrated-reader-pilot";
 import {
   type OriginalEditionCard,
   type OriginalEditionGroup,
@@ -78,7 +78,7 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
                   {latest && latestGroup && (
                     <a
-                      href={pdfActionHrefs(latest.id).open}
+                      href={readPdfHref(latest.id)}
                       target="_blank"
                       rel="nofollow noopener noreferrer"
                       onClick={(event) => trackOpen(event, latest, latestGroup, "button")}
@@ -141,7 +141,7 @@ function trackOpen(
   group: OriginalEditionGroup,
   entryPoint: "button" | "thumbnail",
 ) {
-  recordPdfAction(event, "open_pdf", pdfActionHrefs(edition.id).open, {
+  recordPdfAction(event, "open_pdf", readPdfHref(edition.id), {
     publicationId: edition.id,
     publicationName: edition.seriesTitle,
     publicationTitle: edition.seriesTitle,
@@ -159,7 +159,7 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
   const showImage = !!cover.src && failedUrl !== cover.src;
   return (
     <a
-      href={pdfActionHrefs(edition.id).open}
+      href={readPdfHref(edition.id)}
       target="_blank"
       rel="nofollow noopener noreferrer"
       onClick={(event) => trackOpen(event, edition, group, "thumbnail")}
@@ -205,7 +205,7 @@ function EditionGroup({ group, historical = false }: { group: OriginalEditionGro
             <p className="mt-3 font-serif text-sm sm:text-base font-bold leading-snug text-primary">{promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle}</p>
             <p className="mt-0.5 flex-1 text-xs text-muted-foreground">{group.label}</p>
             <a
-              href={pdfActionHrefs(edition.id).open}
+              href={readPdfHref(edition.id)}
               target="_blank"
               rel="nofollow noopener noreferrer"
               onClick={(event) => trackOpen(event, edition, group, "button")}
