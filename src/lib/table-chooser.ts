@@ -7,7 +7,7 @@
 import { normalizeAudiences, audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType } from "@/lib/collection-status";
-import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, TFTT_ORIGINAL_EDITORIAL_ORDER, type TfttOriginalSeries } from "@/lib/tftt-originals";
+import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS, PARSHA_PUZZLES_PUBLICATION_ID, type TfttOriginalSeries } from "@/lib/tftt-originals";
 import { readingChronoIndex } from "@/lib/parshiyos";
 
 export type ChooserResource = {
@@ -176,6 +176,7 @@ export type StarterSelection<T extends ChooserResource> = {
 const STARTER_SERIES_META: Record<string, { key: ChooserKey; label: string }> = {
   [FORTHCOMING_TFTT_ORIGINALS.pictures.id!]: { key: "family", label: "The Illustrated Parsha" },
   [TFTT_ORIGINAL_SERIES[0].id]: { key: "kids", label: "Parsha Questions & Answers" },
+  [PARSHA_PUZZLES_PUBLICATION_ID]: { key: "kids", label: "Parsha Puzzles" },
   [TFTT_ORIGINAL_SERIES[1].id]: { key: "story", label: "Shabbos Stories" },
   [TFTT_ORIGINAL_SERIES[2].id]: { key: "deeper", label: "In the Margins" },
   [TFTT_ORIGINAL_SERIES[3].id]: { key: "deeper", label: "Parsha Pearls from the Ramban" },
@@ -206,16 +207,17 @@ export function pickStartHereSelections<T extends ChooserResource & { publicatio
   const gem = pickWeeklyHiddenGem(resources);
   const definitions = [
     { key: "pictures", label: "Start Here", series: FORTHCOMING_TFTT_ORIGINALS.pictures },
-    { key: "gem", label: "This Week's Hidden Gem", series: gem ?? { id: null, title: "" } },
     { key: "favorite", label: "Family Favorite", series: TFTT_ORIGINAL_SERIES[0] },
+    { key: "puzzles", label: "Solve Together", series: FORTHCOMING_TFTT_ORIGINALS.puzzles },
     { key: "story", label: "A Story to Share", series: TFTT_ORIGINAL_SERIES[1] },
+    { key: "gem", label: "This Week's Hidden Gem", series: gem ?? { id: null, title: "" } },
   ] as const;
 
-  // At most four shortcuts keep the existing layout.
+  // Four family-friendly flagships first, followed by one rotating deeper-learning gem.
   return definitions.flatMap(({ key, label, series }) => {
     const resource = series.id ? resources.find(row => row.publication_id === series.id) : undefined;
     return resource ? [{ key, label, seriesTitle: series.title, resource }] : [];
-  }).slice(0, 4);
+  }).slice(0, 5);
 }
 
 /**
@@ -223,9 +225,14 @@ export function pickStartHereSelections<T extends ChooserResource & { publicatio
  * and the two favorites that keep their own shortcuts. Fixed editorial
  * rotation order (stable within a Parsha week, next candidate the next week).
  */
-export const HIDDEN_GEM_ROTATION: readonly string[] = TFTT_ORIGINAL_EDITORIAL_ORDER.filter(
-  (id) => id !== FORTHCOMING_TFTT_ORIGINALS.pictures.id && id !== TFTT_ORIGINAL_SERIES[0].id && id !== TFTT_ORIGINAL_SERIES[1].id,
-);
+// Preserve the existing deeper-learning rotation independently of list ordering.
+export const HIDDEN_GEM_ROTATION: readonly string[] = [
+  FORTHCOMING_TFTT_ORIGINALS.chizkuni.id!,
+  TFTT_ORIGINAL_SERIES[3].id,
+  FORTHCOMING_TFTT_ORIGINALS.medrash.id!,
+  FORTHCOMING_TFTT_ORIGINALS.questions.id!,
+  TFTT_ORIGINAL_SERIES[2].id,
+];
 
 /** Stable week number from the edition's own parsha + year (no clock, no click data). */
 export function hiddenGemWeekIndex(parshaKey: string | null | undefined, jewishYear: number | null | undefined): number | null {

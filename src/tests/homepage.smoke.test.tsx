@@ -208,7 +208,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   });
 
-  it("uses each actual issue cover for all eight original weekly listings", () => {
+  it("uses each actual issue cover for all nine original weekly listings", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
@@ -233,10 +233,12 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(external.getAttribute("loading")).toBe("lazy");
     expect(weekly.queryByText("By Torah For The Table")).toBeNull();
     expect(weekly.getByText("By External Publisher")).toBeTruthy();
-    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(8);
-    const finalOriginal = weekly.getByRole("heading", { name: "Parsha Questions & Answers" }).closest("article");
-    // Eight cards now fill complete rows; no orphan-centering class.
-    expect(finalOriginal?.className).not.toContain("sm:justify-self-center");
+    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(9);
+    const finalOriginal = weekly.getByRole("heading", { name: "In the Margins" }).closest("article");
+    // Nine cards center the final original on the two-column grid.
+    expect(finalOriginal?.className).toContain("sm:justify-self-center");
+    const titles = within(weekly.getByRole("heading", { name: "Our Original Publications" }).parentElement!).getAllByRole("heading", { level: 4 }).map(h => h.textContent?.trim());
+    expect(titles.slice(0, 4)).toEqual(["The Illustrated Parsha", "Parsha Questions & Answers", "Parsha Puzzles", "Stories for the Shabbos Table"]);
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
@@ -261,10 +263,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
     }
-    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(8);
+    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(9);
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
-    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(10);
+    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(11);
   });
 
   it("opens a weekly PDF without displaying an audiobook promotion", () => {
@@ -491,12 +493,13 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
     "Read this week’s pick: The Illustrated Parsha",
-    "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
     "Open PDF: Family Favorite — Parsha Questions & Answers",
+    "Open PDF: Solve Together — Parsha Puzzles",
     "Open PDF: A Story to Share — Stories for the Shabbos Table",
+    "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
-    "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-8/pdf", "/view/example-7/pdf",
+    "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-8/pdf",
   ]);
   const originals = screen.getByRole("region", { name: "Our Original Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });

@@ -15,24 +15,25 @@ const MD = "40e5fe38-3ca5-4f29-8d97-6542b3bd7899";
 const QB = "805a1953-841e-4e12-a9fd-cc17a7ad3200";
 const PIC = "19ad2855-de08-47b2-a327-c3191a6e67b9";
 
-describe("eight active weekly originals", () => {
+describe("nine active weekly originals", () => {
   it("uses the verified publication IDs and stable fixed order", () => {
     expect(TFTT_ORIGINAL_SERIES.map((s) => s.id)).toEqual([PC, ST, IM, PP]);
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.title)).toEqual([
       "The Illustrated Parsha",
-      "Insights from the Chizkuni",
+      "Parsha Questions & Answers",
+      "Parsha Puzzles",
+      "Stories for the Shabbos Table",
+      "Questions Beneath the Surface",
       "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
-      "Questions Beneath the Surface",
+      "Insights from the Chizkuni",
       "In the Margins",
-      "Stories for the Shabbos Table",
-      "Parsha Questions & Answers",
     ]);
   });
 
-  it("always shows eight series descriptions, even with no current PDF", () => {
-    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, CH, PP, MD, QB, IM, ST, PC]);
-    expect(visibleOriginalSeries(undefined)).toHaveLength(8);
+  it("always shows nine series descriptions, even with no current PDF", () => {
+    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, PC, 'acb756a2-fceb-4380-a678-40853c58340d', ST, QB, PP, MD, CH, IM]);
+    expect(visibleOriginalSeries(undefined)).toHaveLength(9);
     expect(originalsPageDescription(visibleOriginalSeries([]))).toContain("Parsha Pearls");
     expect(originalsPageDescription(visibleOriginalSeries([]))).not.toContain("The Parsha Detective");
   });
@@ -40,8 +41,8 @@ describe("eight active weekly originals", () => {
   it("publishes only real editions and never borrows an old or third-party PDF", () => {
     const rows = [row("qa", PC), row("stories", ST), row("margins", IM), row("pearls", PP), row("old-detective", PARSHA_DETECTIVE_PUBLICATION_ID)];
     const [group] = groupOriginalEditions(rows, (id) => `thumb/${id}`);
-    expect(group.editions.map((e) => e.id)).toEqual(["pearls", "margins", "stories", "qa"]);
-    expect(activeOriginalSeriesIds(rows)).toEqual([PP, IM, ST, PC]);
+    expect(group.editions.map((e) => e.id)).toEqual(["qa", "stories", "pearls", "margins"]);
+    expect(activeOriginalSeriesIds(rows)).toEqual([PC, ST, PP, IM]);
   });
 
   it("does not promote discontinued Detective as a current original, but keeps its historical attribution", () => {
@@ -52,7 +53,7 @@ describe("eight active weekly originals", () => {
   it("does not invent a Parsha Pearls edition before one is published", () => {
     const rows = [row("qa", PC), row("stories", ST), row("margins", IM)];
     expect(groupOriginalEditions(rows, () => null)[0].editions.map((e) => e.seriesTitle)).toEqual([
-      "In the Margins", "Stories for the Shabbos Table", "Parsha Questions & Answers"
+      "Parsha Questions & Answers", "Stories for the Shabbos Table", "In the Margins"
     ]);
   });
 });

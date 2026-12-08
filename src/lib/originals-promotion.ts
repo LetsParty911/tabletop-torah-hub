@@ -42,6 +42,16 @@ const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
     audience: "Children · Families",
   },
   {
+    key: "puzzles", coverSrc: "", accentColor: "#24558a",
+    publicationId: FORTHCOMING_TFTT_ORIGINALS.puzzles.id,
+    archiveQuery: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    title: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    tagline: "Solve the Parsha together.",
+    brief: "Interactive Parsha puzzles for children and families",
+    description: "Discover the weekly Parsha through puzzles to solve aloud or by pointing, with an answer key for the family.",
+    audience: "Children · Families",
+  },
+  {
     key: "stories", coverSrc: "/original-series-covers/stories-for-the-shabbos-table.e003166510.webp", accentColor: "#8c211c",
     publicationId: TFTT_ORIGINAL_SERIES[1].id,
     archiveQuery: TFTT_ORIGINAL_SERIES[1].title,
@@ -132,7 +142,7 @@ export function resolveListingCover(
   };
 }
 
-export const NEW_ORIGINAL_SERIES = ORIGINAL_PROMOTION_SERIES.filter((series) =>
+export const NEW_ORIGINAL_SERIES = PROMOTION_SERIES_CATALOG.filter((series) =>
   ["chizkuni", "medrash", "questions"].includes(series.key),
 );
 

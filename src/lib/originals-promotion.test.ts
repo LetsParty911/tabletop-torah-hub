@@ -5,18 +5,19 @@ import { ORIGINAL_PROMOTION_SERIES, NEW_ORIGINAL_SERIES, canShowOriginalsLaunch,
 import { TFTT_ORIGINAL_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("Originals promotional catalog", () => {
-  it("lists eight unique editorial titles in the approved order", () => {
+  it("lists nine unique editorial titles in the approved order", () => {
     expect(ORIGINAL_PROMOTION_SERIES.map((s) => s.title)).toEqual([
       "The Illustrated Parsha",
-      "Insights from the Chizkuni",
+      "Parsha Questions & Answers",
+      "Parsha Puzzles",
+      "Stories for the Shabbos Table",
+      "Questions Beneath the Surface",
       "Parsha Pearls from the Ramban",
       "Treasures from the Medrash",
-      "Questions Beneath the Surface",
+      "Insights from the Chizkuni",
       "In the Margins",
-      "Stories for the Shabbos Table",
-      "Parsha Questions & Answers",
     ]);
-    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(8);
+    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(9);
   });
   it("uses only verified IDs and preserves archive searches", () => {
     expect(TFTT_ORIGINAL_SERIES.every((o) => ORIGINAL_PROMOTION_SERIES.some((s) => s.publicationId === o.id))).toBe(true);
@@ -36,16 +37,16 @@ describe("Originals promotional catalog", () => {
 
 describe("latest published cover selection", () => {
   it("selects the newest matching edition without borrowing another publication", () => {
-    const qa = ORIGINAL_PROMOTION_SERIES[0];
-    const stories = ORIGINAL_PROMOTION_SERIES[1];
+    const qa = ORIGINAL_PROMOTION_SERIES.find(s => s.key === "qa")!;
+    const stories = ORIGINAL_PROMOTION_SERIES.find(s => s.key === "stories")!;
     const group = (label: string, editions: {id: string; seriesId: string; seriesTitle: string; thumbUrl: string | null}[]) => ({ key: label, parshaKey: label, jewishYear: 5787, label, editions });
     const newer = group("Vayishlach", [{ id: "new-story", seriesId: stories.publicationId!, seriesTitle: stories.title, thumbUrl: "/new-story.png" }]);
     const older = group("Vayetzei", [{ id: "older-qa", seriesId: qa.publicationId!, seriesTitle: qa.title, thumbUrl: "/older-qa.png" }]);
     expect(latestPromotionEdition(qa, [newer, older])?.edition.id).toBe("older-qa");
     expect(latestPromotionEdition(stories, [newer, older])?.edition.thumbUrl).toBe("/new-story.png");
-    expect(latestPromotionEdition(ORIGINAL_PROMOTION_SERIES[4], [newer, older])).toBeUndefined();
+    expect(latestPromotionEdition(ORIGINAL_PROMOTION_SERIES.find(s => s.key === "chizkuni")!, [newer, older])).toBeUndefined();
     expect(latestPromotionEdition(qa, [])).toBeUndefined();
-    const registered = { ...ORIGINAL_PROMOTION_SERIES[4], publicationId: "test-only-chizkuni" };
+    const registered = { ...ORIGINAL_PROMOTION_SERIES.find(s => s.key === "chizkuni")!, publicationId: "test-only-chizkuni" };
     const firstIssue = group("Vayishlach", [{ id: "first-issue", seriesId: registered.publicationId, seriesTitle: registered.title, thumbUrl: "/first-issue.png" }]);
     expect(latestPromotionEdition(registered, [firstIssue])?.edition.id).toBe("first-issue");
   });
@@ -67,7 +68,7 @@ it("has a distinct, valid permanent 4:5 WebP asset for every original with appro
 });
 
 describe("actual issue artwork policy", () => {
-  it("resolves each of the seven original series to the actual issue preview, never permanent artwork", () => {
+  it("resolves each of the nine original series to the actual issue preview, never permanent artwork", () => {
     for (const series of ORIGINAL_PROMOTION_SERIES) {
       expect(series.publicationId).toBeTruthy();
       for (const preview of ["/first-week.png", "/new-week.png"]) {
