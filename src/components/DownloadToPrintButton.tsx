@@ -2,6 +2,7 @@ import { BookOpen, Download } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
+import { readPdfHref } from "@/lib/integrated-reader-pilot";
 
 type DownloadToPrintButtonProps = {
   href: string;
@@ -44,8 +45,11 @@ export function recordPdfAction(
     if (!action) throw new Error("no action id");
     const url = new URL(actionType === "download" && publicationId ? pdfActionHrefs(publicationId).download : openHref, window.location.origin);
     url.searchParams.set("a", action);
-    url.searchParams.set("s", getSessionId());
-    url.searchParams.set("v", getVisitorId());
+    // The integrated reader adds correlation at fetch time; do not expose identifiers in its page URL.
+    if (url.searchParams.get("reader") !== "pilot") {
+      url.searchParams.set("s", getSessionId());
+      url.searchParams.set("v", getVisitorId());
+    }
     event.currentTarget.href = url.pathname + url.search;
   } catch { /* The PDF must remain accessible without tracking. */ }
 
@@ -90,7 +94,7 @@ export function DownloadToPrintButton({
   labelYear,
 }: DownloadToPrintButtonProps) {
   const openHref = publicationId
-    ? pdfActionHrefs(publicationId).open
+    ? (showDownload ? pdfActionHrefs(publicationId).open : readPdfHref(publicationId))
     : href.replace(/\/download(?:\?.*)?$/, "/pdf");
   const title = publicationTitle || publicationName || "PDF";
 
