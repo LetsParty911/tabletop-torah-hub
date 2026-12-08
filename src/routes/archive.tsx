@@ -18,6 +18,7 @@ import { trackSearch } from "@/lib/site-analytics";
 import { trackFp } from "@/lib/first-party-analytics";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";
+import { PdfContentSearch } from "@/components/PdfContentSearch";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -354,6 +355,8 @@ function ArchivePage() {
             </p>
           </section>
         )}
+
+        <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
 
         {/* Filters belong to the library, not just the current result set. */}
         {(archiveTotal > 0 || hasActiveFilters) && (

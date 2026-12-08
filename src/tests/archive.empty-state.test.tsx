@@ -35,6 +35,7 @@ vi.mock("@/hooks/use-prewarm-downloads", () => ({ usePrewarmDownloads: () => und
 vi.mock("@/components/PdfCoverThumbnail", () => ({ PdfCoverThumbnail: () => null }));
 vi.mock("@/components/DownloadAndPrintButtons", () => ({ DownloadAndPrintButtons: () => null }));
 vi.mock("@/components/PublicationCardTracker", () => ({ PublicationCardTracker: () => null }));
+vi.mock("@/components/PdfContentSearch", () => ({ PdfContentSearch: () => null }));
 vi.mock("@/components/SharePublicationButton", () => ({ SharePublicationButton: () => null }));
 vi.mock("@/components/BackToTop", () => ({ BackToTop: () => null }));
 vi.mock("@/components/SiteFooter", () => ({ SiteFooter: () => null }));

@@ -1,0 +1,46 @@
+name: Verify public PDF content search pilot
+on:
+  pull_request:
+    paths:
+      - "src/lib/pdf-content-search*"
+      - "src/components/PdfContentSearch*"
+      - "docs/migrations/2026-12-07-pdf-search-pilot-switch.sql"
+      - "tools/test-pdf-search-pilot-switch.sql"
+      - ".github/workflows/verify-pdf-content-search.yml"
+      - "src/routes/archive.tsx"
+permissions:
+  contents: read
+jobs:
+  pilot-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: tftt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release gate and quota
+        env:
+          PGPASSWORD: disposable_test_only
+        run: psql -h 127.0.0.1 -U postgres -d tftt_test -v ON_ERROR_STOP=1 -f tools/test-pdf-search-pilot-switch.sql
+  pilot-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test normalization, output bounds and pilot UI
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/pdf-content-search.test.ts src/components/PdfContentSearch.test.tsx src/tests/archive.empty-state.test.tsx
+      - name: Build application
+        run: bun run build
