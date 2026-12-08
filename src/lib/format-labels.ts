@@ -5,5 +5,8 @@
  */
 export function formatTypeLabel(value: string | null | undefined): string | null {
   if (!value) return null;
-  return value === "Short Vorts" || value === "Brief Insights" ? "Brief Insights" : value;
+  if (value === "Short Vorts" || value === "Brief Insights") return "Brief Insights";
+  if (value === "Essays" || value === "Parsha Essays") return "Parsha Essays";
+  if (value === "Mixed Collection" || value === "Mixed Collections") return "Mixed Collections";
+  return value;
 }

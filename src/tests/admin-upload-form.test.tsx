@@ -52,6 +52,13 @@ describe("UploadPdfForm actions", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it.each(["Questions & Answers", "Illustrated Torah", "Puzzles & Activities", "Parsha Summaries", "Poetry on the Parsha", "Meforshim & Medrash", "Mixed Collections"])("offers %s in the expanded upload format dropdown", (format) => {
+    const props = renderForm({ showUploadDetails: true });
+    const option = screen.getByRole("option", { name: format }) as HTMLOptionElement;
+    expect(option.value).toBe(format);
+    fireEvent.change(option.parentElement!, { target: { value: format } });
+    expect(props.onUploadFormatTypeChange).toHaveBeenCalledWith(format);
+  });
   it("default form submit (Enter) triggers onSubmit (publish), not draft", () => {
     const props = renderForm();
     const form = document.querySelector("form");

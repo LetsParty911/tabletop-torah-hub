@@ -47,6 +47,7 @@ export function normalizeAudience(
 // Editorially approved audiences for the original weekly series. Use the
 // canonical publication ID, not the title; never reclassify a lookalike.
 const SERIES_AUDIENCE_ENTRIES: [string | null, readonly AudienceKey[]][] = [
+    ["6a7d9744-96ef-4728-b329-eb7a4b2dba32", ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[0].id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[1].id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[2].id, ["Adults"]],
