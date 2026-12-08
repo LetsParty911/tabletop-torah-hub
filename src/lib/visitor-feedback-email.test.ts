@@ -6,7 +6,8 @@ describe("visitor feedback owner notifications", () => {
   it("recognizes Sender as configured without requiring another email service", () => {
     expect(ownerEmailConfigured(senderEnv)).toBe(true);
     expect(ownerEmailProvider(senderEnv)).toBe("sender");
-    expect(ownerEmailProvider({...senderEnv,...env})).toBe("resend");
+    expect(ownerEmailProvider({...senderEnv,...env})).toBe("sender");
+    expect(ownerEmailConfigured({...env,SENDER_API_TOKEN:undefined})).toBe(false);
     expect(ownerEmailConfigured({SENDER_API_TOKEN:"  "})).toBe(false);
   });
   it("uses the documented Sender API request and response contract", async () => {
@@ -36,30 +37,33 @@ describe("visitor feedback owner notifications", () => {
     const request=vi.fn<typeof fetch>().mockResolvedValue(new Response("invalid JSON",{status:200}));
     expect(await sendOwnerFeedbackEmail("sender-id","feedback",senderEnv,request)).toBe("failed");
   });
-  it("does not call email provider when either credential is missing", async () => {
+  it("does not call any provider without the Sender token, even when legacy Resend credentials exist", async () => {
     const request = vi.fn<typeof fetch>();
     expect(ownerEmailConfigured({})).toBe(false);
     expect(await sendOwnerFeedbackEmail("id","test",{},request)).toBe("not_configured");
-    expect(await sendOwnerFeedbackEmail("id","test",{ RESEND_API_KEY: "x" },request)).toBe("not_configured");
+    expect(await sendOwnerFeedbackEmail("id","test",{...env,SENDER_API_TOKEN:undefined},request)).toBe("not_configured");
     expect(request).not.toHaveBeenCalled();
   });
   it("sends an explicitly labelled test only to the fixed owner address", async () => {
-    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}",{status:200}));
-    expect(await sendOwnerFeedbackEmail("id","test",env,request)).toBe("accepted");
-    const [, init] = request.mock.calls[0]!;
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({success:true,emailId:"test-id"}),{status:200}));
+    expect(await sendOwnerFeedbackEmail("id","test",{...senderEnv,...env},request)).toBe("accepted");
+    const [url, init] = request.mock.calls[0]!;
+    expect(url).toBe("https://api.sender.net/v2/message/send");
     const body = JSON.parse(String(init?.body));
-    expect(body.to).toEqual([OWNER_RECIPIENT]);
+    expect(body.to).toEqual({email:OWNER_RECIPIENT});
+    expect(body.from).toEqual({email:OWNER_RECIPIENT,name:"Torah For The Table"});
     expect(body.subject).toContain("notification test");
     expect(body.text).toContain("No visitor data");
     expect(init?.headers).toMatchObject({"Idempotency-Key":"visitor-feedback/test/id"});
   });
   it("sends a generic alert with no visitor content and distinguishes provider failure", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}",{status:403}));
-    expect(await sendOwnerFeedbackEmail("id","feedback",env,request)).toBe("failed");
+    expect(await sendOwnerFeedbackEmail("id","feedback",senderEnv,request)).toBe("failed");
     const body = JSON.parse(String(request.mock.calls[0]?.[1]?.body));
-    expect(body.to).toEqual([OWNER_RECIPIENT]);
+    expect(body.to).toEqual({email:OWNER_RECIPIENT});
+    expect(body.from).toEqual({email:OWNER_RECIPIENT,name:"Torah For The Table"});
     expect(body.text).toBe("A visitor left feedback. Sign in to https://torahforthetable.com/admin to read it.");
     request.mockRejectedValueOnce(new Error("network"));
-    expect(await sendOwnerFeedbackEmail("id","feedback",env,request)).toBe("failed");
+    expect(await sendOwnerFeedbackEmail("id","feedback",senderEnv,request)).toBe("failed");
   });
 });
