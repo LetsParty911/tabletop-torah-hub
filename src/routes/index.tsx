@@ -8,7 +8,7 @@ import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
-import { pdfActionHrefs } from "@/lib/collection-status";
+import { readPdfHref } from "@/lib/integrated-reader-pilot";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";
 import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -782,11 +782,11 @@ function Index() {
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <a
-                    href={pdfActionHrefs(featuredPick.id).open}
+                    href={readPdfHref(featuredPick.id)}
                     target="_blank"
                     rel="nofollow noopener noreferrer"
                     aria-label={`Read this week’s pick: ${displayTitle(featuredPick)}`}
-                    onClick={event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
+                    onClick={event => recordPdfAction(event, "open_pdf", readPdfHref(featuredPick.id), {
                       publicationId: featuredPick.id,
                       publicationName: displayPublicationName(featuredPick),
                       publicationTitle: displayTitle(featuredPick),
@@ -809,7 +809,7 @@ function Index() {
               <ul aria-label="More easy places to start" className={`mt-3 grid gap-2 ${remainingStarterSelections.length >= 3 ? "sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
                 {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
                   const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
-                  const href = pdfActionHrefs(resource.id).open;
+                  const href = readPdfHref(resource.id);
                   return (
                     <li key={key} className="min-w-0">
                       <a
