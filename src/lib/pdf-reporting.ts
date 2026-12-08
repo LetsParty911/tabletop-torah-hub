@@ -15,7 +15,11 @@ export function pdfReasonLabel(reason: string): string {
 }
 
 export function pdfEventLabel(event: string, metadata?: Record<string, unknown> | null): string {
-  if (event === "pdf_open") return PDF_REPORTING.viewerLoads;
+  if (event === "pdf_open") return metadata?.["viewer"] === "integrated" && metadata?.["first_render"] === true ? "Integrated reader: first page rendered" : PDF_REPORTING.viewerLoads;
+  if (event === "pdf_reader_engagement") {
+    const labels: Record<string, string> = { page_visible: "Integrated reader: page visible", foreground_time: "Integrated reader: foreground viewing sample", zoom: "Integrated reader: zoom", native_fallback: "Integrated reader: open original", load_failed: "Integrated reader: PDF load failed", render_failed: "Integrated reader: page render failed" };
+    return labels[String(metadata?.["action"])] ?? "Integrated reader engagement";
+  }
   if (event === "download") return "Download request/action";
   if (event === "download_served") return "Historical PDF redirect issued (not confirmed download)";
   if (event === "pdf_route_result") {
