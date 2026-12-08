@@ -435,11 +435,13 @@ it("keeps individual audience filtering after removing all public bundles", () =
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Combine (Both|All Three) Publications into One PDF:/ })).toBeNull();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
-  expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
-  expect(screen.getAllByText("For Children and Families")).toHaveLength(2);
-  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "Parsha Puzzles" })).toBeTruthy();
+  expect(screen.getAllByText("For Children and Families")).toHaveLength(3);
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "Parsha Puzzles" })).toBeTruthy();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Deeper Learning" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
@@ -463,7 +465,7 @@ it("keeps the available earlier edition and next release separate without bundle
   expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(8);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
 });
 
 it("lists only existing individual issues in an earlier edition", () => {
@@ -475,7 +477,7 @@ it("lists only existing individual issues in an earlier edition", () => {
   }));
   render(<Homepage />);
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(7);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(8);
   expect(screen.queryByRole("heading", { name: "Parsha Questions & Answers" })).toBeNull();
 });
 
@@ -512,7 +514,7 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   links[3]!.addEventListener("click", event => event.preventDefault());
   fireEvent.click(links[3]!);
   expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
-    publication_id: "example-7",
+    publication_id: "example-4",
     parsha: "Lech-Lecha",
     jewish_year: 5787,
     metadata: expect.objectContaining({ action: "open_pdf" }),
