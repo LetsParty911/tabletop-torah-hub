@@ -41,3 +41,19 @@ export function readerCanvasScale(width: number, height: number, cssWidth: numbe
   const renderScale = Math.min(displayScale * Math.min(dpr, 2), Math.sqrt(maxPixels / (width * height)), 4096 / Math.max(width, height));
   return { displayScale, renderScale };
 }
+
+/** Only bounded, known reader metrics are stored; reject arbitrary metadata. */
+export function sanitizeReaderEngagement(metadata: Record<string, unknown>): Record<string, unknown> | null {
+  const action = metadata.action;
+  if (metadata.viewer !== "integrated" || typeof action !== "string" ||
+    !["page_visible", "foreground_time", "zoom", "native_fallback", "load_failed", "render_failed"].includes(action)) return null;
+  const safe: Record<string, unknown> = { viewer: "integrated", action };
+  for (const [key, limit] of [["page", 10000], ["page_count", 10000], ["active_seconds", 10], ["zoom_percent", 300]] as const) {
+    const value = metadata[key];
+    if (typeof value === "number" && Number.isInteger(value) && value > 0 && value <= limit) safe[key] = value;
+  }
+  if (action === "foreground_time" && (!safe.active_seconds || !safe.page)) return null;
+  if (action === "page_visible" && (!safe.page || !safe.page_count || Number(safe.page) > Number(safe.page_count))) return null;
+  if (action === "zoom" && (!safe.page || !safe.zoom_percent || Number(safe.zoom_percent) < 75)) return null;
+  return safe;
+}
