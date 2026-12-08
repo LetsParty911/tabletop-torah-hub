@@ -1,5 +1,6 @@
 import type { AudienceKey } from "@/lib/audience";
 import type { LengthFilter } from "@/lib/length-filter";
+import { formatTypeLabel } from "./format-labels";
 
 /**
  * Archive URL state. Pure helpers shared by the /archive route and its tests.
@@ -48,7 +49,7 @@ export function parseArchiveSearch(input: Record<string, unknown>): ResolvedArch
       : "All",
     q: str(input["q"]).slice(0, 100),
     length: (LENGTH_VALUES as readonly string[]).includes(length) ? (length as LengthFilter) : "All",
-    type: str(input["type"]).slice(0, 60) || "All",
+    type: formatTypeLabel(str(input["type"]).slice(0, 60)) || "All",
     pub: str(input["pub"]).slice(0, 120) || "All",
     page: Math.max(1, Math.min(999, Number.parseInt(str(input["page"]), 10) || 1)),
   };
