@@ -15,7 +15,7 @@ describe("publication quality gate", () => {
   it("accepts a complete edition, including custom one-off publications", () => {
     expect(publicationQualityError(complete)).toBeNull();
   });
-  it.each(["Questions & Answers", "Illustrated Torah", "Puzzles & Activities"])("accepts the %s format for a complete publication", (format_type) => {
+  it.each(["Questions & Answers", "Illustrated Torah", "Puzzles & Activities", "Parsha Summaries", "Poetry on the Parsha"])("accepts the %s format for a complete publication", (format_type) => {
     expect(publicationQualityError({...complete, audience: "Children", format_type})).toBeNull();
   });
   it("identifies missing or invalid reader-facing metadata", () => {
