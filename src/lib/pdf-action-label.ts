@@ -6,12 +6,12 @@ import { formatReadingLabel } from "@/lib/parshiyos";
  * not already part of the title — each action names its own PDF.
  */
 export function pdfActionLabel(
-  action: "open" | "download",
+  action: "open" | "download" | "print",
   title: string,
   parsha?: string | null,
   jewishYear?: number | null,
 ): string {
-  const verb = action === "open" ? "Open PDF in a new tab" : "Download PDF";
+  const verb = action === "open" ? "Open PDF in a new tab" : action === "print" ? "Open PDF to print in a new tab" : "Download PDF";
   const reading = parsha?.trim() ? formatReadingLabel(parsha.trim()) : null;
   const readingName = reading?.replace(/^Parshas\s+/i, "") ?? "";
   const showReading = reading && !title.toLowerCase().includes(readingName.toLowerCase());
