@@ -5,6 +5,8 @@ import { publicationShareImages, publicationShareImageMeta } from "@/lib/publica
 import { fitPageTitle } from "@/lib/page-title";
 import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { shouldUseIntegratedReader } from "@/lib/integrated-reader-pilot";
+import { IntegratedPdfReader } from "@/components/IntegratedPdfReader";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -227,6 +229,8 @@ function ViewPdf() {
   const [iframeLoaded, setIframeLoaded] = useState(false);
   // Related links reuse this page; reset per-PDF state so the next PDF's preview is shown.
   useEffect(() => { setIframeLoaded(false); setThumbFailed(false); }, [pdf.id]);
+  const search = useRouterState({ select: s => s.location.searchStr });
+  const integrated = shouldUseIntegratedReader(pdf.id, search);
   const canEmbed = mounted && !isMobile;
 
   usePrewarmDownloads([pdf.id]);
@@ -368,7 +372,7 @@ function ViewPdf() {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        {!integrated && <div className="mt-5 flex flex-wrap items-center gap-3">
           <DownloadToPrintButton
             href={`/view/${pdf.id}/pdf`}
             publicationId={pdf.id}
@@ -387,10 +391,15 @@ function ViewPdf() {
             parsha={pdf.parsha_key}
             variant="inline"
           />
-        </div>
+        </div>}
 
         <div className="mt-6">
-          {canEmbed ? (
+          {integrated ? (
+            <>
+              <h2 className="font-serif text-lg font-semibold text-primary mb-3">Read publication</h2>
+              {mounted ? <IntegratedPdfReader key={pdf.id} publicationId={pdf.id} title={pdf.title} parsha={pdf.parsha_key} jewishYear={pdf.jewish_year} publisher={publication?.publisher ?? pdf.publisher} series={publication?.name ?? pdf.publication} search={search} /> : <a className="underline" href={`/view/${pdf.id}/pdf`} target="_blank" rel="noopener noreferrer">Open original PDF</a>}
+            </>
+          ) : canEmbed ? (
             <>
               <h2 className="font-serif text-lg sm:text-xl font-semibold text-primary mb-3">
                 Preview
