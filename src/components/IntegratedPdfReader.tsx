@@ -29,6 +29,7 @@ export function IntegratedPdfReader(props: Props) {
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(320);
+  const [pageInput, setPageInput] = useState("1");
   const [status, setStatus] = useState<"loading" | "rendering" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -49,6 +50,8 @@ export function IntegratedPdfReader(props: Props) {
     let loadingTask: PDFDocumentLoadingTask | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setDoc(null);
+    setPage(1);
+    setPageInput("1");
     setStatus("loading");
     const fail = () => {
       if (cancelled) return;
@@ -193,17 +196,25 @@ export function IntegratedPdfReader(props: Props) {
   useEffect(() => {
     if (status !== "ready") return;
     let last = performance.now();
+    let seconds = 0;
+    let previouslyActive = false;
+    const flush = () => {
+      if (seconds > 0) emit("foreground_time", { page, active_seconds: seconds });
+      seconds = 0;
+    };
+    const active = () => pageVisibleRef.current && document.visibilityState === "visible" && document.hasFocus() && Date.now() - latestInteractionRef.current < 90_000;
     const tick = () => {
       const now = performance.now();
-      const seconds = Math.min(10, Math.floor((now - last) / 1000));
+      const currentlyActive = active();
+      // Do not credit intervals which start or end inactive, or throttled timers.
+      if (currentlyActive && previouslyActive && now - last >= 700 && now - last <= 1500) seconds++;
       last = now;
-      if (seconds > 0 && pageVisibleRef.current && document.visibilityState === "visible" && document.hasFocus() && Date.now() - latestInteractionRef.current < 90_000) {
-        emit("foreground_time", { page, active_seconds: seconds });
-      }
+      previouslyActive = currentlyActive;
+      if (seconds >= 10) flush();
     };
-    const onVisibility = () => { last = performance.now(); };
+    const onVisibility = () => { last = performance.now(); previouslyActive = false; flush(); };
     const onInteraction = () => { latestInteractionRef.current = Date.now(); };
-    const interval = setInterval(tick, 10_000);
+    const interval = setInterval(tick, 1000);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onVisibility);
     window.addEventListener("blur", onVisibility);
@@ -213,6 +224,7 @@ export function IntegratedPdfReader(props: Props) {
     frame?.addEventListener("keydown", onInteraction);
     return () => {
       clearInterval(interval);
+      flush();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onVisibility);
       window.removeEventListener("blur", onVisibility);
@@ -224,7 +236,9 @@ export function IntegratedPdfReader(props: Props) {
 
   const go = (next: number) => {
     latestInteractionRef.current = Date.now();
-    setPage(Math.max(1, Math.min(doc?.numPages ?? 1, next)));
+    const target = Math.max(1, Math.min(doc?.numPages ?? 1, next));
+    setPage(target);
+    setPageInput(String(target));
     frameRef.current?.scrollTo?.({ top: 0, left: 0 });
   };
   const changeZoom = (next: number) => {
@@ -245,7 +259,7 @@ export function IntegratedPdfReader(props: Props) {
             <Printer className="h-4 w-4" aria-hidden="true" /> Print
           </a>
           <a className={control} href={urls.download}
-            onClick={event => recordPdfAction(event, "download", urls.open, { publicationId, publicationTitle: title, publicationName: series, publicationSeries: series, parsha, publisher, jewishYear })}
+            onClick={event => recordPdfAction(event, "download", urls.open, { publicationId, publicationTitle: title, publicationName: series ?? undefined, publicationSeries: series, parsha, publisher, jewishYear })}
             aria-label={`Download original PDF: ${title}`}>
             <Download className="h-4 w-4" aria-hidden="true" /> Download
           </a>
@@ -257,7 +271,7 @@ export function IntegratedPdfReader(props: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <button type="button" className={control} disabled={!doc || page <= 1} onClick={() => go(page - 1)} aria-label="Previous page"><ChevronLeft className="h-4 w-4" /></button>
-          <label className="flex items-center gap-1 text-sm"><span className="sr-only">Page number</span><input className="w-12 rounded border border-accent/40 bg-background px-1 py-2 text-center" type="number" min={1} max={doc?.numPages ?? 1} value={page} disabled={!doc} onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 0) go(n); }} /> / {doc?.numPages ?? "–"}</label>
+          <label className="flex items-center gap-1 text-sm"><span className="sr-only">Page number</span><input className="w-12 rounded border border-accent/40 bg-background px-1 py-2 text-center" type="number" min={1} max={doc?.numPages ?? 1} value={pageInput} disabled={!doc} onChange={e => setPageInput(e.target.value)} onBlur={() => { const n = Number(pageInput); if (Number.isInteger(n) && n > 0) go(n); else setPageInput(String(page)); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} /> / {doc?.numPages ?? "–"}</label>
           <button type="button" className={control} disabled={!doc || page >= doc.numPages} onClick={() => go(page + 1)} aria-label="Next page"><ChevronRight className="h-4 w-4" /></button>
           <button type="button" className={control} disabled={!doc || zoom <= .75} onClick={() => changeZoom(zoom - .25)} aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
           <button type="button" className={control} disabled={!doc || zoom >= 3} onClick={() => changeZoom(zoom + .25)} aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
