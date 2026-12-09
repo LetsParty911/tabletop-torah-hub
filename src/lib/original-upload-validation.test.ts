@@ -3,8 +3,8 @@ import { TFTT_ORIGINAL_EDITION_SERIES, TFTT_ORIGINAL_SERIES } from "./tftt-origi
 import { originalPublicationError, originalPublicationEditError, requiredOriginalSeries } from "./original-upload-validation";
 
 describe("original upload association", () => {
-  it("requires the correct registered ID for each of the eight reserved titles", () => {
-    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(8);
+  it("requires the correct registered ID for each of the nine reserved titles", () => {
+    expect(TFTT_ORIGINAL_EDITION_SERIES).toHaveLength(9);
     for (const series of TFTT_ORIGINAL_EDITION_SERIES) {
       expect(originalPublicationError(series.title, null)).toContain("registered series");
       expect(originalPublicationError(series.title, "")).toContain("registered series");
@@ -23,6 +23,8 @@ describe("original upload association", () => {
   it("recognizes legacy Q&A and Medrash titles without guessing by partial matches", () => {
     expect(originalPublicationError("Parsha Challenge", null)).toContain("Parsha Questions & Answers");
     expect(originalPublicationError("Chizkuni Insights", null)).toContain("Insights from the Chizkuni");
+    expect(originalPublicationError("The Parsha in Pictures", null)).toContain("The Illustrated Parsha");
+    expect(originalPublicationError("Parsha in Pictures", null)).toContain("The Illustrated Parsha");
     expect(originalPublicationError("Treasures of the Medrash", null)).toContain("Treasures from the Medrash");
     expect(originalPublicationError("A new perspective on Parsha Pearls", null)).toBeNull();
     expect(originalPublicationError("An outside publisher", null)).toBeNull();

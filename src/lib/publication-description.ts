@@ -77,7 +77,7 @@ export function leadWithPublicationTitle(
   return name + " — " + body;
 }
 
-/** Concise, display-only benefits for the eight active TFTT originals.
+/** Concise, display-only benefits for the active TFTT originals.
  * Use canonical catalog identity, not title matching. These lines describe
  * the series, not unverified details of an individual weekly issue.
  */
@@ -90,6 +90,7 @@ const ORIGINAL_CARD_BENEFITS = [
   [FORTHCOMING_TFTT_ORIGINALS.medrash.id, "Explore the remarkable teachings of Chazal behind the parsha."],
   [FORTHCOMING_TFTT_ORIGINALS.questions.id, "Challenging questions. Classical Torah sources. Surprising answers."],
   [FORTHCOMING_TFTT_ORIGINALS.pictures.id, "An illustrated journey through the Parsha and Rashi."],
+  [FORTHCOMING_TFTT_ORIGINALS.puzzles.id, "Six Shabbos-friendly Parsha puzzles to solve without writing."],
 ] as const;
 
 /** Homepage cards prefer supplied issue-specific editorial copy. The approved

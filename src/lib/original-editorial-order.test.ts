@@ -6,11 +6,11 @@ import { pickStartHereSelections } from "./table-chooser";
 const ORDER = [
   "The Illustrated Parsha", "Insights from the Chizkuni", "Parsha Pearls from the Ramban",
   "Treasures from the Medrash", "Questions Beneath the Surface", "In the Margins",
-  "Stories for the Shabbos Table", "Parsha Questions & Answers",
+  "Stories for the Shabbos Table", "Parsha Questions & Answers", "Parsha Puzzles",
 ];
 
 describe("original editorial order", () => {
-  it("lists the eight originals in the owner's fixed order", () => {
+  it("lists the nine originals in the owner's fixed order", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.title)).toEqual(ORDER);
     expect(ORIGINAL_PROMOTION_SERIES.map((s) => s.title)).toEqual(ORDER);
   });

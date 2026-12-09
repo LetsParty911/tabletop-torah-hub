@@ -9,6 +9,7 @@ describe("originals readership", () => {
     expect(readershipSeries({ publication_title: "Parsha Challenge" })).toBe("Parsha Questions & Answers");
     expect(readershipSeries({ publication_title: "Chizkuni Insights" })).toBe("Insights from the Chizkuni");
     expect(readershipSeries({ publication_title: "The Weekly Dvar" })).toBeNull();
+    expect(readershipSeries({ publication_title: "Parsha Puzzles" })).toBe("Parsha Puzzles");
   });
   it("counts distinct clickers once, cohort clicks only after exposure, and multi-original readers", () => {
     const rows = [

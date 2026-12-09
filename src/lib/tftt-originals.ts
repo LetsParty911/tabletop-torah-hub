@@ -49,13 +49,15 @@ export function seriesBrief(series: TfttOriginalSeries): string {
 }
 
 /**
- * Registration point for the three new Originals. The canonical IDs below
+ * Registration point for additional active Originals. The canonical IDs below
  * were verified against the external production publication catalog.
  * No title-based ownership guessing and no synthetic publication IDs.
  */
 export const PARSHA_IN_PICTURES_PUBLICATION_ID = "19ad2855-de08-47b2-a327-c3191a6e67b9";
 
-export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
+export const PARSHA_PUZZLES_PUBLICATION_ID = "acb756a2-fceb-4380-a678-40853c58340d";
+
+export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures" | "puzzles", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
     title: "Insights from the Chizkuni",
@@ -84,6 +86,13 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
     shortDescription: "An illustrated journey through the weekly Parsha and Rashi for the whole family.",
     expectation: "A one-page illustrated guide to the Parsha and Rashi.",
   },
+  puzzles: {
+    id: PARSHA_PUZZLES_PUBLICATION_ID,
+    title: "Parsha Puzzles",
+    brief: "Six Shabbos-friendly puzzles, no writing required",
+    shortDescription: "Six Shabbos-friendly Parsha puzzles with visual challenges, Torah discovery, answers and optional bonus challenges.",
+    expectation: "Six puzzles to solve aloud or by pointing, with an answer key.",
+  },
 };
 
 /**
@@ -100,6 +109,7 @@ export const TFTT_ORIGINAL_EDITORIAL_ORDER: readonly string[] = [
   "86d9b1b2-cebf-42e5-b623-dfc1b5c5b411", // In the Margins
   "88719788-42fb-4e0b-a34b-3ea1868e750d", // Stories for the Shabbos Table
   "0fa3db5f-c153-4311-a007-415c3c022143", // Parsha Questions & Answers
+  PARSHA_PUZZLES_PUBLICATION_ID,
 ];
 
 /** 0-based editorial rank of an active original, or -1 for anything else. */
@@ -142,7 +152,7 @@ export const TFTT_ORIGINAL_EDITION_SERIES: readonly TfttOriginalSeries[] = [...T
 
 /**
  * Legacy detective editions remain in the archive and may appear in a
- * last-week fallback collection. They are no longer part of the active four.
+ * last-week fallback collection. They are not part of the active weekly series registry.
  * Never delete/rewrite historic publication IDs or analytics.
  */
 export const PARSHA_DETECTIVE_PUBLICATION_ID = "20900013-b70f-4091-8026-d5a05131ded8";

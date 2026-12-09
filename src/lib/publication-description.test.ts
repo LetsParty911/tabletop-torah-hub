@@ -65,7 +65,7 @@ describe("approved Originals description fallback", () => {
 });
 
 describe("homepage publication card copy", () => {
-  it("uses the eight concise series benefits by verified ID, in editorial order", () => {
+  it("uses the nine concise series benefits by verified ID, in editorial order", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map(series => homepageCardDescription({
       publication_id: series.id, summary_quick: null,
     }))).toEqual([
@@ -77,6 +77,7 @@ describe("homepage publication card copy", () => {
       "Discover overlooked insights from classical meforshim.",
       "Share inspiring Torah stories and spark meaningful family discussions.",
       "Test your parsha knowledge with questions and answers sourced from Rashi.",
+      "Six Shabbos-friendly Parsha puzzles to solve without writing.",
     ]);
   });
   it("retains third-party and historical issue copy without title-based matching", () => {

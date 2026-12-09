@@ -208,7 +208,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   });
 
-  it("uses each actual issue cover for all eight original weekly listings", () => {
+  it("uses each actual issue cover for all nine original weekly listings", () => {
     setHomepage(false);
     state.loader.resources = [
       ...ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
@@ -233,10 +233,13 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(external.getAttribute("loading")).toBe("lazy");
     expect(weekly.queryByText("By Torah For The Table")).toBeNull();
     expect(weekly.getByText("By External Publisher")).toBeTruthy();
-    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(8);
-    const finalOriginal = weekly.getByRole("heading", { name: "Parsha Questions & Answers" }).closest("article");
-    // Eight cards now fill complete rows; no orphan-centering class.
-    expect(finalOriginal?.className).not.toContain("sm:justify-self-center");
+    expect(ORIGINAL_PROMOTION_SERIES).toHaveLength(9);
+    const originalCards = weekly.getByRole("heading", { name: "Our Original Publications" }).parentElement!;
+    expect(within(originalCards).getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
+    expect(within(originalCards).getByRole("heading", { name: "Parsha Puzzles" })).toBeTruthy();
+    const finalOriginal = weekly.getByRole("heading", { name: "Parsha Puzzles" }).closest("article");
+    // Nine cards: center the last card, not a separate supplemental section.
+    expect(finalOriginal?.className).toContain("sm:justify-self-center");
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
 
@@ -261,10 +264,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
       expect(cover.className).toContain("object-contain");
     }
-    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(8);
+    expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(9);
     expect(weekly.getByText("Publisher's own description remains unchanged.")).toBeTruthy();
     expect(weekly.getByText("Publisher subtitle.")).toBeTruthy();
-    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(10);
+    expect(weekly.getAllByRole("link", { name: "Open PDF" })).toHaveLength(11);
   });
 
   it("opens a weekly PDF without displaying an audiobook promotion", () => {

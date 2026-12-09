@@ -19,7 +19,7 @@ describe("homepage weekly card badges", () => {
 });
 
 describe("homepage originals intro lines", () => {
-  it("explains each of the eight series in one short line", () => {
+  it("explains each of the nine series in one short line", () => {
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => [s.title, seriesBrief(s)])).toEqual([
       ["The Illustrated Parsha", "An illustrated journey through the Parsha and Rashi"],
       ["Insights from the Chizkuni", "Distinctive explanations of familiar pesukim"],
@@ -29,6 +29,7 @@ describe("homepage originals intro lines", () => {
       ["In the Margins", "Three insights from classical mefarshim"],
       ["Stories for the Shabbos Table", "Three source-based stories, each with a question"],
       ["Parsha Questions & Answers", "20 Rashi-based questions and answers"],
+      ["Parsha Puzzles", "Six Shabbos-friendly puzzles, no writing required"],
     ]);
   });
 });

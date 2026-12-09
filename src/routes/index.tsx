@@ -263,7 +263,7 @@ export const Route = createFileRoute("/")({
   head: () => {
     const title = "Torah For The Table | Printable Weekly Divrei Torah";
     const description =
-      "Eight original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
+      "Nine original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
     const url = "https://torahforthetable.com/";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {

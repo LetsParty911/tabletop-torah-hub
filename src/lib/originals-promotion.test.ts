@@ -5,7 +5,7 @@ import { ORIGINAL_PROMOTION_SERIES, NEW_ORIGINAL_SERIES, canShowOriginalsLaunch,
 import { TFTT_ORIGINAL_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
 describe("Originals promotional catalog", () => {
-  it("lists eight unique editorial titles in the approved order", () => {
+  it("lists nine unique editorial titles in the approved order", () => {
     expect(ORIGINAL_PROMOTION_SERIES.map((s) => s.title)).toEqual([
       "The Illustrated Parsha",
       "Insights from the Chizkuni",
@@ -15,8 +15,9 @@ describe("Originals promotional catalog", () => {
       "In the Margins",
       "Stories for the Shabbos Table",
       "Parsha Questions & Answers",
+      "Parsha Puzzles",
     ]);
-    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(8);
+    expect(new Set(ORIGINAL_PROMOTION_SERIES.map((s) => s.key)).size).toBe(9);
   });
   it("uses only verified IDs and preserves archive searches", () => {
     expect(TFTT_ORIGINAL_SERIES.every((o) => ORIGINAL_PROMOTION_SERIES.some((s) => s.publicationId === o.id))).toBe(true);
@@ -67,7 +68,7 @@ it("has a distinct, valid permanent 4:5 WebP asset for every original with appro
 });
 
 describe("actual issue artwork policy", () => {
-  it("resolves each of the seven original series to the actual issue preview, never permanent artwork", () => {
+  it("resolves each registered original series to the actual issue preview, never permanent artwork", () => {
     for (const series of ORIGINAL_PROMOTION_SERIES) {
       expect(series.publicationId).toBeTruthy();
       for (const preview of ["/first-week.png", "/new-week.png"]) {

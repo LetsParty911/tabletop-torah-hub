@@ -14,8 +14,9 @@ const CH = "a247e4ef-b79f-4967-b2a8-8000c8278ecb";
 const MD = "40e5fe38-3ca5-4f29-8d97-6542b3bd7899";
 const QB = "805a1953-841e-4e12-a9fd-cc17a7ad3200";
 const PIC = "19ad2855-de08-47b2-a327-c3191a6e67b9";
+const PUZZLES = "acb756a2-fceb-4380-a678-40853c58340d";
 
-describe("eight active weekly originals", () => {
+describe("nine active weekly originals", () => {
   it("uses the verified publication IDs and stable fixed order", () => {
     expect(TFTT_ORIGINAL_SERIES.map((s) => s.id)).toEqual([PC, ST, IM, PP]);
     expect(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.title)).toEqual([
@@ -27,12 +28,13 @@ describe("eight active weekly originals", () => {
       "In the Margins",
       "Stories for the Shabbos Table",
       "Parsha Questions & Answers",
+      "Parsha Puzzles",
     ]);
   });
 
-  it("always shows eight series descriptions, even with no current PDF", () => {
-    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, CH, PP, MD, QB, IM, ST, PC]);
-    expect(visibleOriginalSeries(undefined)).toHaveLength(8);
+  it("always shows nine series descriptions, even with no current PDF", () => {
+    expect(visibleOriginalSeries([]).map((s) => s.id)).toEqual([PIC, CH, PP, MD, QB, IM, ST, PC, PUZZLES]);
+    expect(visibleOriginalSeries(undefined)).toHaveLength(9);
     expect(originalsPageDescription(visibleOriginalSeries([]))).toContain("Parsha Pearls");
     expect(originalsPageDescription(visibleOriginalSeries([]))).not.toContain("The Parsha Detective");
   });
@@ -42,6 +44,12 @@ describe("eight active weekly originals", () => {
     const [group] = groupOriginalEditions(rows, (id) => `thumb/${id}`);
     expect(group.editions.map((e) => e.id)).toEqual(["pearls", "margins", "stories", "qa"]);
     expect(activeOriginalSeriesIds(rows)).toEqual([PP, IM, ST, PC]);
+  });
+
+  it("groups both illustrated and puzzle editions by their verified publication IDs", () => {
+    const rows = [row("illustrated", PIC, "Mikeitz"), row("puzzles", PUZZLES, "Mikeitz"), row("outside", "outside", "Mikeitz")];
+    expect(groupOriginalEditions(rows, () => null)[0].editions.map(e => e.seriesTitle)).toEqual(["The Illustrated Parsha", "Parsha Puzzles"]);
+    expect(activeOriginalSeriesIds(rows)).toEqual([PIC, PUZZLES]);
   });
 
   it("does not promote discontinued Detective as a current original, but keeps its historical attribution", () => {

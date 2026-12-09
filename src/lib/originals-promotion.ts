@@ -21,6 +21,16 @@ export type OriginalPromotionSeries = {
 
 const PROMOTION_SERIES_CATALOG: readonly OriginalPromotionSeries[] = [
   {
+    key: "puzzles", coverSrc: "", accentColor: "#1f3a5f",
+    publicationId: FORTHCOMING_TFTT_ORIGINALS.puzzles.id,
+    archiveQuery: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    title: FORTHCOMING_TFTT_ORIGINALS.puzzles.title,
+    tagline: "Think, discover and solve together.",
+    brief: "Six Shabbos-friendly puzzles, no writing required",
+    description: FORTHCOMING_TFTT_ORIGINALS.puzzles.shortDescription,
+    audience: "Children · Families",
+  },
+  {
     // No approved series artwork yet: coverSrc stays empty; listings use the actual PDF thumbnail.
     key: "pictures", coverSrc: "", accentColor: "#1f3a5f",
     publicationId: FORTHCOMING_TFTT_ORIGINALS.pictures.id,
