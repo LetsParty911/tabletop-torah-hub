@@ -846,6 +846,13 @@ function Index() {
         )}
 
         <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
+          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
+            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
+            </p>
+            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
+          </div>
           <WeeklyEmailSignup
             sourceId="homepage"
             variant="compact"
