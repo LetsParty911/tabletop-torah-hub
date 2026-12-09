@@ -24,12 +24,12 @@ describe("groupOriginalEditions", () => {
     const [g] = groupOriginalEditions([...lech, ...vayeira], thumb);
     expect(g.label).toBe("Parshas Vayeira 5787");
     expect(g.editions.map((e) => e.id)).toEqual([
-      "18229ea5-3f75-4160-aca6-801749532fb4",
-      "15ef7728-7a4e-4f40-94ce-ed9796eb4aff",
       "8c7e8593-cebf-4bf4-b53c-ad41691cd3c9",
+      "15ef7728-7a4e-4f40-94ce-ed9796eb4aff",
+      "18229ea5-3f75-4160-aca6-801749532fb4",
     ]);
-    expect(g.editions.map((e) => e.seriesTitle)).toEqual(["In the Margins", "Stories for the Shabbos Table", "Parsha Questions & Answers"]);
-    expect(g.editions[0].thumbUrl).toBe(thumb("18229ea5-3f75-4160-aca6-801749532fb4"));
+    expect(g.editions.map((e) => e.seriesTitle)).toEqual(["Parsha Questions & Answers", "Stories for the Shabbos Table", "In the Margins"]);
+    expect(g.editions[0].thumbUrl).toBe(thumb("8c7e8593-cebf-4bf4-b53c-ad41691cd3c9"));
   });
 
   it("picks up newly published Chayei Sarah rows automatically as the newest group", () => {
@@ -37,7 +37,7 @@ describe("groupOriginalEditions", () => {
     const groups = groupOriginalEditions([...vayeira, ...lech, ...chayei], thumb);
     expect(groups.map((g) => g.parshaKey)).toEqual(["Chayei Sara", "Vayeira", "Lech Lecha"]);
     // Only the real published ones; Vayeira's Stories is never borrowed.
-    expect(groups[0].editions.map((e) => e.id)).toEqual(["cs-im", "cs-pc"]);
+    expect(groups[0].editions.map((e) => e.id)).toEqual(["cs-pc", "cs-im"]);
   });
 
   it("ignores non-canonical publications even with matching titles, and rows lacking parsha/year", () => {
@@ -59,7 +59,7 @@ describe("groupOriginalEditions", () => {
 
   it("keeps one card per series per week (latest upload)", () => {
     const groups = groupOriginalEditions([...vayeira, row("pc-newer", PC, "Vayeira", "2026-10-30T00:00:00Z")], thumb);
-    expect(groups[0].editions.map((e) => e.id).at(-1)).toBe("pc-newer");
+    expect(groups[0].editions.map((e) => e.id).at(0)).toBe("pc-newer");
     expect(groups[0].editions).toHaveLength(3);
   });
 });

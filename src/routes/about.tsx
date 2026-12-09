@@ -95,7 +95,7 @@ function AboutPage() {
                   <li>Publishes weekly Torah resources</li>
                   <li>Organizes Divrei Torah from multiple respected sources</li>
                   <li>
-                    Creates {TFTT_ORIGINAL_EDITION_SERIES.length === 8 ? "eight" : TFTT_ORIGINAL_EDITION_SERIES.length} original weekly series:
+                    Creates {TFTT_ORIGINAL_EDITION_SERIES.length === 9 ? "nine" : TFTT_ORIGINAL_EDITION_SERIES.length} original weekly series:
                     <ul className="mt-2 list-disc pl-5 space-y-1">
                       {TFTT_ORIGINAL_EDITION_SERIES.map((series) => <li key={series.id}>{series.title}</li>)}
                     </ul>

@@ -54,8 +54,9 @@ export function seriesBrief(series: TfttOriginalSeries): string {
  * No title-based ownership guessing and no synthetic publication IDs.
  */
 export const PARSHA_IN_PICTURES_PUBLICATION_ID = "19ad2855-de08-47b2-a327-c3191a6e67b9";
+export const PARSHA_PUZZLES_PUBLICATION_ID = "acb756a2-fceb-4380-a678-40853c58340d";
 
-export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
+export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questions" | "pictures" | "puzzles", Omit<TfttOriginalSeries, "id"> & { id: string | null }> = {
   chizkuni: {
     id: "a247e4ef-b79f-4967-b2a8-8000c8278ecb",
     title: "Insights from the Chizkuni",
@@ -77,6 +78,13 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
     shortDescription: "Explore challenging Parsha questions through carefully researched Torah sources and clear reasoning.",
     expectation: "In-depth questions, analysis, and answers.",
   },
+  puzzles: {
+    id: PARSHA_PUZZLES_PUBLICATION_ID,
+    title: "Parsha Puzzles",
+    brief: "Interactive Parsha puzzles for children and families",
+    shortDescription: "Explore the weekly Parsha with interactive puzzles for children and families, designed to solve together without writing.",
+    expectation: "Parsha puzzles to solve aloud or by pointing, with an answer key.",
+  },
   pictures: {
     id: PARSHA_IN_PICTURES_PUBLICATION_ID,
     title: "The Illustrated Parsha",
@@ -88,18 +96,19 @@ export const FORTHCOMING_TFTT_ORIGINALS: Record<"chizkuni" | "medrash" | "questi
 
 /**
  * Fixed default editorial order of the active originals (owner-reviewed,
- * 2026-12-01: The Illustrated Parsha first, then least- to most-clicked).
+ * 2026-12-08: family-friendly flagships first, followed by deeper learning).
  * Stable by design; change only on deliberate review. IDs, never titles.
  */
 export const TFTT_ORIGINAL_EDITORIAL_ORDER: readonly string[] = [
   PARSHA_IN_PICTURES_PUBLICATION_ID,
-  "a247e4ef-b79f-4967-b2a8-8000c8278ecb", // Insights from the Chizkuni
+  "0fa3db5f-c153-4311-a007-415c3c022143", // Parsha Questions & Answers
+  PARSHA_PUZZLES_PUBLICATION_ID,
+  "88719788-42fb-4e0b-a34b-3ea1868e750d", // Stories for the Shabbos Table
+  "805a1953-841e-4e12-a9fd-cc17a7ad3200", // Questions Beneath the Surface
   "81b9fadd-3f96-43a2-b21d-6619567e8b1b", // Parsha Pearls from the Ramban
   "40e5fe38-3ca5-4f29-8d97-6542b3bd7899", // Treasures from the Medrash
-  "805a1953-841e-4e12-a9fd-cc17a7ad3200", // Questions Beneath the Surface
+  "a247e4ef-b79f-4967-b2a8-8000c8278ecb", // Insights from the Chizkuni
   "86d9b1b2-cebf-42e5-b623-dfc1b5c5b411", // In the Margins
-  "88719788-42fb-4e0b-a34b-3ea1868e750d", // Stories for the Shabbos Table
-  "0fa3db5f-c153-4311-a007-415c3c022143", // Parsha Questions & Answers
 ];
 
 /** 0-based editorial rank of an active original, or -1 for anything else. */

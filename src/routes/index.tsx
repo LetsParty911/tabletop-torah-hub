@@ -263,7 +263,7 @@ export const Route = createFileRoute("/")({
   head: () => {
     const title = "Torah For The Table | Printable Weekly Divrei Torah";
     const description =
-      "Eight original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
+      "Nine original weekly Torah series and printable Divrei Torah from respected publishers, for children, families and deeper learning at the Shabbos table.";
     const url = "https://torahforthetable.com/";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
@@ -806,7 +806,7 @@ function Index() {
               </article>
             )}
             {remainingStarterSelections.length > 0 && (
-              <ul aria-label="More easy places to start" className={`mt-3 grid gap-2 ${remainingStarterSelections.length >= 3 ? "sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              <ul aria-label="More easy places to start" className={`mt-3 grid gap-2 ${remainingStarterSelections.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
                 {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
                   const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
                   const href = pdfActionHrefs(resource.id).open;

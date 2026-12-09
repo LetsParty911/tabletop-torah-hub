@@ -50,6 +50,7 @@ const SERIES_AUDIENCE_ENTRIES: [string | null, readonly AudienceKey[]][] = [
     ["6a7d9744-96ef-4728-b329-eb7a4b2dba32", ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[0].id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[1].id, ["Children", "Families"]],
+    [FORTHCOMING_TFTT_ORIGINALS.puzzles.id, ["Children", "Families"]],
     [TFTT_ORIGINAL_SERIES[2].id, ["Adults"]],
     [TFTT_ORIGINAL_SERIES[3].id, ["Adults"]],
     [FORTHCOMING_TFTT_ORIGINALS.chizkuni.id, ["Adults"]],

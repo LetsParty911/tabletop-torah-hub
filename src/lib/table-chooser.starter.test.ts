@@ -17,24 +17,24 @@ const otherStories = make("other-stories", "Stories for the Shabbos Table", null
 describe("homepage starter selections (TFTT originals only)", () => {
   it("shows all three originals in fixed order regardless of collection order", () => {
     const rows = [weeklyDvar, make("m", "In the Margins", MARGINS), make("s", "Stories for the Shabbos Table", STORIES), make("p", "Parsha Questions & Answers", PARSHA)];
-    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["m", "s", "p"]);
+    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["p", "s", "m"]);
   });
 
   it("omits a missing Stories issue without any substitute", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), weeklyDvar, otherStories, make("m", "In the Margins", MARGINS)];
     const picks = pickStarterSelections(rows);
-    expect(picks.map((p) => p.resource.id)).toEqual(["m", "p"]);
+    expect(picks.map((p) => p.resource.id)).toEqual(["p", "m"]);
     expect(picks.some((p) => p.resource.id === "dvar" || p.resource.id === "other-stories")).toBe(false);
   });
 
   it("restores the Stories slot automatically once this week's issue is published", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), make("m", "In the Margins", MARGINS), make("s2", "Stories — Vayeira", STORIES)];
-    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["m", "s2", "p"]);
+    expect(pickStarterSelections(rows).map((p) => p.resource.id)).toEqual(["p", "s2", "m"]);
   });
 
   it("matches renamed originals by publication ID, not title", () => {
     const rows = [make("p", "Parsha Questions & Answers", PARSHA), make("s", "Shabbos Story: Vayeira", STORIES), make("m", "Margins Vayeira", MARGINS)];
-    expect(pickStarterSelections(rows).map((p) => p.key)).toEqual(["deeper", "story", "kids"]);
+    expect(pickStarterSelections(rows).map((p) => p.key)).toEqual(["kids", "story", "deeper"]);
   });
 
   it("never selects non-TFTT publications, even with original-looking titles", () => {
@@ -52,15 +52,16 @@ describe("compact Start Here shortcuts", () => {
   const week = (id: string, pub: string, parsha_key = "Vayeishev", jewish_year = 5787) =>
     ({ ...make(id, id, pub), parsha_key, jewish_year });
   const all = HIDDEN_GEM_ROTATION.map((id) => week(`gem-${id}`, id));
-  const rows = [week("pics", PICS), week("qa", PARSHA), week("story", STORIES), ...all];
+  const rows = [week("pics", PICS), week("qa", PARSHA), week("puzzles", FORTHCOMING_TFTT_ORIGINALS.puzzles.id!), week("story", STORIES), ...all];
 
-  it("keeps flagship first, one Hidden Gem, then the two favorites", () => {
+  it("keeps all four priority originals first, followed by one Hidden Gem", () => {
     const picks = pickStartHereSelections(rows);
-    expect(picks.map((p) => p.key)).toEqual(["pictures", "gem", "favorite", "story"]);
+    expect(picks.map((p) => p.key)).toEqual(["pictures", "favorite", "puzzles", "story", "gem"]);
     expect(picks[0]!.resource.id).toBe("pics");
     expect(HIDDEN_GEM_ROTATION).not.toContain(PARSHA);
     expect(HIDDEN_GEM_ROTATION).not.toContain(STORIES);
     expect(HIDDEN_GEM_ROTATION).not.toContain(PICS);
+    expect(HIDDEN_GEM_ROTATION).not.toContain(FORTHCOMING_TFTT_ORIGINALS.puzzles.id);
   });
 
   it("is stable within a week and rotates without repeating next week", () => {
