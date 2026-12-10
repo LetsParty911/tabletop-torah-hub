@@ -77,6 +77,18 @@ describe("legacy public redirects", () => {
       status: 302, location: K_REDIRECT_TARGET,
     });
   });
+  it("attributes the Miketz and Zos Chanukah email without changing earlier campaigns", () => {
+    const destination = "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=miketz_zos_chanukah_5787";
+    for (const method of ["GET", "HEAD"]) {
+      for (const path of ["/sn-miketz-5787", "/SN-MIKETZ-5787", "/sn-miketz-5787/"]) {
+        expect(getLegacyPublicRedirect(origin + path + "?utm_campaign=toldos_5787&next=https://example.com", method)).toEqual({ status: 302, location: destination });
+      }
+    }
+    expect(getLegacyPublicRedirect(origin + "/sn-miketz-5787", "POST")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/sn-miketz-5787/extra")).toBeUndefined();
+    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+    expect(config.redirects.some((r: { source: string }) => r.source === "/sn-miketz-5787")).toBe(false);
+  });
   it("keeps the original Sender.net campaign destination", () => {
     expect(getLegacyPublicRedirect(origin + "/sn")).toEqual({ status: 302, location: LEGACY_SENDER_TARGET });
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
