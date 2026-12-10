@@ -32,6 +32,9 @@ export function getLegacyPublicRedirect(
   if (path === "/sn-miketz-5787") {
     return { status: 302, location: SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=miketz_zos_chanukah_5787" };
   }
+  if (path === "/k-miketz-5787") {
+    return { status: 302, location: SITE + "/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=miketz_zos_chanukah_5787" };
+  }
 
   const outreachSource = BEIT_SHEMESH_SOURCES.get(path);
   if (outreachSource) {

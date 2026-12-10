@@ -77,6 +77,17 @@ describe("legacy public redirects", () => {
       status: 302, location: K_REDIRECT_TARGET,
     });
   });
+  it("attributes the Miketz and Zos Chanukah OurKehilla campaign independently", () => {
+    const destination = "https://torahforthetable.com/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=miketz_zos_chanukah_5787";
+    for (const method of ["GET", "HEAD"]) {
+      for (const path of ["/k-miketz-5787", "/K-MIKETZ-5787", "/k-miketz-5787/"]) {
+        expect(getLegacyPublicRedirect(origin + path + "?utm_source=sender.net&utm_campaign=toldos_5787&next=https://example.com", method)).toEqual({ status: 302, location: destination });
+      }
+    }
+    expect(getLegacyPublicRedirect(origin + "/k-miketz-5787", "POST")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/k-miketz-5787/extra")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/k")).toEqual({ status: 302, location: K_REDIRECT_TARGET });
+  });
   it("attributes the Miketz and Zos Chanukah email without changing earlier campaigns", () => {
     const destination = "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=miketz_zos_chanukah_5787";
     for (const method of ["GET", "HEAD"]) {
