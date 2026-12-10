@@ -33,7 +33,7 @@ import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { LENGTH_OPTIONS, matchesPageLength } from "@/lib/length-filter";
-import { FAVORITE_SERIES_STORAGE_KEY, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
+import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
 import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
@@ -560,6 +560,8 @@ function Index() {
   // A current-week one-page pick lives inside the existing Start Here section.
   // Never present a previous-week fallback as this week's pick.
   const featuredPick = !isFallback && !isCurrentYomKippur ? pickWeeklyOnePage(sortedResources) : null;
+  const discussionQuestion = currentDiscussionQuestion(sortedResources, currentParshaKey, isFallback);
+  const discussionResource = discussionQuestion ? sortedResources.find(r => r.id === discussionQuestion.pdfId) : null;
   const remainingStarterSelections = featuredPick
     ? starterSelections.filter(({ resource }) => resource.id !== featuredPick.id)
     : starterSelections;
@@ -884,6 +886,13 @@ function Index() {
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
               Handpicked from {availableEditionLabel}. Choose a selection to open its PDF, or filter the full collection below.
             </p>
+            {discussionQuestion && discussionResource && (
+              <aside aria-label="A Question for Your Shabbos Table" className="mt-3 rounded-lg border border-accent/35 bg-background px-4 py-3 text-center">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
+                <p className="mt-1 font-serif text-base font-bold leading-relaxed text-primary sm:text-lg">{discussionQuestion.question}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
+              </aside>
+            )}
             {featuredPick && (
               <article aria-label="This week's one-page pick" className="mt-3 rounded-xl border border-accent/45 bg-background p-3 text-left">
                 <div className="flex items-start gap-3">
