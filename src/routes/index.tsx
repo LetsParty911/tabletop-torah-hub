@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/reac
 import { Fragment, useEffect, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
-import { BookOpen, Check, ChevronRight, FileText, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -32,7 +32,8 @@ import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
-import { LENGTH_OPTIONS, matchesPageLength, type LengthFilter } from "@/lib/length-filter";
+import { LENGTH_OPTIONS, matchesPageLength } from "@/lib/length-filter";
+import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
 import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
@@ -41,7 +42,6 @@ import { trackHomepageJourneyStart, useHomepageSectionImpression } from "@/hooks
 import {
   resolveHebcalParsha,
   resolveReadingForDate,
-  nextParshaAfter,
   isPastReading,
 } from "@/lib/hebcal";
 import { formatReadingLabel } from "@/lib/parshiyos";
@@ -183,6 +183,7 @@ type LoaderData = {
   subscriberCount: number | null;
   readingDate: string | null;
   upcomingAfterYomTovKey: string | null;
+  nextReadingDate?: string | null;
   announcement: AnnouncementBannerData;
   progressFillStep?: number | null;
   progressEta?: string | null;
@@ -217,6 +218,16 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   }
 
   const hiddenGemPromise = getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
+  // Optional preview, never guess the following reading from a static list:
+  // Yom Tov and combined readings can change the order. Run alongside the
+  // catalogue request and omit the preview when the calendar is unavailable.
+  const nextReadingDate = followingShabbosDate(readingDate);
+  const nextReadingPromise = nextReadingDate && !o?.isActive
+    ? Promise.race([
+        resolveReadingForDate(nextReadingDate).catch(() => null),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 1200)),
+      ])
+    : Promise.resolve(null);
   let resources: Resource[] = [];
   let missingPublications: string[] = [];
   let isFallback = false;
@@ -239,17 +250,10 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   const { count } = await subscriberCountPromise;
   if (count >= 25) subscriberCount = count;
 
-  const displayedKey = isFallback && fallbackParshaKey ? fallbackParshaKey : parshaKey;
-  let upcomingAfterYomTovKey: string | null = null;
-  const staticNext = isFallback
-    ? (parshaKey ?? nextParshaAfter(displayedKey))
-    : nextParshaAfter(displayedKey);
-  if (!staticNext && readingDate) {
-    const nextShabbos = new Date(`${readingDate}T12:00:00Z`);
-    nextShabbos.setUTCDate(nextShabbos.getUTCDate() + 7);
-    const next = await resolveReadingForDate(nextShabbos.toISOString().slice(0, 10));
-    upcomingAfterYomTovKey = next?.parshaKey ?? null;
-  }
+  const nextReading = await nextReadingPromise;
+  const upcomingAfterYomTovKey = nextReading?.readingDate === nextReadingDate && !nextReading?.isStaticFallback
+    ? nextReading?.parshaKey ?? null
+    : null;
 
   const announcement = await announcementPromise;
   const progress = await progressPromise;
@@ -268,6 +272,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     subscriberCount,
     readingDate,
     upcomingAfterYomTovKey,
+    nextReadingDate: upcomingAfterYomTovKey ? nextReadingDate : null,
     announcement,
     progressFillStep,
     progressEta,
@@ -515,12 +520,26 @@ function Index() {
   }, [isFallback, resources.length, readingDate]);
 
   const [audienceFilter, setAudienceFilter] = useState<"All" | "Children" | "Families" | "Adults">("All");
-  const [lengthFilter, setLengthFilter] = useState<LengthFilter>("All");
+  const [lengthFilter, setLengthFilter] = useState<WeeklyLengthFilter>("All");
   const [contentTypeFilter, setContentTypeFilter] = useState<string>("All");
   const [publicationFilter, setPublicationFilter] = useState<string>("All");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllResources, setShowAllResources] = useState(false);
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
+  const [sectionScrollRequest, setSectionScrollRequest] = useState<{ id: string } | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favoritesPersistent, setFavoritesPersistent] = useState(true);
+  useEffect(() => {
+    try { setFavoriteIds(parseFavoriteSeries(window.localStorage.getItem(FAVORITE_SERIES_STORAGE_KEY))); }
+    catch { setFavoritesPersistent(false); }
+  }, []);
+  const toggleFavorite = (id: string) => {
+    const next = toggleFavoriteSeries(favoriteIds, id);
+    setFavoriteIds(next);
+    try { window.localStorage.setItem(FAVORITE_SERIES_STORAGE_KEY, JSON.stringify(next)); }
+    catch { setFavoritesPersistent(false); }
+  };
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const collectionHash = useRouterState({ select: (s) => s.location.hash });
   // Audience shortcuts use the actual audience filter; content-intent shortcuts
@@ -541,6 +560,8 @@ function Index() {
   // A current-week one-page pick lives inside the existing Start Here section.
   // Never present a previous-week fallback as this week's pick.
   const featuredPick = !isFallback && !isCurrentYomKippur ? pickWeeklyOnePage(sortedResources) : null;
+  const discussionQuestion = currentDiscussionQuestion(sortedResources, currentParshaKey, isFallback);
+  const discussionResource = discussionQuestion ? sortedResources.find(r => r.id === discussionQuestion.pdfId) : null;
   const remainingStarterSelections = featuredPick
     ? starterSelections.filter(({ resource }) => resource.id !== featuredPick.id)
     : starterSelections;
@@ -591,7 +612,12 @@ function Index() {
 
   const matchesAudience = (r: Resource, value = audienceFilter) =>
     value === "All" || normalizeAudiences(r.audience, r.title, r.publication_id).includes(value);
-  const matchesLength = (r: Resource, value = lengthFilter) => matchesPageLength(r.page_count, value);
+  const matchesLength = (r: Resource, value = lengthFilter) => matchesWeeklyLength(r.page_count, value);
+  const isFavorite = (r: Resource) => validFavoriteSeriesId(r.publication_id) && favoriteIds.includes(r.publication_id.toLowerCase());
+  const matchesFavorite = (r: Resource) => !favoritesOnly || isFavorite(r);
+  const favoriteAvailableCount = sortedResources.filter(isFavorite).length;
+  const shortReadingCount = sortedResources.filter(r => isOneOrTwoPages(r.page_count)).length;
+  const hasSavableSeries = sortedResources.some(r => validFavoriteSeriesId(r.publication_id));
   const resourceContentType = (r: Resource) =>
     displayContentType(r.content_type, r.format_type, formatTypeLabel);
   const matchesContentType = (r: Resource, value = contentTypeFilter) =>
@@ -601,8 +627,8 @@ function Index() {
     value === "All" || weeklyPublicationName(r) === value;
   const publicationOptions = Array.from(new Set(sortedResources.map(weeklyPublicationName).filter((v): v is string => Boolean(v)))).sort((a,b)=>a.localeCompare(b));
 
-  const lengthScoped = sortedResources.filter((r) => matchesAudience(r) && matchesContentType(r) && matchesPublication(r));
-  const contentTypeScoped = sortedResources.filter((r) => matchesAudience(r) && matchesLength(r) && matchesPublication(r));
+  const lengthScoped = sortedResources.filter((r) => matchesAudience(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r));
+  const contentTypeScoped = sortedResources.filter((r) => matchesAudience(r) && matchesLength(r) && matchesPublication(r) && matchesFavorite(r));
 
   const contentTypeOptions = Array.from(
     new Set(sortedResources.map((r) => resourceContentType(r)).filter((v): v is string => !!v)),
@@ -611,7 +637,7 @@ function Index() {
   const activeGuide = selectedChooser;
   const guidedResources = selectedChooser ? pickRecommendations(sortedResources, selectedChooser) : sortedResources;
   const filteredResources = guidedResources.filter(
-    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
+    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r),
   );
 
   const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
@@ -629,7 +655,7 @@ function Index() {
     }
 
     if (lengthFilter !== "All") {
-      const hasSelectedLength = sortedResources.some((r) => matchesPageLength(r.page_count, lengthFilter));
+      const hasSelectedLength = sortedResources.some((r) => matchesWeeklyLength(r.page_count, lengthFilter));
       if (!hasSelectedLength) setLengthFilter("All");
     }
 
@@ -652,7 +678,7 @@ function Index() {
     publicationFilter,
   ]);
 
-  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All") + Number(selectedChooser !== null);
+  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All") + Number(selectedChooser !== null) + Number(favoritesOnly);
 
   const pageCountLabel = (r: Resource) => {
     if (typeof r.page_count !== "number") return null;
@@ -664,6 +690,10 @@ function Index() {
   // Partition the displayed list exactly once. Keep the nine originals in
   // their existing editorial order and preserve intent-based recommendation
   // order when a content guide is active.
+  const allOriginalCount = sortedResources.filter(isTfttOriginal).length;
+  const allSeasonal = isSukkosSeason || isCurrentYomKippur ? [] : sortedResources.filter(r => !isTfttOriginal(r) && seasonalTopic(r) !== null);
+  const allSeasonalTopics = Array.from(new Set(allSeasonal.map(seasonalTopic)));
+  const allAdditionalCount = sortedResources.length - allOriginalCount - allSeasonal.length;
   const additionalResources = filteredResources.filter(r => !isTfttOriginal(r));
   const seasonalResources = isSukkosSeason ? [] : additionalResources.filter(r => seasonalTopic(r) !== null);
   const seasonalTopics = Array.from(new Set(seasonalResources.map(seasonalTopic)));
@@ -697,12 +727,32 @@ function Index() {
     );
   };
   const clearFilters = () => {
+    setFavoritesOnly(false);
     setSelectedChooser(null);
     setAudienceFilter("All");
     setLengthFilter("All");
     setContentTypeFilter("All");
     setPublicationFilter("All");
   };
+
+  const jumpToSection = (id: string) => {
+    clearFilters();
+    setShowAllResources(true);
+    setSectionScrollRequest({ id });
+  };
+  const browseFavorites = () => {
+    clearFilters();
+    setFavoritesOnly(!favoritesOnly);
+    setShowAllResources(true);
+    setCollectionScrollRequest(n => n + 1);
+  };
+  useEffect(() => {
+    if (!sectionScrollRequest || !showCompleteCollection) return;
+    const target = document.getElementById(sectionScrollRequest.id);
+    if (!target) return;
+    target.scrollIntoView?.({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth" });
+    target.focus({ preventScroll: true });
+  }, [sectionScrollRequest, showCompleteCollection]);
 
   const browseAllSelections = () => {
     clearFilters();
@@ -786,13 +836,32 @@ function Index() {
                 <p className="mt-1.5 text-sm font-medium text-muted-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
-                  {seasonalResources.length > 0 && !isCurrentYomKippur && (
-                    <><span className="mx-2" aria-hidden="true">·</span>
-                    <a href="#weekly-seasonal-selections" className="inline-block font-semibold text-accent-readable underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2">{seasonalTopics.length === 1 ? `${seasonalTopics[0]} selections` : "Yom Tov selections"}</a></>
-                  )}
                   <span className="mx-2" aria-hidden="true">·</span>
                   <a href="#homepage-weekly-reminders" className="inline-block font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">Get weekly reminders</a>
                 </p>
+                <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
+                  {!isCurrentYomKippur && [
+                    { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
+                    { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
+                    { id: "weekly-additional-publications", label: "Other publications", count: allAdditionalCount },
+                  ].filter(item => item.count > 0).map(item => (
+                    <a key={item.id} href={`#${item.id}`} onClick={event => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      jumpToSection(item.id);
+                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {item.label}
+                    </a>
+                  ))}
+                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
+                  {(hasSavableSeries || favoriteIds.length > 0) && (
+                    <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
+                      className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
+                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
+                    </Button>
+                  )}
+                </nav>
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
           </div>
@@ -817,6 +886,13 @@ function Index() {
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
               Handpicked from {availableEditionLabel}. Choose a selection to open its PDF, or filter the full collection below.
             </p>
+            {discussionQuestion && discussionResource && (
+              <aside aria-label="A Question for Your Shabbos Table" className="mt-3 rounded-lg border border-accent/35 bg-background px-4 py-3 text-center">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
+                <p className="mt-1 font-serif text-base font-bold leading-relaxed text-primary sm:text-lg">{discussionQuestion.question}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
+              </aside>
+            )}
             {featuredPick && (
               <article aria-label="This week's one-page pick" className="mt-3 rounded-xl border border-accent/45 bg-background p-3 text-left">
                 <div className="flex items-start gap-3">
@@ -919,7 +995,7 @@ function Index() {
               </p>
             ) : showCompleteCollection ? (
               <>
-                {sortedResources.length >= 6 && (
+                {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
                   <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
@@ -957,6 +1033,21 @@ function Index() {
                     })}
                   </div>
                   <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
+                    {shortReadingCount > 0 && (
+                      <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
+                        title={`${shortReadingCount} selections with exactly one or two pages`}
+                        className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(lengthFilter === "one-two")}`}
+                        onClick={() => {
+                          const active = lengthFilter === "one-two";
+                          clearFilters();
+                          const next = active ? "All" : "one-two";
+                          setLengthFilter(next);
+                          trackFp("filter_change", { metadata: { filter: "length", value: next } });
+                        }}>
+                        {lengthFilter === "one-two" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({shortReadingCount})</span>
+                      </Button>
+                    )}
                     {CHOOSERS.filter(c => c.key === "quick" || c.key === "story").map(({ key, label, blurb }) => {
                       const recommendations = pickRecommendations(sortedResources, key);
                       if (!recommendations.length) return null;
@@ -988,7 +1079,7 @@ function Index() {
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {filtersOpen ? "Fewer filters" : "More filters"}
                     </Button>
-                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
+                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
                     {(
                       <Button
                         variant="ghost"
@@ -1112,7 +1203,7 @@ function Index() {
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
-                      <h3 id={group.key === "seasonal" ? "weekly-seasonal-selections" : undefined} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
+                      <h3 tabIndex={-1} id={group.key === "seasonal" ? "weekly-seasonal-selections" : group.key === "originals" ? "weekly-original-publications" : "weekly-additional-publications"} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
                         {group.heading}
                         <span aria-hidden="true" className="font-sans text-xs font-medium text-muted-foreground">{group.items.length} {group.items.length === 1 ? "selection" : "selections"}</span>
                       </h3>
@@ -1178,6 +1269,15 @@ function Index() {
                           jewishYear={r.jewish_year ?? null}
                           className="min-w-0 flex-1"
                         />
+                        {validFavoriteSeriesId(r.publication_id) && (
+                          <Button type="button" variant="outline" size="icon" aria-pressed={isFavorite(r)}
+                            aria-label={`Favorite series: ${displayTitle(r)}`}
+                            title={isFavorite(r) ? "Remove series from favorites" : "Save series to favorites"}
+                            onClick={() => toggleFavorite(r.publication_id!)}
+                            className={`h-11 w-11 shrink-0 rounded-full border-accent/45 ${isFavorite(r) ? "bg-primary text-primary-foreground" : "bg-background text-primary"}`}>
+                            <Heart className="h-4 w-4" fill={isFavorite(r) ? "currentColor" : "none"} aria-hidden="true" />
+                          </Button>
+                        )}
                         <SharePublicationButton
                           pdfId={r.id}
                           title={r.title}
@@ -1193,7 +1293,11 @@ function Index() {
 
                 {filteredResources.length === 0 && (
                   <p className="mt-8 text-center text-muted-foreground max-w-md mx-auto">
-                    {audienceFilter !== "All" && activeFilterCount === 1
+                    {favoritesOnly && favoriteIds.length === 0
+                      ? "No favorite series saved yet. Choose All, then tap a heart on a publication to save its series."
+                      : favoritesOnly && favoriteAvailableCount === 0
+                      ? "Your saved series do not have editions in this collection yet. Check back as new selections are added, or choose All."
+                      : audienceFilter !== "All" && activeFilterCount === 1
                       ? `No selections for ${audienceLabel(audienceFilter)} in this collection yet — choose another audience or All.`
                       : "No Divrei Torah match this combination of filters — try clearing one."}
                   </p>
@@ -1214,6 +1318,13 @@ function Index() {
             </p>
             <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
           </div>
+          {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
+            <aside aria-label="Coming Next Week" className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Coming Next Week</p>
+              <p className="mt-1 font-serif text-lg font-bold text-primary">{formatReadingLabel(loaderData.upcomingAfterYomTovKey)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Look for new editions of The Illustrated Parsha, Parsha Questions &amp; Answers, and more as next week's collection is published.</p>
+            </aside>
+          )}
           <WeeklyEmailSignup
             sourceId="homepage"
             variant="compact"
