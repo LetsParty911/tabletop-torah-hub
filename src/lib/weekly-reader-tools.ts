@@ -44,3 +44,33 @@ export function followingShabbosDate(readingDate: string | null | undefined): st
   date.setUTCDate(date.getUTCDate() + 7);
   return date.toISOString().slice(0, 10);
 }
+
+/** Curated weekly questions are tied to the exact published issue and week.
+ * Do not carry a previous year's question into a new collection automatically.
+ * Source: matching published Miketz 5787 Illustrated Parsha Color_Rev PDF,
+ * checked against the catalog filename and byte size on 2026-12-10.
+ */
+export const WEEKLY_DISCUSSION_QUESTIONS = [
+  {
+    pdfId: "f5037cf3-a24a-47f6-9cee-6c999f15c066",
+    parshaKey: "Mikeitz",
+    jewishYear: 5787,
+    question: "Yosef trusted Hashem and prepared for famine. How can we do both in our own lives?",
+    sourceTitle: "The Illustrated Parsha",
+    sourceReference: "Bereishis 41:16, 33–36",
+  },
+] as const;
+
+export function currentDiscussionQuestion(
+  resources: readonly { id: string; parsha_key?: string | null; jewish_year?: number | null }[],
+  currentParshaKey: string | null | undefined,
+  isFallback: boolean,
+) {
+  if (isFallback || !currentParshaKey) return null;
+  return WEEKLY_DISCUSSION_QUESTIONS.find(question =>
+    question.parshaKey.toLowerCase() === currentParshaKey.toLowerCase() &&
+    resources.some(resource => resource.id === question.pdfId &&
+      resource.parsha_key?.toLowerCase() === question.parshaKey.toLowerCase() &&
+      resource.jewish_year === question.jewishYear)
+  ) ?? null;
+}
