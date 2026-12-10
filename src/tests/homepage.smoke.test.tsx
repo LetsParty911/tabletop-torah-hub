@@ -87,7 +87,7 @@ import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
-import { FAVORITE_SERIES_STORAGE_KEY, followingShabbosDate, isOneOrTwoPages, parseFavoriteSeries } from "@/lib/weekly-reader-tools";
+import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, parseFavoriteSeries } from "@/lib/weekly-reader-tools";
 
 const example = (index: number, parshaKey: string) => ({
   id: `example-${index}`,
@@ -725,10 +725,26 @@ it("shows a calendar-confirmed next reading without pretending its issues are pu
   state.loader.nextReadingDate = "2026-10-31";
   render(<Homepage />);
   const preview = screen.getByRole("complementary", { name: "Coming Next Week" });
-  expect(within(preview).getByText("Parshas Vayera")).toBeTruthy();
+  expect(within(preview).getByText("Parshas Vayeira")).toBeTruthy();
   expect(within(preview).queryByRole("link", { name: "Open PDF" })).toBeNull();
   expect(followingShabbosDate("2026-12-12")).toBe("2026-12-19");
   expect(followingShabbosDate("2026-02-30")).toBeNull();
   expect(parseFavoriteSeries("{broken")).toEqual([]);
   expect(parseFavoriteSeries(JSON.stringify(["not-a-series", TFTT_ORIGINAL_SERIES[0].id, TFTT_ORIGINAL_SERIES[0].id]))).toEqual([TFTT_ORIGINAL_SERIES[0].id]);
+});
+
+
+it("shows the discussion question only for its exact current published edition", () => {
+  setHomepage(false);
+  state.loader.parshaKey = "Mikeitz";
+  state.loader.label = "Parshas Mikeitz";
+  const issue = { ...example(1, "Mikeitz"), id: "f5037cf3-a24a-47f6-9cee-6c999f15c066", title: "The Illustrated Parsha", jewish_year: 5787, publication_id: ORIGINAL_PROMOTION_SERIES[0]!.publicationId };
+  state.loader.resources = [issue];
+  render(<Homepage />);
+  const question = screen.getByRole("complementary", { name: "A Question for Your Shabbos Table" });
+  expect(within(question).getByText("Yosef trusted Hashem and prepared for famine. How can we do both in our own lives?")).toBeTruthy();
+  expect(within(question).getByRole("link", { name: "From The Illustrated Parsha" }).getAttribute("href")).toBe("/view/" + issue.id);
+  expect(currentDiscussionQuestion([issue], "Mikeitz", true)).toBeNull();
+  expect(currentDiscussionQuestion([{ ...issue, jewish_year: 5788 }], "Mikeitz", false)).toBeNull();
+  expect(currentDiscussionQuestion([], "Mikeitz", false)).toBeNull();
 });
