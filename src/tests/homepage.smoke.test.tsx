@@ -87,6 +87,7 @@ import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
+import { FAVORITE_SERIES_STORAGE_KEY, followingShabbosDate, isOneOrTwoPages, parseFavoriteSeries } from "@/lib/weekly-reader-tools";
 
 const example = (index: number, parshaKey: string) => ({
   id: `example-${index}`,
@@ -132,6 +133,7 @@ function setHomepage(isFallback: boolean) {
 const Homepage = (Route as any).component as React.ComponentType;
 
 beforeEach(() => {
+  window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
   vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
@@ -655,4 +657,78 @@ it("groups explicitly seasonal issues exactly once and prioritizes proven third-
   expect(list.getAllByRole("link", { name: "Open PDF" }).length).toBeLessThan(9);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "All" }));
   expect(list.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
+});
+
+
+it("filters exactly one- or two-page issues and restores the complete list", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => example(n, "Lech-Lecha"));
+  state.loader.resources[5].page_count = null;
+  render(<Homepage />);
+  const short = screen.getByRole("button", { name: "One or Two Pages" });
+  expect(short.textContent).toContain("(2)");
+  fireEvent.click(short);
+  expect(short.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"))).toEqual(["/view/example-1/pdf", "/view/example-2/pdf"]);
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
+  expect(isOneOrTwoPages(null)).toBe(false);
+  expect(isOneOrTwoPages(0)).toBe(false);
+  expect(isOneOrTwoPages(1.5)).toBe(false);
+});
+
+it("stores explicit favorite series locally and finds their next edition", () => {
+  setHomepage(false);
+  const series = TFTT_ORIGINAL_SERIES[0];
+  state.loader.resources[0] = { ...state.loader.resources[0], title: series.title, publication_id: series.id };
+  const mounted = render(<Homepage />);
+  const heart = screen.getByRole("button", { name: `Favorite series: ${series.title}` });
+  fireEvent.click(heart);
+  expect(heart.getAttribute("aria-pressed")).toBe("true");
+  expect(JSON.parse(window.localStorage.getItem(FAVORITE_SERIES_STORAGE_KEY)!)).toEqual([series.id]);
+  fireEvent.click(screen.getByRole("button", { name: /My Favorites/ }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })[0]!.getAttribute("href")).toBe("/view/example-1/pdf");
+  mounted.unmount();
+  setHomepage(false);
+  state.loader.resources[0] = { ...state.loader.resources[0], id: "next-edition", title: series.title, publication_id: series.id };
+  render(<Homepage />);
+  expect(screen.getByRole("button", { name: `Favorite series: ${series.title}` }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: /My Favorites/ }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })[0]!.getAttribute("href")).toBe("/view/next-edition/pdf");
+  fireEvent.click(screen.getByRole("button", { name: `Favorite series: ${series.title}` }));
+  expect(JSON.parse(window.localStorage.getItem(FAVORITE_SERIES_STORAGE_KEY)!)).toEqual([]);
+  expect(screen.getByText(/No favorite series saved yet/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
+});
+
+it("clears active filters before navigating to a publication group", () => {
+  setHomepage(false);
+  state.loader.resources = [
+    { ...example(1, "Lech-Lecha"), title: "The Illustrated Parsha", publication_id: ORIGINAL_PROMOTION_SERIES[0]!.publicationId },
+    ...[3,4,5,6].map(n => example(n, "Lech-Lecha")),
+  ];
+  render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: "One or Two Pages" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  const nav = screen.getByRole("navigation", { name: "Explore this collection" });
+  expect(within(nav).getByRole("link", { name: "Other publications" }).getAttribute("href")).toBe("#weekly-additional-publications");
+  fireEvent.click(within(nav).getByRole("link", { name: "Other publications" }));
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
+  expect(document.activeElement?.id).toBe("weekly-additional-publications");
+});
+
+it("shows a calendar-confirmed next reading without pretending its issues are published", () => {
+  setHomepage(false);
+  state.loader.upcomingAfterYomTovKey = "Vayera";
+  state.loader.nextReadingDate = "2026-10-31";
+  render(<Homepage />);
+  const preview = screen.getByRole("complementary", { name: "Coming Next Week" });
+  expect(within(preview).getByText("Parshas Vayera")).toBeTruthy();
+  expect(within(preview).queryByRole("link", { name: "Open PDF" })).toBeNull();
+  expect(followingShabbosDate("2026-12-12")).toBe("2026-12-19");
+  expect(followingShabbosDate("2026-02-30")).toBeNull();
+  expect(parseFavoriteSeries("{broken")).toEqual([]);
+  expect(parseFavoriteSeries(JSON.stringify(["not-a-series", TFTT_ORIGINAL_SERIES[0].id, TFTT_ORIGINAL_SERIES[0].id]))).toEqual([TFTT_ORIGINAL_SERIES[0].id]);
 });
