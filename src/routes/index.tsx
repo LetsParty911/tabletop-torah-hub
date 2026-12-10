@@ -665,11 +665,11 @@ function Index() {
   // their existing editorial order and preserve intent-based recommendation
   // order when a content guide is active.
   const additionalResources = filteredResources.filter(r => !isTfttOriginal(r));
-  const seasonalResources = additionalResources.filter(r => seasonalTopic(r) !== null);
+  const seasonalResources = isSukkosSeason ? [] : additionalResources.filter(r => seasonalTopic(r) !== null);
   const seasonalTopics = Array.from(new Set(seasonalResources.map(seasonalTopic)));
-  const regularAdditional = additionalResources.filter(r => seasonalTopic(r) === null);
-  if (!selectedChooser) regularAdditional.sort((a, b) => additionalPriority(a) - additionalPriority(b));
-  const weeklyResourceGroups = isCurrentYomKippur || isSukkosSeason
+  const regularAdditional = additionalResources.filter(r => isSukkosSeason || seasonalTopic(r) === null);
+  if (!selectedChooser && !isSukkosSeason) regularAdditional.sort((a, b) => additionalPriority(a) - additionalPriority(b));
+  const weeklyResourceGroups = isCurrentYomKippur
     ? [{ key: "all", heading: null, items: filteredResources }]
     : [
         { key: "originals", heading: "Our Original Publications", items: filteredResources.filter(isTfttOriginal) },
@@ -786,6 +786,10 @@ function Index() {
                 <p className="mt-1.5 text-sm font-medium text-muted-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
+                  {seasonalResources.length > 0 && !isCurrentYomKippur && (
+                    <><span className="mx-2" aria-hidden="true">·</span>
+                    <a href="#weekly-seasonal-selections" className="inline-block font-semibold text-accent-readable underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2">{seasonalTopics.length === 1 ? `${seasonalTopics[0]} selections` : "Yom Tov selections"}</a></>
+                  )}
                   <span className="mx-2" aria-hidden="true">·</span>
                   <a href="#homepage-weekly-reminders" className="inline-block font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">Get weekly reminders</a>
                 </p>
@@ -1108,7 +1112,7 @@ function Index() {
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
-                      <h3 className={`col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
+                      <h3 id={group.key === "seasonal" ? "weekly-seasonal-selections" : undefined} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
                         {group.heading}
                         <span aria-hidden="true" className="font-sans text-xs font-medium text-muted-foreground">{group.items.length} {group.items.length === 1 ? "selection" : "selections"}</span>
                       </h3>
@@ -1202,7 +1206,7 @@ function Index() {
         </section>
         )}
 
-        <section id="homepage-weekly-reminders" aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
+        <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
             <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
