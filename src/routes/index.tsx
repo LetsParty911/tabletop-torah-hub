@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/reac
 import { Fragment, useEffect, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
-import { BookOpen, ChevronRight, FileText, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { BookOpen, Check, ChevronRight, FileText, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -88,7 +88,45 @@ type Resource = {
 };
 
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
-const WEEKLY_COVER_FRAME = "h-[100px] w-20 sm:h-[140px] sm:w-28";
+const WEEKLY_COVER_FRAME = "h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]";
+
+// Stable homepage-only editorial priorities, based on recorded visitor/edition
+// engagement reviewed on 2026-12-10. Never change ownership, archive order or IDs.
+const ADDITIONAL_PUBLICATION_PRIORITY = [
+  "5e411a1f-b08b-424d-8fc5-c6222f256f32", // Aderaba
+  "bd544c49-a810-478d-bf5c-38b94a81bc31", // Mi Ka'amcha Yisroel
+  "b453c1ad-060d-405b-80d9-4f8eb6aa2c0e", // ArtScroll by the Shabbos Table
+  "412ec59e-232c-4a39-8acb-397cb858cfb4", // Torah Sweets
+  "ea5d4982-a242-4455-a11a-bf0ddf2ee682", // Parsha Potpourri
+  "0e4f3ff6-d0ff-4026-97b5-06a541155d1b", // Pirchei Weekly
+  "a6d1362d-2f4e-4c16-9eb6-769216682d44", // Zera Shimshon
+  "d02320c2-f958-4b68-841a-271d79fe3c2d", // Torah Tavlin
+] as const;
+function additionalPriority(r: Resource): number {
+  const rank = ADDITIONAL_PUBLICATION_PRIORITY.findIndex(id => id === r.publication_id);
+  return rank < 0 ? ADDITIONAL_PUBLICATION_PRIORITY.length : rank;
+}
+
+/** Group only explicitly identified holiday pieces already in the displayed
+ * collection. Never infer a holiday from a generic series description. */
+function seasonalTopic(r: Resource): string | null {
+  const explicit = [r.title, r.subtitle, ...(r.tags ?? [])].filter(Boolean).join(" ");
+  const topics: [RegExp, string][] = [
+    [/\b(?:chanukah?|hanukkah?|hanukah?|chanukkah?)\b/i, "Chanukah"],
+    [/\bpurim\b/i, "Purim"],
+    [/\b(?:pesach|passover)\b/i, "Pesach"],
+    [/\b(?:shavuos|shavuot)\b/i, "Shavuos"],
+    [/\brosh hashanah?\b/i, "Rosh Hashanah"],
+    [/\byom kippur\b/i, "Yom Kippur"],
+    [/\b(?:sukkos|sukkot|simchas torah|simchat torah|shemini atzeres|shemini atzeret)\b/i, "Sukkos"],
+  ];
+  for (const [pattern, topic] of topics) if (pattern.test(explicit)) return topic;
+  // This recurring series uses a generic title; the published Chanukah
+  // edition has an explicit issue-specific description.
+  if (r.publication_id === "0a9786e9-79ef-49a6-93e9-63fb2c52f781" &&
+      /^inspiring chanukah stories\b/i.test(r.description?.trim() ?? "")) return "Chanukah";
+  return null;
+}
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
 function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false }: {
@@ -570,8 +608,7 @@ function Index() {
     new Set(sortedResources.map((r) => resourceContentType(r)).filter((v): v is string => !!v)),
   ).sort((a, b) => a.localeCompare(b));
 
-  const guideAudience = { kids: "Children", family: "Families", deeper: "Adults" } as const;
-  const activeGuide = selectedChooser ?? (audienceFilter === "Children" ? "kids" : audienceFilter === "Families" ? "family" : audienceFilter === "Adults" ? "deeper" : null);
+  const activeGuide = selectedChooser;
   const guidedResources = selectedChooser ? pickRecommendations(sortedResources, selectedChooser) : sortedResources;
   const filteredResources = guidedResources.filter(
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r),
@@ -624,13 +661,20 @@ function Index() {
   };
 
   const isTfttOriginal = (r: Resource) => Boolean(tfttOriginalSeriesById(r.publication_id));
-  // Preserve the recommendation order in guided mode; otherwise partition
-  // the already-filtered list by verified publication ownership, exactly once.
+  // Partition the displayed list exactly once. Keep the nine originals in
+  // their existing editorial order and preserve intent-based recommendation
+  // order when a content guide is active.
+  const additionalResources = filteredResources.filter(r => !isTfttOriginal(r));
+  const seasonalResources = isSukkosSeason ? [] : additionalResources.filter(r => seasonalTopic(r) !== null);
+  const seasonalTopics = Array.from(new Set(seasonalResources.map(seasonalTopic)));
+  const regularAdditional = additionalResources.filter(r => isSukkosSeason || seasonalTopic(r) === null);
+  if (!selectedChooser && !isSukkosSeason) regularAdditional.sort((a, b) => additionalPriority(a) - additionalPriority(b));
   const weeklyResourceGroups = isCurrentYomKippur
     ? [{ key: "all", heading: null, items: filteredResources }]
     : [
         { key: "originals", heading: "Our Original Publications", items: filteredResources.filter(isTfttOriginal) },
-        { key: "additional", heading: "More Divrei Torah for Your Table", items: filteredResources.filter((r) => !isTfttOriginal(r)) },
+        { key: "seasonal", heading: seasonalTopics.length === 1 ? `Special ${seasonalTopics[0]} Selections` : "Special Yom Tov Selections", items: seasonalResources },
+        { key: "additional", heading: "More Divrei Torah for Your Table", items: regularAdditional },
       ].filter((group) => group.items.length > 0);
   // Use each edition's own first-page preview, including previous-week fallback.
   const originalCover = (r: Resource, compactOnMobile = false) => {
@@ -742,6 +786,12 @@ function Index() {
                 <p className="mt-1.5 text-sm font-medium text-muted-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
+                  {seasonalResources.length > 0 && !isCurrentYomKippur && (
+                    <><span className="mx-2" aria-hidden="true">·</span>
+                    <a href="#weekly-seasonal-selections" className="inline-block font-semibold text-accent-readable underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2">{seasonalTopics.length === 1 ? `${seasonalTopics[0]} selections` : "Yom Tov selections"}</a></>
+                  )}
+                  <span className="mx-2" aria-hidden="true">·</span>
+                  <a href="#homepage-weekly-reminders" className="inline-block font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">Get weekly reminders</a>
                 </p>
               </div>
             )}
@@ -845,22 +895,6 @@ function Index() {
           </section>
         )}
 
-        <section aria-label="Stay connected" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
-            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
-            </p>
-            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
-          </div>
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
-        </section>
-
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
           <div className="px-1 sm:px-2">
@@ -886,34 +920,9 @@ function Index() {
             ) : showCompleteCollection ? (
               <>
                 {sortedResources.length >= 6 && (
-                  <section aria-label="Guided choices" className="mt-3 rounded-xl border border-accent/35 bg-card/60 p-3 sm:p-4">
-                    <h3 className="text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
-                    <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap justify-center gap-2">
-                      {CHOOSERS.map(({ key, label, blurb }) => {
-                        const recommendations = pickRecommendations(sortedResources, key);
-                        if (!recommendations.length) return null;
-                        const active = activeGuide === key;
-                        return (
-                          <Button key={key} type="button" variant="ghost" aria-label={`Guide: ${label}`} aria-pressed={active}
-                            title={blurb} className={`min-h-11 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(active)}`}
-                            onClick={() => {
-                              clearFilters();
-                              if (active) return;
-                              if (key === "kids" || key === "family" || key === "deeper") setAudienceFilter(guideAudience[key]);
-                              else setSelectedChooser(key);
-                              trackFp("chooser_select", { metadata: { chooser: key, label } });
-                              trackFp("recommendation_view", { metadata: { chooser: key, count: recommendations.length, publication_ids: recommendations.map(r => r.id) } });
-                            }}>
-                            {label} <span aria-hidden="true" className="ml-1 tabular-nums">({recommendations.length})</span>
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-                {sortedResources.length >= 6 && (
                   <>
-                <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-lg border border-accent/35 bg-card/60 px-2 py-2 sm:mt-4 sm:rounded-xl sm:px-4 sm:py-3">
+                <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
+                  <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
                   <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
                     {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
@@ -940,14 +949,35 @@ function Index() {
                                   setAudienceFilter(next);
                                   trackFp("filter_change", { metadata: { filter: "audience", value: next } });
                                 }
-                              }} className={`min-h-11 min-w-0 rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
+                              }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
                             );
                           })}
                         </div>
                       );
                     })}
                   </div>
-                  <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 border-t border-accent/25 pt-1 sm:mt-1 sm:gap-x-2">
+                  <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
+                    {CHOOSERS.filter(c => c.key === "quick" || c.key === "story").map(({ key, label, blurb }) => {
+                      const recommendations = pickRecommendations(sortedResources, key);
+                      if (!recommendations.length) return null;
+                      const active = activeGuide === key;
+                      return (
+                        <Button key={key} type="button" variant="ghost" aria-label={`Guide: ${label}`} aria-pressed={active}
+                          title={blurb} className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(active)}`}
+                          onClick={() => {
+                            clearFilters();
+                            if (active) return;
+                            setSelectedChooser(key);
+                            trackFp("chooser_select", { metadata: { chooser: key, label } });
+                            trackFp("recommendation_view", { metadata: { chooser: key, count: recommendations.length, publication_ids: recommendations.map(r => r.id) } });
+                          }}>
+                          {active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                          {label} <span aria-hidden="true" className="ml-1 tabular-nums">({recommendations.length})</span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 border-t border-accent/25 pt-1 sm:mt-2 sm:gap-x-2">
                     <Button variant="ghost"
                       type="button"
                       aria-expanded={filtersOpen}
@@ -1082,8 +1112,9 @@ function Index() {
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
-                      <h3 className="col-span-full mt-2 border-b border-accent/40 pb-2 font-serif text-lg font-bold text-primary sm:text-xl">
+                      <h3 id={group.key === "seasonal" ? "weekly-seasonal-selections" : undefined} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
                         {group.heading}
+                        <span aria-hidden="true" className="font-sans text-xs font-medium text-muted-foreground">{group.items.length} {group.items.length === 1 ? "selection" : "selections"}</span>
                       </h3>
                     )}
                     {group.items.map((r, index) => (
@@ -1174,6 +1205,22 @@ function Index() {
           </div>
         </section>
         )}
+
+        <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
+          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
+            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
+            </p>
+            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
+          </div>
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Your Shabbos Torah. Every Thursday."
+            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
+        </section>
 
         {hasOriginals && (
           <section

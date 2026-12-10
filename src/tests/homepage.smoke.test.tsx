@@ -191,7 +191,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("form", { name: /Weekly Torah signup/i }).compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Get weekly reminders" }).getAttribute("href")).toBe("#homepage-weekly-reminders");
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -260,7 +261,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
     const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     for (const cover of [originalCover, externalCover]) {
-      expect(cover.className).toContain("h-[100px] w-20 sm:h-[140px] sm:w-28");
+      expect(cover.className).toContain("h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]");
       expect(cover.className).toContain("object-contain");
     }
     expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(9);
@@ -600,7 +601,7 @@ it("lists expected weekly publications separately from available PDFs", async ()
 });
 
 
-it("synchronizes guided choices and catalogue filters, including both dual-audience originals", () => {
+it("provides a single audience filter and keeps distinct content shortcuts synchronized", () => {
   setHomepage(false);
   state.loader.resources = [1,2,3,4,5,6].map(n => ({ ...example(n, "Lech-Lecha"), audience: "Families" }));
   state.loader.resources[0] = { ...state.loader.resources[0], title: "Parsha Questions & Answers", publication_id: TFTT_ORIGINAL_SERIES[0].id };
@@ -609,7 +610,8 @@ it("synchronizes guided choices and catalogue filters, including both dual-audie
   render(<Homepage />);
   const guide = screen.getByRole("group", { name: "Guided choices" });
   const quick = screen.getByRole("group", { name: "Quick filters" });
-  const kids = within(guide).getByRole("button", { name: "Guide: For the Kids" });
+  expect(within(guide).queryByRole("button", { name: "Guide: For the Kids" })).toBeNull();
+  const kids = within(quick).getByRole("button", { name: "Children" });
   expect(kids.textContent).toContain("(2)");
   fireEvent.click(kids);
   expect(within(quick).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
@@ -625,4 +627,32 @@ it("synchronizes guided choices and catalogue filters, including both dual-audie
   fireEvent.click(within(quick).getByRole("button", { name: "All" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
   expect(kids.getAttribute("aria-pressed")).toBe("false");
+});
+
+
+it("groups explicitly seasonal issues exactly once and prioritizes proven third-party publications without changing original order", () => {
+  setHomepage(false);
+  state.loader.resources = [
+    ...ORIGINAL_PROMOTION_SERIES.slice(0, 4).map((series, index) => ({
+      ...example(index + 1, "Lech-Lecha"), title: series.title, publication_id: series.publicationId,
+    })),
+    { ...example(11, "Lech-Lecha"), title: "Ordinary Weekly Sheet", description: "Torah ideas for Chanukah and the whole year" },
+    { ...example(12, "Lech-Lecha"), title: "Mi Ka'amcha Yisroel", publication_id: "bd544c49-a810-478d-bf5c-38b94a81bc31" },
+    { ...example(13, "Lech-Lecha"), title: "A Chanukah Miracle in Alabama" },
+    { ...example(14, "Lech-Lecha"), title: "Aderaba", publication_id: "5e411a1f-b08b-424d-8fc5-c6222f256f32" },
+    { ...example(15, "Lech-Lecha"), title: "Sweeter Than Honey", publication_id: "0a9786e9-79ef-49a6-93e9-63fb2c52f781", description: "Inspiring Chanukah stories and meaningful Torah lessons." },
+  ];
+  render(<Homepage />);
+  const list = within(document.getElementById("weekly-publication-list")!);
+  const titles = list.getAllByRole("heading", { level: 4 }).map(h => h.textContent?.trim());
+  expect(titles).toEqual(["The Illustrated Parsha", "Parsha Questions & Answers", "Parsha Puzzles", "Stories for the Shabbos Table", "A Chanukah Miracle in Alabama", "Sweeter Than Honey", "Aderaba", "Mi Ka'amcha Yisroel", "Ordinary Weekly Sheet"]);
+  expect(list.getByRole("heading", { name: "Special Chanukah Selections" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Chanukah selections" }).getAttribute("href")).toBe("#weekly-seasonal-selections");
+  const hrefs = list.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"));
+  expect(hrefs).toHaveLength(9);
+  expect(new Set(hrefs).size).toBe(9);
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
+  expect(list.getAllByRole("link", { name: "Open PDF" }).length).toBeLessThan(9);
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "All" }));
+  expect(list.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
 });
