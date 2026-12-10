@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
-import { trackFp } from "@/lib/first-party-analytics";
 
 export function SiteFooter() {
   const linkClass =
@@ -47,13 +46,6 @@ export function SiteFooter() {
         </Link>
         <Link to="/contact" hash="visitor-feedback" className={linkClass}>
           Contact / Say Hello
-        </Link>
-        <Link
-          to="/noahide-resources"
-          className={linkClass}
-          onClick={() => trackFp("noahide_footer_click", { metadata: { target_path: "/noahide-resources", placement: "site_footer" } })}
-        >
-          The Seven Noahide Laws (for non-Jewish visitors)
         </Link>
         <Link to="/privacy" className={linkClass}>
           Privacy
