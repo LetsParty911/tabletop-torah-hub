@@ -362,7 +362,7 @@ function ArchivePage() {
         {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
-              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search titles, publications and descriptions. Full PDF text is not yet searchable.</p>
+              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search catalogue titles, publications and descriptions. This search does not read PDF text.</p>
               <div className="sm:hidden">
                 <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search Divrei Torah</label>
                 <div className="relative">
@@ -625,7 +625,7 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different parsha or year. Search covers titles, publication names and available descriptions, not the full text of PDFs.
+                Try clearing the search or choosing a different parsha or year. Catalogue search covers titles, publication names and available descriptions; it does not search inside PDFs.
               </p>
               <button type="button" onClick={clearFilters}
                 className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

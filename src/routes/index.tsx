@@ -431,6 +431,7 @@ function Index() {
   // see the current published collection without requiring a hard refresh.
   const [resources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
+  const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
@@ -463,6 +464,7 @@ function Index() {
         }
         setResources(latest.resources as Resource[]);
         setMissingPublications(latest.missingPublications ?? []);
+        setCollectionCheckedAt(Date.now());
       } catch (error) {
         console.error("Failed to refresh current collection", error);
       }
@@ -483,7 +485,8 @@ function Index() {
   useEffect(() => {
     setResources(loaderData.resources ?? []);
     setMissingPublications(loaderData.missingPublications ?? []);
-  }, [loaderData.resources, loaderData.missingPublications]);
+    setCollectionCheckedAt(loaderData.renderedAt ?? Date.now());
+  }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt]);
 
   // Refresh cached server-rendered progress after hydration so a completed
   // collection cannot retain a stale “more coming” status.
@@ -505,7 +508,7 @@ function Index() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [collectionCheckedAt]);
   const progressForCurrentReading = isProgressForReading(progressEta, readingDate);
   const currentPublishedCount = isFallback ? 0 : resources.length;
   const collectionComplete = isCollectionComplete(
@@ -775,12 +778,9 @@ function Index() {
 
   const releaseAt = weeklyReleaseAt(readingDate);
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
-  const showMoreComingNotice =
-    !isFallback &&
-    !postShabbos &&
-    !isYomTovCollection &&
-    !collectionComplete &&
-    (releaseAt?.getTime() ?? 0) > (loaderData.renderedAt ?? Date.now());
+  const showWeeklyStatus = !isFallback && !postShabbos && !isYomTovCollection && !isPastReading(readingDate);
+  const beforeRelease = (releaseAt?.getTime() ?? 0) > collectionCheckedAt;
+  const expectedPublicationCount = new Set(missingPublications).size;
 
   return (
     <div className="min-h-screen bg-background">
@@ -817,11 +817,23 @@ function Index() {
               </p>
             )}
             {heroDateLine && !hasAvailableFallback && (
-              <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{heroDateLine}</p>
+              <p className="mt-1 text-sm font-medium text-primary">{heroDateLine}</p>
             )}
-            {showMoreComingNotice && (
-              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                New selections added throughout the week. Full collection available by <strong className="whitespace-nowrap font-semibold text-primary">{releaseDateLabel} at 8 PM ET</strong>.
+            {showWeeklyStatus && collectionComplete && (
+              <p aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
+                This week's collection is complete.
+              </p>
+            )}
+            {showWeeklyStatus && !collectionComplete && (beforeRelease || expectedPublicationCount > 0) && (
+              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-primary">
+                {expectedPublicationCount > 0 && (
+                  <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
+                )}
+                {beforeRelease ? (
+                  <>Full collection scheduled for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
+                ) : (
+                  <>Additional selections will appear as they become available.</>
+                )}
               </p>
             )}
             {resources.length > 0 && (
@@ -861,7 +873,7 @@ function Index() {
                     </Button>
                   )}
                 </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
           </div>
