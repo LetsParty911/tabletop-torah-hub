@@ -1,8 +1,20 @@
 import React, { useState } from "react";
 import { adminDeleteSubscribers } from "@/integrations/supabase/api.functions";
-import type { SubscribersLoadStatus } from "@/lib/admin-subscribers-load";
+import { acquisitionSummary, type AcquisitionRange, type SubscriberRow, type SubscribersLoadStatus } from "@/lib/admin-subscribers-load";
 
-export type Subscriber = { id: string; email: string; created_at: string };
+export type Subscriber = SubscriberRow;
+
+function acquisitionLabel(row: Subscriber): string {
+  return row.acquisition === undefined ? "Unavailable" : row.acquisition?.conversion_channel ?? "Unknown";
+}
+
+function formatElapsed(seconds: number | null | undefined): string {
+  if (seconds == null) return "—";
+  if (seconds < 60) return seconds + "s";
+  if (seconds < 3600) return Math.floor(seconds / 60) + "m";
+  if (seconds < 86400) return Math.floor(seconds / 3600) + "h";
+  return Math.floor(seconds / 86400) + "d";
+}
 
 type SubscribersManagerProps = {
   accessToken: string | null;
@@ -21,6 +33,7 @@ function formatSignupDate(iso: string): string {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "America/New_York",
     });
   } catch {
     return iso;
@@ -38,6 +51,9 @@ export default function SubscribersManager({
   const loading = status === "idle" || status === "loading";
   const failed = status === "error";
   const [query, setQuery] = useState("");
+  const [range, setRange] = useState<AcquisitionRange>("week");
+  const summary = acquisitionSummary(subscribers, range);
+  const acquisitionUnavailable = subscribers.some((s) => s.acquisition === undefined);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +61,7 @@ export default function SubscribersManager({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return subscribers;
-    return subscribers.filter((s) => s.email.toLowerCase().includes(q));
+    return subscribers.filter((s) => [s.email, acquisitionLabel(s), s.acquisition?.first_channel, s.acquisition?.conversion_utm_campaign, s.acquisition?.publication_title].some((v) => v?.toLowerCase().includes(q)));
   }, [subscribers, query]);
 
   const allVisibleSelected =
@@ -109,13 +125,21 @@ export default function SubscribersManager({
   const deleteOne = (row: Subscriber) => runDelete([row.id], [row.email]);
 
   const downloadCsv = () => {
-    const escape = (v: string) => {
-      if (/[",\n\r]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-      return v;
+    const escape = (value: string) => {
+      // Prevent spreadsheet formula execution in user-controlled fields.
+      const v = /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? "'" + value : value;
+      return '"' + v.replace(/"/g, '""') + '"';
     };
-    const header = "email,signup_date\n";
+    const header = "email,signup_date_et,form_source,first_channel,signup_channel,campaign,browser_status,sender_already_subscribed,seconds_from_first_visit,publication,attribution_method\n";
     const body = subscribers
-      .map((s) => `${escape(s.email)},${escape(formatSignupDate(s.created_at))}`)
+      .map((s) => [
+        s.email, formatSignupDate(s.created_at), s.source ?? "", s.acquisition?.first_channel ?? "",
+        acquisitionLabel(s), s.acquisition?.conversion_utm_campaign ?? "", s.acquisition?.visitor_status ?? "",
+        s.acquisition?.sender_already_subscribed == null ? "" : String(s.acquisition.sender_already_subscribed),
+        s.acquisition?.seconds_from_first_visit == null ? "" : String(s.acquisition.seconds_from_first_visit),
+        s.acquisition?.publication_title ?? s.acquisition?.signup_publication_path ?? s.acquisition?.last_publication_id ?? "",
+        s.acquisition?.attribution_method ?? "",
+      ].map(escape).join(","))
       .join("\n");
     const csv = header + body + (body ? "\n" : "");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -170,10 +194,45 @@ export default function SubscribersManager({
         </div>
       )}
 
+      {(!loading && !failed) && (
+        <section className="mt-4 rounded border border-border p-3" aria-label="Subscriber acquisition">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-serif font-semibold text-primary">Subscriber acquisition</h3>
+            <select aria-label="Acquisition period" value={range}
+              onChange={(e) => setRange(e.target.value as AcquisitionRange)}
+              className="rounded border border-input bg-background px-2 py-1 text-sm">
+              <option value="week">This week (Sun–Sat, ET)</option>
+              <option value="30days">Last 30 calendar days (ET)</option>
+              <option value="all">All time</option>
+            </select>
+          </div>
+          {acquisitionUnavailable && <p className="mt-2 text-sm text-muted-foreground">Acquisition data is unavailable for some rows. Their sources have not been assumed.</p>}
+          <p className="mt-2 text-sm text-muted-foreground">{summary.total} local subscriber records created in this period. Sender-reported new and existing are separate; historical matches are inferred.</p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-muted-foreground">
+                <th scope="col" className="p-2">Signup source</th>
+                <th scope="col" className="p-2">Local records</th>
+                <th scope="col" className="p-2">Sender-reported new</th>
+                <th scope="col" className="p-2">Already in Sender</th>
+                <th scope="col" className="p-2">Sender status unknown</th>
+              </tr></thead>
+              <tbody>{summary.channels.map(([channel, c]) => (
+                <tr key={channel} className="border-t border-border/60">
+                  <th scope="row" className="p-2 text-left font-medium">{channel}</th>
+                  <td className="p-2">{c.local}</td><td className="p-2">{c.senderNew}</td>
+                  <td className="p-2">{c.senderExisting}</td><td className="p-2">{c.senderUnknown}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="search"
-          placeholder="Search by email…"
+          placeholder="Search by email, source or campaign…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="flex-1 min-w-[220px] rounded border border-input bg-background px-2 py-1 text-sm"
@@ -212,6 +271,10 @@ export default function SubscribersManager({
               </th>
               <th className="px-2 py-2 text-left">Email</th>
               <th className="px-2 py-2 text-left whitespace-nowrap">Signup date</th>
+              <th className="px-2 py-2 text-left">Original source</th>
+              <th className="px-2 py-2 text-left">Signup source</th>
+              <th className="px-2 py-2 text-left">Browser / time</th>
+              <th className="px-2 py-2 text-left">Publication / placement</th>
               <th className="px-2 py-2 text-right">Actions</th>
             </tr>
           </thead>
@@ -230,6 +293,21 @@ export default function SubscribersManager({
                 <td className="px-2 py-2 align-middle whitespace-nowrap text-muted-foreground">
                   {formatSignupDate(s.created_at)}
                 </td>
+                <td className="px-2 py-2 align-middle">{s.acquisition?.first_channel ?? "—"}</td>
+                <td className="px-2 py-2 align-middle">
+                  {acquisitionLabel(s)}
+                  {s.acquisition?.conversion_utm_campaign && <div className="text-xs break-all text-muted-foreground">{s.acquisition.conversion_utm_campaign}</div>}
+                  {s.acquisition?.attribution_method === "historical_timestamp_match" && <div className="text-xs text-muted-foreground">Historical match (inferred)</div>}
+                  {s.acquisition?.sender_already_subscribed === true && <div className="text-xs text-muted-foreground">Already in Sender</div>}
+                </td>
+                <td className="px-2 py-2 align-middle whitespace-nowrap">
+                  {s.acquisition?.visitor_status === "first_time_browser" ? "First recorded visit" : s.acquisition?.visitor_status === "returning_browser" ? "Returning browser" : "Unknown"}
+                  <div className="text-xs text-muted-foreground">{formatElapsed(s.acquisition?.seconds_from_first_visit)}</div>
+                </td>
+                <td className="px-2 py-2 align-middle">
+                  {s.acquisition?.publication_title ?? (s.acquisition?.signup_publication_path || s.acquisition?.last_publication_id ? "Publication title unavailable" : "—")}
+                  {s.source && <div className="text-xs text-muted-foreground">{s.source}</div>}
+                </td>
                 <td className="px-2 py-2 align-middle text-right">
                   <button
                     type="button"
@@ -244,7 +322,7 @@ export default function SubscribersManager({
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-2 py-4 text-center text-muted-foreground">
+                <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
                   {subscribers.length > 0
                     ? "No matches for that search."
                     : loading
