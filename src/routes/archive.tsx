@@ -692,9 +692,11 @@ function ArchivePage() {
                           )}
                         </h3>
                         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-                          {p.pdfs.map((r: ArchivePdf) => (
+                          {p.pdfs.map((r: ArchivePdf, index) => (
                             <PublicationCardTracker
                               key={r.id}
+                              placementSection="archive_group"
+                              placementPosition={index + 1}
                               className="rounded-2xl border-2 border-accent/40 bg-background/60 p-4 sm:p-5 hover:border-accent hover:shadow-md transition-[color,background-color,border-color,box-shadow] duration-150 flex flex-col"
                               publication_id={r.id}
                               publication_title={r.title}
