@@ -55,6 +55,10 @@ export function publicationFilterName(r: PublicationFilterResource): string | nu
  * retains stable series/author facets across editions and years. */
 export function weeklyPublicationFilterName(r: PublicationFilterResource): string | null {
   const series = publicationFilterName(r);
+  // These two poetry issues have distinct reader-facing titles even when the
+  // canonical catalog names use legacy poetry upload slots.
+  const heading = r.title?.trim() ?? "";
+  if (/^(?:The Parsha in Rhyme|Parsha Inspiration in Poetry)(?:\s*[—–-]\s*.*)?$/i.test(heading)) return heading;
   if (series === KLEIN_PUBLICATION_FILTER || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
     return renameLegacySeriesText(r.title?.trim() || "") || series;
   }
