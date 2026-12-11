@@ -244,6 +244,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     }
   } catch (e) {
     console.error("Failed to load PDFs", e);
+    throw new Error("Weekly collection temporarily unavailable");
   }
 
   let subscriberCount: number | null = null;
@@ -289,8 +290,10 @@ export const Route = createFileRoute("/")({
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="parchment-frame max-w-md w-full">
           <div className="parchment-panel text-center">
-            <h1 className="font-serif text-2xl text-primary">Something went wrong</h1>
-            <p className="mt-3 text-sm text-muted-foreground">Please refresh the page.</p>
+            <h1 className="font-serif text-2xl text-primary">Weekly collection temporarily unavailable</h1>
+            <p className="mt-3 text-sm text-muted-foreground">We could not load the selections. Please try again.</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-full bg-primary px-5 py-2 text-primary-foreground">Try again</button>
+            <Link to="/archive" className="mt-3 block text-primary underline">Browse the archive</Link>
           </div>
         </div>
       </div>
