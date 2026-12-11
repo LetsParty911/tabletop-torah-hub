@@ -1209,6 +1209,8 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
+                      placementSection={group.key === "originals" ? "weekly_originals" : group.key === "seasonal" ? "weekly_seasonal" : group.key === "additional" ? "weekly_additional" : "weekly_all"}
+                      placementPosition={index + 1}
                       className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
