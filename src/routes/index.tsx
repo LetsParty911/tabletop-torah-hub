@@ -1011,38 +1011,50 @@ function Index() {
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
                   <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
-                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
-                  <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
-                    {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
-                      const available = row.filter((choice) => choice === "All" || (choice === "Brief Insights"
-                        ? contentTypeOptions.includes("Brief Insights")
-                        : sortedResources.some((r) => matchesAudience(r, choice))));
-                      if (available.length === 0) return null;
-                      return (
-                        <div key={rowIndex} className={`grid gap-1.5 sm:contents ${available.length === 3 ? "grid-cols-3" : available.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
-                          {available.map((choice) => {
-                            const isBrief = choice === "Brief Insights";
-                            const active = choice === "All" ? activeFilterCount === 0 : isBrief ? contentTypeFilter === "Brief Insights" : audienceFilter === choice;
-                            const label = isBrief ? "Brief Insights" : audienceLabel(choice);
-                            const count = choice === "All" ? sortedResources.length : isBrief ? sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
-                            return (
-                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
-                                clearFilters();
-                                if (isBrief) {
-                                  const next = active ? "All" : "Brief Insights";
-                                  setContentTypeFilter(next);
-                                  trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
-                                } else {
+                  <div role="group" aria-label="Quick filters" className="space-y-2">
+                    <div role="group" aria-label="By audience">
+                      <p className="mb-1.5 text-sm font-semibold text-primary">By audience{audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
+                      {(() => {
+                        const available = (["All", "Children", "Families", "Adults"] as const).filter((choice) =>
+                          choice === "All" || sortedResources.some((r) => matchesAudience(r, choice)));
+                        return (
+                          <div className={`grid gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 ${available.length === 3 ? "grid-cols-3" : available.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+                            {available.map((choice) => {
+                              const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
+                              const label = audienceLabel(choice);
+                              const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                              return (
+                                <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
+                                  clearFilters();
                                   const next = active ? "All" : choice;
                                   setAudienceFilter(next);
                                   trackFp("filter_change", { metadata: { filter: "audience", value: next } });
-                                }
-                              }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
+                                }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">A selection may fit more than one audience.</p>
+                    </div>
+                    {contentTypeOptions.includes("Brief Insights") && (
+                      <div role="group" aria-label="By content type" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="text-sm font-semibold text-primary">By content type</p>
+                        <Button variant="ghost" type="button" aria-label="Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
+                          aria-description={`${sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length} selections when this quick filter is chosen`}
+                          onClick={() => {
+                            const active = contentTypeFilter === "Brief Insights";
+                            clearFilters();
+                            const next = active ? "All" : "Brief Insights";
+                            setContentTypeFilter(next);
+                            trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
+                          }}
+                          className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}>
+                          {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                          Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {shortReadingCount > 0 && (
@@ -1323,26 +1335,26 @@ function Index() {
         )}
 
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
-            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
+          <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Email reminders — available now"
+            description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
+          <div className="mt-4 border-t border-accent/30 pt-3 text-center">
+            <h3 className="text-sm font-semibold text-primary">Text message and phone call reminders — coming soon</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
+              We're preparing weekly text messages and short phone call reminders. These options are not available yet; email reminders are available now.
             </p>
-            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
           </div>
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
-            <aside aria-label="Coming Next Week" className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
+            <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Coming Next Week</p>
               <p className="mt-1 font-serif text-lg font-bold text-primary">{formatReadingLabel(loaderData.upcomingAfterYomTovKey)}</p>
               <p className="mt-1 text-sm text-muted-foreground">Look for new editions of The Illustrated Parsha, Parsha Questions &amp; Answers, and more as next week's collection is published.</p>
             </aside>
           )}
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
         </section>
 
         {hasOriginals && (
