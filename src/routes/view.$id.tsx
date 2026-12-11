@@ -339,7 +339,10 @@ function ViewPdf() {
               )}
             </div>
             {isOriginal ? (
-              <p className="mt-1 text-sm font-normal text-muted-foreground">By Torah For The Table</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary">TFTT Original</span>
+                <p className="text-sm font-normal text-muted-foreground">By Torah For The Table</p>
+              </div>
             ) : (publication?.publisher || pdf.publisher) && (
               <p className="mt-1 text-sm font-normal text-muted-foreground">
                 Published by {publication?.publisher || pdf.publisher}
@@ -396,6 +399,12 @@ function ViewPdf() {
                 Preview
               </h2>
               <p className="mb-3 text-sm text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
+              {!iframeLoaded && (
+                <p role="status" className="mb-3 flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-sm text-primary">
+                  <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                  Loading PDF preview… You can also use Download PDF above.
+                </p>
+              )}
               {/* Keyed per PDF: changing an existing iframe's src adds a hidden history
                   entry, so browser Back would only rewind the iframe and leave this page. */}
               <iframe

@@ -94,6 +94,7 @@ export function SharePublicationButton({
             title="Share"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
+            <span className="text-xs">Share</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">

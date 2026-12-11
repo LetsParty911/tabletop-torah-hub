@@ -830,9 +830,9 @@ function Index() {
                   <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
                 )}
                 {beforeRelease ? (
-                  <>Full collection scheduled for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
+                  <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
                 ) : (
-                  <>Additional selections will appear as they become available.</>
+                  <>Updated throughout the week. Additional selections will appear as they become available.</>
                 )}
               </p>
             )}
@@ -914,7 +914,7 @@ function Index() {
                     <h3 className="mt-1 break-words font-serif text-lg font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
                     <p className="mt-1 text-xs font-medium text-muted-foreground">One page · {displayPublicationName(featuredPick)}</p>
                     {homepageCardDescription(featuredPick) && (
-                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
+                      <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
                     )}
                   </div>
                 </div>
@@ -1011,32 +1011,23 @@ function Index() {
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
                   <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
-                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
+                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
-                    {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
-                      const available = row.filter((choice) => choice === "All" || (choice === "Brief Insights"
-                        ? contentTypeOptions.includes("Brief Insights")
-                        : sortedResources.some((r) => matchesAudience(r, choice))));
+                    {([["All", "Children", "Families"], ["Adults"]] as const).map((row, rowIndex) => {
+                      const available = row.filter((choice) => choice === "All" || sortedResources.some((r) => matchesAudience(r, choice)));
                       if (available.length === 0) return null;
                       return (
                         <div key={rowIndex} className={`grid gap-1.5 sm:contents ${available.length === 3 ? "grid-cols-3" : available.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                           {available.map((choice) => {
-                            const isBrief = choice === "Brief Insights";
-                            const active = choice === "All" ? activeFilterCount === 0 : isBrief ? contentTypeFilter === "Brief Insights" : audienceFilter === choice;
-                            const label = isBrief ? "Brief Insights" : audienceLabel(choice);
-                            const count = choice === "All" ? sortedResources.length : isBrief ? sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
+                            const label = audienceLabel(choice);
+                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
                               <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
                                 clearFilters();
-                                if (isBrief) {
-                                  const next = active ? "All" : "Brief Insights";
-                                  setContentTypeFilter(next);
-                                  trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
-                                } else {
-                                  const next = active ? "All" : choice;
-                                  setAudienceFilter(next);
-                                  trackFp("filter_change", { metadata: { filter: "audience", value: next } });
-                                }
+                                const next = active ? "All" : choice;
+                                setAudienceFilter(next);
+                                trackFp("filter_change", { metadata: { filter: "audience", value: next } });
                               }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
                             );
                           })}
@@ -1044,7 +1035,22 @@ function Index() {
                       );
                     })}
                   </div>
-                  <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
+                  <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
+                    {contentTypeOptions.includes("Brief Insights") && (
+                      <Button type="button" variant="ghost" aria-label="Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
+                        className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}
+                        onClick={() => {
+                          const active = contentTypeFilter === "Brief Insights";
+                          clearFilters();
+                          const next = active ? "All" : "Brief Insights";
+                          setContentTypeFilter(next);
+                          trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
+                        }}>
+                        {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                        Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
+                      </Button>
+                    )}
                     {shortReadingCount > 0 && (
                       <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
                         title={`${shortReadingCount} selections with exactly one or two pages`}
@@ -1263,7 +1269,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
