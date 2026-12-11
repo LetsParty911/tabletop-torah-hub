@@ -1,0 +1,27 @@
+name: Package nine published Miketz PDFs
+on:
+  pull_request:
+    paths:
+      - "tools/package-miketz-originals.py"
+      - ".github/workflows/package-miketz-originals.yml"
+permissions:
+  contents: read
+jobs:
+  verified-zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PDF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Download and verify original PDFs
+        run: python3 tools/package-miketz-originals.py
+      - name: Upload verified ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: TFTT-Miketz-5787-Nine-Originals
+          path: TFTT_Miketz_5787_Nine_Originals.zip
+          if-no-files-found: error
+          retention-days: 1
