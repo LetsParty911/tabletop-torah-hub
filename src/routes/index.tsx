@@ -893,34 +893,19 @@ function Index() {
         )}
 
         {(featuredPick || starterSelections.length > 0) && (
-          <section aria-labelledby="start-here-heading" className="mt-3 rounded-xl border border-accent/35 bg-card/60 px-3 py-3 sm:px-5 sm:py-4">
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2.5 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
             <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
-              Handpicked from {availableEditionLabel}. Choose a selection to open its PDF, or filter the full collection below.
+              Handpicked from {availableEditionLabel}. Open a PDF or browse the collection below.
             </p>
-            {discussionQuestion && discussionResource && (
-              <aside aria-label="A Question for Your Shabbos Table" className="mt-3 rounded-lg border border-accent/35 bg-background px-4 py-3 text-center">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
-                <p className="mt-1 font-serif text-base font-bold leading-relaxed text-primary sm:text-lg">{discussionQuestion.question}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
-              </aside>
-            )}
             {featuredPick && (
-              <article aria-label="This week's one-page pick" className="mt-3 rounded-xl border border-accent/45 bg-background p-3 text-left">
-                <div className="flex items-start gap-3">
-                  {originalCover(featuredPick, true)}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-accent-readable">This week’s one-page pick</p>
-                    <h3 className="mt-1 break-words font-serif text-lg font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
-                    <p className="mt-1 text-xs font-medium text-muted-foreground">One page · {displayPublicationName(featuredPick)}</p>
-                    {homepageCardDescription(featuredPick) && (
-                      <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
-                    )}
-                  </div>
+              <article aria-label="This week's one-page pick" className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-2 text-left">
+                <div className="min-w-0 flex-1 basis-32">
+                  <p className="font-sans text-[11px] font-bold uppercase tracking-wide text-accent-readable">This week’s one-page pick</p>
+                  <h3 className="mt-0.5 break-words font-serif text-base font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
                 </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <a
                     href={pdfActionHrefs(featuredPick.id).open}
                     target="_blank"
@@ -935,18 +920,14 @@ function Index() {
                       parsha: featuredPick.parsha_key ?? displayedParshaKey,
                       jewishYear: featuredPick.jewish_year ?? null,
                     })}
-                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 py-2.5 text-center font-serif text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Read this week’s pick
                   </a>
-                  <Button type="button" variant="outline" onClick={browseAllSelections} className="min-h-11 rounded-full px-4 py-2.5 font-serif text-sm font-semibold">
-                    See all selections
-                  </Button>
-                </div>
               </article>
             )}
             {remainingStarterSelections.length > 0 && (
-              <ul aria-label="More easy places to start" className={`mt-3 grid gap-2 ${remainingStarterSelections.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "sm:grid-cols-2" : "mx-auto max-w-md"}`}>
+              <ul aria-label="More easy places to start" className={`mt-2 grid gap-1.5 ${remainingStarterSelections.length >= 4 ? "min-[360px]:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "min-[360px]:grid-cols-2 sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "min-[360px]:grid-cols-2" : "mx-auto max-w-md"}`}>
                 {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
                   const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
                   const href = pdfActionHrefs(resource.id).open;
@@ -966,21 +947,28 @@ function Index() {
                           parsha: resource.parsha_key ?? displayedParshaKey,
                           jewishYear: resource.jewish_year ?? null,
                         })}
-                        className="flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2.5 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="flex h-full min-h-11 min-w-0 items-center gap-2 rounded-md border border-accent/30 bg-background px-2.5 py-2 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable" aria-hidden="true">
+                        <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable sm:flex" aria-hidden="true">
                           <Icon className="h-5 w-5" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold leading-snug">{isFallback && key === "gem" ? "Hidden Gem" : label}</span>
                           <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
                         </span>
-                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <ChevronRight className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
                       </a>
                     </li>
                   );
                 })}
               </ul>
+            )}
+            {discussionQuestion && discussionResource && (
+              <aside aria-label="A Question for Your Shabbos Table" className="mt-2 border-t border-accent/30 px-1 pt-2 text-center">
+                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
+                <p className="mt-1 font-serif text-sm font-semibold leading-snug text-primary sm:text-base">{discussionQuestion.question}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
+              </aside>
             )}
           </section>
         )}
