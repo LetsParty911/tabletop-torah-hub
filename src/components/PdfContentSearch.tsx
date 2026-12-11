@@ -75,8 +75,8 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
       </div>
       {status === "ok" && hits.length > 0 && (
         <div className="mt-3 space-y-2">
-          {hits.map((hit) => (
-            <PublicationCardTracker key={hit.id} publication_id={hit.id} publication_title={hit.title} publication_series={hit.title} publisher="Torah For The Table" parsha="Mikeitz" jewish_year={5787}
+          {hits.map((hit, index) => (
+            <PublicationCardTracker key={hit.id} placementSection="pdf_content_search" placementPosition={index + 1} publication_id={hit.id} publication_title={hit.title} publication_series={hit.title} publisher="Torah For The Table" parsha="Mikeitz" jewish_year={5787}
               className="rounded-md border border-accent/25 bg-background/60 px-3 py-2">
               <Link to="/view/$id" params={{ id: hit.id }} state={{ tfttReaderOrigin: { kind: "archive", resourceId: hit.id, search: archiveSearch } }}
                 className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline">{hit.title}</Link>
