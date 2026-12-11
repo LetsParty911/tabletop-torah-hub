@@ -22,7 +22,7 @@ create table if not exists public.subscriber_acquisition (
   last_publication_id text
 );
 alter table public.subscriber_acquisition enable row level security;
-revoke all on public.subscriber_acquisition from public, anon, authenticated;
+revoke all on public.subscriber_acquisition from public, anon, authenticated, service_role;
 grant select, insert on public.subscriber_acquisition to service_role;
 
 -- Deliberately exclude full URLs, query strings, emails, IPs, fingerprints,
@@ -69,7 +69,7 @@ declare
   v_med text := public.acquisition_safe_tag_v1(p_context->>'utm_medium');
   v_campaign text := public.acquisition_safe_tag_v1(p_context->>'utm_campaign');
   v_host text := public.acquisition_safe_tag_v1(p_context->>'referrer_host');
-  v_path text := case when p_context->>'path' ~ '^/view/[0-9a-fA-F-]{36}$' then p_context->>'path' else null end;
+  v_path text := case when p_context->>'path' ~ '^/view/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then p_context->>'path' else null end;
   f record;
   v_first_seen timestamptz;
   v_first_src text;
@@ -93,7 +93,7 @@ begin
   -- Use existing first-party records only; do not keep browser identifiers in the snapshot.
   if v_vid ~ '^[A-Za-z0-9_-]{1,128}$' and v_sid ~ '^[A-Za-z0-9_-]{1,128}$' then
     select e.occurred_at, e.session_id, e.is_new_visitor, e.utm_source, e.utm_medium,
-           e.utm_campaign, coalesce(e.referrer_host, e.metadata->>'first_touch_referrer_host') as host
+           e.utm_campaign, e.source_group, coalesce(e.referrer_host, e.metadata->>'first_touch_referrer_host') as host
       into f
       from public.analytics_events e
       where e.visitor_id = v_vid and e.is_internal = false
@@ -105,7 +105,8 @@ begin
       v_first_med := public.acquisition_safe_tag_v1(f.utm_medium);
       v_first_campaign := public.acquisition_safe_tag_v1(f.utm_campaign);
       v_first_host := public.acquisition_safe_tag_v1(f.host);
-      v_first_known := (f.utm_source is null or v_first_src is not null)
+      v_first_known := (f.source_group is not null or f.utm_source is not null or f.utm_medium is not null or f.utm_campaign is not null or f.host is not null)
+        and (f.utm_source is null or v_first_src is not null)
         and (f.utm_medium is null or v_first_med is not null)
         and (f.utm_campaign is null or v_first_campaign is not null)
         and (f.host is null or v_first_host is not null);
@@ -118,7 +119,48 @@ begin
       where e.visitor_id = v_vid and e.session_id = v_sid and e.is_internal = false
         and e.occurred_at <= p_converted_at
         and e.event_name in ('publication_click','open_pdf_click','download','pdf_view','print_click')
-        and e.publication_id ~ '^[0-9a-fA-F-]{36}$'
+        and e.publication_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+      order by e.occurred_at desc, e.event_id desc limit 1;
+  end if;
+  insert into public.subscriber_acquisition (
+    subscriber_id, attribution_method, sender_already_subscribed,
+    first_seen_at, first_channel, first_utm_source, first_utm_medium, first_utm_campaign, first_referrer_host,
+    conversion_channel, conversion_utm_source, conversion_utm_medium, conversion_utm_campaign, conversion_referrer_host,
+    visitor_status, seconds_from_first_visit, signup_publication_path, last_publication_id
+  ) values (
+    p_subscriber_id, p_method, p_sender_already_subscribed,
+    v_first_seen, public.acquisition_channel_v1(v_first_src,v_first_med,v_first_host,v_first_known),
+    v_first_src,v_first_med,v_first_campaign,v_first_host,
+    public.acquisition_channel_v1(v_src,v_med,v_host,v_known),
+    v_src,v_med,v_campaign,v_host, v_status,
+    case when v_first_seen is not null then greatest(0,floor(extract(epoch from p_converted_at-v_first_seen))::bigint) else null end,
+    v_path,v_publication
+  ) on conflict (subscriber_id) do nothing;
+end $$;
+revoke all on function public.snapshot_subscriber_acquisition_v1(uuid,timestamptz,boolean,jsonb,text) from public, anon, authenticated;
+grant execute on function public.snapshot_subscriber_acquisition_v1(uuid,timestamptz,boolean,jsonb,text) to service_role;
+
+-- Insert the local subscriber and immutable acquisition snapshot in one transaction.
+-- Only the server calls this after Sender.net accepts the subscription.
+-- A duplicate or reactivation never rewrites acquisition.
+create or replace function public.record_website_subscriber_v1(
+  p_email text, p_form_source text, p_sender_already_subscribed boolean, p_context jsonb
+) returns uuid language plpgsql security invoker set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_created timestamptz;
+begin
+  insert into public.subscribers(email,source) values (p_email,p_form_source)
+    on conflict (email) do nothing returning id,created_at into v_id,v_created;
+  if v_id is null then return null; end if;
+  perform public.snapshot_subscriber_acquisition_v1(v_id,v_created,p_sender_already_subscribed,p_context,
+    case when p_context is null then 'missing_context' else 'signup_context' end);
+  return v_id;
+end $$;
+revoke all on function public.record_website_subscriber_v1(text,text,boolean,jsonb) from public, anon, authenticated;
+grant execute on function public.record_website_subscriber_v1(text,text,boolean,jsonb) to service_role;
+
       order by e.occurred_at desc, e.event_id desc limit 1;
   end if;
   insert into public.subscriber_acquisition (
