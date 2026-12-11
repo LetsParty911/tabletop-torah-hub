@@ -829,9 +829,9 @@ function Index() {
                   <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
                 )}
                 {beforeRelease ? (
-                  <>Full collection scheduled for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
+                  <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
                 ) : (
-                  <>Additional selections will appear as they become available.</>
+                  <>Updated throughout the week. Additional selections will appear as they become available.</>
                 )}
               </p>
             )}
@@ -913,7 +913,7 @@ function Index() {
                     <h3 className="mt-1 break-words font-serif text-lg font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
                     <p className="mt-1 text-xs font-medium text-muted-foreground">One page · {displayPublicationName(featuredPick)}</p>
                     {homepageCardDescription(featuredPick) && (
-                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
+                      <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">{homepageCardDescription(featuredPick)}</p>
                     )}
                   </div>
                 </div>
@@ -1254,7 +1254,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-3 text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1314,26 +1314,26 @@ function Index() {
         )}
 
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
-            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
+          <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Email reminders — available now"
+            description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
+          <div className="mt-4 border-t border-accent/30 pt-3 text-center">
+            <h3 className="text-sm font-semibold text-primary">Text message and phone call reminders — coming soon</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
+              We're preparing weekly text messages and short phone call reminders. These options are not available yet; email reminders are available now.
             </p>
-            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
           </div>
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
-            <aside aria-label="Coming Next Week" className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
+            <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Coming Next Week</p>
               <p className="mt-1 font-serif text-lg font-bold text-primary">{formatReadingLabel(loaderData.upcomingAfterYomTovKey)}</p>
               <p className="mt-1 text-sm text-muted-foreground">Look for new editions of The Illustrated Parsha, Parsha Questions &amp; Answers, and more as next week's collection is published.</p>
             </aside>
           )}
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
         </section>
 
         {hasOriginals && (
