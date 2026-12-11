@@ -5,7 +5,14 @@ import userEvent from "@testing-library/user-event";
 
 vi.mock("@/integrations/supabase/api.functions", () => ({ subscribeEmail: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn(), trackEventOnce: vi.fn() }));
-vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
+vi.mock("@/lib/first-party-analytics", () => ({
+  trackFp: vi.fn(),
+  captureSignupAttribution: vi.fn(() => ({
+    visitor_id: "visitor-test", session_id: "session-test", source_known: true, path: "/",
+    utm_source: "ourkehilla", utm_medium: "referral", utm_campaign: "miketz",
+    referrer_host: "com.google.android.gm",
+  })),
+}));
 import { subscribeEmail } from "@/integrations/supabase/api.functions";
 import { trackEvent, trackEventOnce } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -43,7 +50,13 @@ for (const placement of placements) {
         await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Thank you"));
         expect(window.localStorage.getItem(WEEKLY_SUBSCRIBER_KNOWN_KEY)).toBe("confirmed");
         expect(subscribeEmail).toHaveBeenCalledExactlyOnceWith({
-          data: { email: "reader@example.test", consent: true, source: placement.sourceId },
+          data: { email: "reader@example.test", consent: true, source: placement.sourceId,
+            attribution: {
+              visitor_id: "visitor-test", session_id: "session-test", source_known: true, path: "/",
+              utm_source: "ourkehilla", utm_medium: "referral", utm_campaign: "miketz",
+              referrer_host: "com.google.android.gm",
+            },
+          },
         });
         expect(trackEvent).toHaveBeenCalledWith("newsletter_signup_submit", {
           form_name: "weekly_torah_notifications",
