@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { trackImpressionOnce, type PublicationContext } from "@/lib/first-party-analytics";
+import { trackImpressionOnce, type FpEventInput } from "@/lib/first-party-analytics";
 
 const VISIBLE_RATIO = 0.5;
 const DWELL_MS = 1000;
@@ -9,7 +9,7 @@ const DWELL_MS = 1000;
  * for about a second. De-duplication per page view lives in
  * first-party-analytics so a long list can't spam impressions.
  */
-export function usePublicationImpression<T extends HTMLElement>(pub: PublicationContext) {
+export function usePublicationImpression<T extends HTMLElement>(pub: FpEventInput) {
   const ref = useRef<T | null>(null);
   const pubRef = useRef(pub);
   pubRef.current = pub;
