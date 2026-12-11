@@ -84,7 +84,18 @@ export const Route = createFileRoute("/archive")({
   // A superseded filter change aborts its request; a stalled one becomes a retryable error.
   loader: ({ deps, abortController }) =>
     withNavigationTimeout(
-      listArchiveAll({ data: deps as ArchivePageInput, signal: abortController.signal }),
+      (async () => {
+        const signal = abortController.signal;
+        try {
+          return await listArchiveAll({ data: deps as ArchivePageInput, signal });
+        } catch (error) {
+          // A superseded navigation must not start another request.
+          if (signal.aborted || isStaleBuildError(error)) throw error;
+          await new Promise<void>((resolve) => setTimeout(resolve, 350));
+          if (signal.aborted) throw error;
+          return listArchiveAll({ data: deps as ArchivePageInput, signal });
+        }
+      })(),
       ARCHIVE_LOAD_TIMEOUT_MS,
       "The archive",
     ),
