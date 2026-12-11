@@ -67,6 +67,14 @@ describe("weekly publication choices", () => {
     expect(weeklyPublicationFilterName(second)).toBe(second.title);
     expect(publicationFilterName(first)).toBe(publicationFilterName(second));
   });
+  it("exposes the named poetry issues even when canonical slot names differ", () => {
+    const first = { publication_name: "Nissi Merenstein — Parsha in Poetry 1", title: "The Parsha in Rhyme" };
+    const second = { publication_name: "Nissi Merenstein — Parsha in Poetry 2", title: "Parsha Inspiration in Poetry" };
+    expect(weeklyPublicationFilterName(first)).toBe(first.title);
+    expect(weeklyPublicationFilterName(second)).toBe(second.title);
+    expect(publicationFilterName(first)).toBe(first.publication_name);
+    expect(publicationFilterName(second)).toBe(second.publication_name);
+  });
   it("uses the visible article title for numbered poetry slots and leaves other series alone", () => {
     expect(weeklyPublicationFilterName({ publication_name: "Parsha in Poetry 1", title: "Parsha Poetry - Nissi Merenstein" })).toBe("Parsha Poetry - Nissi Merenstein");
     expect(weeklyPublicationFilterName({ publication_name: "Parsha in Poetry 2", title: "Torah is the Satan's true enemy - Nissi Merenstein" })).toBe("Torah is the Satan's true enemy - Nissi Merenstein");
