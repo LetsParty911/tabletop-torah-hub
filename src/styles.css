@@ -142,7 +142,7 @@
 
   /* Keep anchor jumps and keyboard focus clear of the sticky site header. */
   html {
-    scroll-padding-top: 4.75rem;
+    scroll-padding-top: 6.25rem;
   }
 
   body {

@@ -32,8 +32,7 @@ import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
-import { LENGTH_OPTIONS, matchesPageLength } from "@/lib/length-filter";
-import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
+import { WEEKLY_LENGTH_OPTIONS, FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
 import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
@@ -646,8 +645,8 @@ function Index() {
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r),
   );
 
-  const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
-    sortedResources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
+  const lengthHasChoice = WEEKLY_LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
+    sortedResources.some((r) => matchesWeeklyLength(r.page_count, option.key))).length > 1;
   const contentTypeHasChoice = contentTypeOptions.length > 1;
 
   // Keep filter state valid when the weekly collection refreshes after hydration.
@@ -848,7 +847,7 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                <p className="mt-1.5 text-sm font-medium text-muted-foreground">Free to read and print. No account required.</p>
+                <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                   <span className="mx-2" aria-hidden="true">·</span>
@@ -1038,6 +1037,7 @@ function Index() {
                       );
                     })}
                   </div>
+                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1116,15 +1116,15 @@ function Index() {
 
 
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
-                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts show how many selections each option would match with your other filters. Choosing All clears that filter only.</p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts in More filters show matching PDF selections with your other filters. Choosing All here clears that filter only. Length counts exclude PDFs with an unknown page count; guides are recommendations, not length categories.</p>
                     {lengthHasChoice && (
                       <div>
                         <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By length</span>
                         <div className="mt-1.5 flex flex-wrap justify-start gap-2">
                           {(() => {
-                            const options = LENGTH_OPTIONS.map((option) => ({ ...option,
-                              count: lengthScoped.filter((r) => matchesPageLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesPageLength(r.page_count, o.key)));
+                            const options = WEEKLY_LENGTH_OPTIONS.map((option) => ({ ...option,
+                              count: lengthScoped.filter((r) => matchesWeeklyLength(r.page_count, option.key)).length,
+                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesWeeklyLength(r.page_count, o.key)));
                             return options.map((o) => {
                               const active = lengthFilter === o.key;
                               return (
@@ -1332,26 +1332,26 @@ function Index() {
         )}
 
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
-          <div className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center sm:px-4">
-            <h2 className="font-serif text-base font-bold text-primary sm:text-lg">Coming Soon: Your Weekly Shabbos Reminder</h2>
+          <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
+          <WeeklyEmailSignup
+            sourceId="homepage"
+            variant="compact"
+            ctaLabel="Email reminders — available now"
+            description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
+          />
+          <div className="mt-4 border-t border-accent/30 pt-3 text-center">
+            <h3 className="text-sm font-semibold text-primary">Text message and phone call reminders — coming soon</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              We are preparing convenient weekly text message and short phone call reminders, alongside email. Choose the reminder that works best for you when the new options become available.
+              We're preparing weekly text messages and short phone call reminders. These options are not available yet; email reminders are available now.
             </p>
-            <p className="mt-1 text-sm font-medium text-primary">One weekly reminder. A Shabbos table enriched with Torah.</p>
           </div>
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
-            <aside aria-label="Coming Next Week" className="mb-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
+            <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Coming Next Week</p>
               <p className="mt-1 font-serif text-lg font-bold text-primary">{formatReadingLabel(loaderData.upcomingAfterYomTovKey)}</p>
               <p className="mt-1 text-sm text-muted-foreground">Look for new editions of The Illustrated Parsha, Parsha Questions &amp; Answers, and more as next week's collection is published.</p>
             </aside>
           )}
-          <WeeklyEmailSignup
-            sourceId="homepage"
-            variant="compact"
-            ctaLabel="Your Shabbos Torah. Every Thursday."
-            description="Get a free weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
-          />
         </section>
 
         {hasOriginals && (
@@ -1405,15 +1405,14 @@ function Index() {
         {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
           <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
             <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Expected selections for {currentLabel}. New PDFs appear as they become available.</p>
-            <ul className="mt-3 space-y-2">
-              {missingPublications.map((title) => (
-                <li key={title} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-accent/20 pt-2 text-sm">
-                  <span className="font-medium text-foreground">{title}</span>
-                  <span className="text-xs font-medium text-muted-foreground">Coming this week</span>
-                </li>
-              ))}
-            </ul>
+            <details className="mt-2">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
+              <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                {missingPublications.map((title) => (
+                  <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
+                ))}
+              </ul>
+            </details>
           </section>
         )}
         <ThursdayProgressMeter
@@ -1450,7 +1449,7 @@ function Index() {
             Permanent parsha pages with short vorts, printable Torah sheets, family material and archive selections.
           </p>
           {(
-            <div className="mt-6 border-t border-accent/25 pt-5">
+            <div id="past-collections" className="mt-6 border-t border-accent/25 pt-5">
               <h2 className="font-serif text-xl font-bold text-primary">Past Collections</h2>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
                 The archive of past weeks' Divrei Torah, from every available year, is open anytime.

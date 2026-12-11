@@ -328,11 +328,11 @@ function ViewPdf() {
                 {[pdf.parsha_key ? formatReadingLabel(pdf.parsha_key) : null, shabbosDate ? `Shabbos, ${shabbosDate}` : null].filter(Boolean).join(" · ")}
               </p>
             )}
-            <div className="flex items-start gap-2">
+            <div className="flex flex-wrap items-start gap-2">
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary leading-snug">
                 {pdf.title}
               </h1>
-              {pdf.badge && (
+              {pdf.badge && !(isOriginal && /^tftt original$/i.test(pdf.badge.trim())) && (
                 <span className="mt-1 shrink-0 rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
                   {pdf.badge}
                 </span>
@@ -352,7 +352,7 @@ function ViewPdf() {
               <p className="mt-1 text-sm text-muted-foreground">{standardizeCopy(pdf.subtitle)}</p>
             )}
             {metaLine && (
-              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mt-3 text-sm font-medium text-muted-foreground">
                 {metaLine}
               </p>
             )}

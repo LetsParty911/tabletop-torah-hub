@@ -338,6 +338,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Deeper Learning" })).toBeTruthy();
     const reading = within(screen.getByRole("group", { name: "Quick content and reading choices" }));
     expect(quick.queryByRole("button", { name: "Brief Insights" })).toBeNull();
+    expect(screen.getByText(/Some selections suit more than one audience/)).toBeTruthy();
     expect(reading.getByRole("button", { name: "Brief Insights" })).toBeTruthy();
     const firstRow = quick.getByRole("button", { name: "All" }).parentElement!;
     const secondRow = quick.getByRole("button", { name: "Deeper Learning" }).parentElement!;
@@ -678,6 +679,11 @@ it("filters exactly one- or two-page issues and restores the complete list", () 
   expect(isOneOrTwoPages(null)).toBe(false);
   expect(isOneOrTwoPages(0)).toBe(false);
   expect(isOneOrTwoPages(1.5)).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const medium = screen.getByRole("button", { name: "Filter by length: 3–4 Pages" });
+  expect(medium.textContent).toContain("(2)");
+  fireEvent.click(medium);
+  expect(screen.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"))).toEqual(["/view/example-3/pdf", "/view/example-4/pdf"]);
 });
 
 it("stores explicit favorite series locally and finds their next edition", () => {

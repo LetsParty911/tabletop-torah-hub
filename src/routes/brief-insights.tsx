@@ -177,8 +177,8 @@ function ParshaSection({
           <span className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {publishedPdfs.length > 0 && <FileText className="h-4 w-4" aria-hidden="true" />}
-              {[vorts.length > 0 ? `${vorts.length} ${vorts.length === 1 ? "vort" : "vorts"}` : null,
-                publishedPdfs.length > 0 ? `${publishedPdfs.length} ${publishedPdfs.length === 1 ? "PDF" : "PDFs"}` : null].filter(Boolean).join(" · ") || "Browse archive"}
+              {[vorts.length > 0 ? `${vorts.length} ${vorts.length === 1 ? "online vort" : "online vorts"}` : null,
+                publishedPdfs.length > 0 ? `${publishedPdfs.length} ${publishedPdfs.length === 1 ? "printable PDF" : "printable PDFs"}` : null].filter(Boolean).join(" · ") || "Browse archive"}
             </span>
             <ChevronDown
               className={`h-5 w-5 text-accent transition-transform ${open ? "rotate-180" : ""}`}
