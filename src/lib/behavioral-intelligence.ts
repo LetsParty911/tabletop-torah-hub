@@ -42,6 +42,13 @@ export function summarizeBehavioralIntelligence(rows: readonly Row[], sessions: 
   const ownerGroups = new Map<string,Interest>();
   const sourceGroups = new Map<string,{sessions:number; selectedSessions:number; searchSessions:number; zeroResultSessions:number}>();
   const editionTotals = new Map<string,Interest>();
+  const placementTotals = new Map<string,Interest>();
+  const sections = new Set(["weekly_originals","weekly_seasonal","weekly_additional","weekly_all","archive_group","pdf_content_search"]);
+  const placementKey = (r: Row): string | null => {
+    const section = r.metadata?.placement_section, position = r.metadata?.placement_position;
+    if (typeof section !== "string" || !sections.has(section) || typeof position !== "number" || !Number.isSafeInteger(position) || position < 1 || position > 10000) return null;
+    return section + " · " + (position <= 3 ? "1–3" : position <= 6 ? "4–6" : "7+");
+  };
   const search = { zeroSessions:0, laterPositiveSessions:0, laterSelectionSessions:0 };
   const chooser = { resultSessions:0, matchedSelectionSessions:0, unmatchedSelectionSessions:0 };
   const totals=blank();
@@ -52,6 +59,7 @@ export function summarizeBehavioralIntelligence(rows: readonly Row[], sessions: 
   for (const session of sessions) {
     const events=(grouped.get(session.id) ?? []).sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at));
     const pairs=new Map<string,{seenAt:number; clickedAt:number; matched:boolean}>();
+    const placed = new Map<string,{label:string;seenAt:number;selected:boolean;matched:boolean}>();
     let zeroAt=Infinity, laterPositive=false, laterSelection=false;
     let recommendationSeen=false, recommendationMatched=false, recommendationUnmatched=false;
     const recommendations=new Set<string>();
@@ -78,6 +86,14 @@ export function summarizeBehavioralIntelligence(rows: readonly Row[], sessions: 
         else recommendationUnmatched=true;
       }
       if (!id || (r.event_name!=="publication_impression" && r.event_name!=="publication_click")) continue;
+      const placement = placementKey(r);
+      if (placement) {
+        const pk = JSON.stringify([id,placement,r.metadata?.placement_position]);
+        const x = placed.get(pk) ?? {label:placement,seenAt:Infinity,selected:false,matched:false};
+        if (r.event_name === "publication_impression") x.seenAt = Math.min(x.seenAt,at);
+        else { x.selected = true; if (x.seenAt <= at) x.matched = true; }
+        placed.set(pk,x);
+      }
       const pair=pairs.get(id) ?? {seenAt:Infinity,clickedAt:Infinity,matched:false};
       if (r.event_name==="publication_impression") pair.seenAt=Math.min(pair.seenAt,at);
       else {
@@ -93,6 +109,7 @@ export function summarizeBehavioralIntelligence(rows: readonly Row[], sessions: 
     const source=session.source || "Unknown";
     const src=sourceGroups.get(source) ?? {sessions:0,selectedSessions:0,searchSessions:0,zeroResultSessions:0};
     src.sessions++; src.selectedSessions+=Number(selected); src.searchSessions+=Number(searched); src.zeroResultSessions+=Number(zeroAt<Infinity); sourceGroups.set(source,src);
+    for (const x of placed.values()) add(placementTotals,x.label,{impressions:Number(x.seenAt<Infinity),selected:Number(x.selected),afterImpression:Number(x.matched)});
     for(const [id,pair] of pairs) {
       const p=byId.get(id), edition=p ? key(p) : null;
       const values={impressions:Number(pair.seenAt<Infinity),selected:Number(pair.clickedAt<Infinity),afterImpression:Number(pair.matched)};
@@ -104,7 +121,7 @@ export function summarizeBehavioralIntelligence(rows: readonly Row[], sessions: 
     }
   }
   const order=(m:Map<string,Interest>)=>[...m].map(([label,v])=>({label,...v})).sort((a,b)=>b.selected-a.selected||b.impressions-a.impressions||a.label.localeCompare(b.label));
-  return { reference:reference ? reference.parsha_key+" "+reference.jewish_year : null, totals, editions:order(editionGroups), ownership:order(ownerGroups), editionInterest:order(editionTotals).slice(0,20),
+  return { reference:reference ? reference.parsha_key+" "+reference.jewish_year : null, totals, editions:order(editionGroups), ownership:order(ownerGroups), editionInterest:order(editionTotals).slice(0,20), placementInterest:order(placementTotals),
     sources:[...sourceGroups].map(([label,v])=>({label,...v})).sort((a,b)=>b.sessions-a.sessions||a.label.localeCompare(b.label)),
     search,chooser };
 }
