@@ -1038,7 +1038,7 @@ function Index() {
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
-                      <Button type="button" variant="ghost" aria-label="Content type: Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
+                      <Button type="button" variant="ghost" aria-label="Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
                         className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}
                         onClick={() => {
                           const active = contentTypeFilter === "Brief Insights";
