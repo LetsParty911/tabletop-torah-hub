@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   pdfSelections: [] as string[],
+  failCatalogue: false,
   calendar: vi.fn(async () => ({
     items: [{ date: "2026-10-31", hdate: "20 Cheshvan 5787" }],
   })),
@@ -36,7 +37,9 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
           return query;
         },
         order: () => query, // fixture already follows newest-first catalogue order
-        range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+        range: async (from: number, to: number) => state.failCatalogue && table === "pdfs"
+          ? { data: null, error: { message: "Temporary read failure" } }
+          : { data: rows.slice(from, to + 1), error: null },
         maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
         then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
       };
@@ -81,6 +84,7 @@ beforeEach(() => {
     edition("independent", "Vayeira", true, null),
   ];
   state.pdfSelections = [];
+  state.failCatalogue = false;
   state.calendar.mockClear();
 });
 
@@ -109,5 +113,22 @@ describe("fresh catalogue round trips", () => {
     expect(result.resources.map(r => r.id)).toEqual(["third", "duplicate-third"]);
     expect(result.resources.every(r => r.badge === "NEW")).toBe(true);
     expect(state.pdfSelections).toHaveLength(2);
+  });
+  it("rejects failed catalogue reads and backoff instead of reporting an empty collection", async () => {
+    state.failCatalogue = true;
+    const now = vi.spyOn(Date, "now");
+    const start = Date.now();
+    now.mockReturnValue(start);
+    try {
+      await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
+      const attempts = state.pdfSelections.length;
+      state.failCatalogue = false;
+      await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
+      expect(state.pdfSelections).toHaveLength(attempts);
+      now.mockReturnValue(start + 16_000);
+      expect((await home()).resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
