@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { subscribeEmail } from "@/integrations/supabase/api.functions";
 import { trackEvent, trackEventOnce } from "@/lib/analytics";
-import { trackFp } from "@/lib/first-party-analytics";
+import { captureSignupAttribution, trackFp } from "@/lib/first-party-analytics";
 import { Button } from "@/components/ui/button";
 import { markKnownWeeklySubscriber, WEEKLY_SUBSCRIBED_EVENT } from "@/lib/weekly-reminder";
 
@@ -59,7 +59,8 @@ export function WeeklyEmailSignup({
     });
 
     try {
-      const r = await subscribeEmail({ data: { email, consent: true, source: sourceId } });
+      const attribution = captureSignupAttribution();
+      const r = await subscribeEmail({ data: { email, consent: true, source: sourceId, ...(attribution ? { attribution } : {}) } });
       if (r.ok) {
         // Only a confirmed response teaches this browser to hide the separate
         // engagement reminder. The visible signup and all analytics stay intact.
