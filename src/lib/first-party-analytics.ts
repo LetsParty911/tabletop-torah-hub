@@ -711,7 +711,7 @@ export function trackRouteView(path: string): void {
 }
 
 /** Fires publication_impression at most once per publication per page view. */
-export function trackImpressionOnce(pub: PublicationContext): void {
+export function trackImpressionOnce(pub: FpEventInput): void {
   const key = pub.publication_id ?? pub.publication_title ?? "";
   if (!key || seenImpressions.has(key)) return;
   seenImpressions.add(key);
