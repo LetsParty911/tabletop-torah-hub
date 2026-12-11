@@ -466,6 +466,27 @@ export function captureEventAttribution(path: string): FpAttribution {
   return previous ?? firstTouch;
 }
 
+/** Snapshot the existing session attribution for a consented signup. Never include full URLs. */
+export function captureSignupAttribution() {
+  try {
+    if (typeof window === "undefined" || isAdminPath()) return undefined;
+    const visitor_id = getVisitorId();
+    const session_id = getSessionId();
+    const path = window.location.pathname;
+    const attribution = captureEventAttribution(path);
+    const source_known = Boolean(getFirstTouch() || attribution.utm_source || attribution.referrer_host);
+    return {
+      visitor_id, session_id, source_known, path,
+      utm_source: attribution.utm_source,
+      utm_medium: attribution.utm_medium,
+      utm_campaign: attribution.utm_campaign,
+      referrer_host: attribution.referrer_host,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 function externalDocumentReferrer(): { referrer_host: string | null; referrer_url: string | null } {
   const referrer = typeof document !== "undefined" ? document.referrer || null : null;
   if (!referrer) return { referrer_host: null, referrer_url: null };

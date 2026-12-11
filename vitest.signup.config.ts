@@ -6,6 +6,6 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   test: {
     environment: "jsdom",
-    include: ["src/components/*Signup*.test.tsx", "src/lib/sender.server.test.ts", "src/components/UpdateCountdown.test.tsx", "src/tests/homepage.smoke.test.tsx", "src/lib/temporary-bot-rejection-audit.test.ts"],
+    include: ["src/tests/admin-subscribers.test.tsx", "src/components/*Signup*.test.tsx", "src/lib/sender.server.test.ts", "src/components/UpdateCountdown.test.tsx", "src/tests/homepage.smoke.test.tsx", "src/lib/temporary-bot-rejection-audit.test.ts"],
   },
 });

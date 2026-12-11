@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const PRIVACY_EMAIL = "hello@torahforthetable.com";
-const LAST_UPDATED = "September 22, 2026";
+const LAST_UPDATED = "December 11, 2026";
 
 const mailLink = (
   <a
@@ -85,6 +85,15 @@ function PrivacyPage() {
                 may include device and network information, approximate location, referral
                 information, site activity, and pseudonymous identifiers. Google explains how it
                 processes information from sites that use its services at {googlePrivacyLink}.
+              </p>
+
+              <p>
+                When you subscribe to our weekly emails, we may associate limited referral and
+                campaign information, the publication you were viewing, and the timing of your
+                recorded site visits with your subscription. We use this information to measure
+                which outreach efforts help readers discover and subscribe to our publications.
+                The subscriber acquisition record does not store browser identifiers, IP addresses,
+                fingerprints, or full referring URLs. Access is restricted to authorized administrators.
               </p>
 
               <p>

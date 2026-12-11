@@ -968,14 +968,27 @@ export const getParshaOverride = createServerFn({ method: "GET" }).handler(async
   return { override, isActive };
 });
 
+// Untrusted analytics context is optional; malformed tracking must never block signup.
+const signupAttributionSchema = z.object({
+  visitor_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  session_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  source_known: z.boolean(),
+  path: z.string().max(256),
+  utm_source: z.string().max(120).nullable(),
+  utm_medium: z.string().max(120).nullable(),
+  utm_campaign: z.string().max(120).nullable(),
+  referrer_host: z.string().max(120).nullable(),
+});
+
 // ---------- Public: subscribe email (unsubscribe-aware reactivation) ----------
 export const subscribeEmail = createServerFn({ method: "POST" })
-  .inputValidator((input: { email: string; source?: string; consent?: boolean }) =>
+  .inputValidator((input: { email: string; source?: string; consent?: boolean; attribution?: unknown }) =>
     z
       .object({
         email: z.string().trim().email().max(254),
         source: z.string().max(64).optional(),
         consent: z.literal(true, { message: "Consent is required." }),
+        attribution: z.unknown().optional(),
       })
       .parse(input),
   )
@@ -1016,12 +1029,30 @@ export const subscribeEmail = createServerFn({ method: "POST" })
           .eq("id", existing.id);
       }
     } else {
-      let { error } = await admin.from("subscribers").insert({ email, source: data.source ?? null });
-      if (error && /source/i.test(error.message ?? "")) {
-        ({ error } = await admin.from("subscribers").insert({ email }));
+      const context = signupAttributionSchema.safeParse(data.attribution);
+      // Atomic local insert + acquisition snapshot. If the migration is absent
+      // or tracking fails, preserve the existing best-effort subscriber mirror.
+      let recorded = false;
+      try {
+        const result = await admin.rpc("record_website_subscriber_v1", {
+          p_email: email,
+          p_form_source: data.source ?? null,
+          p_sender_already_subscribed: sender.alreadySubscribed,
+          p_context: context.success ? context.data : null,
+        });
+        recorded = !result.error;
+        if (result.error) console.warn("[subscribe] acquisition unavailable", result.error.code ?? "unknown");
+      } catch {
+        console.warn("[subscribe] acquisition unavailable");
       }
-      if (error && !error.message.toLowerCase().includes("duplicate")) {
-        console.error(`${tag} local mirror insert error`, error);
+      if (!recorded) {
+        let { error } = await admin.from("subscribers").insert({ email, source: data.source ?? null });
+        if (error && /source/i.test(error.message ?? "")) {
+          ({ error } = await admin.from("subscribers").insert({ email }));
+        }
+        if (error && !error.message.toLowerCase().includes("duplicate")) {
+          console.error(`${tag} local mirror insert error`, error);
+        }
       }
     }
 
@@ -1909,10 +1940,39 @@ export const adminListSubscribers = createServerFn({ method: "POST" })
     const admin = getSupabaseAdmin();
     const { data: rows, error } = await admin
       .from("subscribers")
-      .select("id, email, created_at")
+      .select("id, email, created_at, source, subscriber_acquisition(attribution_method,first_channel,conversion_channel,conversion_utm_campaign,visitor_status,sender_already_subscribed,seconds_from_first_visit,signup_publication_path,last_publication_id)")
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return { subscribers: rows ?? [] };
+    if (error) {
+      // Keep the independent subscriber list usable before migration or during an
+      // attribution outage. Undefined acquisition is displayed as unavailable.
+      console.warn("[admin subscribers] acquisition unavailable", error.code ?? "unknown");
+      const basic = await admin.from("subscribers").select("id, email, created_at, source")
+        .order("created_at", { ascending: false });
+      if (basic.error) throw new Error(basic.error.message);
+      return { subscribers: basic.data ?? [] };
+    }
+    const enriched = (rows ?? []).map((row: any) => {
+      const { subscriber_acquisition, ...subscriber } = row;
+      const acquisition = Array.isArray(subscriber_acquisition) ? subscriber_acquisition[0] : subscriber_acquisition;
+      return { ...subscriber, acquisition: acquisition ?? null };
+    });
+    // Prefer the publication where the form was submitted; otherwise use
+    // the last recorded publication action. Never fail subscriber loading on titles.
+    const publicationId = (row: any): string | undefined => {
+      const id = row.acquisition?.signup_publication_path?.split("/").pop() ?? row.acquisition?.last_publication_id;
+      return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : undefined;
+    };
+    const ids = Array.from(new Set<string>(enriched.map(publicationId).filter((id: string | undefined): id is string => Boolean(id))));
+    const titles = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      try {
+        const { data: pdfs } = await admin.from("pdfs").select("id,title").in("id", ids.slice(i, i + 100));
+        for (const pdf of pdfs ?? []) titles.set(pdf.id, pdf.title);
+      } catch { /* best effort */ }
+    }
+    return { subscribers: enriched.map((row: any) => ({
+      ...row, acquisition: row.acquisition ? { ...row.acquisition, publication_title: titles.get(publicationId(row) ?? "") ?? null } : null,
+    })) };
   });
 
 // ---------- Admin: delete subscribers by id (single or bulk) ----------

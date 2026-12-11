@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/api.functions", () => ({ subscribeEmail: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn(), trackEventOnce: vi.fn() }));
-vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
+vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), captureSignupAttribution: vi.fn() }));
 
 import { WeeklyEmailSignup } from "./WeeklyEmailSignup";
 

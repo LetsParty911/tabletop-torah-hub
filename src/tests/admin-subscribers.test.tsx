@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/api.functions", () => ({
 }));
 
 import SubscribersManager, { type Subscriber } from "@/components/admin/SubscribersManager";
-import { fetchSubscriberList, refreshAdminDashboard } from "@/lib/admin-subscribers-load";
+import { acquisitionSummary, fetchSubscriberList, refreshAdminDashboard } from "@/lib/admin-subscribers-load";
 
 const ROWS: Subscriber[] = [
   { id: "11111111-1111-4111-8111-111111111111", email: "reader.one@example.com", created_at: "2026-11-03T12:55:00Z" },
@@ -98,5 +98,30 @@ describe("SubscribersManager load states", () => {
   it("shows the empty state only when a successful fetch returned no rows", () => {
     render(<SubscribersManager {...base} subscribers={[]} status="ready" />);
     expect(screen.getByText("No subscribers yet.")).toBeTruthy();
+  });
+});
+
+describe("acquisition summary", () => {
+  it("uses Sunday midnight Eastern and keeps Sender status separate", () => {
+    const acquisition = {
+      attribution_method: "signup_context" as const, first_channel: "Direct / unattributed",
+      conversion_channel: "OurKehilla", conversion_utm_campaign: "miketz",
+      visitor_status: "returning_browser" as const, sender_already_subscribed: false,
+      seconds_from_first_visit: 200, signup_publication_path: null, last_publication_id: null,
+    };
+    const rows: Subscriber[] = [
+      { ...ROWS[0], created_at: "2026-12-06T04:59:59Z", acquisition },
+      { ...ROWS[0], created_at: "2026-12-06T05:00:00Z", acquisition },
+      { ...ROWS[1], created_at: "2026-12-11T12:00:00Z", acquisition: { ...acquisition, sender_already_subscribed: true } },
+      { ...ROWS[1], created_at: "2026-12-11T13:00:00Z", acquisition: null },
+      { ...ROWS[1], created_at: "2026-12-11T13:01:00Z" },
+    ];
+    const result = acquisitionSummary(rows, "week", new Date("2026-12-11T15:00:00Z"));
+    expect(result.total).toBe(4);
+    expect(result.channels).toEqual([
+      ["OurKehilla", { local: 2, senderNew: 1, senderExisting: 1, senderUnknown: 0 }],
+      ["Unavailable", { local: 1, senderNew: 0, senderExisting: 0, senderUnknown: 1 }],
+      ["Unknown", { local: 1, senderNew: 0, senderExisting: 0, senderUnknown: 1 }],
+    ]);
   });
 });
