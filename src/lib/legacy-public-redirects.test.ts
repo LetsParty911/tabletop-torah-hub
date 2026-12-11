@@ -184,3 +184,20 @@ describe("Mikeitz permanent URL aliases", () => {
     expect(getLegacyPublicRedirect(origin + "/parsha/unknown")).toBeUndefined();
   });
 });
+
+// Verify dedicated route handlers use the same fixed redirect as middleware.
+import { outreachRouteOptions } from "./legacy-public-redirects.route";
+
+describe("explicit outreach route fallbacks", () => {
+  it.each(["/beit", "/rbsa", "/rbsg", "/sunshine", "/shemeshlist"] as const)("serves %s for GET and HEAD", (path) => {
+    const options = outreachRouteOptions(path);
+    for (const handler of [options.server.handlers.GET, options.server.handlers.HEAD]) {
+      const response = handler();
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe(getLegacyPublicRedirect(origin + path)!.location);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    }
+    expect(readFileSync("src/routes" + path + ".ts", "utf8")).toContain('createFileRoute("' + path + '")(outreachRouteOptions("' + path + '"))');
+  });
+});
