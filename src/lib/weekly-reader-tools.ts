@@ -1,6 +1,15 @@
 import { matchesPageLength, type LengthFilter } from "@/lib/length-filter";
 
-export type WeeklyLengthFilter = LengthFilter | "one-two";
+export type WeeklyLengthFilter = LengthFilter | "one-two" | "three-four";
+
+// Weekly facets are disjoint; keep the archive’s existing length URLs intact.
+export const WEEKLY_LENGTH_OPTIONS = [
+  { key: "All", label: "All lengths" },
+  { key: "one-two", label: "1–2 Pages" },
+  { key: "three-four", label: "3–4 Pages" },
+  { key: "medium", label: "5–19 Pages" },
+  { key: "study", label: "20+ Pages" },
+] as const;
 export const FAVORITE_SERIES_STORAGE_KEY = "tftt:favorite-series:v1";
 
 const SERIES_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +43,11 @@ export function isOneOrTwoPages(pages: number | null | undefined): boolean {
 }
 
 export function matchesWeeklyLength(pages: number | null | undefined, value: WeeklyLengthFilter): boolean {
-  return value === "one-two" ? isOneOrTwoPages(pages) : matchesPageLength(pages, value);
+  if (value === "All") return true;
+  if (typeof pages !== "number" || !Number.isInteger(pages) || pages < 1) return false;
+  if (value === "one-two") return isOneOrTwoPages(pages);
+  if (value === "three-four") return pages === 3 || pages === 4;
+  return matchesPageLength(pages, value);
 }
 
 export function followingShabbosDate(readingDate: string | null | undefined): string | null {
