@@ -32,8 +32,7 @@ import { publicationLabel } from "@/lib/badges";
 import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
-import { LENGTH_OPTIONS, matchesPageLength } from "@/lib/length-filter";
-import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
+import { WEEKLY_LENGTH_OPTIONS, FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
 import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
@@ -643,8 +642,8 @@ function Index() {
     (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r),
   );
 
-  const lengthHasChoice = LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
-    sortedResources.some((r) => matchesPageLength(r.page_count, option.key))).length > 1;
+  const lengthHasChoice = WEEKLY_LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
+    sortedResources.some((r) => matchesWeeklyLength(r.page_count, option.key))).length > 1;
   const contentTypeHasChoice = contentTypeOptions.length > 1;
 
   // Keep filter state valid when the weekly collection refreshes after hydration.
@@ -845,7 +844,7 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                <p className="mt-1.5 text-sm font-medium text-muted-foreground">Free to read and print. No account required.</p>
+                <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
                   <span className="mx-2" aria-hidden="true">·</span>
@@ -1011,32 +1010,23 @@ function Index() {
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
                   <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
-                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience or content{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
+                  <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
-                    {([["All", "Children", "Families"], ["Adults", "Brief Insights"]] as const).map((row, rowIndex) => {
-                      const available = row.filter((choice) => choice === "All" || (choice === "Brief Insights"
-                        ? contentTypeOptions.includes("Brief Insights")
-                        : sortedResources.some((r) => matchesAudience(r, choice))));
+                    {([["All", "Children", "Families"], ["Adults"]] as const).map((row, rowIndex) => {
+                      const available = row.filter((choice) => choice === "All" || sortedResources.some((r) => matchesAudience(r, choice)));
                       if (available.length === 0) return null;
                       return (
                         <div key={rowIndex} className={`grid gap-1.5 sm:contents ${available.length === 3 ? "grid-cols-3" : available.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                           {available.map((choice) => {
-                            const isBrief = choice === "Brief Insights";
-                            const active = choice === "All" ? activeFilterCount === 0 : isBrief ? contentTypeFilter === "Brief Insights" : audienceFilter === choice;
-                            const label = isBrief ? "Brief Insights" : audienceLabel(choice);
-                            const count = choice === "All" ? sortedResources.length : isBrief ? sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
+                            const label = audienceLabel(choice);
+                            const count = sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
                               <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
                                 clearFilters();
-                                if (isBrief) {
-                                  const next = active ? "All" : "Brief Insights";
-                                  setContentTypeFilter(next);
-                                  trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
-                                } else {
-                                  const next = active ? "All" : choice;
-                                  setAudienceFilter(next);
-                                  trackFp("filter_change", { metadata: { filter: "audience", value: next } });
-                                }
+                                const next = active ? "All" : choice;
+                                setAudienceFilter(next);
+                                trackFp("filter_change", { metadata: { filter: "audience", value: next } });
                               }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
                             );
                           })}
@@ -1044,6 +1034,7 @@ function Index() {
                       );
                     })}
                   </div>
+                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
                   <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {shortReadingCount > 0 && (
                       <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
@@ -1107,15 +1098,15 @@ function Index() {
 
 
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
-                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts show how many selections each option would match with your other filters. Choosing All clears that filter only.</p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts in More filters show matching PDF selections with your other filters. Choosing All here clears that filter only. Length counts exclude PDFs with an unknown page count; guides are recommendations, not length categories.</p>
                     {lengthHasChoice && (
                       <div>
                         <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By length</span>
                         <div className="mt-1.5 flex flex-wrap justify-start gap-2">
                           {(() => {
-                            const options = LENGTH_OPTIONS.map((option) => ({ ...option,
-                              count: lengthScoped.filter((r) => matchesPageLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesPageLength(r.page_count, o.key)));
+                            const options = WEEKLY_LENGTH_OPTIONS.map((option) => ({ ...option,
+                              count: lengthScoped.filter((r) => matchesWeeklyLength(r.page_count, option.key)).length,
+                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesWeeklyLength(r.page_count, o.key)));
                             return options.map((o) => {
                               const active = lengthFilter === o.key;
                               return (
@@ -1396,15 +1387,14 @@ function Index() {
         {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
           <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
             <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Expected selections for {currentLabel}. New PDFs appear as they become available.</p>
-            <ul className="mt-3 space-y-2">
-              {missingPublications.map((title) => (
-                <li key={title} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-accent/20 pt-2 text-sm">
-                  <span className="font-medium text-foreground">{title}</span>
-                  <span className="text-xs font-medium text-muted-foreground">Coming this week</span>
-                </li>
-              ))}
-            </ul>
+            <details className="mt-2">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
+              <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                {missingPublications.map((title) => (
+                  <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
+                ))}
+              </ul>
+            </details>
           </section>
         )}
         <ThursdayProgressMeter
@@ -1441,7 +1431,7 @@ function Index() {
             Permanent parsha pages with short vorts, printable Torah sheets, family material and archive selections.
           </p>
           {(
-            <div className="mt-6 border-t border-accent/25 pt-5">
+            <div id="past-collections" className="mt-6 border-t border-accent/25 pt-5">
               <h2 className="font-serif text-xl font-bold text-primary">Past Collections</h2>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
                 The archive of past weeks' Divrei Torah, from every available year, is open anytime.
