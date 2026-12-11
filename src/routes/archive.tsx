@@ -1,6 +1,6 @@
 import { createFileRoute, Link, stripSearchParams, useNavigate, useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { LENGTH_OPTIONS } from "@/lib/length-filter";
-import { Search, SlidersHorizontal, ChevronDown, Loader2 } from "lucide-react";
+import { Search, SlidersHorizontal, ChevronDown, Loader2, X } from "lucide-react";
 import {
   nextArchiveSearch,
   parseArchiveSearch,
@@ -299,14 +299,15 @@ function ArchivePage() {
     trackFp("search", { metadata: { query: q.slice(0, 200), result_count: totalPdfs } });
   }, [committedQuery, searchKey, totalPdfs]);
 
-  const hasActiveFilters =
-    yearFilter !== "all" ||
-    parshaFilter !== "all" ||
-    query.trim() !== "" ||
-    audienceFilter !== "All" ||
-    lengthFilter !== "All" ||
-    typeFilter !== "All" ||
-    pubFilter !== "All";
+  const activeFilters: { key: string; label: string; remove: () => void }[] = [];
+  if (yearFilter !== "all") activeFilters.push({ key: "year", label: yearFilter, remove: () => setYearFilter("all") });
+  if (parshaFilter !== "all") activeFilters.push({ key: "parsha", label: displayReadingName(parshaFilter), remove: () => setParshaFilter("all") });
+  if (audienceFilter !== "All") activeFilters.push({ key: "audience", label: audienceLabel(audienceFilter) ?? audienceFilter, remove: () => setAudienceFilter("All") });
+  if (lengthFilter !== "All") activeFilters.push({ key: "length", label: LENGTH_OPTIONS.find((option) => option.key === lengthFilter)?.label ?? "5+ Pages", remove: () => setLengthFilter("All") });
+  if (typeFilter !== "All") activeFilters.push({ key: "type", label: typeFilter, remove: () => setTypeFilter("All") });
+  if (pubFilter !== "All") activeFilters.push({ key: "pub", label: publicationLabel(pubFilter) ?? pubFilter, remove: () => setPubFilter("All") });
+  if (query.trim()) activeFilters.push({ key: "query", label: `Search: ${query}`, remove: () => { setQueryDraft(""); lastPushedQuery.current = ""; setSearch({ q: "" }, true); } });
+  const hasActiveFilters = activeFilters.length > 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -377,11 +378,11 @@ function ArchivePage() {
                   className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-accent/50 bg-background px-3 py-2 text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
                   {mobileFiltersOpen ? "Hide Filters" : "Show Filters"}
-                  {hasActiveFilters && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs">Active</span>}
+                  {hasActiveFilters && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs">{activeFilters.length} active</span>}
                   <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`} />
                 </button>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {`${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
+                  {isUpdating ? "Updating results…" : `${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
                 </p>
                 {hasActiveFilters && (
                   <button type="button" onClick={clearFilters} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
@@ -389,6 +390,16 @@ function ArchivePage() {
                   </button>
                 )}
               </div>
+              {hasActiveFilters && (
+                <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden" role="group" aria-label="Active archive filters">
+                  {activeFilters.map(({ key, label, remove }) => (
+                    <button key={key} type="button" onClick={remove} aria-label={`Remove filter: ${label}`}
+                      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-3 py-1.5 text-left text-xs font-medium text-primary hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                      <span className="min-w-0 break-words">{label}</span><X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
               <div id="archive-mobile-filter-options" className={`${mobileFiltersOpen ? "block" : "hidden"} sm:block`}>
               <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
