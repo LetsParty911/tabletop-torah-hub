@@ -362,7 +362,7 @@ function SiteNav() {
           id={mobile ? "site-search-mobile" : "site-search-desktop"}
           name="q"
           type="search"
-          placeholder="Search publication, description, or Torah topic"
+          placeholder="Search Divrei Torah"
           className="h-11 w-full rounded-full border border-accent/35 bg-background pl-9 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent focus:ring-2 focus:ring-ring sm:h-10"
           autoFocus={!mobile}
         />
