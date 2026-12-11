@@ -514,6 +514,9 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("weekly-publication-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(region).getByRole("list", { name: "More easy places to start" }).className).toContain("min-[360px]:grid-cols-2");
+  expect(within(region).getByRole("article", { name: "This week's one-page pick" }).querySelector("img")).toBeNull();
+  expect(within(document.getElementById("weekly-publication-list")!).getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
   expect(screen.getByText("Free to read and print. No account required.")).toBeTruthy();
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
@@ -556,7 +559,10 @@ it("offers one dynamic one-page pick even when no original shortcut is available
   const region = screen.getByRole("region", { name: "Not Sure Where to Start?" });
   expect(within(region).getAllByRole("article")).toHaveLength(1);
   expect(within(region).getByRole("link", { name: "Read this week’s pick: Sample Torah Sheet 1" }).getAttribute("href")).toBe("/view/example-1/pdf");
-  expect(within(region).getByRole("button", { name: "See all selections" })).toBeTruthy();
+  // The hero owns the collection action; the quick pick does not duplicate it.
+  expect(within(region).queryByRole("button", { name: "See all selections" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Browse This Week's Printables" })).toBeTruthy();
+  expect(within(region).getByRole("article", { name: "This week's one-page pick" }).querySelector("img")).toBeNull();
   expect(within(region).queryByRole("list", { name: "More easy places to start" })).toBeNull();
 });
 
@@ -753,6 +759,8 @@ it("shows the discussion question only for its exact current published edition",
   const question = screen.getByRole("complementary", { name: "A Question for Your Shabbos Table" });
   expect(within(question).getByText("Yosef trusted Hashem and prepared for famine. How can we do both in our own lives?")).toBeTruthy();
   expect(within(question).getByRole("link", { name: "From The Illustrated Parsha" }).getAttribute("href")).toBe("/view/" + issue.id);
+  const pick = screen.getByRole("article", { name: "This week's one-page pick" });
+  expect(pick.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(currentDiscussionQuestion([issue], "Mikeitz", true)).toBeNull();
   expect(currentDiscussionQuestion([{ ...issue, jewish_year: 5788 }], "Mikeitz", false)).toBeNull();
   expect(currentDiscussionQuestion([], "Mikeitz", false)).toBeNull();
