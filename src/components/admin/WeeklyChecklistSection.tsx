@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, MinusCircle } from "lucide-react";
 import PublishProgress, { type PublishResult } from "@/components/admin/PublishProgress";
 import { getWeeklyChecklistPublishedTitles } from "@/integrations/supabase/weekly-checklist-verification";
 import { renameLegacySeriesText } from "@/lib/tftt-originals";
+import { getTableThought } from "@/lib/table-thoughts";
 
 export type ChecklistStatus = "uploaded" | "skipped" | "missing";
 export type ChecklistItem = { title: string; status: ChecklistStatus };
@@ -55,6 +56,7 @@ export default function WeeklyChecklistSection({
   onUseExpectedTitle,
   onToggleSkip,
 }: WeeklyChecklistSectionProps) {
+  const tableThought = getTableThought(currentParshaKey ?? currentParshaLabel);
   const [verifiedTitles, setVerifiedTitles] = useState<Set<string> | null>(null);
 
   useEffect(() => {
@@ -131,6 +133,18 @@ export default function WeeklyChecklistSection({
             {publishingWeek ? "Publishing…" : `Publish All for This Week${unpublishedCount > 0 ? ` (${unpublishedCount})` : ""}`}
           </button>
         </div>
+      </div>
+
+      <div className="mt-4 rounded-lg border border-accent/30 p-3">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          {tableThought ? <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          <span>Editorial checklist: A Thought for Your Shabbos Table</span>
+          <span className="ml-auto text-xs text-muted-foreground">{tableThought ? "Configured" : "Needs approval"}</span>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {tableThought ? "Confirm the thought and Torah source are appropriate for this week's reading." : "Prepare and approve a short, sourced thought for this week's reading."}
+          {" "}This is separate from the PDF upload count.
+        </p>
       </div>
 
       <PublishProgress
