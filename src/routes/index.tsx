@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/reac
 import { Fragment, useEffect, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
+import { getTableThought } from "@/lib/table-thoughts";
 import { BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -370,18 +371,6 @@ export const Route = createFileRoute("/")({
   },
 });
 
-// Only show a table thought when an approved entry matches the active parsha.
-const TABLE_THOUGHTS: Record<string, { quote: string; sourceHebrew: string }> = {
-  "chayei sarah": {
-    quote: "Eliezer asked for a drink. Rivkah offered to water his camels, too. Sometimes, what we do beyond what’s asked changes everything.",
-    sourceHebrew: "על פי בראשית כ״ד, י״ז–כ׳",
-  },
-  toldos: {
-    quote: "When one well closes, keep digging. Your Rechovos may be just one more well away.",
-    sourceHebrew: "על פי בראשית כ״ו, י״ח–כ״ב",
-  },
-};
-
 function Index() {
   // Read loader data through a single object binding. An aliased destructure of
   // `resources` was implicated in a production ReferenceError, so the value is
@@ -413,7 +402,7 @@ function Index() {
     .replace(/^Parshas\s+/i, "")
     .trim()
     .toLowerCase();
-  const tableThought = TABLE_THOUGHTS[normalizedCollectionKey];
+  const tableThought = getTableThought(currentParshaKey ?? currentLabel);
   const isYomTovCollection = [
     "rosh hashanah",
     "yom kippur",
