@@ -13,6 +13,12 @@ on:
       - "src/integrations/supabase/*functions.ts"
       - "src/components/PdfCoverThumbnail.tsx"
       - "vitest.ux.config.ts"
+      - "src/components/WeeklyEmailSignup*.tsx"
+      - "src/components/admin/SubscribersManager.tsx"
+      - "src/lib/admin-subscribers-load.ts"
+      - "src/lib/first-party-analytics.ts"
+      - "src/tests/admin-subscribers.test.tsx"
+      - "vitest.signup.config.ts"
       - ".github/workflows/verify-site-version.yml"
 
 permissions:
@@ -28,5 +34,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Verify freshness and thumbnail regressions
         run: bunx vitest run --config vitest.ux.config.ts src/lib/site-freshness.test.ts src/pwa-register.test.ts src/components/SmallPdfImage.test.tsx src/components/PdfCoverThumbnail.test.tsx src/lib/verified-thumbnails.test.ts src/lib/verified-thumbnails.server.test.ts
+      - name: Verify subscriber acquisition and signup regressions
+        run: bunx vitest run --config vitest.signup.config.ts src/components/WeeklyEmailSignup.test.tsx src/components/WeeklyEmailSignup.interactions.test.tsx src/tests/admin-subscribers.test.tsx
       - name: Build production site
         run: bun run build
