@@ -56,6 +56,7 @@ import {
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
+import { WeeklyCalendarReminder } from "@/components/WeeklyCalendarReminder";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
@@ -876,6 +877,7 @@ function Index() {
                 {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
+            <WeeklyCalendarReminder initialNow={loaderData.renderedAt} />
           </div>
         </section>
         {(isFallback || resources.length === 0) && (
