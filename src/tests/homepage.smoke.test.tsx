@@ -597,6 +597,7 @@ it("lists expected weekly publications separately from available PDFs", async ()
   state.loader.progressFillStep = null;
   await act(async () => { render(<Homepage />); });
   const upcoming = screen.getByRole("region", { name: "Coming this week" });
+  expect(screen.getByText("2 more publications expected.")).toBeTruthy();
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
   expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
@@ -747,4 +748,15 @@ it("shows the discussion question only for its exact current published edition",
   expect(currentDiscussionQuestion([issue], "Mikeitz", true)).toBeNull();
   expect(currentDiscussionQuestion([{ ...issue, jewish_year: 5788 }], "Mikeitz", false)).toBeNull();
   expect(currentDiscussionQuestion([], "Mikeitz", false)).toBeNull();
+});
+
+it("shows completion only for current-reading editorial progress", async () => {
+  setHomepage(false);
+  state.loader.progressFillStep = 100;
+  state.loader.progressEta = "2026-10-22T20:00:00-04:00";
+  state.loader.missingPublications = ["Optional publication"];
+  render(<Homepage />);
+  expect(screen.getByText("This week's collection is complete.")).toBeTruthy();
+  expect(screen.queryByText("1 more publication expected.")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
 });
