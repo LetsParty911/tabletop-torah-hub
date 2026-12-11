@@ -336,22 +336,26 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Children" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Families" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Deeper Learning" })).toBeTruthy();
-    expect(quick.getByRole("button", { name: "Brief Insights" })).toBeTruthy();
+    expect(quick.queryByRole("button", { name: "Brief Insights" })).toBeNull();
+    expect(screen.getByText(/Some selections suit more than one audience/)).toBeTruthy();
     const firstRow = quick.getByRole("button", { name: "All" }).parentElement!;
     const secondRow = quick.getByRole("button", { name: "Deeper Learning" }).parentElement!;
     expect(firstRow.className).toContain("grid-cols-3");
-    expect(secondRow.className).toContain("grid-cols-2");
+    expect(secondRow.className).toContain("grid-cols-1");
     expect(within(firstRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["All", "Children", "Families"]);
     expect(quick.getByRole("button", { name: "All" }).textContent).toContain("(6)");
-    expect(quick.getByRole("button", { name: "Brief Insights" }).textContent).toContain("(1)");
-    expect(within(secondRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Deeper Learning", "Brief Insights"]);
+    expect(within(secondRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Deeper Learning"]);
     fireEvent.click(quick.getByRole("button", { name: "Children" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
-    fireEvent.click(quick.getByRole("button", { name: "Brief Insights" }));
+    fireEvent.click(quick.getByRole("button", { name: "All" }));
+    fireEvent.click(within(filters).getByRole("button", { name: "More filters" }));
+    const brief = within(filters).getByRole("button", { name: "Filter by content type: Brief Insights" });
+    expect(brief.textContent).toContain("(1)");
+    fireEvent.click(brief);
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
     fireEvent.click(quick.getByRole("button", { name: "All" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
-    expect(within(filters).getByRole("button", { name: "More filters" })).toBeTruthy();
+    expect(within(filters).getByRole("button", { name: "Fewer filters" })).toBeTruthy();
     expect(filters.className).not.toContain("sticky");
     expect(document.querySelectorAll("#filters")).toHaveLength(1);
     expect(document.querySelectorAll("#weekly-filter-options")).toHaveLength(1);
@@ -622,7 +626,7 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
   expect(screen.getByText("2 of 6 selections")).toBeTruthy();
   expect(screen.getByRole("region", { name: "Not Sure Where to Start?" })).toBeTruthy();
-  expect(screen.getByText("Filter by audience or content — Children")).toBeTruthy();
+  expect(screen.getByText("Filter by audience — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
   fireEvent.click(within(guide).getByRole("button", { name: "Guide: Quick Vort" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
@@ -676,6 +680,11 @@ it("filters exactly one- or two-page issues and restores the complete list", () 
   expect(isOneOrTwoPages(null)).toBe(false);
   expect(isOneOrTwoPages(0)).toBe(false);
   expect(isOneOrTwoPages(1.5)).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const medium = screen.getByRole("button", { name: "Filter by length: 3–4 Pages" });
+  expect(medium.textContent).toContain("(2)");
+  fireEvent.click(medium);
+  expect(screen.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"))).toEqual(["/view/example-3/pdf", "/view/example-4/pdf"]);
 });
 
 it("stores explicit favorite series locally and finds their next edition", () => {
