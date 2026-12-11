@@ -243,6 +243,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     }
   } catch (e) {
     console.error("Failed to load PDFs", e);
+    throw new Error("Weekly collection temporarily unavailable");
   }
 
   let subscriberCount: number | null = null;
@@ -288,8 +289,10 @@ export const Route = createFileRoute("/")({
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="parchment-frame max-w-md w-full">
           <div className="parchment-panel text-center">
-            <h1 className="font-serif text-2xl text-primary">Something went wrong</h1>
-            <p className="mt-3 text-sm text-muted-foreground">Please refresh the page.</p>
+            <h1 className="font-serif text-2xl text-primary">Weekly collection temporarily unavailable</h1>
+            <p className="mt-3 text-sm text-muted-foreground">We could not load the selections. Please try again.</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-full bg-primary px-5 py-2 text-primary-foreground">Try again</button>
+            <Link to="/archive" className="mt-3 block text-primary underline">Browse the archive</Link>
           </div>
         </div>
       </div>
@@ -1020,7 +1023,7 @@ function Index() {
                           {available.map((choice) => {
                             const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
                             const label = audienceLabel(choice);
-                            const count = sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
                               <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
                                 clearFilters();
@@ -1035,7 +1038,22 @@ function Index() {
                     })}
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
-                  <div role="group" aria-label="Guided choices" className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
+                  <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
+                    {contentTypeOptions.includes("Brief Insights") && (
+                      <Button type="button" variant="ghost" aria-label="Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
+                        className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}
+                        onClick={() => {
+                          const active = contentTypeFilter === "Brief Insights";
+                          clearFilters();
+                          const next = active ? "All" : "Brief Insights";
+                          setContentTypeFilter(next);
+                          trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
+                        }}>
+                        {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                        Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
+                      </Button>
+                    )}
                     {shortReadingCount > 0 && (
                       <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
                         title={`${shortReadingCount} selections with exactly one or two pages`}

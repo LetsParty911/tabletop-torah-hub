@@ -328,7 +328,6 @@ function ViewPdf() {
                 {[pdf.parsha_key ? formatReadingLabel(pdf.parsha_key) : null, shabbosDate ? `Shabbos, ${shabbosDate}` : null].filter(Boolean).join(" · ")}
               </p>
             )}
-            {isOriginal && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">TFTT Original</p>}
             <div className="flex flex-wrap items-start gap-2">
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary leading-snug">
                 {pdf.title}
@@ -340,7 +339,10 @@ function ViewPdf() {
               )}
             </div>
             {isOriginal ? (
-              <p className="mt-1 text-sm font-normal text-muted-foreground">By Torah For The Table</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary">TFTT Original</span>
+                <p className="text-sm font-normal text-muted-foreground">By Torah For The Table</p>
+              </div>
             ) : (publication?.publisher || pdf.publisher) && (
               <p className="mt-1 text-sm font-normal text-muted-foreground">
                 Published by {publication?.publisher || pdf.publisher}

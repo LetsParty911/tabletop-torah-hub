@@ -299,11 +299,11 @@ async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, co
 // Coalesce simultaneous catalogue reads, but do not retain successful rows
 // across requests: the next visitor must see the current published collection.
 // Preserve short failure backoff to avoid hammering a restricted database.
-let publishedRowsCache: { rows: any[]; until: number } | null = null;
+let publishedRowsCache: { until: number } | null = null;
 let publishedRowsPending: Promise<any[]> | null = null;
 
 async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>): Promise<any[]> {
-  if (publishedRowsCache && publishedRowsCache.until > Date.now()) return publishedRowsCache.rows;
+  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
   if (publishedRowsPending) return publishedRowsPending;
 
   const request = (async (): Promise<any[]> => {
@@ -324,13 +324,13 @@ async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>)
         return rows;
       }
       if (isSupabaseQuotaRestricted(error)) {
-        publishedRowsCache = { rows: [], until: Date.now() + 15_000 };
-        return [];
+        publishedRowsCache = { until: Date.now() + 15_000 };
+        throw new Error("Published catalogue temporarily unavailable");
       }
     }
     // Do not hammer the API repeatedly while it is unavailable.
-    publishedRowsCache = { rows: [], until: Date.now() + 10_000 };
-    return [];
+    publishedRowsCache = { until: Date.now() + 10_000 };
+    throw new Error("Published catalogue temporarily unavailable");
   })();
   publishedRowsPending = request;
   try {
@@ -760,7 +760,6 @@ export function pdfThumbUrl(id: string, publicationId?: string | null, version?:
 
 // Published editions only: permanent promotional artwork is served from the repository.
 export const listOriginalEditions = createServerFn({ method: "GET" }).handler(async () => {
-  const empty = { groups: [] as ReturnType<typeof groupOriginalEditions>, activeSeriesIds: [] as string[] };
   try {
     const admin = getSupabaseAdmin();
     const { readThumbnailInventory } = await import("@/lib/verified-thumbnails.server");
@@ -775,7 +774,7 @@ export const listOriginalEditions = createServerFn({ method: "GET" }).handler(as
     ]);
     if (error) {
       console.error("listOriginalEditions error", error.message);
-      return empty;
+      throw new Error("Original editions temporarily unavailable");
     }
     const rows = (data as OriginalEditionRow[]) ?? [];
     // The shared cached inventory distinguishes missing PNGs from real ones;
@@ -788,7 +787,7 @@ export const listOriginalEditions = createServerFn({ method: "GET" }).handler(as
     };
   } catch (e) {
     console.error("listOriginalEditions failed", e instanceof Error ? e.message : e);
-    return empty;
+    throw new Error("Original editions temporarily unavailable");
   }
 });
 
