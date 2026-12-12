@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attributePdfAccessRows, pdfAccessActions, pdfOpenRate, summarizePdfAccess, type PdfAccessRow } from "./pdf-access";
+import { reconcilePdfRoutes, attributePdfAccessRows, pdfAccessActions, pdfOpenRate, summarizePdfAccess, type PdfAccessRow } from "./pdf-access";
 
 let n = 0;
 const at = (m: number) => new Date(Date.UTC(2026, 9, 8, 12, m)).toISOString();
@@ -216,5 +216,16 @@ describe("counted PDF opens", () => {
   it("computes PDF-open rate from sessions", () => {
     expect(pdfOpenRate(2, 8)).toBe(0.25);
     expect(pdfOpenRate(0, 0)).toBe(0);
+  });
+});
+
+it("pairs redirects once by action and PDF, excluding failures and previews", () => {
+  const c = click({ metadata: { action: "open_pdf", action_id: "a" } });
+  const r = click({ event_name: "pdf_route_result", metadata: { http_status: 302, action_id: "a" } });
+  const rows = [c, click(), r, r, { ...r, publication_id: "other" },
+    { ...r, metadata: { http_status: 404 } }, { ...r, event_name: "pdf_open" }];
+  const counted = summarizePdfAccess(rows, new Set(["s1"])).countedActions;
+  expect(reconcilePdfRoutes(rows, counted)).toEqual({
+    matched: 1, clickOnly: 0, redirectOnly: 1, unkeyedClicks: 1, unkeyedRedirects: 0,
   });
 });

@@ -24,3 +24,9 @@ describe("effective audience memberships", () => {
     expect(normalizeAudiences("Families · Deeper Learning")).toEqual(["Families", "Adults"]);
   });
 });
+
+it("includes only the registered Illustrated Parsha in both family audiences", () => {
+  const s = FORTHCOMING_TFTT_ORIGINALS.pictures;
+  expect(normalizeAudiences("Families", s.title, s.id)).toEqual(["Children", "Families"]);
+  expect(normalizeAudiences("Families", s.title, "other")).toEqual(["Families"]);
+});

@@ -279,3 +279,31 @@ export function summarizePdfAccess<T extends PdfAccessRow>(
 export function pdfOpenRate(sessionsWithAccess: number, humanSessions: number): number {
   return humanSessions > 0 ? sessionsWithAccess / humanSessions : 0;
 }
+
+/** Audit only. Never add a route response to the attempted-open count. */
+export function reconcilePdfRoutes(rows: PdfAccessRow[], counted: CountedPdfAccess[]) {
+  const key = (r: PdfAccessRow) => {
+    const id = str(r.metadata?.["action_id"]);
+    const pdf = str(r.publication_id);
+    return id && pdf ? JSON.stringify([id, pdf]) : null;
+  };
+  const clicks = new Set<string>();
+  const redirects = new Set<string>();
+  let unkeyedClicks = 0, unkeyedRedirects = 0;
+  for (const a of counted) {
+    if (a.kind !== "open_pdf_click") continue;
+    const k = key(a.row);
+    if (k) clicks.add(k);
+    else unkeyedClicks++;
+  }
+  for (const r of rows) {
+    if (r.event_name !== "pdf_route_result" || r.metadata?.["http_status"] !== 302) continue;
+    const k = key(r);
+    if (k) redirects.add(k);
+    else unkeyedRedirects++;
+  }
+  let matched = 0;
+  for (const k of clicks) if (redirects.has(k)) matched++;
+  return { matched, clickOnly: clicks.size - matched, redirectOnly: redirects.size - matched,
+    unkeyedClicks, unkeyedRedirects };
+}
