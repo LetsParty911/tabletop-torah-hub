@@ -375,6 +375,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
   it("reveals the complete PDF selection on explicit request", () => {
     setHomepage(true);
     render(<Homepage />);
+    expect(screen.queryByRole("link", { name: "Subscribe for the weekly email" })).toBeNull();
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
@@ -434,8 +435,8 @@ it("keeps individual audience filtering after removing all public bundles", () =
     ...example(index + 1, "Vayishlach"),
     title: series.title,
     publication_id: series.publicationId,
-    // Exercise the new Pictures publication using its explicit stored metadata.
-    audience: series.key === "pictures" ? "Children" : example(index + 1, "Vayishlach").audience,
+    // The Illustrated Parsha is stored as Families and also belongs in Children.
+    audience: series.key === "pictures" ? "Families" : example(index + 1, "Vayishlach").audience,
   }));
   render(<Homepage />);
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
@@ -444,9 +445,9 @@ it("keeps individual audience filtering after removing all public bundles", () =
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "The Illustrated Parsha" })).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "Parsha Puzzles" })).toBeTruthy();
-  expect(screen.getAllByText("For Children and Families")).toHaveLength(3);
+  expect(screen.getAllByText("For Children and Families")).toHaveLength(4);
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Families" }));
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("heading", { name: "Parsha Puzzles" })).toBeTruthy();
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Deeper Learning" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(5);
