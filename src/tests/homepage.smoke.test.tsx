@@ -633,7 +633,8 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
   expect(screen.getByRole("region", { name: "Not Sure Where to Start?" })).toBeTruthy();
   expect(screen.getByText("Filter by audience — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
-  fireEvent.click(within(guide).getByRole("button", { name: "Guide: Quick Vort" }));
+  expect(within(guide).queryByRole("button", { name: "Guide: Quick Vort" })).toBeNull();
+  fireEvent.click(within(guide).getByRole("button", { name: "Brief Insights" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(within(quick).getByRole("button", { name: "All" }));

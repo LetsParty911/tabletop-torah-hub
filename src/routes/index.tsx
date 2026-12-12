@@ -871,6 +871,7 @@ function Index() {
         </section>
         {(isFallback || resources.length === 0) && (
           <UpdateCountdown
+            showCompactSignup={resources.length === 0}
             compact
             contentLive={false}
             liveParshaLabel={currentLabel}
@@ -1050,6 +1051,10 @@ function Index() {
                       const recommendations = pickRecommendations(sortedResources, key);
                       if (!recommendations.length) return null;
                       const active = activeGuide === key;
+                      if (key === "quick" && !active && contentTypeOptions.includes("Brief Insights")) {
+                        const brief = sortedResources.filter(r => matchesContentType(r, "Brief Insights"));
+                        if (brief.length === recommendations.length && recommendations.every(r => brief.includes(r))) return null;
+                      }
                       return (
                         <Button key={key} type="button" variant="ghost" aria-label={`Guide: ${label}`} aria-pressed={active}
                           title={blurb} className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(active)}`}

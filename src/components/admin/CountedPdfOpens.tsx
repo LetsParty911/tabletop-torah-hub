@@ -58,6 +58,13 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
           <Fig label="Open PDF route failures" value={m.pdfRouteFailures} note="Recorded 404/500 outcomes" />
         </div>
         <p className="text-xs text-muted-foreground">
+          {access.routeAudit && <span className="mb-2 block">
+            <strong>Open PDF reconciliation for this period</strong><br />
+            {access.routeAudit.matched} clicks with a redirect · {access.routeAudit.clickOnly} clicks without a matching redirect · {access.routeAudit.redirectOnly} redirects without a matching click.
+            {" "}Missing action or PDF ID: {access.routeAudit.unkeyedClicks} clicks and {access.routeAudit.unkeyedRedirects} redirects.
+            {" "}Matches use distinct action and PDF ID pairs. Retries count once. Events can fall on opposite sides of a reporting period.
+            {" "}Viewer loads and explicit downloads are separate. Unmatched redirects do not increase the headline count.
+          </span>}
           Completed file saves, native PDF-viewer downloads and printing cannot be verified by website events.
           {" "}Shared action IDs pair client and server records; do not add redirects to requests.
         </p>

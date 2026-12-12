@@ -25,7 +25,7 @@ import { sevenWeekAudience } from "@/lib/seven-week-audience";
 import { isOpenPdfClick, openPdfClicksForReport, shapeOpenPdfClickDetails } from "@/lib/open-pdf-clicks";
 import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
-import { pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
+import { reconcilePdfRoutes, pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
 import { withGlobalPdfAttribution } from "@/lib/pdf-attribution-context.server";
 import { buildOverview } from "@/lib/overview-analytics";
 import { summarizeVisitorInsights } from "@/lib/visitor-insights";
@@ -724,6 +724,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       bySource: toCountRows(pdfBySource),
       byCampaign: toCountRows(pdfByCampaign),
       automaticPreviews: pdfAccess.automaticPreviews,
+      routeAudit: reconcilePdfRoutes(pdfRouteResults, pdfAccess.countedActions),
       byKind: pdfAccess.byKind,
       possibleLegacyOverlapRedirects: pdfAccess.possibleLegacyOverlapRedirects,
       legacyDownloadRequestsWithoutActionId: pdfAccess.legacyDownloadRequestsWithoutActionId,

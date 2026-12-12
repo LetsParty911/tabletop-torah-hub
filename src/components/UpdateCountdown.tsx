@@ -18,6 +18,7 @@ type UpdateCountdownProps = {
   collectionAnchorId?: string;
   /** Show a small next-edition note below the available readings. */
   compact?: boolean;
+  showCompactSignup?: boolean;
 };
 
 const NEW_YORK_TIME_ZONE = "America/New_York";
@@ -64,6 +65,7 @@ export function UpdateCountdown({
   initialNow = 0,
   collectionAnchorId = "this-weeks-collection",
   compact = false,
+  showCompactSignup = true,
 }: UpdateCountdownProps) {
   const [now, setNow] = useState(initialNow);
 
@@ -109,9 +111,9 @@ export function UpdateCountdown({
             ? `The new ${label} collection is still being prepared.`
             : `Next: ${label} — ${releaseDateLabel} at 8:00 PM Eastern.`}
         </p>
-        <a href="#weekly-email-signup" onClick={scrollToSignup} className="mt-1 inline-block text-xs font-semibold text-accent-readable underline underline-offset-2 hover:text-primary">
+        {showCompactSignup && <a href="#weekly-email-signup" onClick={scrollToSignup} className="mt-1 inline-block text-xs font-semibold text-accent-readable underline underline-offset-2 hover:text-primary">
           Subscribe for the weekly email
-        </a>
+        </a>}
       </section>
     );
   }
