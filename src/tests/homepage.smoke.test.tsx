@@ -151,11 +151,11 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Lech-Lecha", readingDate: "2026-10-24", collectionComplete: false }));
     expect(screen.getByText("Release countdown")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "Parshas Noach — Weekly Divrei Torah" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Parshas Lech-Lecha — Weekly Divrei Torah" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
     expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
-    expect(screen.queryByText(/This week's Divrei Torah are being prepared/)).toBeNull();
-    expect(screen.getByText("Latest Available Collection")).toBeTruthy();
+    expect(screen.getByText(/This week's Divrei Torah are being prepared/)).toBeTruthy();
+    expect(screen.getByText("This Week's Parsha")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Get notification/i })).toBeNull();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
@@ -646,6 +646,8 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
 
 it("groups explicitly seasonal issues exactly once and prioritizes proven third-party publications without changing original order", () => {
   setHomepage(false);
+  state.loader.renderedAt = Date.parse("2026-12-08T15:00:00Z");
+  state.loader.readingDate = "2026-12-12";
   state.loader.resources = [
     ...ORIGINAL_PROMOTION_SERIES.slice(0, 4).map((series, index) => ({
       ...example(index + 1, "Lech-Lecha"), title: series.title, publication_id: series.publicationId,
