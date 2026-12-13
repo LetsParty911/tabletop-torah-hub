@@ -497,6 +497,11 @@ it("retires expired Chanukah pieces from the Miketz fallback without hiding regu
   expect(thought.getByText(/choose reconciliation over resentment/)).toBeTruthy();
   expect(thought.getByText("על פי בראשית מ״ה, ד׳–ה׳")).toBeTruthy();
   expect(thought.queryByText(/he gave the credit to Hashem/)).toBeNull();
+  expect(screen.getAllByRole("region", { name: "TABLE TALK" })).toHaveLength(1);
+  const browse = screen.getByRole("button", { name: /Browse Latest Collection/ });
+  const collection = screen.getByRole("heading", { name: /Latest Available Collection/ });
+  expect(browse.compareDocumentPosition(thought.getByText(/choose reconciliation over resentment/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("region", { name: "TABLE TALK" }).compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("heading",{name:"Special Chanukah Selections"})).toBeNull();
   expect(screen.queryByRole("link",{name:"Chanukah selections"})).toBeNull();
   const hrefs = screen.getAllByRole("link",{name:"Open PDF"}).map(a=>a.getAttribute("href"));
