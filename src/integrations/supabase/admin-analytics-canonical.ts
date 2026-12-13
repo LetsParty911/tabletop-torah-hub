@@ -18,6 +18,7 @@ import {
   computeCohorts,
   computeWeeklyLoyalty,
   qualifiedRetentionTimelines,
+  loadCompleteRetentionRows,
 } from "@/lib/retention-cohorts";
 import { aggregatePublications } from "@/lib/publication-funnel";
 import { weeklyReaderLoyalty } from "@/lib/weekly-reader-loyalty";
@@ -1792,6 +1793,7 @@ export const adminCollectionReport = createServerFn({ method: "POST" })
 // ---------------------------------------------------------------------------
 
 type TimelineRow = {
+  event_id: string;
   visitor_id: string | null;
   session_id: string | null;
   occurred_at: string;
@@ -1806,27 +1808,35 @@ type TimelineRow = {
   metadata?: Record<string, unknown> | null;
 };
 
-async function fetchTimelineRows(sinceIso: string): Promise<TimelineRow[]> {
+async function fetchTimelineRows(sinceIso: string, untilIso: string): Promise<TimelineRow[]> {
   const admin = getSupabaseAdmin();
-  const out: TimelineRow[] = [];
-  const pageSize = 1000;
-  const maxRows = 60_000;
   const available = new Set((await eventColumns()).split(",").map((column) => column.trim()));
-  const columns = ["visitor_id", "session_id", "occurred_at", "event_name", "path", "source_group", "referrer_host", "user_agent", "device_type", "as_organization", "metadata", "is_internal"].filter((column) => available.has(column)).join(", ");
+  const columns = ["event_id", "visitor_id", "session_id", "occurred_at", "event_name", "path", "source_group", "referrer_host", "user_agent", "device_type", "as_organization", "metadata", "is_internal"].filter((column) => available.has(column)).join(", ");
 
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const { data, error } = await admin
-      .from("analytics_events")
-      .select(columns)
-      .gte("occurred_at", sinceIso)
-      .order("occurred_at", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as TimelineRow[];
-    out.push(...page);
-    if (page.length < pageSize) break;
-  }
-  return out;
+  return loadCompleteRetentionRows<TimelineRow>(
+    async () => {
+      const { count, error } = await admin
+        .from("analytics_events")
+        .select("event_id", { count: "exact", head: true })
+        .gte("occurred_at", sinceIso)
+        .lt("occurred_at", untilIso);
+      if (error) throw new Error(error.message);
+      if (count === null || count === undefined) throw new Error("Retention event count is unavailable.");
+      return count;
+    },
+    async (offset, limit) => {
+      const { data, error } = await admin
+        .from("analytics_events")
+        .select(columns)
+        .gte("occurred_at", sinceIso)
+        .lt("occurred_at", untilIso)
+        .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as TimelineRow[];
+    },
+  );
 }
 
 export const adminRetentionCohorts = createServerFn({ method: "POST" })
@@ -1837,8 +1847,10 @@ export const adminRetentionCohorts = createServerFn({ method: "POST" })
     await requireAnalyticsAdmin(data.accessToken);
 
     const lookbackDays = 120;
-    const observationStartIso = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await fetchTimelineRows(observationStartIso);
+    const observationEnd = Date.now();
+    const observationEndIso = new Date(observationEnd).toISOString();
+    const observationStartIso = new Date(observationEnd - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
+    const rows = await fetchTimelineRows(observationStartIso, observationEndIso);
     // Classify full sessions before discarding anything: an internal marker
     // on any event must exclude the entire session, not just that event.
     const { timelines: qualified, trafficQuality } = qualifiedRetentionTimelines(rows);
@@ -1856,12 +1868,14 @@ export const adminRetentionCohorts = createServerFn({ method: "POST" })
     return {
       lookbackDays,
       observationStart: observationStartIso,
+      observationEnd: observationEndIso,
+      eventRowsLoaded: rows.length,
       visitorsObserved: timelines.length,
       trafficQuality,
       leftCensoredVisitors: timelines.filter((timeline) => timeline.hasPriorHistory).length,
-      cohorts: computeCohorts(timelines, observationStart),
+      cohorts: computeCohorts(timelines, observationStart, observationEnd),
       loyalty: computeWeeklyLoyalty(timelines.filter((timeline) => !timeline.hasPriorHistory)),
-      weeklyReaders: weeklyReaderLoyalty(rows),
+      weeklyReaders: weeklyReaderLoyalty(rows, new Date(observationEnd)),
     };
   });
 
