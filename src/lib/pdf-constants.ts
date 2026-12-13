@@ -38,3 +38,7 @@ export const CONTENT_TYPE_OPTIONS = [
   "Mixed Collection",
 ] as const;
 export const BADGE_OPTIONS = ["Recommended", "Quick Read", "Kids' Pick"] as const;
+
+// Shared upload ceiling: the server validates the encoded and decoded size.
+export const MAX_PDF_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_UPLOAD_BASE64_CHARS = 4 * Math.ceil(MAX_PDF_UPLOAD_BYTES / 3);
