@@ -492,6 +492,11 @@ it("retires expired Chanukah pieces from the Miketz fallback without hiding regu
   ];
   render(<Homepage />);
   expect(screen.getByRole("heading", {level:1,name:"Parshas Vayigash — Weekly Divrei Torah"})).toBeTruthy();
+  const thought = within(screen.getByRole("region", { name: "TABLE TALK" }));
+  expect(thought.getByText(/A THOUGHT FOR YOUR SHABBOS TABLE · Parshas Vayigash/i)).toBeTruthy();
+  expect(thought.getByText(/choose reconciliation over resentment/)).toBeTruthy();
+  expect(thought.getByText("על פי בראשית מ״ה, ד׳–ה׳")).toBeTruthy();
+  expect(thought.queryByText(/he gave the credit to Hashem/)).toBeNull();
   expect(screen.queryByRole("heading",{name:"Special Chanukah Selections"})).toBeNull();
   expect(screen.queryByRole("link",{name:"Chanukah selections"})).toBeNull();
   const hrefs = screen.getAllByRole("link",{name:"Open PDF"}).map(a=>a.getAttribute("href"));
@@ -851,7 +856,7 @@ it("adds complete weekly sets once, preserving the reader's own choices and page
   fireEvent.click(button("Continue browsing"));
   fireEvent.click(button("Review my table: Family Shabbos Table"));
   expect(list()).toHaveLength(4);
-  fireEvent.click(button("Clear list"));
+  fireEvent.click(button("Clear my table"));
   fireEvent.click(button("Continue browsing"));
   window.localStorage.removeItem("tftt.shabbos-table.v1");
 });

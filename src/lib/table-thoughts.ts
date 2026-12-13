@@ -13,6 +13,10 @@ const TABLE_THOUGHTS = new Map<string, TableThought>([
     quote: "When one well closes, keep digging. Your Rechovos may be just one more well away.",
     sourceHebrew: "על פי בראשית כ״ו, י״ח–כ״ב",
   }],
+  [toParshaComparableKey("Vayigash"), {
+    quote: "When Yosef revealed himself to his brothers, he acknowledged what they had done, yet reminded them that Hashem had sent him ahead to preserve life. Seeing Hashem’s hand in our own story can help us choose reconciliation over resentment.",
+    sourceHebrew: "על פי בראשית מ״ה, ד׳–ה׳",
+  }],
   ["mikeitz", {
     quote: "When Yosef stood before Paroh, he had every reason to promote himself. Instead, he gave the credit to Hashem. True greatness begins with knowing where our abilities come from.",
     sourceHebrew: "על פי בראשית מ״א, ט״ז",
