@@ -6,7 +6,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { getTableThought } from "@/lib/table-thoughts";
-import { BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -844,11 +844,23 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
+              </div>
+            )}
+            <div className="mt-2">
+              <a
+                href="#homepage-weekly-reminders"
+                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+                Get Weekly Reminders
+              </a>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
+            </div>
+            {resources.length > 0 && (
+              <div>
                 <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
-                  <span className="mx-2" aria-hidden="true">·</span>
-                  <a href="#homepage-weekly-reminders" className="inline-block font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">Get weekly reminders</a>
                 </p>
                 <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
                   {!isCurrentYomKippur && [
