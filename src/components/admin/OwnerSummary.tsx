@@ -355,6 +355,7 @@ export default function OwnerSummary({
         {cohorts && (
           <div className="space-y-3 text-sm">
             <p className="text-xs text-muted-foreground">
+              Full event window verified: {cohorts.eventRowsLoaded.toLocaleString("en-US")} events loaded before classification.
               Retention uses high-confidence and likely-human sessions only. Browser IDs are not identified people.
               Excluded sessions: {cohorts.trafficQuality.suspected_automation} suspected automation ·{" "}
               {cohorts.trafficQuality.uncertain} uncertain · {cohorts.trafficQuality.internal_test} internal/test.

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCohorts,
+  loadCompleteRetentionRows,
+  RETENTION_MAX_ROWS,
+  RETENTION_PAGE_SIZE,
   qualifiedRetentionTimelines,
   computeWeeklyLoyalty,
   DAY_MS,
@@ -160,5 +163,75 @@ describe("human-qualified retention timelines", () => {
     ]);
     expect(timelines).toHaveLength(1);
     expect(timelines[0]?.sessionStarts).toHaveLength(1);
+  });
+});
+
+describe("complete retention event window", () => {
+  const generatePage = async (offset: number, limit: number) =>
+    Array.from({ length: limit }, (_, i) => ({ event_id: String(offset + i) }));
+
+  it("loads recent records beyond the former 60,000-row ceiling", async () => {
+    const expected = 135_619;
+    const rows = await loadCompleteRetentionRows(async () => expected, generatePage);
+    expect(rows).toHaveLength(expected);
+    expect(rows[0]?.event_id).toBe("0");
+    expect(rows[60_000]?.event_id).toBe("60000");
+    expect(rows[expected - 1]?.event_id).toBe(String(expected - 1));
+  });
+
+  it("returns a verified empty report without requesting pages", async () => {
+    let requested = false;
+    const rows = await loadCompleteRetentionRows(async () => 0, async () => {
+      requested = true;
+      return [];
+    });
+    expect(rows).toEqual([]);
+    expect(requested).toBe(false);
+  });
+
+  it("rejects missing pages instead of showing a partial report", async () => {
+    await expect(loadCompleteRetentionRows(async () => RETENTION_PAGE_SIZE + 2, async (offset, limit) =>
+      generatePage(offset, offset === RETENTION_PAGE_SIZE ? limit - 1 : limit),
+    )).rejects.toThrow("incomplete event page");
+  });
+
+  it("rejects duplicate event identities across pages", async () => {
+    await expect(loadCompleteRetentionRows(async () => RETENTION_PAGE_SIZE + 1, async (offset, limit) =>
+      generatePage(offset === RETENTION_PAGE_SIZE ? 0 : offset, limit),
+    )).rejects.toThrow("inconsistent event pagination");
+  });
+
+  it("rejects an event without an identity", async () => {
+    await expect(loadCompleteRetentionRows(async () => 1, async () => [{ event_id: "" }]))
+      .rejects.toThrow("inconsistent event pagination");
+  });
+
+  it("rejects a changing count during loading", async () => {
+    let calls = 0;
+    await expect(loadCompleteRetentionRows(async () => ++calls, generatePage))
+      .rejects.toThrow("history changed");
+  });
+
+  it("refuses an oversized window without loading misleading partial results", async () => {
+    let requested = false;
+    await expect(loadCompleteRetentionRows(async () => RETENTION_MAX_ROWS + 1, async () => {
+      requested = true;
+      return [];
+    })).rejects.toThrow("safe processing capacity");
+    expect(requested).toBe(false);
+  });
+
+  it("rejects unavailable or invalid counts", async () => {
+    for (const count of [NaN, -1, 1.5]) {
+      await expect(loadCompleteRetentionRows(async () => count, generatePage))
+        .rejects.toThrow("full event count");
+    }
+  });
+
+  it("propagates database page errors rather than returning partial records", async () => {
+    await expect(loadCompleteRetentionRows(async () => RETENTION_PAGE_SIZE + 1, async (offset, limit) => {
+      if (offset !== 0) throw new Error("database read failed");
+      return generatePage(offset, limit);
+    })).rejects.toThrow("database read failed");
   });
 });
