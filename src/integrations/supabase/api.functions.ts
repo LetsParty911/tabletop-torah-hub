@@ -879,7 +879,7 @@ export const getPdfById = createServerFn({ method: "GET" })
     const inventory = await readThumbnailInventory(admin);
     const { data: signed } = await admin.storage
       .from("pdfs")
-      .createSignedUrl(row.file_path, 60 * 60);
+      .createSignedUrl(row.file_path, 10 * 60);
     return {
       pdf: {
         id: row.id,
@@ -980,12 +980,20 @@ const signupAttributionSchema = z.object({
   referrer_host: z.string().max(120).nullable(),
 });
 
+// Uploaded documents: bounded size and real PDF header before any storage write.
+const MAX_PDF_BYTES = 60 * 1024 * 1024;
+const MAX_PDF_BASE64_CHARS = Math.ceil(MAX_PDF_BYTES / 3) * 4 + 8;
+function assertPdfBytes(buf: Buffer): void {
+  if (buf.length < 8 || buf.length > MAX_PDF_BYTES) throw new Error("File must be a PDF under 60 MB.");
+  if (buf.subarray(0, 1024).indexOf("%PDF-") === -1) throw new Error("File is not a valid PDF.");
+}
+
 // ---------- Public: subscribe email (unsubscribe-aware reactivation) ----------
 export const subscribeEmail = createServerFn({ method: "POST" })
   .inputValidator((input: { email: string; source?: string; consent?: boolean; attribution?: unknown }) =>
     z
       .object({
-        email: z.string().trim().email().max(254),
+        email: z.string().trim().email().max(254).regex(/^[^=+\-@\s]/, "Please enter a valid email."),
         source: z.string().max(64).optional(),
         consent: z.literal(true, { message: "Consent is required." }),
         attribution: z.unknown().optional(),
@@ -1001,6 +1009,17 @@ export const subscribeEmail = createServerFn({ method: "POST" })
     const tag = `[subscribe:${email.slice(0, 2)}***@${email.split("@")[1] ?? "?"}]`;
 
     console.log(`${tag} start`);
+
+    // An unsubscribed address is never re-added by an unverified public request.
+    const { data: prior } = await admin
+      .from("subscribers").select("id, active").eq("email", email).maybeSingle();
+    if (prior && !prior.active) {
+      console.log(`${tag} previously unsubscribed; not reactivated`);
+      return {
+        ok: false as const,
+        error: "This address previously unsubscribed. Please contact us to resubscribe.",
+      };
+    }
 
     // 1) Sender.net is the source of truth for the mailing list and owns the
     //    welcome-email automation. If it fails we must not claim success.
@@ -1022,12 +1041,7 @@ export const subscribeEmail = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (existing) {
-      if (!existing.active) {
-        await admin
-          .from("subscribers")
-          .update({ active: true, unsubscribed_at: null })
-          .eq("id", existing.id);
-      }
+      // Already subscribed: nothing to change locally.
     } else {
       const context = signupAttributionSchema.safeParse(data.attribution);
       // Atomic local insert + acquisition snapshot. If the migration is absent
@@ -1412,7 +1426,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
         subtitle: z.string().max(500).nullable(),
         published: z.boolean(),
         fileName: z.string().min(1).max(255),
-        fileBase64: z.string().min(10),
+        fileBase64: z.string().min(10).max(MAX_PDF_BASE64_CHARS),
         jewishYear: z.number().int().min(5000).max(7000),
         publicationId: z.string().uuid().nullable().optional(),
         primaryCategory: z.enum(["kids", "family", "in_depth", "reference"]).nullable().optional(),
@@ -1481,6 +1495,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
     // Store the original PDF without lossy rewriting. Compression candidates
     // are generated only on explicit admin request and never published automatically.
     const buf = Buffer.from(data.fileBase64, "base64");
+    assertPdfBytes(buf);
     // Page count is always derived from the uploaded PDF itself.
     let derivedPageCount: number | null = null;
     try {
@@ -1730,7 +1745,7 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
         accessToken: z.string().min(10),
         id: z.string().uuid(),
         fileName: z.string().min(1).max(255),
-        fileBase64: z.string().min(10),
+        fileBase64: z.string().min(10).max(MAX_PDF_BASE64_CHARS),
       })
       .parse(input),
   )
@@ -1748,6 +1763,7 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     const path = `${row.parsha_key.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
     // Preserve the supplied replacement bytes; no automatic recompression.
     const buf = Buffer.from(data.fileBase64, "base64");
+    assertPdfBytes(buf);
     const { error: upErr } = await admin.storage
       .from("pdfs")
       .upload(path, buf, { contentType: "application/pdf", upsert: false });

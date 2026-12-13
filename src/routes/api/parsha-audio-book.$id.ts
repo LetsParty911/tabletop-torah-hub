@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/parsha-audio-book/$id")({
         return json({ error: "Cover unavailable" }, 404);
       const assetPath = kind === "cover" ? book.cover_path! : book.audio_path!;
       const { data: signed, error: signError } = await admin.storage.from(AUDIO_BOOK_BUCKET)
-        .createSignedUrl(assetPath, 3600, kind === "download" ? { download: audioBookDownloadName(book) } : undefined);
+        .createSignedUrl(assetPath, kind === "play" ? 1800 : 300, kind === "download" ? { download: audioBookDownloadName(book) } : undefined);
       if (signError || !signed?.signedUrl) return json({ error: "Audio temporarily unavailable" }, 503);
 
       // Count requests to listen or download, not completed listening or saved files.

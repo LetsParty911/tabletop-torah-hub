@@ -24,7 +24,8 @@ export const Route = createFileRoute("/api/vpn-diagnostic")({
       GET: async ({ request }) => {
         const url = new URL(request.url);
         // Never enable this unauthenticated diagnostic on the public .com site.
-        if (!url.hostname.endsWith(".vercel.app")) {
+        // Retired: header-derived IP lookups must not be callable anonymously.
+        if (url.hostname) {
           return new Response("Not found", {
             status: 404, headers: { ...headers, "Content-Type": "text/plain" },
           });

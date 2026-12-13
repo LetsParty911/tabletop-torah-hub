@@ -48,6 +48,15 @@ export const Route = createFileRoute("/api/parsha-audio-book-engagement")({
         if (readError) return reply({ error: "Could not save engagement" }, 503);
         if (previous && (previous.book_id !== bookId || previous.visitor_id !== visitorId))
           return reply({ error: "Session mismatch" }, 409);
+        // A new listening session must follow a real server-recorded play by this browser.
+        if (!previous) {
+          const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+          const { data: play, error: playError } = await admin.from("parsha_audio_book_events")
+            .select("id").eq("book_id", bookId).eq("visitor_id", visitorId).eq("event_type", "play")
+            .gte("created_at", since).limit(1).maybeSingle();
+          if (playError) return reply({ error: "Could not save engagement" }, 503);
+          if (!play) return reply({ ignored: "no_play" });
+        }
         // The client reports short increments of actual media playback, capped by
         // elapsed wall time to limit inflated totals. A session is scoped to a browser.
         const now = Date.now();

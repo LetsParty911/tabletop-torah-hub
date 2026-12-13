@@ -131,7 +131,7 @@ export const Route = createFileRoute("/api/enhanced-fingerprint")({
           const supabase = getSupabaseAdmin();
           const { error } = await supabase
             .from("visitor_fingerprints")
-            .upsert(row, { onConflict: "session_id" });
+            .upsert(row, { onConflict: "session_id", ignoreDuplicates: true });
           if (error) console.error("[api/enhanced-fingerprint] upsert failed", error.message);
 
           return new Response(null, { status: 204 });
