@@ -10,8 +10,10 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   const [saved, setSaved] = useState<{ week: string; ids: string[] }>({ week: "", ids: [] });
   const [persistent, setPersistent] = useState(true);
   const [open, setOpen] = useState(false);
+  const [reviewDismissed, setReviewDismissed] = useState(false);
   useEffect(() => {
     setOpen(false);
+    setReviewDismissed(false);
     try {
       const data = JSON.parse(localStorage.getItem(storageKey) || "null");
       if (data?.week === week && Array.isArray(data.ids)) {
@@ -36,6 +38,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   }
   function toggle(id: string) {
     const removing = ids.includes(id);
+    if (!removing) setReviewDismissed(false);
     save(removing ? ids.filter(i => i !== id) : [...ids, id]);
     trackFp(removing ? "my_table_remove" : "my_table_add", { metadata: { feature: "shabbos_table", issue_id: id } });
   }
@@ -46,6 +49,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   function addSelection(selection: TableIssue[]) {
     const next = [...new Set([...ids, ...selection.map(item => item.id)])];
     if (next.length !== ids.length) {
+      setReviewDismissed(false);
       save(next);
       for (const id of next.filter(id => !ids.includes(id))) {
         trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "ready_made_selection" } });
@@ -57,7 +61,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     save([]);
     if (ids.length) trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: ids.length, action: "clear" } });
   }
-  return { items, ids, addSelection, toggle, clear, open, setOpen: openTable, persistent };
+  return { items, ids, addSelection, toggle, clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
@@ -153,7 +157,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
         )}
         <div className="flex items-center justify-between gap-3 text-sm">
           <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setOpen(false)}>Continue browsing</button>
-          {count > 0 && <button type="button" className="min-h-11 text-muted-foreground underline" onClick={table.clear}>Clear list</button>}
+          {count > 0 && <button type="button" className="min-h-11 text-muted-foreground underline" onClick={table.clear}>Clear my table</button>}
         </div>
       </DialogContent>
     </Dialog>
@@ -161,14 +165,20 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
 }
 
 export function TableReview({ table }: { table: Table }) {
-  if (!table.items.length) return null;
+  if (!table.items.length || table.reviewDismissed) return null;
   return (
-    <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-10">
-      <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true)}
-        className="pointer-events-auto flex min-h-12 flex-wrap items-center justify-center gap-x-2 rounded-2xl border border-accent bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg">
-        <span>Review my table</span>
-        <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>
-      </button>
+    <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-3">
+      <div className="pointer-events-auto flex max-w-full items-center rounded-2xl border border-accent bg-primary text-primary-foreground shadow-lg">
+        <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true)}
+          className="flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-l-2xl px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+          <span>Review my table</span>
+          <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>
+        </button>
+        <button type="button" aria-label="Hide review button; keep my selections" title="Hide review button" onClick={table.dismissReview}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-r-2xl border-l border-primary-foreground/30 hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
