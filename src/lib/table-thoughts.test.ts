@@ -10,10 +10,18 @@ describe("weekly Shabbos table thought", () => {
     expect(getTableThought("Mikaitz")).toEqual(approved);
   });
 
+  it("shows the Vayigash thought for the canonical key and prefixed label", () => {
+    const thought = getTableThought("Vayigash");
+    expect(thought?.quote).toContain("choose reconciliation over resentment");
+    expect(thought?.sourceHebrew).toBe("על פי בראשית מ״ה, ד׳–ה׳");
+    expect(getTableThought("Parshas Vayigash")).toEqual(thought);
+    expect(getTableThought("vayigash")).toEqual(thought);
+  });
+
   it("preserves previous approved thoughts and hides missing readings", () => {
     expect(getTableThought("Chayei Sarah")?.quote).toContain("Rivkah");
     expect(getTableThought("Toldos")?.quote).toContain("Rechovos");
-    expect(getTableThought("Vayigash")).toBeUndefined();
+    expect(getTableThought("Vayechi")).toBeUndefined();
     expect(getTableThought("")).toBeUndefined();
   });
 });
