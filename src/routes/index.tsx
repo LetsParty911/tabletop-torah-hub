@@ -335,6 +335,7 @@ export const Route = createFileRoute("/")({
                 image,
                 description:
                   "Torah For The Table Inc. is a New Jersey nonprofit organization recognized as a 501(c)(3), offering nine original weekly Torah series and printable Divrei Torah from respected publishers for Shabbos and Yom Tov.",
+                disambiguatingDescription: "Independent nonprofit online Torah library operated by Torah For The Table Inc. at torahforthetable.com, distinct from similarly titled books.",
                 email: "hello@torahforthetable.com",
               },
               {
@@ -803,7 +804,7 @@ function Index() {
             </h1>
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
-                Printable Divrei Torah, stories and questions for your Shabbos table.
+                Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
               </p>
             )}
             {(isFallback || postShabbos || resources.length === 0) && (
