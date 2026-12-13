@@ -511,6 +511,20 @@ function Index() {
   const [sectionScrollRequest, setSectionScrollRequest] = useState<{ id: string } | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [personalizationDismissed, setPersonalizationDismissed] = useState(false);
+  const [personalizationNow, setPersonalizationNow] = useState<number | null>(null);
+  useEffect(() => {
+    const refresh = () => setPersonalizationNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    try { setPersonalizationDismissed(window.localStorage.getItem("tftt:personalization-announcement-20261213") === "dismissed"); } catch { /* dismissal still works for this visit */ }
+    return () => window.clearInterval(timer);
+  }, []);
+  const showPersonalizationNew = personalizationNow !== null && personalizationNow >= Date.parse("2026-12-13T00:00:00-05:00") && personalizationNow < Date.parse("2026-12-27T00:00:00-05:00");
+  const dismissPersonalization = () => {
+    setPersonalizationDismissed(true);
+    try { window.localStorage.setItem("tftt:personalization-announcement-20261213", "dismissed"); } catch { /* dismissal still works for this visit */ }
+  };
   const [favoritesPersistent, setFavoritesPersistent] = useState(true);
   useEffect(() => {
     try { setFavoriteIds(parseFavoriteSeries(window.localStorage.getItem(FAVORITE_SERIES_STORAGE_KEY))); }
@@ -519,6 +533,7 @@ function Index() {
   const toggleFavorite = (id: string) => {
     const next = toggleFavoriteSeries(favoriteIds, id);
     setFavoriteIds(next);
+    trackFp("filter_change", { metadata: { filter: "favorites", action: next.includes(id.toLowerCase()) ? "save_series" : "remove_series", series_id: id } });
     try { window.localStorage.setItem(FAVORITE_SERIES_STORAGE_KEY, JSON.stringify(next)); }
     catch { setFavoritesPersistent(false); }
   };
@@ -729,6 +744,7 @@ function Index() {
   const browseFavorites = () => {
     clearFilters();
     setFavoritesOnly(!favoritesOnly);
+    trackFp("filter_change", { metadata: { filter: "favorites", value: !favoritesOnly } });
     setShowAllResources(true);
     setCollectionScrollRequest(n => n + 1);
   };
@@ -849,11 +865,12 @@ function Index() {
                     </a>
                   ))}
                   <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
-                  <ShabbosTable table={table} edition={availableEditionLabel} />
+                  <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
                       className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
                       <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
+                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-accent-foreground">New</span>}
                     </Button>
                   )}
                 </nav>
@@ -862,6 +879,25 @@ function Index() {
             )}
           </div>
         </section>
+        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
+          <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
+            <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
+            <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
+            <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
+              <div className="rounded-lg border border-accent/30 px-3 py-2">
+                <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
+                <button type="button" onClick={() => { browseAllSelections(); }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">Choose your publications</button>
+              </div>
+              {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
+                <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series on this device and find its weekly editions again.</p>
+                <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
+              </div>}
+            </div>
+          </section>
+        )}
         {(isFallback || resources.length === 0) && (
           <UpdateCountdown
             showCompactSignup={resources.length === 0}
