@@ -10,6 +10,7 @@ import { BookOpen, ChevronRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
 import { listParshaSeoSummaries } from "@/integrations/supabase/parsha-seo.functions";
+import { PUBLICATION_DISCOVERY_TOPICS, discoveryPublicationLink } from "@/lib/publication-discovery";
 
 export const Route = createFileRoute("/divrei-torah-parsha")({
   loader: async () => {
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/divrei-torah-parsha")({
   head: () => {
     const title = fitPageTitle("Divrei Torah on the Parsha", " — Weekly Dvar Torah Library");
     const description =
-      "Browse Divrei Torah on every weekly parsha: short vorts, printable Torah sheets, family-table material, stories, essays and deeper learning.";
+      "Find printable Divrei Torah, short vorts, Parsha questions for kids, stories, puzzles, illustrated Parsha sheets and classical Meforshim for Shabbos.";
     const url = "https://torahforthetable.com/divrei-torah-parsha";
     return {
       meta: [
@@ -83,6 +84,25 @@ function DivreiTorahParshaPage() {
           </p>
           <CollectionShare path="/divrei-torah-parsha" title="Divrei Torah on the Parsha" />
         </header>
+
+        <section className="mt-8">
+          <h2 className="font-serif text-2xl font-bold text-primary">Find Torah for Your Shabbos Table</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Choose a printable series for children, families or deeper learning, or explore short Divrei Torah by Parsha.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {PUBLICATION_DISCOVERY_TOPICS.map(topic => {
+              const destination = discoveryPublicationLink(topic.id);
+              if (!destination) return null;
+              return <article key={topic.id} className="rounded-xl border border-accent/25 bg-card/25 p-4">
+                <h3 className="font-serif text-lg font-bold text-primary"><Link to="/publication/$slug" params={{ slug: destination.slug }} className="hover:underline">{topic.title}</Link></h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{topic.introduction}</p>
+              </article>;
+            })}
+            <article className="rounded-xl border border-accent/25 bg-card/25 p-4">
+              <h3 className="font-serif text-lg font-bold text-primary"><Link to="/brief-insights" className="hover:underline">Short Divrei Torah for Shabbos</Link></h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Find brief Torah thoughts to share at the table when you have only a minute or two.</p>
+            </article>
+          </div>
+        </section>
 
         <section className="mt-10 rounded-2xl border border-accent/25 bg-card/30 p-5 sm:p-7">
           <h2 className="font-serif text-2xl font-bold text-primary">Browse by Parsha or Yom Tov</h2>
