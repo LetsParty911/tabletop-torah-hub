@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCohorts,
+  qualifiedRetentionTimelines,
   computeWeeklyLoyalty,
   DAY_MS,
   weekKey,
@@ -101,5 +102,63 @@ describe("weekly loyalty", () => {
     expect(weekKey(Date.parse("2026-03-01T12:00:00.000Z"))).toBe(
       weekKey(Date.parse("2026-02-23T00:00:00.000Z")),
     );
+  });
+});
+
+describe("human-qualified retention timelines", () => {
+  const row = (visitor_id: string, session_id: string, day: number, event_name = "publication_click", extra = {}) => ({
+    visitor_id, session_id, event_name, occurred_at: new Date(NOW - (40 - day) * DAY_MS).toISOString(),
+    device_type: "desktop", source_group: "Direct", ...extra,
+  });
+
+  it("counts real separate visits and excludes uncertain, automated and internal sessions", () => {
+    const rows = [
+      row("reader", "first", 0),
+      row("reader", "first", 1, "heartbeat"),
+      row("reader", "uncertain-return", 1, "page_view"),
+      row("reader", "cloud-return", 2, "page_view", { as_organization: "Google Cloud" }),
+      row("reader", "internal-return", 3),
+      row("reader", "internal-return", 3, "heartbeat", { is_internal: true }),
+      row("real-return", "initial", 0),
+      row("real-return", "return", 1, "human_signal"),
+      row("bot-only", "bot", 0, "page_view", { as_organization: "Microsoft Azure" }),
+      row("uncertain-only", "uncertain", 0, "page_view"),
+      row("qa-only", "qa", 0, "publication_click", { is_internal: true }),
+    ];
+    const snapshot = JSON.stringify(rows);
+    const { timelines, trafficQuality } = qualifiedRetentionTimelines(rows);
+    expect(timelines.map(t => t.visitorId).sort()).toEqual(["reader", "real-return"]);
+    expect(timelines.find(t => t.visitorId === "reader")?.sessionStarts).toEqual([NOW - 40 * DAY_MS]);
+    for (const window of ["D1", "D7", "D30"] as const) {
+      expect(at(window, timelines).eligible).toBe(2);
+      expect(at(window, timelines).returned).toBe(1);
+      expect(at(window, timelines).rate).toBeNull();
+    }
+    expect(trafficQuality.suspected_automation).toBe(2);
+    expect(trafficQuality.uncertain).toBe(2);
+    expect(trafficQuality.internal_test).toBe(2);
+    expect(JSON.stringify(rows)).toBe(snapshot);
+  });
+
+  it("uses first qualified session, retains real corporate readers, and counts distinct weeks", () => {
+    const { timelines } = qualifiedRetentionTimelines([
+      row("corporate-reader", "passive", -2, "page_view", { as_organization: "Google Cloud" }),
+      row("corporate-reader", "first", 0, "publication_click", { as_organization: "Google Cloud" }),
+      row("corporate-reader", "return", 7, "publication_click", { as_organization: "Google Cloud" }),
+      row("corporate-reader", "excluded", 14, "publication_click", { referrer_host: "lovable.dev" }),
+    ]);
+    expect(timelines).toEqual([{ visitorId: "corporate-reader", firstSession: NOW - 40 * DAY_MS,
+      sessionStarts: [NOW - 40 * DAY_MS, NOW - 33 * DAY_MS] }]);
+    expect(computeWeeklyLoyalty(timelines).twoPlusWeeks).toBe(1);
+  });
+
+  it("keeps legitimate multi-route browsing eligible when path evidence is available", () => {
+    const { timelines } = qualifiedRetentionTimelines([
+      row("browser", "navigation", 0, "page_view", { path: "/" }),
+      row("browser", "navigation", 0.0002, "page_view", { path: "/archive" }),
+      row("browser", "navigation", 0.0004, "page_view", { path: "/publications" }),
+    ]);
+    expect(timelines).toHaveLength(1);
+    expect(timelines[0]?.sessionStarts).toHaveLength(1);
   });
 });
