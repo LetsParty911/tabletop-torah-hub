@@ -195,6 +195,9 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("link", { name: "Get weekly reminders" }).getAttribute("href")).toBe("#homepage-weekly-reminders");
+    const reminders = within(document.getElementById("homepage-weekly-reminders")!);
+    expect(reminders.getByText("Add a weekly reminder to your calendar")).toBeTruthy();
+    expect(reminders.getByText("Add to Home Screen")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
