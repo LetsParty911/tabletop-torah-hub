@@ -27,6 +27,26 @@ export const Route = createFileRoute("/about")({
         { name: "twitter:image", content: image },
       ],
       links: [{ rel: "canonical", href: url }],
+      scripts: [{
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          "@id": url + "#about",
+          url,
+          name: title,
+          description,
+          isPartOf: { "@id": "https://torahforthetable.com/#website" },
+          mainEntity: {
+            "@type": "Organization",
+            "@id": "https://torahforthetable.com/#organization",
+            name: "Torah For The Table",
+            legalName: "Torah For The Table Inc.",
+            url: "https://torahforthetable.com/",
+            nonprofitStatus: "https://schema.org/Nonprofit501c3",
+          },
+        }),
+      }],
     };
   },
 });
