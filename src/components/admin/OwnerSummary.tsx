@@ -354,6 +354,11 @@ export default function OwnerSummary({
         {!cohorts && !cohortError && <p className="text-sm text-muted-foreground">Working out return rates…</p>}
         {cohorts && (
           <div className="space-y-3 text-sm">
+            <p className="text-xs text-muted-foreground">
+              Retention uses high-confidence and likely-human sessions only. Browser IDs are not identified people.
+              Excluded sessions: {cohorts.trafficQuality.suspected_automation} suspected automation ·{" "}
+              {cohorts.trafficQuality.uncertain} uncertain · {cohorts.trafficQuality.internal_test} internal/test.
+            </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {cohorts.cohorts.map((cohort) => (
                 <div key={cohort.window} className="rounded-md border border-border p-3">
@@ -384,10 +389,9 @@ export default function OwnerSummary({
               {cohorts.loyalty.fourPlusWeeks} · of {cohorts.loyalty.visitorsConsidered} visitors seen in
               the last {cohorts.lookbackDays} days. Returns are counted from separate visits, so extra
               activity inside one visit never counts. The 7-day and 30-day figures are cumulative — a
-              return on any day inside the period counts. Only visitors whose very first visit we
-              actually observed can enter a cohort ({cohorts.leftCensoredVisitors} excluded because
-              they were already visiting before this period), and percentages are hidden under 10
-              eligible visitors.
+              return on any day inside the period counts. Only browser IDs with a qualified first visit
+              and no observed history before this period enter a cohort ({cohorts.leftCensoredVisitors} excluded
+              for earlier history). Percentages are hidden under 10 eligible browser IDs.
             </p>
           </div>
         )}
