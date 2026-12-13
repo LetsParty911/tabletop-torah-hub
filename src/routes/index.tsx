@@ -1,7 +1,8 @@
+import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { getTableThought } from "@/lib/table-thoughts";
@@ -107,27 +108,6 @@ const ADDITIONAL_PUBLICATION_PRIORITY = [
 function additionalPriority(r: Resource): number {
   const rank = ADDITIONAL_PUBLICATION_PRIORITY.findIndex(id => id === r.publication_id);
   return rank < 0 ? ADDITIONAL_PUBLICATION_PRIORITY.length : rank;
-}
-
-/** Group only explicitly identified holiday pieces already in the displayed
- * collection. Never infer a holiday from a generic series description. */
-function seasonalTopic(r: Resource): string | null {
-  const explicit = [r.title, r.subtitle, ...(r.tags ?? [])].filter(Boolean).join(" ");
-  const topics: [RegExp, string][] = [
-    [/\b(?:chanukah?|hanukkah?|hanukah?|chanukkah?)\b/i, "Chanukah"],
-    [/\bpurim\b/i, "Purim"],
-    [/\b(?:pesach|passover)\b/i, "Pesach"],
-    [/\b(?:shavuos|shavuot)\b/i, "Shavuos"],
-    [/\brosh hashanah?\b/i, "Rosh Hashanah"],
-    [/\byom kippur\b/i, "Yom Kippur"],
-    [/\b(?:sukkos|sukkot|simchas torah|simchat torah|shemini atzeres|shemini atzeret)\b/i, "Sukkos"],
-  ];
-  for (const [pattern, topic] of topics) if (pattern.test(explicit)) return topic;
-  // This recurring series uses a generic title; the published Chanukah
-  // edition has an explicit issue-specific description.
-  if (r.publication_id === "0a9786e9-79ef-49a6-93e9-63fb2c52f781" &&
-      /^inspiring chanukah stories\b/i.test(r.description?.trim() ?? "")) return "Chanukah";
-  return null;
 }
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
@@ -422,9 +402,13 @@ function Index() {
   // and a platform/CDN can occasionally serve older SSR HTML even after the database
   // has newer published PDFs. A client-side server-function refresh ensures readers
   // see the current published collection without requiring a hard refresh.
-  const [resources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
+  const [rawResources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
+  const resources = useMemo(() => {
+    const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
+    return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
+  }, [rawResources, collectionCheckedAt, readingDate]);
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
@@ -786,11 +770,11 @@ function Index() {
         <section className="border-b border-accent/30">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
-              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
+              {isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? `${availableEditionLabel} — Weekly Divrei Torah`
+                ? `${currentLabel} — Weekly Divrei Torah`
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
@@ -804,7 +788,7 @@ function Index() {
                 Printable Divrei Torah, stories and questions for your Shabbos table.
               </p>
             )}
-            {(!hasAvailableFallback && (isFallback || postShabbos || resources.length === 0)) && (
+            {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
                   ? "This week's Divrei Torah are being prepared. New selections every Thursday."
@@ -813,7 +797,7 @@ function Index() {
                     : "New Divrei Torah will appear here as soon as they are published."}
               </p>
             )}
-            {heroDateLine && !hasAvailableFallback && (
+            {heroDateLine && (
               <p className="mt-1 text-sm font-medium text-primary">{heroDateLine}</p>
             )}
             {showWeeklyStatus && collectionComplete && (
