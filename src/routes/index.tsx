@@ -1398,7 +1398,7 @@ function Index() {
           </section>
         )}
 
-        {!isFallback && tableThought && (
+        {tableThought && (
           <section
             aria-labelledby="table-thought-heading"
             className="mx-auto w-full max-w-3xl rounded-2xl border border-accent/50 bg-card/70 px-5 py-5 text-center shadow-sm sm:px-8 sm:py-6"
@@ -1410,7 +1410,7 @@ function Index() {
               TABLE TALK
             </h2>
             <p className="mt-1 font-sans text-[11px] uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">
-              A THOUGHT FOR YOUR SHABBOS TABLE
+              A THOUGHT FOR YOUR SHABBOS TABLE · {currentLabel}
             </p>
             <blockquote className="mx-auto mt-3 max-w-2xl font-serif text-lg leading-relaxed text-primary sm:text-2xl sm:leading-relaxed">
               “{tableThought.quote}”
