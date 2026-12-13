@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_SEARCH_PILOT, normalizePdfContentQuery, publicPdfContentHits } from "./pdf-content-search";
+import { CONTENT_SEARCH_PILOT, normalizePdfContentQuery, publicPdfContentHits, verifiedPdfSearchCoverage } from "./pdf-content-search";
 
 describe("limited English PDF content search", () => {
   it("normalizes the same curated variants as the index", () => {
@@ -29,5 +29,18 @@ describe("limited English PDF content search", () => {
       {pdf_id:id,page_numbers:[1,1],matching_pages:2},{pdf_id:id,page_numbers:[1],matching_pages:2}]) {
       expect(() => publicPdfContentHits([row])).toThrow();
     }
+  });
+});
+
+describe("verified coverage", () => {
+  it("counts exact eligible editions, including zero", () => {
+    const rows = Object.entries(CONTENT_SEARCH_PILOT).map(([pdf_id, meta]) => ({ pdf_id, page_count: meta.pages }));
+    expect(verifiedPdfSearchCoverage(rows)).toBe(9);
+    expect(verifiedPdfSearchCoverage(rows.slice(0, 6))).toBe(6);
+    expect(verifiedPdfSearchCoverage([])).toBe(0);
+    expect(verifiedPdfSearchCoverage(null)).toBeNull();
+    expect(verifiedPdfSearchCoverage([rows[0], rows[0]])).toBeNull();
+    expect(verifiedPdfSearchCoverage([{...rows[0], page_count: 99}])).toBeNull();
+    expect(verifiedPdfSearchCoverage([{pdf_id:"unknown", page_count:1}])).toBeNull();
   });
 });

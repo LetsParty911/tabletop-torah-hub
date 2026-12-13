@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { getPdfContentSearchConfig, searchPdfContent } from "@/lib/pdf-content-search.functions";
-import { CONTENT_SEARCH_MAX_LENGTH, normalizePdfContentQuery, type PdfContentHit } from "@/lib/pdf-content-search";
+import { CONTENT_SEARCH_MAX_RESULTS, CONTENT_SEARCH_MAX_LENGTH, normalizePdfContentQuery, type PdfContentHit } from "@/lib/pdf-content-search";
 import { type ArchiveSearch } from "@/lib/archive-search";
 import { PublicationCardTracker } from "./PublicationCardTracker";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -10,6 +10,7 @@ type Status = "idle" | "loading" | "ok" | "invalid" | "unsupported" | "unavailab
 
 export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSearch }) {
   const [enabled, setEnabled] = useState(false);
+  const [searchableCount, setSearchableCount] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [hits, setHits] = useState<PdfContentHit[]>([]);
@@ -18,7 +19,10 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
   useEffect(() => {
     let active = true;
     void getPdfContentSearchConfig().then((config) => {
-      if (active) setEnabled(config.enabled === true);
+      if (active) {
+        setEnabled(config.enabled === true);
+        setSearchableCount(typeof config.searchableCount === "number" ? config.searchableCount : null);
+      }
     }).catch(() => {});
     return () => { active = false; };
   }, []);
@@ -54,7 +58,13 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
   return (
     <section className="rounded-xl border border-accent/30 bg-card/40 p-4 sm:p-5" aria-labelledby="pdf-content-search-heading">
       <h2 id="pdf-content-search-heading" className="font-serif text-lg font-semibold text-primary">Search inside our Divrei Torah</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Pilot: English text in nine Torah For The Table Originals for Miketz 5787. Search by topic, name, or a few words. All words must appear on the same page. This is separate from the full archive's title search and filters.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Pilot: English text in approved Torah For The Table Originals for Miketz 5787. Search by topic, name, or a few words. All words must appear on the same page. This is separate from the full archive's title search and filters.</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {searchableCount === null
+          ? "Replaced or withdrawn editions may be temporarily excluded from content search."
+          : `${searchableCount} of ${CONTENT_SEARCH_MAX_RESULTS} pilot editions searchable at page load.`}
+        {searchableCount !== null && searchableCount < CONTENT_SEARCH_MAX_RESULTS && " Some editions are awaiting indexing or review. Published editions remain available through the archive."}
+      </p>
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={submit}>
         <label className="flex-1 text-sm font-medium text-primary">
           Search inside PDFs
@@ -70,7 +80,7 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
         {status === "unsupported" && "This pilot supports English text only. Please use the archive search for Hebrew titles."}
         {status === "invalid" && "Enter between one and eight search terms (up to 200 characters)."}
         {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the archive search below."}
-        {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the nine-publication pilot.</> :
+        {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the currently searchable pilot editions.</> :
           <>{hits.length} {hits.length === 1 ? "publication" : "publications"} matching “{submittedQuery}”</>)}
       </div>
       {status === "ok" && hits.length > 0 && (
