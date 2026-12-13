@@ -802,3 +802,51 @@ it("keeps My Shabbos Table in selection order across filters and scopes it to th
   expect(pick(1).getAttribute("aria-pressed")).toBe("false");
   window.localStorage.removeItem("tftt.shabbos-table.v1");
 });
+
+it("adds complete weekly sets once, preserving the reader's own choices and page totals", () => {
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+  setHomepage(false);
+  state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, i) => ({
+    ...example(i + 1, "Lech-Lecha"), publication_id: series.publicationId, title: series.title,
+    jewish_year: 5787, page_count: series.key === "pictures" ? 1 : series.key === "stories" ? 3 : 2,
+  }));
+  render(<Homepage />);
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  fireEvent.click(button("My Shabbos Table: Parsha Puzzles"));
+  fireEvent.click(button(/^Ready-made Shabbos selections/));
+  const sets = within(screen.getByRole("region", { name: "Ready-made Shabbos selections" }));
+  expect(sets.getAllByRole("listitem")).toHaveLength(5);
+  expect(sets.getByText("4 PDFs · 8 pages")).toBeTruthy();
+  fireEvent.click(button("Add set: A Quick Shabbos Table"));
+  const list = () => within(screen.getByRole("dialog")).getAllByRole("link").map(el => el.textContent);
+  expect(list()).toEqual(["Parsha Puzzles", "The Illustrated Parsha", "Parsha Questions & Answers"]);
+  fireEvent.click(button("Continue browsing"));
+  fireEvent.click(button("Add 1 more: Complete Family Collection"));
+  expect(list()).toHaveLength(4);
+  fireEvent.click(button("Continue browsing"));
+  fireEvent.click(button("Review my table: Family Shabbos Table"));
+  expect(list()).toHaveLength(4);
+  fireEvent.click(button("Clear list"));
+  fireEvent.click(button("Continue browsing"));
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+});
+
+it("excludes missing issues, title lookalikes and other editions from ready-made sets", () => {
+  setHomepage(true);
+  const issue = (key: string, n: number) => ({
+    ...example(n, "Noach"), jewish_year: 5787,
+    publication_id: ORIGINAL_PROMOTION_SERIES.find(s => s.key === key)!.publicationId,
+  });
+  state.loader.resources = [
+    issue("pictures", 1), { ...issue("qa", 2), jewish_year: 5786 },
+    { ...issue("qa", 3), parsha_key: "Lech-Lecha" },
+    { ...issue("qa", 4), publication_id: null, title: "Parsha Questions & Answers" },
+  ];
+  const view = render(<Homepage />);
+  expect(screen.queryByRole("region", { name: "Ready-made Shabbos selections" })).toBeNull();
+  view.unmount();
+  state.loader.resources.push(issue("qa", 5));
+  render(<Homepage />);
+  fireEvent.click(screen.getByRole("button", { name: /^Ready-made Shabbos selections.*Noach/ }));
+  expect(within(screen.getByRole("region", { name: "Ready-made Shabbos selections" })).getAllByRole("listitem")).toHaveLength(1);
+});

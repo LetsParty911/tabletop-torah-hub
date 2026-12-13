@@ -36,9 +36,14 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   function toggle(id: string) {
     save(ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);
   }
-  return { items, ids, toggle, clear: () => save([]), open, setOpen, persistent };
+  function addSelection(selection: TableIssue[]) {
+    const next = [...new Set([...ids, ...selection.map(item => item.id)])];
+    if (next.length !== ids.length) save(next);
+    setOpen(true);
+  }
+  return { items, ids, addSelection, toggle, clear: () => save([]), open, setOpen, persistent };
 }
-type Table = ReturnType<typeof useShabbosTable>;
+export type Table = ReturnType<typeof useShabbosTable>;
 
 export function TableChoice({ table, id, title }: { table: Table; id: string; title: string }) {
   const selected = table.ids.includes(id);
