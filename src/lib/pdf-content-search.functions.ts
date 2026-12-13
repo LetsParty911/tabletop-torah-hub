@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { CONTENT_SEARCH_MAX_LENGTH, CONTENT_SEARCH_MAX_RESULTS, normalizePdfContentQuery, publicPdfContentHits, type PdfContentSearchResult } from "./pdf-content-search";
+import { CONTENT_SEARCH_PILOT, verifiedPdfSearchCoverage, CONTENT_SEARCH_MAX_LENGTH, CONTENT_SEARCH_MAX_RESULTS, normalizePdfContentQuery, publicPdfContentHits, type PdfContentSearchResult } from "./pdf-content-search";
 
 async function admin() {
   const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
@@ -11,9 +11,15 @@ export const getPdfContentSearchConfig = createServerFn({ method: "GET" }).handl
   try {
     const db = await admin();
     const { data, error } = await db.from("tftt_pdf_search_pilot_config").select("enabled").eq("id", 1).maybeSingle();
-    return { enabled: !error && data?.enabled === true };
+    if (error || data?.enabled !== true) return { enabled: false, searchableCount: null };
+    try {
+      const coverage = await db.rpc("tftt_pdf_search_pilot_coverage", { p_pdf_ids: Object.keys(CONTENT_SEARCH_PILOT) });
+      return { enabled: true, searchableCount: coverage.error ? null : verifiedPdfSearchCoverage(coverage.data) };
+    } catch {
+      return { enabled: true, searchableCount: null };
+    }
   } catch {
-    return { enabled: false };
+    return { enabled: false, searchableCount: null };
   }
 });
 export const searchPdfContent = createServerFn({ method: "POST" })
