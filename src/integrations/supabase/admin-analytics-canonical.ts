@@ -17,7 +17,7 @@ import {
 import {
   computeCohorts,
   computeWeeklyLoyalty,
-  type VisitorTimeline,
+  qualifiedRetentionTimelines,
 } from "@/lib/retention-cohorts";
 import { aggregatePublications } from "@/lib/publication-funnel";
 import { weeklyReaderLoyalty } from "@/lib/weekly-reader-loyalty";
@@ -1797,6 +1797,7 @@ type TimelineRow = {
   occurred_at: string;
   is_internal?: boolean | null;
   event_name: string | null;
+  path?: string | null;
   source_group?: string | null;
   referrer_host?: string | null;
   user_agent?: string | null;
@@ -1810,9 +1811,8 @@ async function fetchTimelineRows(sinceIso: string): Promise<TimelineRow[]> {
   const out: TimelineRow[] = [];
   const pageSize = 1000;
   const maxRows = 60_000;
-  const columns = (await eventColumns()).includes("is_internal")
-    ? "visitor_id, session_id, occurred_at, event_name, source_group, referrer_host, user_agent, device_type, as_organization, metadata, is_internal"
-    : "visitor_id, session_id, occurred_at, event_name, source_group, referrer_host, user_agent, device_type, metadata";
+  const available = new Set((await eventColumns()).split(",").map((column) => column.trim()));
+  const columns = ["visitor_id", "session_id", "occurred_at", "event_name", "path", "source_group", "referrer_host", "user_agent", "device_type", "as_organization", "metadata", "is_internal"].filter((column) => available.has(column)).join(", ");
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     const { data, error } = await admin
@@ -1838,37 +1838,16 @@ export const adminRetentionCohorts = createServerFn({ method: "POST" })
 
     const lookbackDays = 120;
     const observationStartIso = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
-    const rows = (await fetchTimelineRows(observationStartIso)).filter((row) => row.is_internal !== true);
+    const rows = await fetchTimelineRows(observationStartIso);
+    // Classify full sessions before discarding anything: an internal marker
+    // on any event must exclude the entire session, not just that event.
+    const { timelines: qualified, trafficQuality } = qualifiedRetentionTimelines(rows);
 
-    // Distinct session starts per visitor. Repeat events inside one session
-    // collapse to that session's earliest timestamp, so a heartbeat or a
-    // second pageview can never register as a return.
-    const sessionFirstAt = new Map<string, { visitorId: string; at: number }>();
-    for (const row of rows) {
-      const vid = row.visitor_id?.trim();
-      const sid = row.session_id?.trim();
-      if (!vid || !sid) continue;
-      const at = Date.parse(row.occurred_at);
-      if (Number.isNaN(at)) continue;
-      const key = `${vid}::${sid}`;
-      const existing = sessionFirstAt.get(key);
-      if (!existing || at < existing.at) sessionFirstAt.set(key, { visitorId: vid, at });
-    }
-
-    const byVisitor = new Map<string, VisitorTimeline>();
-    for (const { visitorId, at } of sessionFirstAt.values()) {
-      const entry = byVisitor.get(visitorId) ?? { visitorId, firstSession: at, sessionStarts: [] };
-      if (at < entry.firstSession) entry.firstSession = at;
-      entry.sessionStarts.push(at);
-      byVisitor.set(visitorId, entry);
-    }
-
-    // Left-censoring: any visitor with canonical history before the
-    // observation period cannot be trusted to have their real day 0 here.
-    const priorVisitors = await fetchPriorVisitors([...byVisitor.keys()], observationStartIso);
-    const timelines = [...byVisitor.values()].map((timeline) => ({
+    // Preserve conservative left-censoring for browser IDs with any earlier
+    // canonical history; an unobserved first visit cannot be established.
+    const priorVisitors = await fetchPriorVisitors(qualified.map((timeline) => timeline.visitorId), observationStartIso);
+    const timelines = qualified.map((timeline) => ({
       ...timeline,
-      sessionStarts: timeline.sessionStarts.sort((a, b) => a - b),
       hasPriorHistory: priorVisitors.has(timeline.visitorId),
     }));
 
@@ -1878,6 +1857,7 @@ export const adminRetentionCohorts = createServerFn({ method: "POST" })
       lookbackDays,
       observationStart: observationStartIso,
       visitorsObserved: timelines.length,
+      trafficQuality,
       leftCensoredVisitors: timelines.filter((timeline) => timeline.hasPriorHistory).length,
       cohorts: computeCohorts(timelines, observationStart),
       loyalty: computeWeeklyLoyalty(timelines.filter((timeline) => !timeline.hasPriorHistory)),
