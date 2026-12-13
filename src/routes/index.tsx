@@ -2,7 +2,7 @@ import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } fro
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { getTableThought } from "@/lib/table-thoughts";
@@ -405,8 +405,10 @@ function Index() {
   const [rawResources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
-  const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
-  const resources = rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
+  const resources = useMemo(() => {
+    const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
+    return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
+  }, [rawResources, collectionCheckedAt, readingDate]);
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
