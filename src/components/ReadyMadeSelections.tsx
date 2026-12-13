@@ -14,7 +14,7 @@ const selections = [
 ];
 
 type Issue = TableIssue & {
-  publication_id: string | null;
+  publication_id?: string | null;
   parsha_key: string | null;
   jewish_year?: number | null;
 };
