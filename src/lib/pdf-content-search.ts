@@ -59,3 +59,18 @@ export function publicPdfContentHits(rows: unknown): PdfContentHit[] {
     return { id, title: meta.title, pageNumbers: numbers as number[] };
   });
 }
+
+/** Count only unique, currently eligible, allowlisted editions with matching
+ * page counts. Unknown/malformed coverage is not equivalent to zero. */
+export function verifiedPdfSearchCoverage(rows: unknown): number | null {
+  if (!Array.isArray(rows) || rows.length > CONTENT_SEARCH_MAX_RESULTS) return null;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") return null;
+    const { pdf_id: id, page_count: pages } = row as Record<string, unknown>;
+    if (typeof id !== "string" || !Object.hasOwn(CONTENT_SEARCH_PILOT, id) || seen.has(id)) return null;
+    if (pages !== CONTENT_SEARCH_PILOT[id as keyof typeof CONTENT_SEARCH_PILOT].pages) return null;
+    seen.add(id);
+  }
+  return seen.size;
+}
