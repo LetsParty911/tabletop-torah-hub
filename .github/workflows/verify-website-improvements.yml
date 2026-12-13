@@ -7,6 +7,7 @@ on:
       - "src/lib/parsha-normalize*"
       - "src/lib/table-chooser*"
       - "src/lib/publication-description*"
+      - "src/lib/publication-discovery*"
       - "src/lib/publication-filter*"
       - "src/lib/collection-status*"
       - "src/routes/archive.tsx"
@@ -116,6 +117,8 @@ jobs:
           bun test "${tests[@]}"
       - name: Verify immutable thumbnail inventory and URL fallbacks
         run: bunx vitest run --config vitest.ux.config.ts src/lib/verified-thumbnails.test.ts
+      - name: Verify canonical publication discovery pages
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/publication-discovery.test.ts
       - name: Verify publication thumbnail fit
         run: bunx vitest run --config vitest.ux.config.ts src/lib/publication-thumbnail-fit.test.ts
       - name: Verify accepted mobile typography improvements
