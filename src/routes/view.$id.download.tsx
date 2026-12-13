@@ -63,7 +63,7 @@ async function recordDownloadServed(
       const { data: prior } = await admin
         .from("analytics_events")
         .select(
-          "landing_path, device_type, source_group, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign, country, region, city",
+          "landing_path, device_type, source_group, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign",
         )
         .eq("session_id", sessionId)
         .eq("visitor_id", visitorId)

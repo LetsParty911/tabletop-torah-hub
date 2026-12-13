@@ -25,7 +25,7 @@ export function decodePdfUploadBase64(encoded: string, maxBytes = MAX_PDF_UPLOAD
  * original bytes are returned unchanged; never serialize the parsed document. */
 export async function validatePdfUpload(encoded: string): Promise<{ bytes: Buffer; pageCount: number }> {
   const bytes = decodePdfUploadBase64(encoded);
-  if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
+  if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
     throw new Error("Choose a valid PDF document.");
   }
   let pageCount: number;

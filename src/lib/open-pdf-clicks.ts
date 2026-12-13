@@ -152,6 +152,8 @@ export function shapeOpenPdfClickDetails<R extends OpenPdfRow & { referrer_host?
 }
 
 export function csvCell(value: unknown): string {
-  const s = value == null ? "" : String(value);
-  return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  let s = value == null ? "" : String(value);
+  // Neutralize spreadsheet formulas in text (numbers such as -3 stay numeric).
+  if (typeof value === "string" && /^[\s]*[=+\-@]|^[\t\r\n]/.test(s)) s = "'" + s;
+  return /[",\n\r']/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }

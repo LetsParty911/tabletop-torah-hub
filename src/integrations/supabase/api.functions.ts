@@ -879,7 +879,7 @@ export const getPdfById = createServerFn({ method: "GET" })
     const inventory = await readThumbnailInventory(admin);
     const { data: signed } = await admin.storage
       .from("pdfs")
-      .createSignedUrl(row.file_path, 60 * 60);
+      .createSignedUrl(row.file_path, 10 * 60);
     return {
       pdf: {
         id: row.id,
@@ -985,7 +985,7 @@ export const subscribeEmail = createServerFn({ method: "POST" })
   .inputValidator((input: { email: string; source?: string; consent?: boolean; attribution?: unknown }) =>
     z
       .object({
-        email: z.string().trim().email().max(254),
+        email: z.string().trim().email().max(254).regex(/^[^=+\-@\s]/, "Please enter a valid email."),
         source: z.string().max(64).optional(),
         consent: z.literal(true, { message: "Consent is required." }),
         attribution: z.unknown().optional(),
@@ -1001,6 +1001,17 @@ export const subscribeEmail = createServerFn({ method: "POST" })
     const tag = `[subscribe:${email.slice(0, 2)}***@${email.split("@")[1] ?? "?"}]`;
 
     console.log(`${tag} start`);
+
+    // An unsubscribed address is never re-added by an unverified public request.
+    const { data: prior } = await admin
+      .from("subscribers").select("id, active").eq("email", email).maybeSingle();
+    if (prior && !prior.active) {
+      console.log(`${tag} previously unsubscribed; not reactivated`);
+      return {
+        ok: false as const,
+        error: "This address previously unsubscribed. Please contact us to resubscribe.",
+      };
+    }
 
     // 1) Sender.net is the source of truth for the mailing list and owns the
     //    welcome-email automation. If it fails we must not claim success.
@@ -1022,12 +1033,7 @@ export const subscribeEmail = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (existing) {
-      if (!existing.active) {
-        await admin
-          .from("subscribers")
-          .update({ active: true, unsubscribed_at: null })
-          .eq("id", existing.id);
-      }
+      // Already subscribed: nothing to change locally.
     } else {
       const context = signupAttributionSchema.safeParse(data.attribution);
       // Atomic local insert + acquisition snapshot. If the migration is absent
