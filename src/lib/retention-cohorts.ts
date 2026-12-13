@@ -14,6 +14,31 @@
 //   for them; everyone else is reported separately as immature.
 // - Percentages follow the house rule: suppressed under 10 eligible.
 
+import { classifySessions, type SessionEventRow } from "./human-sessions";
+
+/** Only qualified sessions can establish a first visit or a return.
+ * Classify the complete session, including internal markers, before counting.
+ * Preserve raw events, and do not join browser IDs across devices. */
+export function qualifiedRetentionTimelines(rows: SessionEventRow[]) {
+  const classified = classifySessions(rows);
+  const byVisitor = new Map<string, VisitorTimeline>();
+  for (const session of classified.sessions.values()) {
+    if (!classified.humanIds.has(session.id) || !session.visitorId ||
+        !Number.isFinite(session.firstAt) || session.firstAt <= 0) continue;
+    const timeline = byVisitor.get(session.visitorId) ?? {
+      visitorId: session.visitorId, firstSession: session.firstAt, sessionStarts: [],
+    };
+    timeline.firstSession = Math.min(timeline.firstSession, session.firstAt);
+    timeline.sessionStarts.push(session.firstAt);
+    byVisitor.set(session.visitorId, timeline);
+  }
+  const timelines = [...byVisitor.values()].map((timeline) => ({
+    ...timeline,
+    sessionStarts: timeline.sessionStarts.sort((a, b) => a - b),
+  }));
+  return { timelines, trafficQuality: classified.counts };
+}
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type VisitorTimeline = {
