@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
 import { Fragment, useEffect, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
@@ -598,6 +599,10 @@ function Index() {
     const heading = homepageDisplayHeading(renameLegacySeriesText(base), r.publisher).title;
     return qualifier ? `${heading} — ${qualifier}` : heading;
   };
+  const table = useShabbosTable(
+    reminderWeekKey ?? `${displayedParshaKey}-${readingDate}`,
+    sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),
+  );
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
       (isHaazinuWeek && r.title === "Parsha Questions & Answers"
@@ -857,6 +862,7 @@ function Index() {
                     </a>
                   ))}
                   <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
+                  <ShabbosTable table={table} edition={availableEditionLabel} />
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
                       className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
@@ -1288,12 +1294,14 @@ function Index() {
                           variant="menu"
                         />
                       </div>
+                      <TableChoice table={table} id={r.id} title={displayTitle(r)} />
                     </PublicationCardTracker>
                     ))}
                     </Fragment>
                   ))}
                 </div>
 
+                <TableReview table={table} />
                 {filteredResources.length === 0 && (
                   <p className="mt-8 text-center text-muted-foreground max-w-md mx-auto">
                     {favoritesOnly && favoriteIds.length === 0

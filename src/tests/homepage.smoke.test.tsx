@@ -778,3 +778,27 @@ it("shows completion only for current-reading editorial progress", async () => {
   expect(screen.queryByText("1 more publication expected.")).toBeNull();
   expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
 });
+
+it("keeps My Shabbos Table in selection order across filters and scopes it to the edition", () => {
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+  setHomepage(false);
+  const view = render(<Homepage />);
+  const pick = (n: number) => screen.getByRole("button", { name: "My Shabbos Table: Sample Torah Sheet " + n });
+  fireEvent.click(pick(2));
+  fireEvent.click(pick(1));
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
+  fireEvent.click(screen.getByRole("button", { name: /Review my table.*2 selected.*3 pages/ }));
+  const list = within(screen.getByRole("dialog"));
+  expect(list.getAllByRole("link").map(el => el.textContent)).toEqual(["Sample Torah Sheet 2", "Sample Torah Sheet 1"]);
+  fireEvent.click(list.getByRole("button", { name: "Remove Sample Torah Sheet 2" }));
+  expect(list.getAllByRole("link")).toHaveLength(1);
+  fireEvent.click(list.getByRole("button", { name: "Continue browsing" }));
+  view.unmount();
+  const next = render(<Homepage />);
+  expect(pick(1).getAttribute("aria-pressed")).toBe("true");
+  next.unmount();
+  setHomepage(true);
+  render(<Homepage />);
+  expect(pick(1).getAttribute("aria-pressed")).toBe("false");
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+});
