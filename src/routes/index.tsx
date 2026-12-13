@@ -323,6 +323,8 @@ export const Route = createFileRoute("/")({
                 "@id": "https://torahforthetable.com/#organization",
                 name: "Torah For The Table",
                 legalName: "Torah For The Table Inc.",
+                alternateName: "torahforthetable.com",
+                nonprofitStatus: "https://schema.org/Nonprofit501c3",
                 url: "https://torahforthetable.com/",
                 logo: {
                   "@type": "ImageObject",
@@ -332,7 +334,7 @@ export const Route = createFileRoute("/")({
                 },
                 image,
                 description:
-                  "A nonprofit digital platform sharing printable Divrei Torah for the weekly parsha and Yom Tov for children, families, and those seeking deeper Torah learning.",
+                  "Torah For The Table Inc. is a New Jersey nonprofit organization recognized as a 501(c)(3), offering nine original weekly Torah series and printable Divrei Torah from respected publishers for Shabbos and Yom Tov.",
                 email: "hello@torahforthetable.com",
               },
               {
