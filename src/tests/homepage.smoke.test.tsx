@@ -194,7 +194,16 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     if (!collection) throw new Error("Missing weekly collection");
     expect(collection.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(collection.compareDocumentPosition(screen.getByRole("form", { name: /Weekly Torah signup/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Get weekly reminders" }).getAttribute("href")).toBe("#homepage-weekly-reminders");
+    const reminder = screen.getByRole("link", { name: "Get Weekly Reminders" });
+    expect(reminder.getAttribute("href")).toBe("#homepage-weekly-reminders");
+    expect(reminder.classList.contains("min-h-11")).toBe(true);
+    expect(reminder.classList.contains("rounded-full")).toBe(true);
+    expect(screen.getAllByRole("link", { name: "Get Weekly Reminders" })).toHaveLength(1);
+    const browse = screen.getByRole("button", { name: "Browse This Week's Printables" });
+    expect(browse.compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reminder.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.getElementById("homepage-weekly-reminders")?.contains(screen.getByRole("form", { name: /Weekly Torah signup/i }))).toBe(true);
+    expect(screen.getByText("Never miss a new weekly collection.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -604,6 +613,9 @@ it("omits the featured pick and Start Here safely for an empty collection", () =
   setHomepage(false);
   state.loader.resources = [];
   render(<Homepage />);
+  const reminder = screen.getByRole("link", { name: "Get Weekly Reminders" });
+  expect(reminder.getAttribute("href")).toBe("#homepage-weekly-reminders");
+  expect(screen.getAllByRole("link", { name: "Get Weekly Reminders" })).toHaveLength(1);
   expect(screen.queryByRole("region", { name: "Not Sure Where to Start?" })).toBeNull();
   expect(screen.queryByRole("article", { name: "This week's one-page pick" })).toBeNull();
 });
