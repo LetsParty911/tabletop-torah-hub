@@ -138,12 +138,12 @@ export default function WeeklyChecklistSection({
       <div className="mt-4 rounded-lg border border-accent/30 p-3">
         <div className="flex items-center gap-2 text-sm font-medium">
           {tableThought ? <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-          <span>Editorial checklist: A Thought for Your Shabbos Table</span>
-          <span className="ml-auto text-xs text-muted-foreground">{tableThought ? "Configured" : "Needs approval"}</span>
+          <span>Approve Weekly Dvar Torah</span>
+          <span className="ml-auto text-xs text-muted-foreground">{tableThought ? "Configured" : "Not configured"}</span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {tableThought ? "Confirm the thought and Torah source are appropriate for this week's reading." : "Prepare and approve a short, sourced thought for this week's reading."}
-          {" "}This is separate from the PDF upload count.
+          {tableThought ? "Review the configured thought and its Torah source." : "Prepare and approve a short, sourced thought for this week's reading."}
+          {" "}Editorial reminder only; approval is not recorded here. Separate from the PDF upload count.
         </p>
       </div>
 

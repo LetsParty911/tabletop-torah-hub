@@ -6,7 +6,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { getTableThought } from "@/lib/table-thoughts";
-import { BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -337,6 +337,7 @@ export const Route = createFileRoute("/")({
                 image,
                 description:
                   "Torah For The Table Inc. is a New Jersey nonprofit organization recognized as a 501(c)(3), offering nine original weekly Torah series and printable Divrei Torah from respected publishers for Shabbos and Yom Tov.",
+                disambiguatingDescription: "Independent nonprofit online Torah library operated by Torah For The Table Inc. at torahforthetable.com, distinct from similarly titled books.",
                 email: "hello@torahforthetable.com",
               },
               {
@@ -805,7 +806,7 @@ function Index() {
             </h1>
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
-                Printable Divrei Torah, stories and questions for your Shabbos table.
+                Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
               </p>
             )}
             {(isFallback || postShabbos || resources.length === 0) && (
@@ -846,11 +847,23 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
+              </div>
+            )}
+            <div className="mt-2">
+              <a
+                href="#homepage-weekly-reminders"
+                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+                Get Weekly Reminders
+              </a>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
+            </div>
+            {resources.length > 0 && (
+              <div>
                 <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
-                  <span className="mx-2" aria-hidden="true">·</span>
-                  <a href="#homepage-weekly-reminders" className="inline-block font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">Get weekly reminders</a>
                 </p>
                 <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
                   {!isCurrentYomKippur && [
@@ -881,6 +894,28 @@ function Index() {
             )}
           </div>
         </section>
+        {tableThought && (
+          <section
+            aria-labelledby="table-thought-heading"
+            className="mx-auto w-full max-w-3xl rounded-2xl border border-accent/50 bg-card/70 px-4 py-3 text-center shadow-sm sm:px-6 sm:py-4"
+          >
+            <h2
+              id="table-thought-heading"
+              className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-accent-readable sm:text-xs"
+            >
+              TABLE TALK
+            </h2>
+            <p className="mt-1 font-sans text-[11px] uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">
+              A THOUGHT FOR YOUR SHABBOS TABLE · {currentLabel}
+            </p>
+            <blockquote className="mx-auto mt-2 max-w-2xl font-serif text-base leading-relaxed text-primary sm:text-xl sm:leading-relaxed">
+              “{tableThought.quote}”
+            </blockquote>
+            <p lang="he" dir="rtl" className="mt-2 font-serif text-sm text-muted-foreground">
+              {tableThought.sourceHebrew}
+            </p>
+          </section>
+        )}
         {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
           <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
             <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
@@ -1404,28 +1439,6 @@ function Index() {
           </section>
         )}
 
-        {!isFallback && tableThought && (
-          <section
-            aria-labelledby="table-thought-heading"
-            className="mx-auto w-full max-w-3xl rounded-2xl border border-accent/50 bg-card/70 px-5 py-5 text-center shadow-sm sm:px-8 sm:py-6"
-          >
-            <h2
-              id="table-thought-heading"
-              className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-accent-readable sm:text-xs"
-            >
-              TABLE TALK
-            </h2>
-            <p className="mt-1 font-sans text-[11px] uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">
-              A THOUGHT FOR YOUR SHABBOS TABLE
-            </p>
-            <blockquote className="mx-auto mt-3 max-w-2xl font-serif text-lg leading-relaxed text-primary sm:text-2xl sm:leading-relaxed">
-              “{tableThought.quote}”
-            </blockquote>
-            <p lang="he" dir="rtl" className="mt-3 font-serif text-sm text-muted-foreground">
-              {tableThought.sourceHebrew}
-            </p>
-          </section>
-        )}
         {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
           <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
             <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
