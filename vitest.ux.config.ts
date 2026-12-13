@@ -24,6 +24,7 @@ export default defineConfig({
     "src/lib/archive-search.test.ts", "src/tests/archive.empty-state.test.tsx", "src/lib/navigation-recovery.test.ts",
     "src/lib/public-spelling.test.ts", "src/lib/reader-back-link.test.ts", "src/lib/reading-collection-navigation.test.ts",
     "src/lib/pdf-action-label.test.ts", "src/lib/publication-description.test.ts",
+    "src/lib/publication-discovery.test.ts",
     "src/lib/route-structure.test.ts",
     "src/lib/weekly-card-badges.test.ts", "src/components/HeaderSearchToggle.test.tsx",
     "src/components/FeaturedAudioBookCard.test.tsx",
