@@ -468,11 +468,34 @@ it("keeps the available earlier edition and next release separate without bundle
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
-  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
-  expect(screen.queryByText("Shabbos, December 5, 2026")).toBeNull();
+  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayeishev — Weekly Divrei Torah" })).toBeTruthy();
+  expect(screen.getByText("Shabbos, December 5, 2026")).toBeTruthy();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
+});
+
+it("retires expired Chanukah pieces from the Miketz fallback without hiding regular weekly issues", () => {
+  setHomepage(true);
+  state.loader.label = "Parshas Vayigash";
+  state.loader.parshaKey = "Vayigash";
+  state.loader.fallbackParshaKey = "Mikeitz";
+  state.loader.fallbackParshaLabel = "Parshas Mikeitz";
+  state.loader.readingDate = "2026-12-19";
+  state.loader.renderedAt = Date.parse("2026-12-13T02:59:00Z");
+  state.loader.resources = [
+    {...example(1, "Mikeitz"), title:"A Chanukah Miracle in Alabama"},
+    {...example(2, "Mikeitz"), title:"Why Was Rubashkin Liberated on Zos Chanukah?"},
+    {...example(3, "Mikeitz"), title:"Sweeter Than Honey", publication_id:"0a9786e9-79ef-49a6-93e9-63fb2c52f781", description:"Chanukah stories and Torah lessons"},
+    {...example(4, "Mikeitz"), title:"The Illustrated Parsha", publication_id:ORIGINAL_PROMOTION_SERIES[0]!.publicationId, description:"A Zos Chanukah connection"},
+    {...example(5, "Mikeitz"), title:"Ordinary Weekly Sheet"},
+  ];
+  render(<Homepage />);
+  expect(screen.getByRole("heading", {level:1,name:"Parshas Vayigash — Weekly Divrei Torah"})).toBeTruthy();
+  expect(screen.queryByRole("heading",{name:"Special Chanukah Selections"})).toBeNull();
+  expect(screen.queryByRole("link",{name:"Chanukah selections"})).toBeNull();
+  const hrefs = screen.getAllByRole("link",{name:"Open PDF"}).map(a=>a.getAttribute("href"));
+  expect(hrefs).toEqual(["/view/example-4/pdf","/view/example-5/pdf"]);
 });
 
 it("lists only existing individual issues in an earlier edition", () => {
