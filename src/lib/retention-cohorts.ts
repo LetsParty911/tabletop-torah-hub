@@ -149,3 +149,53 @@ export function computeWeeklyLoyalty(timelines: VisitorTimeline[]): WeeklyLoyalt
   }
   return { twoPlusWeeks: twoPlus, fourPlusWeeks: fourPlus, visitorsConsidered: timelines.length };
 }
+
+// Read every row in the requested retention window or fail explicitly. The
+// caller must use the same fixed time boundaries and deterministic ordering
+// (occurred_at, unique event_id) for the count and all page requests.
+export const RETENTION_PAGE_SIZE = 1000;
+export const RETENTION_MAX_ROWS = 250_000;
+const RETENTION_PAGE_CONCURRENCY = 6;
+
+export async function loadCompleteRetentionRows<T extends { event_id: string }>(
+  countRows: () => Promise<number>,
+  fetchPage: (offset: number, limit: number) => Promise<T[]>,
+): Promise<T[]> {
+  const expected = await countRows();
+  if (!Number.isSafeInteger(expected) || expected < 0) {
+    throw new Error("Retention report could not establish the full event count.");
+  }
+  if (expected > RETENTION_MAX_ROWS) {
+    throw new Error("Retention report exceeds its safe processing capacity. No partial statistics are shown.");
+  }
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  const pages = Math.ceil(expected / RETENTION_PAGE_SIZE);
+  for (let first = 0; first < pages; first += RETENTION_PAGE_CONCURRENCY) {
+    const offsets = Array.from(
+      { length: Math.min(RETENTION_PAGE_CONCURRENCY, pages - first) },
+      (_, i) => (first + i) * RETENTION_PAGE_SIZE,
+    );
+    const results = await Promise.all(offsets.map(async (offset) => {
+      const limit = Math.min(RETENTION_PAGE_SIZE, expected - offset);
+      const page = await fetchPage(offset, limit);
+      if (page.length !== limit) {
+        throw new Error("Retention report received an incomplete event page. Please retry.");
+      }
+      return page;
+    }));
+    for (const page of results) {
+      for (const row of page) {
+        if (!row.event_id || seen.has(row.event_id)) {
+          throw new Error("Retention report detected inconsistent event pagination. Please retry.");
+        }
+        seen.add(row.event_id);
+        rows.push(row);
+      }
+    }
+  }
+  if (rows.length !== expected || (await countRows()) !== expected) {
+    throw new Error("Retention event history changed during loading. Please retry.");
+  }
+  return rows;
+}
