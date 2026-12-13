@@ -2,7 +2,7 @@ import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launc
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
-import { FORMAT_TYPE_OPTIONS } from "@/lib/pdf-constants";
+import { FORMAT_TYPE_OPTIONS, MAX_PDF_UPLOAD_BASE64_CHARS } from "@/lib/pdf-constants";
 import { activeOriginalSeriesIds, groupOriginalEditions, type OriginalEditionRow } from "@/lib/original-editions";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
@@ -1412,7 +1412,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
         subtitle: z.string().max(500).nullable(),
         published: z.boolean(),
         fileName: z.string().min(1).max(255),
-        fileBase64: z.string().min(10),
+        fileBase64: z.string().min(10).max(MAX_PDF_UPLOAD_BASE64_CHARS),
         jewishYear: z.number().int().min(5000).max(7000),
         publicationId: z.string().uuid().nullable().optional(),
         primaryCategory: z.enum(["kids", "family", "in_depth", "reference"]).nullable().optional(),
@@ -1429,6 +1429,8 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { userId, email } = await requireAdmin(data.accessToken);
+    const { validatePdfUpload } = await import("@/lib/pdf-upload-validation.server");
+    const { bytes: buf, pageCount: derivedPageCount } = await validatePdfUpload(data.fileBase64);
     const admin = getSupabaseAdmin();
     const associationError = originalPublicationError(data.title, data.publicationId);
     if (associationError) throw new Error(associationError);
@@ -1480,20 +1482,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
     const path = `${data.parshaKey.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
     // Store the original PDF without lossy rewriting. Compression candidates
     // are generated only on explicit admin request and never published automatically.
-    const buf = Buffer.from(data.fileBase64, "base64");
-    // Page count is always derived from the uploaded PDF itself.
-    let derivedPageCount: number | null = null;
-    try {
-      const { PDFDocument } = await import("pdf-lib");
-      const doc = await PDFDocument.load(new Uint8Array(buf), {
-        updateMetadata: false,
-        ignoreEncryption: true,
-      });
-      derivedPageCount = doc.getPageCount();
-    } catch {
-      derivedPageCount = null;
-    }
-    const finalPageCount = derivedPageCount ?? data.pageCount ?? null;
+    const finalPageCount = derivedPageCount;
     if (data.published) {
       const qualityError = publicationQualityError({
         title: data.title, parsha_key: data.parshaKey, jewish_year: data.jewishYear,
@@ -1730,12 +1719,14 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
         accessToken: z.string().min(10),
         id: z.string().uuid(),
         fileName: z.string().min(1).max(255),
-        fileBase64: z.string().min(10),
+        fileBase64: z.string().min(10).max(MAX_PDF_UPLOAD_BASE64_CHARS),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
     await requireAdmin(data.accessToken);
+    const { validatePdfUpload } = await import("@/lib/pdf-upload-validation.server");
+    const { bytes: buf } = await validatePdfUpload(data.fileBase64);
     const admin = getSupabaseAdmin();
     const { data: row, error: rowErr } = await admin
       .from("pdfs")
@@ -1747,7 +1738,6 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${row.parsha_key.replace(/[^a-zA-Z0-9._-]/g, "_")}/${Date.now()}_${safeName}`;
     // Preserve the supplied replacement bytes; no automatic recompression.
-    const buf = Buffer.from(data.fileBase64, "base64");
     const { error: upErr } = await admin.storage
       .from("pdfs")
       .upload(path, buf, { contentType: "application/pdf", upsert: false });
