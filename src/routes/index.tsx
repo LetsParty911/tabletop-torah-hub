@@ -1,3 +1,4 @@
+import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
 import { Fragment, useEffect, useState } from "react";
@@ -967,6 +968,11 @@ function Index() {
               </aside>
             )}
           </section>
+        )}
+
+        {!isCurrentYomKippur && (
+          <ReadyMadeSelections key={reminderWeekKey} resources={sortedResources} parsha={displayedParshaKey}
+            edition={availableEditionLabel} table={table} />
         )}
 
         {(resources.length === 0 || showCompleteCollection) && (
