@@ -12,6 +12,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
+import { publicationDiscoveryTopic, discoveryTopicLinks } from "@/lib/publication-discovery";
 
 export const Route = createFileRoute("/publication/$slug")({
   loader: async ({ params }) => {
@@ -26,13 +27,14 @@ export const Route = createFileRoute("/publication/$slug")({
   head: ({ loaderData, params }) => {
     const publication = loaderData?.publication;
     const name = tfttOriginalSeriesById(publication?.id)?.title ?? publication?.name ?? "Publication";
-    const description = leadWithPublicationTitle(
+    const topic = publicationDiscoveryTopic(publication?.id);
+    const description = topic?.introduction ?? leadWithPublicationTitle(
       name,
       publication?.default_description?.trim() ||
         `${name} offers current and earlier printable editions on Torah For The Table.`,
     ) ?? "";
     const url = `https://torahforthetable.com/publication/${params.slug}`;
-    const title = fitPageTitle(name, " — Divrei Torah & Printable Editions");
+    const title = topic ? fitPageTitle(topic.title) : fitPageTitle(name, " — Divrei Torah & Printable Editions");
     const shareImages = publicationShareImages({ publicationId: publication?.id, title: publication ? name : null });
     const image = shareImages[0].url;
 
@@ -98,6 +100,7 @@ function PublicationPage() {
   const { publication, editions } = Route.useLoaderData();
   const displayName = tfttOriginalSeriesById(publication.id)?.title ?? publication.name;
   const latest = editions[0] ?? null;
+  const topic = publicationDiscoveryTopic(publication.id);
   const earlier = editions.slice(1);
   const defaultMeta = [
     audienceDisplay(publication.default_audience, publication.name, publication.id),
@@ -204,9 +207,9 @@ function PublicationPage() {
                     {defaultMeta}
                   </p>
                 )}
-                {publication.default_description && (
+                {(topic || publication.default_description) && (
                   <p className="mt-4 max-w-3xl font-serif text-base sm:text-lg leading-relaxed text-primary/85">
-                    {leadWithPublicationTitle(displayName, publication.default_description)}
+                    {topic?.introduction ?? leadWithPublicationTitle(displayName, publication.default_description)}
                   </p>
                 )}
                 <p className="mt-4 text-sm text-muted-foreground">
@@ -244,6 +247,21 @@ function PublicationPage() {
             <div className="mt-2">
               <EditionCard edition={latest} prominent />
             </div>
+          </section>
+        )}
+
+        {topic && latest && (
+          <section className="mt-8 rounded-2xl border border-accent/25 bg-card/25 p-5 sm:p-6">
+            <h2 className="font-serif text-2xl font-bold text-primary">{topic.title}</h2>
+            <h3 className="mt-4 font-serif text-lg font-bold text-primary">How to use it at your Shabbos table</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{topic.tableTip}</p>
+            <h3 className="mt-5 font-serif text-lg font-bold text-primary">More printable Torah for your table</h3>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {discoveryTopicLinks(topic.relatedIds).map(related => (
+                <li key={related.id}><Link to="/publication/$slug" params={{ slug: related.slug }} className="inline-flex min-h-11 items-center rounded-full border border-accent/40 px-3 text-sm font-semibold text-primary hover:bg-accent/10">{related.title}</Link></li>
+              ))}
+            </ul>
+            <Link to="/divrei-torah-parsha" className="mt-4 inline-block text-sm font-medium text-primary underline">Browse Divrei Torah by Parsha</Link>
           </section>
         )}
 
