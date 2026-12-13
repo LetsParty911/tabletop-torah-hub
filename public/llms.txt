@@ -1,14 +1,15 @@
 # Torah For The Table
 
-> A weekly collection of ready-to-print Divrei Torah for the Shabbos and Yom Tov table, curated for children, families, and deeper Torah learning. New collections are published every Thursday.
+> Torah For The Table Inc. is a New Jersey nonprofit corporation recognized as a 501(c)(3) tax-exempt organization. Its official website, https://torahforthetable.com/, provides weekly printable Divrei Torah for Shabbos and Yom Tov for children, families, and deeper Torah learning.
 
-Torah For The Table gathers hand-picked Divrei Torah publications for each week's parsha as downloadable PDFs. The publications are printable and organized by parsha and Jewish year.
+Torah For The Table publishes nine original weekly Torah series and curates independently authored publications from respected publishers with permission and attribution. Resources are free to access, organized by Parsha and Jewish year, and available as printable PDFs. New selections are added throughout the week.
 
-## Pages
+## Official pages
 
-- [This Week's Collection](/): The current parsha's Divrei Torah, filterable by audience (Children, Families, Deeper Learning).
-- [Brief Insights](/brief-insights): Bite-sized one-minute Torah insights ("vorts") on the parsha of the week, for saying over at the Shabbos table.
-- [Our Originals](/originals): Seven original weekly series: Parsha Questions & Answers, Stories for the Shabbos Table, In the Margins, Parsha Pearls from the Ramban, Insights from the Chizkuni, Treasures from the Medrash, and Questions Beneath the Surface. Published editions are available to read or print; series without published editions are marked accordingly.
-- [Archive](/archive): Past weekly collections, browsable by Jewish year and parsha.
-- [About](/about): What Torah For The Table is and who it serves.
-- [Contact](/contact): How to reach us or submit a publication.
+- [This Week's Collection](https://torahforthetable.com/): Weekly Divrei Torah, filterable by audience.
+- [About the organization](https://torahforthetable.com/about): Legal identity, nonprofit status, mission, activities, and contact information.
+- [Our Originals](https://torahforthetable.com/originals): The Illustrated Parsha, Parsha Questions & Answers, Parsha Puzzles, Stories for the Shabbos Table, Questions Beneath the Surface, Parsha Pearls from the Ramban, Treasures from the Medrash, Insights from the Chizkuni, and In the Margins.
+- [Divrei Torah on the Parsha](https://torahforthetable.com/divrei-torah-parsha): Browse weekly Torah portions and Yom Tov resources.
+- [Brief Insights](https://torahforthetable.com/brief-insights): Short Torah insights for the Shabbos table, when available.
+- [Archive](https://torahforthetable.com/archive): Past collections by Jewish year and Parsha.
+- [Contact](https://torahforthetable.com/contact): Publisher submissions, corrections, and organizational inquiries.
