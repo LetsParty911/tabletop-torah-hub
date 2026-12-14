@@ -15,6 +15,7 @@ on:
       - "src/integrations/supabase/admin-analytics-canonical*"
       - "vitest.ux.config.ts"
       - "src/components/admin/OwnerSummary.tsx"
+      - "src/components/admin/OwnerSummary.retention.test.tsx"
       - "src/lib/first-party-analytics.ts"
       - "src/lib/first-party-analytics.test.ts"
       - "src/routes/__root.tsx"
@@ -44,4 +45,4 @@ jobs:
       - name: Verify behavioral intelligence evidence
         run: bun test src/lib/behavioral-intelligence.test.ts
       - name: Verify aggregate engagement and canonical report regressions
-        run: bunx vitest run --config vitest.ux.config.ts src/lib/aggregate-engagement.test.ts src/integrations/supabase/admin-analytics-canonical.test.ts
+        run: bunx vitest run --config vitest.ux.config.ts src/lib/aggregate-engagement.test.ts src/integrations/supabase/admin-analytics-canonical.test.ts src/components/admin/OwnerSummary.retention.test.tsx
