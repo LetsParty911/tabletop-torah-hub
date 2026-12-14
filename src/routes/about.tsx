@@ -8,7 +8,7 @@ export const Route = createFileRoute("/about")({
   head: () => {
     const title = "About Torah For The Table | Weekly Divrei Torah";
     const description =
-      "Torah For The Table is a nonprofit digital platform sharing weekly Divrei Torah for Shabbos and Yom Tov, with printable resources for children, families, and deeper Torah learning.";
+      "Torah For The Table Inc. is a 501(c)(3) nonprofit offering weekly printable Divrei Torah for Shabbos and Yom Tov.";
     const url = "https://torahforthetable.com/about";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
     return {
