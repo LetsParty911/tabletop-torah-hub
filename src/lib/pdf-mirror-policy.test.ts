@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { selectVerifiedPdfMirror, validateSignedR2GetUrl, type SourceIdentity } from "./pdf-mirror-policy.server";
+import { describe, expect, it, vi } from "vitest";
+import { resolvePilotDownload, selectVerifiedPdfMirror, validateSignedR2GetUrl, type SourceIdentity } from "./pdf-mirror-policy.server";
 
 const publicationId = "11111111-2222-3333-4444-555555555555";
 const digest = "a".repeat(64);
@@ -108,5 +108,83 @@ describe("R2 signed URL structural checks (no live signature validation)", () =>
     for (const expiry of ["0", "301", "-1", "Infinity", "1.5", "3e2", ""]) {
       expect(validate(fixture(expiry))).toBeNull();
     }
+  });
+});
+
+
+describe("offline gated download selection", () => {
+  const filename = "Parshas-Miketz_Publication.pdf";
+  const url = String(fixture("90"));
+  const origin = "https://storage.example/approved.pdf";
+  const candidate = { ...input, access: "allowed" as const, adminLink: false, filename, accountId, bucket };
+  function dependencies() {
+    return {
+      originUrl: vi.fn(() => origin),
+      signGet: vi.fn(async (_key: string, _filename: string, _expiry: number, _signal: AbortSignal) => url),
+      probe: vi.fn(async (_url: string, _signal: AbortSignal) => ({
+        status: 206, contentType: "application/pdf",
+        contentRange: "bytes 0-4/" + source.bytes,
+        contentDisposition: 'attachment; filename="' + filename + '"',
+        prefix: "%PDF-",
+      })),
+    };
+  }
+  it("selects only the verified signed download with matching response metadata", async () => {
+    const deps = dependencies();
+    expect(await resolvePilotDownload(candidate, deps)).toEqual({provider: "r2", url});
+    expect(deps.signGet).toHaveBeenCalledWith(objectKey, filename, 90, expect.any(AbortSignal));
+    expect(deps.probe).toHaveBeenCalledWith(url, expect.any(AbortSignal));
+    expect(deps.originUrl).not.toHaveBeenCalled();
+  });
+  it("does not expose either storage origin after denial or unpublication", async () => {
+    for (const change of [{access: "denied" as const}, {published: false}, {currentPath: ""}]) {
+      const deps = dependencies();
+      expect(await resolvePilotDownload({...candidate, ...change}, deps)).toBeNull();
+      expect(deps.originUrl).not.toHaveBeenCalled();
+      expect(deps.signGet).not.toHaveBeenCalled();
+      expect(deps.probe).not.toHaveBeenCalled();
+    }
+  });
+  it("does not contact R2 for disabled, preview, changed, unlisted or admin-link requests", async () => {
+    for (const change of [
+      {enabled: false}, {kind: "preview" as const}, {adminLink: true},
+      {currentPath: "Miketz/replaced.pdf"}, {verifiedMirrors: []},
+      {currentSource: {...source, version: "changed"}}, {filename: "../wrong.pdf"},
+    ]) {
+      const deps = dependencies();
+      expect(await resolvePilotDownload({...candidate, ...change}, deps)).toEqual({provider: "supabase", url: origin});
+      expect(deps.signGet).not.toHaveBeenCalled();
+      expect(deps.probe).not.toHaveBeenCalled();
+    }
+  });
+  it("falls back on invalid signed URL or signing failure before probing", async () => {
+    for (const broken of ["https://evil.example/file", String(fixture("91"))]) {
+      const deps = dependencies();
+      deps.signGet.mockResolvedValue(broken);
+      expect(await resolvePilotDownload(candidate, deps)).toEqual({provider: "supabase", url: origin});
+      expect(deps.probe).not.toHaveBeenCalled();
+    }
+    const deps = dependencies();
+    deps.signGet.mockRejectedValue(new Error("signing failed"));
+    expect(await resolvePilotDownload(candidate, deps)).toEqual({provider: "supabase", url: origin});
+    expect(deps.probe).not.toHaveBeenCalled();
+  });
+  it("falls back on unavailable, non-PDF, wrong length, wrong filename or invalid prefix", async () => {
+    for (const change of [
+      {status: 403}, {status: 200}, {contentType: "text/html"},
+      {contentRange: "bytes 0-4/123"}, {contentDisposition: "inline"},
+      {contentDisposition: 'attachment; filename="wrong.pdf"'}, {prefix: "wrong"},
+    ]) {
+      const deps = dependencies();
+      deps.probe.mockResolvedValue({...await deps.probe(url, new AbortController().signal), ...change});
+      expect(await resolvePilotDownload(candidate, deps)).toEqual({provider: "supabase", url: origin});
+    }
+  });
+  it("falls back and aborts a stalled signing attempt", async () => {
+    const deps = dependencies();
+    deps.signGet.mockImplementation(() => new Promise<string>(() => {}));
+    expect(await resolvePilotDownload({...candidate, timeoutMs: 20}, deps)).toEqual({provider: "supabase", url: origin});
+    expect(deps.probe).not.toHaveBeenCalled();
+    expect(deps.signGet.mock.calls[0]?.[3].aborted).toBe(true);
   });
 });
