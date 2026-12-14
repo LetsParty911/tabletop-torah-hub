@@ -50,3 +50,7 @@ A future delivery adapter must:
 ## Current status
 
 Preparation complete only. No full independent backup, verified R2 bucket, copied object, or production delivery change is represented by this document. Existing production delivery remains authoritative.
+
+## Isolated signing adapter
+
+The draft includes an unmodified, MIT-licensed upstream aws4fetch source file (tag v1.0.20, Git blob ebc7212323ac9db1f8916c98fbc39cec37b26e76; license included) and a narrowly scoped GET-only wrapper. Vendoring avoids changing either existing dependency lockfile in this isolated pilot; replace it with a reviewed pinned package and regenerated lockfiles before production integration, or document and approve ongoing vendor maintenance. Cloudflare documents this signing library at https://developers.cloudflare.com/r2/examples/aws/aws4fetch/. Synthetic-credential tests independently verify the emitted signature, expiry, exact object and filename query. Actual R2 response-header override support must still be verified against the three approved private copies. Do not use the CI write credential in the delivery runtime. Require a separate bucket-scoped read-only key, owner-approved preview-only configuration, fresh storage object identity and an explicit production release decision. No credential or signed URL belongs in source or logs.

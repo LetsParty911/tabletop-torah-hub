@@ -1,3 +1,5 @@
+import { createHash, createHmac, webcrypto } from "node:crypto";
+import { signPrivateR2Get } from "./pdf-r2-signing.server";
 import { describe, expect, it, vi } from "vitest";
 import { probeSignedR2Download, resolvePilotDownload, selectVerifiedPdfMirror, validateSignedR2GetUrl, type SourceIdentity } from "./pdf-mirror-policy.server";
 
@@ -233,5 +235,57 @@ describe("bounded R2 range probe", () => {
       await expect(probeSignedR2Download(config, signal, fetcher)).rejects.toThrow();
       expect(fetcher).toHaveBeenCalledOnce();
     }
+  });
+});
+
+
+describe("private R2 signing adapter (synthetic credentials only)", () => {
+  const config = {
+    accountId: "b".repeat(32), bucket: "tftt-pdf-library",
+    accessKeyId: "DUMMYACCESSKEYONLY123456",
+    secretAccessKey: "d".repeat(64),
+  };
+  const name = "Parshas-Miketz_Publication.pdf";
+  const signal = new AbortController().signal;
+  it("signs the exact GET path, expiry and friendly filename using upstream SigV4", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    try {
+      const result = await signPrivateR2Get(config, objectKey, name, 90, signal);
+      const url = new URL(result);
+      expect(url.origin).toBe("https://" + config.accountId + ".r2.cloudflarestorage.com");
+      expect(url.pathname).toBe("/" + config.bucket + "/" + objectKey);
+      expect(url.searchParams.get("response-content-disposition")).toBe('attachment; filename="' + name + '"');
+      expect(url.searchParams.get("X-Amz-Expires")).toBe("90");
+      expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
+      expect(url.searchParams.get("X-Amz-Credential")).toMatch(/\/\d{8}\/auto\/s3\/aws4_request$/);
+      expect(result).not.toContain(config.secretAccessKey);
+
+      // Independently reconstruct the signature from the actual emitted URL
+      // with Node's HMAC/SHA256 instead of the upstream WebCrypto functions.
+      const date = url.searchParams.get("X-Amz-Date")!;
+      const scope = date.slice(0, 8) + "/auto/s3/aws4_request";
+      const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+      const query = [...url.searchParams].filter(([k]) => k !== "X-Amz-Signature")
+        .map(([k,v]) => enc(k) + "=" + enc(v)).sort().join("&");
+      const canonical = ["GET", url.pathname, query, "host:" + url.host + "\n", "host", "UNSIGNED-PAYLOAD"].join("\n");
+      const message = ["AWS4-HMAC-SHA256", date, scope, createHash("sha256").update(canonical).digest("hex")].join("\n");
+      const hmac = (key: string | Buffer, value: string) => createHmac("sha256", key).update(value).digest();
+      const key = hmac(hmac(hmac(hmac("AWS4" + config.secretAccessKey, date.slice(0, 8)), "auto"), "s3"), "aws4_request");
+      expect(url.searchParams.get("X-Amz-Signature")).toBe(hmac(key, message).toString("hex"));
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("rejects invalid keys, filenames, bucket, account, expiry and missing credentials", async () => {
+    for (const [settings, key, filename, expiry] of [
+      [config, "../file.pdf", name, 90],
+      [config, objectKey, "bad\r\nname.pdf", 90],
+      [config, objectKey, name, 91],
+      [{...config, bucket: "unapproved"}, objectKey, name, 90],
+      [{...config, accountId: "evil.example"}, objectKey, name, 90],
+      [{...config, secretAccessKey: ""}, objectKey, name, 90],
+    ] as const) {
+      await expect(signPrivateR2Get(settings, key, filename, expiry, signal)).rejects.toThrow("R2 GET signing rejected");
+    }
+    const c = new AbortController(); c.abort();
+    await expect(signPrivateR2Get(config, objectKey, name, 90, c.signal)).rejects.toThrow("R2 GET signing rejected");
   });
 });
