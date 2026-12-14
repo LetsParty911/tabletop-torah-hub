@@ -111,3 +111,84 @@ export function validateSignedR2GetUrl(input: {
     return null;
   }
 }
+
+
+/** Offline download-selection harness. Never call before the existing route
+ * and middleware have completed their access checks. This is deliberately
+ * not imported by any live route. Only the eventual trusted server adapter
+ * can supply source identity, sign a GET, and perform a real range probe.
+ */
+export type PilotProbe = {
+  status: number;
+  contentType: string | null;
+  contentRange: string | null;
+  contentDisposition: string | null;
+  prefix: string;
+};
+
+export async function resolvePilotDownload(
+  input: Parameters<typeof selectVerifiedPdfMirror>[0] & {
+    access: "allowed" | "denied";
+    adminLink: boolean;
+    filename: string;
+    accountId: string;
+    bucket: string;
+    timeoutMs?: number;
+  },
+  deps: {
+    originUrl: () => string;
+    signGet: (key: string, filename: string, expiresIn: number, signal: AbortSignal) => Promise<string>;
+    probe: (url: string, signal: AbortSignal) => Promise<PilotProbe>;
+  },
+): Promise<{ provider: "supabase" | "r2"; url: string } | null> {
+  // A denial or unpublished/missing row is not a reason to reveal the origin.
+  if (input.access !== "allowed" || input.published !== true || !input.currentPath) return null;
+  const fallback = () => ({ provider: "supabase" as const, url: deps.originUrl() });
+  if (input.adminLink || !/^[A-Za-z0-9_-]{1,240}\.pdf$/.test(input.filename)) return fallback();
+  const mirror = selectVerifiedPdfMirror(input);
+  if (!mirror || mirror.source.bytes < 5) return fallback();
+
+  // Bound the optional mirror work; cancellation must be respected by a
+  // future network adapter. No network or signing occurs for other files.
+  const budget = input.timeoutMs ?? 1000;
+  if (!Number.isInteger(budget) || budget < 1 || budget > 1000) return fallback();
+  const expiresIn = 90;
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let selected: string | null = null;
+  try {
+    const timeout = new Promise<null>(resolve => {
+      timer = setTimeout(() => { abort.abort(); resolve(null); }, budget);
+    });
+    const attempt = async (): Promise<string | null> => {
+      const candidate = await deps.signGet(mirror.objectKey, input.filename, expiresIn, abort.signal);
+      if (abort.signal.aborted) return null;
+      const url = validateSignedR2GetUrl({
+        signedUrl: candidate, accountId: input.accountId, bucket: input.bucket,
+        objectKey: mirror.objectKey, maxExpirySeconds: expiresIn,
+      });
+      if (!url) return null;
+      const probe = await deps.probe(url, abort.signal);
+      if (abort.signal.aborted) return null;
+      // Probe the very same signed GET using Range: bytes=0-4, with redirects
+      // disabled. The eventual adapter must limit the response body to 5 bytes.
+      // This proves availability and download metadata before redirect, NOT
+      // full content identity (verified separately) or later transfer success.
+      if (probe.status !== 206 ||
+          probe.contentType?.split(";")[0].trim().toLowerCase() !== "application/pdf" ||
+          probe.contentRange !== "bytes 0-4/" + mirror.source.bytes ||
+          (probe.contentDisposition !== 'attachment; filename="' + input.filename + '"' &&
+           probe.contentDisposition !== "attachment; filename=" + input.filename) ||
+          probe.prefix !== "%PDF-") return null;
+      return url;
+    };
+    selected = await Promise.race([attempt(), timeout]);
+  } catch {
+    // Never log exceptions from the signer/probe: they can contain bearer URLs.
+    selected = null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    abort.abort();
+  }
+  return selected ? { provider: "r2", url: selected } : fallback();
+}
