@@ -38,6 +38,7 @@ export default defineConfig({
     "src/components/admin/OwnerSummary.retention.test.tsx",
     "src/lib/publication-filter.test.ts", "src/lib/publication-quality.test.ts", "src/lib/publication-slug.test.ts",
     "src/lib/pdf-image-optimize.test.ts",
+    "src/lib/pdf-upload-validation.test.ts",
     "src/lib/pdf-download-route.test.ts",
     "src/lib/pdf-middleware-timing.test.ts",
     "src/lib/visitor-feedback.test.ts", "src/lib/visitor-feedback-email.test.ts", "src/lib/weekly-featured-pick.test.ts", "src/lib/weekly-reminder.test.ts",
