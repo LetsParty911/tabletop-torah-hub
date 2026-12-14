@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import CountedPdfOpens from "@/components/admin/CountedPdfOpens";
 import SevenWeekAudience from "@/components/admin/SevenWeekAudience";
 import OpenPdfClicksPanel, { scrollToOpenPdfPublications } from "@/components/admin/OpenPdfClicksPanel";
@@ -67,22 +67,58 @@ export default function OwnerSummary({
   const { report } = data;
   const m = report.metrics;
   const confidence = report.confidence;
-  const [cohorts, setCohorts] = useState<CohortData | null>(null);
-  const [cohortError, setCohortError] = useState<string | null>(null);
-  // Historical report is expensive; never fetch the full event stream on a routine dashboard load.
+  // The retention endpoint reads up to 120 days of canonical history. Fetch
+  // only after an explicit action, and share the result between both panels.
+  const [retention, setRetention] = useState<{
+    token: string; data: CohortData | null; error: string | null; busy: boolean;
+  } | null>(null);
+  const pendingRetention = useRef<{ token: string } | null>(null);
+  const currentRetention = retention?.token === accessToken ? retention : null;
+  const cohorts = currentRetention?.data ?? null;
+  const cohortError = currentRetention?.error ?? null;
+  const cohortBusy = currentRetention?.busy ?? false;
   const [showSevenWeekAudience, setShowSevenWeekAudience] = useState(false);
 
+  useEffect(() => () => { pendingRetention.current = null; }, [accessToken]);
+
   const loadCohorts = useCallback(async () => {
+    if (pendingRetention.current?.token === accessToken) return;
+    const request = { token: accessToken };
+    pendingRetention.current = request;
+    setRetention(previous => ({
+      token: accessToken,
+      data: previous?.token === accessToken ? previous.data : null,
+      error: null, busy: true,
+    }));
     try {
-      setCohorts(await adminRetentionCohorts({ data: { accessToken } }));
+      const result = await adminRetentionCohorts({ data: { accessToken } });
+      if (pendingRetention.current === request) {
+        setRetention({ token: accessToken, data: result, error: null, busy: false });
+      }
     } catch (e) {
-      setCohortError(e instanceof Error ? e.message : "Could not load returning-reader cohorts.");
+      if (pendingRetention.current === request) {
+        setRetention(previous => ({
+          token: accessToken,
+          data: previous?.token === accessToken ? previous.data : null,
+          error: e instanceof Error ? e.message : "Could not load returning-reader cohorts.",
+          busy: false,
+        }));
+      }
+    } finally {
+      if (pendingRetention.current === request) pendingRetention.current = null;
     }
   }, [accessToken]);
 
-  useEffect(() => {
-    void loadCohorts();
-  }, [loadCohorts]);
+  const retentionControls = (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => void loadCohorts()} disabled={cohortBusy}
+        className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-primary hover:border-accent disabled:opacity-50">
+        {cohortBusy ? "Loading history…" : cohorts ? "Refresh retention report" : "Load retention report"}
+      </button>
+      <span className="text-xs text-muted-foreground">120-day history · on demand</span>
+      {cohorts && cohortBusy && <span role="status" className="text-xs text-muted-foreground">Showing previous results while refreshing.</span>}
+    </div>
+  );
 
   return (
     <div className="space-y-10">
@@ -350,8 +386,9 @@ export default function OwnerSummary({
       </Block>
 
       <Block title="Returning audience">
-        {cohortError && <p className="text-sm text-destructive">{cohortError}</p>}
-        {!cohorts && !cohortError && <p className="text-sm text-muted-foreground">Working out return rates…</p>}
+        {retentionControls}
+        {cohortError && <p role="alert" className="text-sm text-destructive">{cohortError}</p>}
+        {!cohorts && !cohortError && <p className="text-sm text-muted-foreground">{cohortBusy ? "Working out return rates…" : "Load the historical report to see return rates."}</p>}
         {cohorts && (
           <div className="space-y-3 text-sm">
             <p className="text-xs text-muted-foreground">
@@ -411,7 +448,9 @@ export default function OwnerSummary({
       </section>
 
       <Block title="Weekly Reader Loyalty">
-        {!cohorts && !cohortError && <p className="text-sm text-muted-foreground">Loading weekly reader activity…</p>}
+        {retentionControls}
+        {cohortError && <p role="alert" className="text-sm text-destructive">{cohortError}</p>}
+        {!cohorts && !cohortError && <p className="text-sm text-muted-foreground">{cohortBusy ? "Loading weekly reader activity…" : "Load the historical report to see weekly reader activity."}</p>}
         {cohorts && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -35,6 +35,7 @@ export default defineConfig({
     "src/routes/api/-events.bundle.test.ts", "src/components/DownloadToPrintButton.test.tsx", "src/lib/download-served.test.ts",
     "src/integrations/supabase/admin-analytics-canonical.test.ts",
     "src/lib/aggregate-engagement.test.ts",
+    "src/components/admin/OwnerSummary.retention.test.tsx",
     "src/lib/publication-filter.test.ts", "src/lib/publication-quality.test.ts", "src/lib/publication-slug.test.ts",
     "src/lib/pdf-image-optimize.test.ts",
     "src/lib/pdf-download-route.test.ts",
