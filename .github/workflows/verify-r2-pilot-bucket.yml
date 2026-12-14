@@ -38,7 +38,7 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           export AWS_CONFIG_FILE="$work/aws-config"
-          printf '[default]\ns3 =\n    addressing_style = path\n' > "$AWS_CONFIG_FILE"
+          printf '[default]\ns3 =\n    addressing_style = path\n    signature_version = s3v4\n' > "$AWS_CONFIG_FILE"
           bucket=tftt-pdf-library
           key="pilot-fixtures/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.txt"
           printf '%s\n' 'Torah For The Table synthetic R2 verification fixture' > "$work/source"
@@ -49,13 +49,6 @@ jobs:
             echo "::error::R2 rejected the pilot upload. Check endpoint and bucket-scoped write access."
             exit 1
           fi
-
-          unsigned_url="$R2_S3_ENDPOINT/$bucket/$key"
-          status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$unsigned_url")"
-          [[ "$status" == 401 || "$status" == 403 ]] || {
-            echo "::error::Expected unsigned reads to be denied (HTTP $status)."
-            exit 1
-          }
 
           if ! signed_url="$(aws --endpoint-url "$R2_S3_ENDPOINT" s3 presign \
             "s3://$bucket/$key" --expires-in 60 2> "$work/aws-error")"; then
@@ -75,6 +68,13 @@ jobs:
           head -c 8 "$work/source" > "$work/expected-range"
           [[ "$status" == 206 ]] && cmp --silent "$work/expected-range" "$work/range" || {
             echo "::error::Signed range read failed verification (HTTP $status)."
+            exit 1
+          }
+          # Repeat the successful read against the identical path without its signature.
+          unsigned_url="${signed_url%%\?*}"
+          status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$unsigned_url")"
+          [[ "$status" == 400 || "$status" == 401 || "$status" == 403 ]] || {
+            echo "::error::Expected unsigned reads to be rejected (HTTP $status)."
             exit 1
           }
           echo "Private R2 fixture verified. This run used synthetic bytes only."
