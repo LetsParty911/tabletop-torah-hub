@@ -124,13 +124,19 @@ jobs:
             printf 'url = "%s"\n' "$signed" > "$work/curl-config"
             code="$(curl --silent --max-time 20 --config "$work/curl-config" \
               --dump-header "$work/headers" --output "$work/read-back" --write-out '%{http_code}')"
-            [[ "$code" == 200 ]] && cmp -s "$pdf" "$work/read-back"
+            if [[ "$code" != 200 ]] || ! cmp -s "$pdf" "$work/read-back"; then
+              echo "::error::Signed PDF read-back failed (HTTP $code or byte mismatch)."
+              exit 1
+            fi
             grep -Eiq '^content-type:[[:space:]]*application/pdf([[:space:]]|;|$)' "$work/headers"
 
             code="$(curl --silent --max-time 20 --config "$work/curl-config" --range 0-31 \
               --output "$work/range" --write-out '%{http_code}')"
             head -c 32 "$pdf" > "$work/expected-range"
-            [[ "$code" == 206 ]] && cmp -s "$work/expected-range" "$work/range"
+            if [[ "$code" != 206 ]] || ! cmp -s "$work/expected-range" "$work/range"; then
+              echo "::error::Signed PDF range read failed (HTTP $code or byte mismatch)."
+              exit 1
+            fi
 
             unsigned="${signed%%\?*}"
             code="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "$unsigned")"
