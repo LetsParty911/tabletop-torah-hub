@@ -133,6 +133,11 @@ const maintenanceTraffic = createMiddleware().server(async ({ next, request }) =
   const started = performance.now();
   try {
     const response = (result as { response?: Response }).response;
+    // Successful redirects cannot qualify as maintenance HTML; avoid loading telemetry.
+    if (response?.status === 302 && response.headers.has("Location")) {
+      recordPdfTiming(request, "maintenance_traffic", performance.now() - started);
+      return result;
+    }
     const { recordMaintenanceVisitFromMiddleware } = await import("@/lib/maintenance-traffic.server");
     await recordMaintenanceVisitFromMiddleware(request, response);
   } catch {
