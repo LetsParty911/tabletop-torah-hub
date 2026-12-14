@@ -136,7 +136,8 @@ describe("PDF timing headers", () => {
     for (const metric of ["pdf_lookup", "maintenance", "vpn_gate", "geo_gate", "maintenance_traffic", "app_total"]) {
       expect(timing).toMatch(new RegExp("(?:^|, )" + metric + ";dur=\\d+(?:\\.\\d+)?(?:,|$)"));
     }
-    const order = [mocks.country, mocks.vpn, mocks.geo, mocks.route, mocks.maintenance].map(fn => fn.mock.invocationCallOrder[0]);
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    const order = [mocks.country, mocks.vpn, mocks.geo, mocks.route].map(fn => fn.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
@@ -166,7 +167,9 @@ describe("PDF timing headers", () => {
   it("leaves non-PDF responses unchanged and maintenance logging best effort", async () => {
     const unrelated = await run(new Request("https://torahforthetable.com/elsewhere"));
     expect(unrelated.headers.get("Server-Timing")).toBe(redirect().headers.get("Server-Timing"));
+    mocks.route.mockResolvedValueOnce(new Response("Maintenance", { status: 503, headers: { "x-tftt-gate": "maintenance" } }));
     mocks.maintenance.mockRejectedValueOnce(new Error("temporary logging failure"));
-    expect((await run()).status).toBe(302);
+    expect((await run(new Request("https://torahforthetable.com/"))).status).toBe(503);
+    expect(mocks.maintenance).toHaveBeenCalledOnce();
   });
 });
