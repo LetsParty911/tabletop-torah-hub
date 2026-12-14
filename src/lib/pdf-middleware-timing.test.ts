@@ -24,6 +24,7 @@ vi.mock("@/lib/legacy-public-redirects", () => ({ getLegacyPublicRedirect: mocks
 vi.mock("@/lib/sender-net-redirects", () => ({ getSenderNetRedirectTarget: mocks.sender }));
 
 import { startInstance } from "@/start";
+import { warmPdfEdgeCache } from "@/lib/pdf-edge-cache";
 
 type Result = { response: Response };
 type Middleware = (ctx: { request: Request; next: () => Promise<Result> }) => Promise<Result>;
@@ -171,5 +172,18 @@ describe("PDF timing headers", () => {
     mocks.maintenance.mockRejectedValueOnce(new Error("temporary logging failure"));
     expect((await run(new Request("https://torahforthetable.com/"))).status).toBe(503);
     expect(mocks.maintenance).toHaveBeenCalledOnce();
+  });
+});
+
+
+describe("PDF publication cache warming", () => {
+  it("does not transfer PDF bytes speculatively when publishing or replacing a file", () => {
+    const network = vi.spyOn(globalThis, "fetch");
+    try {
+      warmPdfEdgeCache("11111111-2222-3333-4444-555555555555");
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
   });
 });
