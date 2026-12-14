@@ -59,6 +59,8 @@ import {
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
+import { WeeklyCalendarReminder } from "@/components/WeeklyCalendarReminder";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
@@ -1392,6 +1394,10 @@ function Index() {
             ctaLabel="Email reminders — available now"
             description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
           />
+          <div className="mt-4 border-t border-accent/30 pt-3 text-center">
+            <WeeklyCalendarReminder initialNow={loaderData.renderedAt} />
+            <InstallAppButton showInstructions />
+          </div>
           <div className="mt-4 border-t border-accent/30 pt-3 text-center">
             <h3 className="text-sm font-semibold text-primary">Text message and phone call reminders — coming soon</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
