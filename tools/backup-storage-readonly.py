@@ -97,6 +97,8 @@ class Storage:
         return sorted(buckets, key=lambda b: b["id"]), result
 
     def download(self, row, destination):
+        if any(part in ("", ".", "..") for part in row["name"].split("/")):
+            raise ValueError("Ambiguous storage object path; stop")
         path = "/object/authenticated/" + quote(row["bucket"], safe="") + "/" + quote(row["name"], safe="/")
         h, size = hashlib.sha256(), 0
         with self.request(path) as src, destination.open("xb") as out:
@@ -110,13 +112,17 @@ class Storage:
             raise ValueError("Object size or local checksum verification failed")
         return h.hexdigest()
 
-def snapshot(store, target):
+def snapshot(store, target, expected_objects=None, expected_bytes=None):
     # Never overwrite a previous snapshot. Object names are hashed for local
     # filesystem safety; the private manifest maps them to their exact names.
     target.mkdir(mode=0o700, exist_ok=False)
     objects = target / "objects"
     objects.mkdir(mode=0o700)
     buckets, before = store.inventory()
+    if expected_objects is not None and len(before) != expected_objects:
+        raise RuntimeError("Object count differs from independent inventory")
+    if expected_bytes is not None and sum(r["size"] for r in before.values()) != expected_bytes:
+        raise RuntimeError("Object bytes differ from independent inventory")
     write_json(target / "inventory.initial.json", {"buckets": buckets, "objects": before})
     manifest = {}
     for k, row in sorted(before.items()):
@@ -149,8 +155,16 @@ def self_test():
             return digest_file(dest)
     with tempfile.TemporaryDirectory() as d:
         good = Path(d) / "good"
-        snapshot(Fake(), good)
+        snapshot(Fake(), good, 1, 3)
         assert (good / "STORAGE_SNAPSHOT_COMPLETE.json").is_file()
+        for count, size in [(2, 3), (1, 4)]:
+            mismatch = Path(d) / f"mismatch-{count}-{size}"
+            try:
+                snapshot(Fake(), mismatch, count, size)
+            except RuntimeError:
+                assert not (mismatch / "STORAGE_SNAPSHOT_COMPLETE.json").exists()
+            else:
+                raise AssertionError("Inventory mismatch was not detected")
         bad = Path(d) / "bad"
         try:
             snapshot(Fake(drift=True), bad)
@@ -166,6 +180,8 @@ def main():
     parser.add_argument("--project")
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--encrypted-volume-confirmed", action="store_true")
+    parser.add_argument("--expected-objects", type=int)
+    parser.add_argument("--expected-bytes", type=int)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -173,7 +189,10 @@ def main():
         return
     if not (args.project and args.destination and args.encrypted_volume_confirmed):
         parser.error("Project, a new directory on an encrypted volume, and explicit confirmation are required")
-    snapshot(Storage(args.project, os.environ.get("EXT_SUPABASE_SERVICE_ROLE_KEY")), args.destination)
+    if args.expected_objects is None or args.expected_objects < 0 or args.expected_bytes is None or args.expected_bytes < 0:
+        parser.error("Independent expected object count and byte total are required")
+    snapshot(Storage(args.project, os.environ.get("EXT_SUPABASE_SERVICE_ROLE_KEY")), args.destination,
+             args.expected_objects, args.expected_bytes)
 
 if __name__ == "__main__":
     try:
