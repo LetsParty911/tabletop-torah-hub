@@ -27,6 +27,8 @@ jobs:
             echo "::error::The pilot environment needs R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_S3_ENDPOINT."
             exit 1
           fi
+          # Normalize the missing colon in the dashboard value before checking the host.
+          R2_S3_ENDPOINT="${R2_S3_ENDPOINT/#https\/\//https:\/\/}"
           if [[ ! "$R2_S3_ENDPOINT" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]; then
             echo "::error::Use the standard HTTPS R2 S3 endpoint without a trailing slash."
             exit 1
