@@ -4,6 +4,8 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   pdfSelections: [] as string[],
   failCatalogue: false,
+  detailIds: [] as string[][],
+  unpublishOnDetails: [] as string[],
   calendar: vi.fn(async () => ({
     items: [{ date: "2026-10-31", hdate: "20 Cheshvan 5787" }],
   })),
@@ -27,19 +29,36 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
   getSupabaseAdmin: () => ({
     from: (table: string) => {
       let rows = table === "pdfs" ? [...state.rows] : [];
+      let selectedColumns: string[] = [];
+      const project = (row: Record<string, unknown>) => Object.fromEntries(
+        selectedColumns.filter(key => key in row).map(key => [key, row[key]]),
+      );
       const query = {
         select: (columns: string) => {
           if (table === "pdfs") state.pdfSelections.push(columns);
+          selectedColumns = columns.split(",").map(column => column.trim());
           return query;
         },
         eq: (column: string, value: unknown) => {
           rows = rows.filter(row => row[column] === value);
           return query;
         },
+        in: (column: string, values: string[]) => {
+          if (table === "pdfs" && column === "id") {
+            state.detailIds.push(values);
+            if (state.unpublishOnDetails.length) {
+              const removed = state.unpublishOnDetails.splice(0);
+              state.rows = state.rows.filter(row => !removed.includes(String(row.id)));
+              rows = rows.filter(row => !removed.includes(String(row.id)));
+            }
+          }
+          rows = rows.filter(row => values.includes(String(row[column])));
+          return query;
+        },
         order: () => query, // fixture already follows newest-first catalogue order
         range: async (from: number, to: number) => state.failCatalogue && table === "pdfs"
           ? { data: null, error: { message: "Temporary read failure" } }
-          : { data: rows.slice(from, to + 1), error: null },
+          : { data: rows.slice(from, to + 1).map(project), error: null },
         maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
         then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
       };
@@ -69,6 +88,7 @@ function edition(id: string, parsha: string, published = true, publicationId: st
     id, parsha_key: parsha, jewish_year: 5787, published,
     title: publicationId === series.id ? series.title : "Independent publication",
     publication_id: publicationId, file_path: id + ".pdf", badge: "NEW",
+    summary_quick: "Summary for " + id, description: "Description for " + id,
   };
 }
 const home = (parshaKey = "Vayeira") => listHomepageWeek({ data: { parshaKey } });
@@ -84,18 +104,25 @@ beforeEach(() => {
     edition("independent", "Vayeira", true, null),
   ];
   state.pdfSelections = [];
+  state.detailIds = [];
+  state.unpublishOnDetails = [];
   state.failCatalogue = false;
   state.calendar.mockClear();
 });
 
 describe("fresh catalogue round trips", () => {
-  it("uses one published PDF query and historical editions for the homepage launch badge", async () => {
+  it("uses a lean historical index and fetches rich fields only for displayed homepage PDFs", async () => {
     const result = await home();
     expect(result.isFallback).toBe(false);
     expect(result.resources.map(r => r.id)).toEqual(["fourth", "independent"]);
     expect(result.resources.find(r => r.id === "fourth")?.badge).toBeNull();
     expect(result.resources.find(r => r.id === "independent")?.badge).toBe("NEW");
-    expect(state.pdfSelections).toHaveLength(1);
+    expect(result.resources.find(r => r.id === "fourth")?.summary_quick).toBe("Summary for fourth");
+    expect(state.pdfSelections).toHaveLength(2);
+    expect(state.pdfSelections[0]).not.toContain("summary_quick");
+    expect(state.pdfSelections[0]).not.toContain("description");
+    expect(state.pdfSelections[1]).toContain("summary_quick");
+    expect(state.detailIds).toEqual([["fourth", "independent"]]);
   });
 
   it("retains NEW for the third distinct edition despite duplicate rows and excludes drafts", async () => {
@@ -112,7 +139,16 @@ describe("fresh catalogue round trips", () => {
     expect(result.fallbackParshaKey).toBe("Lech-Lecha");
     expect(result.resources.map(r => r.id)).toEqual(["third", "duplicate-third"]);
     expect(result.resources.every(r => r.badge === "NEW")).toBe(true);
-    expect(state.pdfSelections).toHaveLength(2);
+    expect(state.pdfSelections).toHaveLength(4);
+  });
+
+  it("retries a fresh selection when an edition is unpublished between index and details", async () => {
+    state.unpublishOnDetails = ["fourth", "independent"];
+    const result = await home();
+    expect(result.isFallback).toBe(true);
+    expect(result.fallbackParshaKey).toBe("Lech-Lecha");
+    expect(result.resources.map(r => r.id)).toEqual(["third", "duplicate-third"]);
+    expect(state.detailIds).toEqual([["fourth", "independent"], ["third", "duplicate-third"]]);
   });
   it("rejects failed catalogue reads and backoff instead of reporting an empty collection", async () => {
     state.failCatalogue = true;

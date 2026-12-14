@@ -276,68 +276,93 @@ type PdfResource = {
   featured_slot: string | null;
 };
 
-// PostgREST caps each response (default 1,000 rows); page through so no
-// published publication is ever silently dropped from a collection.
-async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, cols: string) {
+// PostgREST caps each response; paginate to preserve the full historical index.
+async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, cols: string, ids?: readonly string[]) {
   const PAGE = 1000;
   const out: any[] = [];
-  for (let from = 0; from < 50_000; from += PAGE) {
-    const res = await admin
-      .from("pdfs")
-      .select(cols)
-      .eq("published", true)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (res.error) return { data: null, error: res.error };
-    out.push(...((res.data as any[]) ?? []));
-    if (!res.data || res.data.length < PAGE) break;
+  // Keep URL size bounded for the second-stage detail read.
+  const batches = ids === undefined ? [undefined] : Array.from(
+    { length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100),
+  );
+  for (const batch of batches) {
+    for (let from = 0; from < 50_000; from += PAGE) {
+      let query = admin.from("pdfs").select(cols).eq("published", true);
+      if (batch) query = query.in("id", [...batch]);
+      const res = await query.order("created_at", { ascending: false })
+        .order("id", { ascending: true }).range(from, from + PAGE - 1);
+      if (res.error) return { data: null, error: res.error };
+      out.push(...((res.data as any[]) ?? []));
+      if (!res.data || res.data.length < PAGE) break;
+    }
   }
   return { data: out, error: null };
 }
 
-// Coalesce simultaneous catalogue reads, but do not retain successful rows
-// across requests: the next visitor must see the current published collection.
-// Preserve short failure backoff to avoid hammering a restricted database.
+const FULL_PUBLISHED_SELECTIONS = [
+    "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, featured_slot, publication_id",
+    "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, publication_id",
+    "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, publication_id",
+    "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication_id",
+    "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, publication_id",
+  ];
+// Historical rows are needed for launch badges, weekly fallback and checklist
+// matching, but not their descriptions, summaries, audio paths or other details.
+const INDEX_PUBLISHED_SELECTIONS = [
+  "id, title, publication, publication_id, parsha_key, jewish_year, created_at",
+  "id, title, publication_id, parsha_key, jewish_year, created_at",
+];
+
+// Only coalesce simultaneous reads of the same projection; never cache a
+// successful snapshot across requests. The existing failure backoff is shared.
 let publishedRowsCache: { until: number } | null = null;
 let publishedRowsPending: Promise<any[]> | null = null;
+let publishedIndexPending: Promise<any[]> | null = null;
 
-async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>): Promise<any[]> {
+async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, selections: readonly string[], ids?: readonly string[]): Promise<any[]> {
   if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
-  if (publishedRowsPending) return publishedRowsPending;
-
-  const request = (async (): Promise<any[]> => {
-    // Historical schema fallbacks are useful for missing columns, but a 402
-    // restriction will fail identically for every column combination.
-    const selections = [
-      "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, featured_slot, publication_id",
-      "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, description, audience, format_type, page_count, badge, publication_id",
-      "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication, publication_id",
-      "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, primary_category, tags, publication_id",
-      "id, title, subtitle, file_path, parsha_key, jewish_year, created_at, summary_quick, content_type, summary_audio_path, publication_id",
-    ];
-    for (const columns of selections) {
-      const { data, error } = await selectAllPublished(admin, columns);
-      if (!error) {
-        const rows = data ?? [];
-        publishedRowsCache = null;
-        return rows;
-      }
-      if (isSupabaseQuotaRestricted(error)) {
-        publishedRowsCache = { until: Date.now() + 15_000 };
-        throw new Error("Published catalogue temporarily unavailable");
-      }
+  for (const columns of selections) {
+    const { data, error } = await selectAllPublished(admin, columns, ids);
+    if (!error) {
+      publishedRowsCache = null;
+      return data ?? [];
     }
-    // Do not hammer the API repeatedly while it is unavailable.
-    publishedRowsCache = { until: Date.now() + 10_000 };
-    throw new Error("Published catalogue temporarily unavailable");
-  })();
-  publishedRowsPending = request;
+    if (isSupabaseQuotaRestricted(error)) {
+      publishedRowsCache = { until: Date.now() + 15_000 };
+      throw new Error("Published catalogue temporarily unavailable");
+    }
+  }
+  publishedRowsCache = { until: Date.now() + 10_000 };
+  throw new Error("Published catalogue temporarily unavailable");
+}
+
+async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, indexOnly = false): Promise<any[]> {
+  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
+  const pending = indexOnly ? publishedIndexPending : publishedRowsPending;
+  if (pending) return pending;
+  const request = readPublishedRows(admin, indexOnly ? INDEX_PUBLISHED_SELECTIONS : FULL_PUBLISHED_SELECTIONS);
+  if (indexOnly) publishedIndexPending = request;
+  else publishedRowsPending = request;
   try {
     return await request;
   } finally {
-    if (publishedRowsPending === request) publishedRowsPending = null;
+    if (indexOnly && publishedIndexPending === request) publishedIndexPending = null;
+    if (!indexOnly && publishedRowsPending === request) publishedRowsPending = null;
   }
+}
+
+async function fetchDisplayedDetails(admin: ReturnType<typeof getSupabaseAdmin>, indexRows: any[]): Promise<any[] | null> {
+  if (!indexRows.length) return [];
+  const details = await readPublishedRows(admin, FULL_PUBLISHED_SELECTIONS, indexRows.map(r => r.id));
+  const byId = new Map(details.map(r => [r.id, r]));
+  const identityFields = ["title", "publication_id", "parsha_key", "jewish_year", "created_at"];
+  // A concurrent unpublish or identity edit must not produce an inconsistent
+  // weekly selection. Retry with a fresh index; PDF routes keep their own gates.
+  if (details.length !== indexRows.length || indexRows.some(r => {
+    const detail = byId.get(r.id);
+    return !detail || identityFields.some(key => (detail[key] ?? null) !== (r[key] ?? null)) ||
+      ("publication" in r && "publication" in detail && (detail.publication ?? null) !== (r.publication ?? null));
+  })) return null;
+  return indexRows.map(r => byId.get(r.id));
 }
 
 async function buildResources(
@@ -500,11 +525,16 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
     if (sukkosSeasonKeys.some((key) => currentKeys.has(key))) {
       liveComparable = Array.from(new Set([...liveComparable, ...sukkosSeasonKeys]));
     }
-    const [current, allRows] = await Promise.all([
-      resolveCurrentFeatured(),
-      fetchAllPublishedRows(admin),
-    ]);
-    const displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
+    const current = await resolveCurrentFeatured();
+    let allRows = await fetchAllPublishedRows(admin, true);
+    let displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
+    let details = await fetchDisplayedDetails(admin, displayed.rows);
+    if (details === null) {
+      allRows = await fetchAllPublishedRows(admin, true);
+      displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
+      details = await fetchDisplayedDetails(admin, displayed.rows);
+      if (details === null) throw new Error("Published catalogue changed during refresh");
+    }
     // Use only active recurring checklist entries and current-year published rows.
     // Hide expectations on query failures rather than making false promises.
     const missingPromise = (async (): Promise<string[]> => {
@@ -524,7 +554,7 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
       }
     })();
     const [resources, missingPublications] = await Promise.all([
-      buildResources(admin, displayed.rows, allRows),
+      buildResources(admin, details, allRows),
       missingPromise,
     ]);
     return {
