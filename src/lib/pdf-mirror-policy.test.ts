@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolvePilotDownload, selectVerifiedPdfMirror, validateSignedR2GetUrl, type SourceIdentity } from "./pdf-mirror-policy.server";
+import { probeSignedR2Download, resolvePilotDownload, selectVerifiedPdfMirror, validateSignedR2GetUrl, type SourceIdentity } from "./pdf-mirror-policy.server";
 
 const publicationId = "11111111-2222-3333-4444-555555555555";
 const digest = "a".repeat(64);
@@ -186,5 +186,52 @@ describe("offline gated download selection", () => {
     expect(await resolvePilotDownload({...candidate, timeoutMs: 20}, deps)).toEqual({provider: "supabase", url: origin});
     expect(deps.probe).not.toHaveBeenCalled();
     expect(deps.signGet.mock.calls[0]?.[3].aborted).toBe(true);
+  });
+});
+
+
+describe("bounded R2 range probe", () => {
+  const signed = String(fixture("90"));
+  const config = { signedUrl: signed, accountId, bucket, objectKey, maxExpirySeconds: 90 };
+  const signal = new AbortController().signal;
+  const headers = {
+    "Content-Length": "5", "Content-Range": "bytes 0-4/123456",
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'attachment; filename="Parshas-Miketz_Publication.pdf"',
+  };
+  it("sends only an unsigned range header to the exact verified signed URL", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("%PDF-", {status: 206, headers}));
+    expect(await probeSignedR2Download(config, signal, fetcher)).toEqual({
+      status: 206, contentType: "application/pdf", contentRange: "bytes 0-4/123456",
+      contentDisposition: headers["Content-Disposition"], prefix: "%PDF-",
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith(signed, {
+      method: "GET", headers: {Range: "bytes=0-4", "Accept-Encoding": "identity"},
+      redirect: "manual", credentials: "omit", cache: "no-store", signal,
+    });
+  });
+  it("does not contact a different origin or an already aborted request", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(probeSignedR2Download({...config, signedUrl: "https://evil.example/file"}, signal, fetcher)).rejects.toThrow("R2 probe rejected");
+    const controller = new AbortController(); controller.abort();
+    await expect(probeSignedR2Download(config, controller.signal, fetcher)).rejects.toThrow("R2 probe rejected");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rejects redirects, ignored range requests, compressed and malformed responses", async () => {
+    for (const response of [
+      new Response(null, {status: 302, headers: {Location: "https://evil.example/file"}}),
+      new Response("not a range", {status: 200}),
+      new Response("%PDF-", {status: 206, headers: {...headers, "Content-Length": "6"}}),
+      new Response("%PDF-", {status: 206, headers: {...headers, "Content-Range": "bytes 0-5/123456"}}),
+      new Response("%PDF-", {status: 206, headers: {...headers, "Content-Encoding": "gzip"}}),
+      new Response("short", {status: 206, headers: {...headers, "Content-Length": "4"}}),
+      new Response("bad", {status: 206, headers}),
+      new Response("%PDF-too long", {status: 206, headers}),
+    ]) {
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
+      await expect(probeSignedR2Download(config, signal, fetcher)).rejects.toThrow();
+      expect(fetcher).toHaveBeenCalledOnce();
+    }
   });
 });
