@@ -6,8 +6,8 @@
  * Never log signed URLs, keys, response bodies or raw provider exceptions.
  */
 import { createHash } from "node:crypto";
-import { signPrivateR2Get } from "../src/lib/pdf-r2-signing.server";
-import { probeSignedR2Download, validateSignedR2GetUrl } from "../src/lib/pdf-mirror-policy.server";
+import { signPrivateR2Get } from "../src/lib/pdf-r2-signing.server.ts";
+import { probeSignedR2Download, validateSignedR2GetUrl } from "../src/lib/pdf-mirror-policy.server.ts";
 
 const copies = [
   { size: 1336085, sha256: "2fcbda8c43d293dc9f05f139ba47e61a5d6dad83cbcb48013e480719a0c44880" },

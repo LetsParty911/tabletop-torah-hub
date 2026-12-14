@@ -5,7 +5,7 @@
  * dedicated read-only, bucket-scoped R2 credential. Never log the result.
  */
 import { AwsV4Signer } from "./vendor/aws4fetch.server.js";
-import { validateSignedR2GetUrl } from "./pdf-mirror-policy.server";
+import { validateSignedR2GetUrl } from "./pdf-mirror-policy.server.ts";
 
 export type PrivateR2ReadConfig = {
   accountId: string;
