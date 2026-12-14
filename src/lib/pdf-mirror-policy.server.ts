@@ -192,3 +192,58 @@ export async function resolvePilotDownload(
   }
   return selected ? { provider: "r2", url: selected } : fallback();
 }
+
+
+/** Real, bounded HTTP probe for the isolated pilot. The caller must first
+ * validate the exact configured R2 endpoint and signed object key.
+ * Never follow redirects, attach credentials, or log the signed URL.
+ */
+export async function probeSignedR2Download(
+  input: Parameters<typeof validateSignedR2GetUrl>[0],
+  signal: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<PilotProbe> {
+  const url = validateSignedR2GetUrl(input);
+  if (!url || signal.aborted) throw new Error("R2 probe rejected");
+  const response = await fetcher(url, {
+    method: "GET",
+    headers: { Range: "bytes=0-4", "Accept-Encoding": "identity" },
+    redirect: "manual",
+    credentials: "omit",
+    cache: "no-store",
+    signal,
+  });
+  const reject = async () => {
+    try { await response.body?.cancel(); } catch { /* cancellation only */ }
+    throw new Error("R2 probe rejected");
+  };
+  if (response.status !== 206 || !response.body ||
+      response.headers.get("content-length") !== "5" ||
+      !/^bytes 0-4\/[1-9]\d*$/.test(response.headers.get("content-range") ?? "") ||
+      (response.headers.get("content-encoding") ?? "identity").toLowerCase() !== "identity") return reject();
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(5);
+  let offset = 0;
+  try {
+    while (offset < bytes.length) {
+      if (signal.aborted) throw new Error("R2 probe cancelled");
+      const part = await reader.read();
+      if (part.done || part.value.byteLength > bytes.length - offset) {
+        throw new Error("R2 probe body mismatch");
+      }
+      bytes.set(part.value, offset);
+      offset += part.value.byteLength;
+    }
+  } finally {
+    // Never drain an unexpected response or fetch a complete PDF.
+    try { await reader.cancel(); } catch { /* cancellation only */ }
+    reader.releaseLock();
+  }
+  return {
+    status: response.status,
+    contentType: response.headers.get("content-type"),
+    contentRange: response.headers.get("content-range"),
+    contentDisposition: response.headers.get("content-disposition"),
+    prefix: new TextDecoder().decode(bytes),
+  };
+}
