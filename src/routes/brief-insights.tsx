@@ -244,10 +244,7 @@ function ShortVortsPage() {
   const { label, parshaKey, current, publishedPdfs } = Route.useLoaderData();
   const isYomTov =
     !!parshaKey && YOM_TOV_KEYS.includes(parshaKey.replace(/^parshas\s+/i, "").trim());
-  const normalizedCurrent = (parshaKey ?? "")
-    .replace(/^parshas\s+/i, "")
-    .trim()
-    .toLowerCase();
+  const awaitingCurrent = current.length === 0 && publishedPdfs.length === 0;
 
   // Only show weeks that have already been read, never a future week that
   // happens to be authored ahead of time (same protection as the homepage
@@ -257,12 +254,11 @@ function ShortVortsPage() {
     ? PARSHIYOS.findIndex((p) => toParshaComparableKey(p) === liveComparable)
     : -1;
   const others = VORTS.filter((p) => {
-    if (p.parshaKey.toLowerCase() === normalizedCurrent) return false;
     if (liveIndex < 0) return false; // can't confirm this is a past week — omit rather than risk a leak
     const idx = PARSHIYOS.findIndex(
       (pp) => toParshaComparableKey(pp) === toParshaComparableKey(p.parshaKey),
     );
-    return idx >= 0 && idx <= liveIndex;
+    return idx >= 0 && idx < liveIndex;
   });
 
   const sections = [
@@ -310,6 +306,11 @@ function ShortVortsPage() {
           </p>
         </header>
 
+        {awaitingCurrent && parshaKey && (
+          <p className="mx-auto mt-4 max-w-xl rounded-xl border border-accent/40 bg-card px-4 py-3 text-center text-primary">
+            Brief Insights for {label} will appear here when published.
+          </p>
+        )}
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published Brief Insights</Link></div>
         {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
@@ -334,7 +335,7 @@ function ShortVortsPage() {
         </div>}
 
         <div className="mt-3 space-y-4">
-          {sections.length === 0 && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
+          {sections.length === 0 && !parshaKey && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
           {sections.map((s) => (
             <ParshaSection
               key={s.id}

@@ -25,7 +25,13 @@ export function safePublicationDescription(title: string | null | undefined, cop
   if (article.startsWith("Shmoozing During the Rabbi’s Speech") &&
       /Yaakov[’']s unwavering belief in Yosef/i.test(normalized) &&
       /parent[’']s trust and example/i.test(normalized)) return null;
-  return normalized;
+  // Only change summary prose. Keep a leading publication name verbatim.
+  const prefix = article && normalized.startsWith(article) ? article : "";
+  const prose = normalized.slice(prefix.length)
+    .replace(/\bShabbat\b/gi, "Shabbos")
+    .replace(/\b(?:Miketz|Mikketz|Mikaitz)\b/gi, "Mikeitz")
+    .replace(/\bParsha\b(?!\s+[A-Z])/g, "parsha");
+  return prefix + prose;
 }
 
 /**

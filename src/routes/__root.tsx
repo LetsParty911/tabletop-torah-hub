@@ -318,6 +318,22 @@ function PageViewTracker() {
 function SiteNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const locationHref = useRouterState({ select: (s) => s.location.href });
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--site-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.removeProperty("--site-header-height");
+    };
+  }, []);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const mobilePanel = useRef<HTMLDivElement>(null);
@@ -377,7 +393,7 @@ function SiteNav() {
   );
 
   return (
-    <header
+    <header ref={headerRef}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           const wasSearchOpen = searchOpen;
@@ -387,12 +403,12 @@ function SiteNav() {
           else menuTrigger.current?.focus();
         }
       }}
-      className="sticky top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
+      className="relative sm:sticky sm:top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
     >
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">
           <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal className="max-sm:!w-[190px]" />
+            <SiteLogoHorizontal className="max-sm:!w-[min(44vw,190px)]" />
           </Link>
 
           <div className="hidden items-center gap-5 md:flex">

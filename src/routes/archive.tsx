@@ -334,12 +334,12 @@ function ArchivePage() {
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} in the full library`}
+                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} PDFs across all weeks`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
-              The full library includes all available editions. Not every Parsha has selections yet; more are added as the library grows.
+              The archive includes published editions from all available years. A weekly collection shows one reading at a time.
             </p>
             <div className="mt-1">
               <Link
@@ -374,7 +374,7 @@ function ArchivePage() {
         {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
-              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search catalogue titles, publications and descriptions. This search does not read PDF text.</p>
+              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Find a PDF by title, publication name or description. To look for words on a page, use the separate PDF search when available.</p>
               <div className="sm:hidden">
                 <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search Divrei Torah</label>
                 <div className="relative">
@@ -393,7 +393,7 @@ function ArchivePage() {
                   <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`} />
                 </button>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {isUpdating ? "Updating results…" : `${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
+                  {isUpdating ? "Updating results…" : `${totalPdfs} ${totalPdfs === 1 ? "archive result" : "archive results"}`}
                 </p>
                 {hasActiveFilters && (
                   <button type="button" onClick={clearFilters} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
@@ -647,7 +647,7 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different parsha or year. Catalogue search covers titles, publication names and available descriptions; it does not search inside PDFs.
+                Try clearing the search or choosing a different parsha or year. This search checks titles, publication names and descriptions.
               </p>
               <button type="button" onClick={clearFilters}
                 className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -691,7 +691,7 @@ function ArchivePage() {
                             </Link>
                           )}
                         </h3>
-                        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+                        <div className="grid gap-4 grid-cols-1 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:mx-auto md:[&>*:last-child:nth-child(odd)]:w-full md:[&>*:last-child:nth-child(odd)]:max-w-2xl">
                           {p.pdfs.map((r: ArchivePdf) => (
                             <PublicationCardTracker
                               key={r.id}

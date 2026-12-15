@@ -189,6 +189,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByText(/Recommended Picks/)).toBeNull();
     const promotion = screen.getByRole("region", { name: "Our Original Series" });
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+    expect(within(promotion).queryByRole("heading")).toBeNull();
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
@@ -272,7 +273,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
     const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     for (const cover of [originalCover, externalCover]) {
-      expect(cover.className).toContain("h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]");
+      expect(cover.className).toContain("h-[124px] w-24");
       expect(cover.className).toContain("object-contain");
     }
     expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(9);
@@ -386,7 +387,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByRole("link", { name: "Subscribe for the weekly email" })).toBeNull();
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
+    expect(screen.getByText("Parshas Noach: 4 selections available from the previous collection")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
@@ -399,7 +400,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available this week")).toBeTruthy();
+    expect(screen.getByText("Parshas Lech-Lecha: 4 selections available this week")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse This Week's Printables" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
   });

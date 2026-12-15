@@ -28,8 +28,8 @@ import { HiddenGemTeaser } from "@/components/HiddenGem";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
-import { renameLegacySeriesText, TFTT_ORIGINAL_EDITION_SERIES, tfttOriginalSeriesById } from "@/lib/tftt-originals";
-import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
+import { renameLegacySeriesText, tfttOriginalSeriesById } from "@/lib/tftt-originals";
+import { resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
 import { homepageCardDescription, homepageDisplayHeading } from "@/lib/publication-description";
 import { publicationLabel } from "@/lib/badges";
@@ -91,7 +91,7 @@ type Resource = {
 };
 
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
-const WEEKLY_COVER_FRAME = "h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]";
+const WEEKLY_COVER_FRAME = "h-[124px] w-24 min-[390px]:h-[144px] min-[390px]:w-28 sm:h-[150px] sm:w-[120px] lg:h-[174px] lg:w-[136px]";
 
 // Stable homepage-only editorial priorities, based on recorded visitor/edition
 // engagement reviewed on 2026-12-10. Never change ownership, archive order or IDs.
@@ -334,7 +334,7 @@ export const Route = createFileRoute("/")({
                 },
                 image,
                 description:
-                  "Torah For The Table Inc. is a New Jersey nonprofit organization recognized as a 501(c)(3), offering nine original weekly Torah series and printable Divrei Torah from respected publishers for Shabbos and Yom Tov.",
+                  "Torah For The Table Inc. is a New Jersey nonprofit organization recognized as a 501(c)(3), offering original weekly Torah series and printable Divrei Torah from respected publishers for Shabbos and Yom Tov.",
                 disambiguatingDescription: "Independent nonprofit online Torah library operated by Torah For The Table Inc. at torahforthetable.com, distinct from similarly titled books.",
                 email: "hello@torahforthetable.com",
               },
@@ -780,7 +780,10 @@ function Index() {
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showWeeklyStatus = !isFallback && !postShabbos && !isYomTovCollection && !isPastReading(readingDate);
   const beforeRelease = (releaseAt?.getTime() ?? 0) > collectionCheckedAt;
-  const expectedPublicationCount = new Set(missingPublications).size;
+  const expectedTitles = [...new Set(missingPublications)];
+  const expectedPublicationCount = expectedTitles.length;
+  const showExpected = !collectionComplete && !postShabbos && !isYomTovCollection &&
+    !isPastReading(readingDate) && expectedPublicationCount > 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -810,7 +813,7 @@ function Index() {
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? "This week's Divrei Torah are being prepared. New selections every Thursday."
+                  ? <>This week's Divrei Torah are being prepared. {currentLabel}: {currentPublishedCount} selections available.{showExpected && <> {expectedPublicationCount} {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</>}</>
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
@@ -861,7 +864,7 @@ function Index() {
               <div>
                 <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
-                  {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
+                  {availableEditionLabel}: {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "from the previous collection" : "this week"}
                 </p>
                 <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
                   {!isCurrentYomKippur && [
@@ -1068,7 +1071,7 @@ function Index() {
                       return (
                         <div key={rowIndex} className={`grid gap-1.5 sm:contents ${available.length === 3 ? "grid-cols-3" : available.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                           {available.map((choice) => {
-                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
+                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice && activeFilterCount === 1;
                             const label = audienceLabel(choice);
                             const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
@@ -1077,14 +1080,14 @@ function Index() {
                                 const next = active ? "All" : choice;
                                 setAudienceFilter(next);
                                 trackFp("filter_change", { metadata: { filter: "audience", value: next } });
-                              }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
+                              }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="shrink-0 tabular-nums">({count})</span></Button>
                             );
                           })}
                         </div>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
+                  <p className="mt-2 text-xs leading-relaxed text-foreground">Counts show selections in this collection. Some suit more than one audience. Each choice clears other filters.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1283,7 +1286,7 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4${group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:max-w-2xl sm:w-full sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
@@ -1412,34 +1415,22 @@ function Index() {
             ref={originalsRef}
             id="our-originals"
             tabIndex={-1}
-            aria-labelledby="starter-selections-heading"
-            className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
+            aria-label="Our Original Series"
+            className="text-center"
           >
-            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{TFTT_ORIGINAL_EDITION_SERIES.length} original weekly publications for children, families, and deeper learning.</p>
-            <Link
-              to="/originals"
-              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
+            <Link to="/originals" className="inline-flex min-h-11 items-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent">
               Explore Our Original Series
             </Link>
-            {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
-              <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Introducing Three New Weekly Series</p>
-                <p className="mt-1 font-serif text-lg font-bold">More Torah. More Discovery.</p>
-                <p className="mt-1 text-sm text-primary">{NEW_ORIGINAL_SERIES.map((series) => series.title).join(" · ")}</p>
-              </aside>
-            )}
           </section>
         )}
 
-        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
+        {showExpected && (
           <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
             <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
             <details className="mt-2">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">{currentLabel} · {expectedPublicationCount} expected</summary>
               <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {missingPublications.map((title) => (
+                {expectedTitles.map((title) => (
                   <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
                 ))}
               </ul>

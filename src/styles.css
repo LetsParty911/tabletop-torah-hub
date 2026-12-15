@@ -142,7 +142,15 @@
 
   /* Keep anchor jumps and keyboard focus clear of the sticky site header. */
   html {
-    scroll-padding-top: 6.25rem;
+    scroll-padding-top: calc(var(--site-header-height, 6.25rem) + 12px);
+  }
+
+  /* Keep the full header in flow on phones. The root owns the anchor gap. */
+  @media (max-width: 39.999rem) {
+    html { scroll-padding-top: 12px; }
+  }
+  #main-content :where([id], a, button, input, select, summary) {
+    scroll-margin-top: 0;
   }
 
   body {

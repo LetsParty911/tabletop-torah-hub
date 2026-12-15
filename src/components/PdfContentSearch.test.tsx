@@ -18,14 +18,14 @@ describe("PDF content search pilot UI", () => {
   it("shows actual verified coverage without claiming all nine editions are searchable", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: 6 });
     render(<PdfContentSearch archiveSearch={{}} />);
-    expect(await screen.findByText(/6 of 9 pilot editions searchable/)).toBeTruthy();
-    expect(screen.getByText(/Some editions are awaiting indexing or review/)).toBeTruthy();
+    expect(await screen.findByText(/6 of 9 editions included in this search/)).toBeTruthy();
+    expect(screen.getByText(/Browse the archive for other editions/)).toBeTruthy();
   });
   it("uses non-numeric coverage wording when coverage is unavailable", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: null });
     render(<PdfContentSearch archiveSearch={{}} />);
-    expect(await screen.findByText(/Replaced or withdrawn editions may be temporarily excluded/)).toBeTruthy();
-    expect(screen.queryByText(/of 9 pilot editions searchable/)).toBeNull();
+    expect(await screen.findByText(/Search covers selected PDFs only/)).toBeTruthy();
+    expect(screen.queryByText(/of 9 editions included in this search/)).toBeNull();
   });
   it("returns page matches and records the correct search mode", async () => {
     mocks.search.mockResolvedValue({ status:"ok", hits:[{id:"0f80d083-0969-4f2d-8cc2-0900ba92c0fd",title:"In the Margins",pageNumbers:[1,3]}] });
@@ -43,7 +43,7 @@ describe("PDF content search pilot UI", () => {
     const input = await screen.findByRole("searchbox");
     fireEvent.change(input,{target:{value:"יוסף"}});
     fireEvent.click(screen.getByRole("button",{name:"Search content"}));
-    expect(await screen.findByText(/This pilot supports English text only/)).toBeTruthy();
+    expect(await screen.findByText(/Use English words for this search/)).toBeTruthy();
     expect(mocks.search).not.toHaveBeenCalled();
     fireEvent.change(input,{target:{value:"Yosef"}});
     fireEvent.click(screen.getByRole("button",{name:"Search content"}));

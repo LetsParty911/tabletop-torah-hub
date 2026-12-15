@@ -49,7 +49,7 @@ export function PdfCoverThumbnail({
   const usingLegacyPermanent = !cover.series && Boolean(permanentCover && !permanentFailed);
   const usingPermanent = Boolean(cover.series) || usingLegacyPermanent;
   const imageUrl = usingLegacyPermanent ? permanentCover : cover.src;
-  const dimensions = cover.series ? "h-20 w-16" : "h-[83px] w-16";
+  const dimensions = coverContext === "archive" ? "h-[114px] w-[88px] min-[390px]:h-[134px] min-[390px]:w-[104px] lg:h-[155px] lg:w-[120px]" : cover.series ? "h-20 w-16" : "h-[83px] w-16";
 
   if (!imageUrl || failedUrl === imageUrl) {
     return (
