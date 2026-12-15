@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { getPdfContentSearchConfig, searchPdfContent } from "@/lib/pdf-content-search.functions";
-import { CONTENT_SEARCH_MAX_RESULTS, CONTENT_SEARCH_MAX_LENGTH, normalizePdfContentQuery, type PdfContentHit } from "@/lib/pdf-content-search";
+import { CONTENT_SEARCH_MAX_LENGTH, normalizePdfContentQuery, type PdfContentHit } from "@/lib/pdf-content-search";
 import { type ArchiveSearch } from "@/lib/archive-search";
 import { PublicationCardTracker } from "./PublicationCardTracker";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -58,12 +58,12 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
   return (
     <section className="rounded-xl border border-accent/30 bg-card/40 p-4 sm:p-5" aria-labelledby="pdf-content-search-heading">
       <h2 id="pdf-content-search-heading" className="font-serif text-lg font-semibold text-primary">Search inside our Divrei Torah</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Look for English words inside selected Torah For The Table Originals from Mikeitz 5787. All your words must appear on the same page. To find a title from any week, use the archive search.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Look for English words inside selected Torah For The Table Originals. All your words must appear on the same page. To find a title from any week, use the archive search.</p>
       <p className="mt-2 text-sm text-muted-foreground">
         {searchableCount === null
           ? "Search covers selected PDFs only."
-          : `${searchableCount} of ${CONTENT_SEARCH_MAX_RESULTS} editions included in this search.`}
-        {searchableCount !== null && searchableCount < CONTENT_SEARCH_MAX_RESULTS && " Browse the archive for other editions."}
+          : `${searchableCount} ${searchableCount === 1 ? "edition" : "editions"} included in this search.`}
+        {" Browse the archive for other editions."}
       </p>
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={submit}>
         <label className="flex-1 text-sm font-medium text-primary">

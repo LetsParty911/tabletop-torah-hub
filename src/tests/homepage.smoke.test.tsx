@@ -190,7 +190,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByText(/Recommended Picks/)).toBeNull();
     const promotion = screen.getByRole("region", { name: "Our Original Series" });
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-    expect(within(promotion).queryByRole("heading")).toBeNull();
+    expect(within(promotion).getByRole("heading", { name: "Our Original Series" }).classList.contains("sr-only")).toBe(true);
+    expect(within(promotion).getByRole("link", { name: "Explore Our Original Series" }).classList.contains("focus-visible:outline-2")).toBe(true);
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
@@ -453,6 +454,31 @@ it("keeps advanced options available when another filter leaves zero matches", (
   expect((brief as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: /Fewer filters/ }));
   expect(advanced.hidden).toBe(true);
+});
+
+it("keeps the audience button pressed with a second filter and preserves quick reset behavior", () => {
+  setHomepage(false);
+  state.loader.resources = [1, 2, 3, 4, 5, 6].map(n => example(n, "Lech-Lecha"));
+  state.loader.resources[0] = { ...state.loader.resources[0], content_type: "Brief Insights", format_type: "Short Vorts" };
+  render(<Homepage />);
+  const quick = within(screen.getByRole("group", { name: "Quick filters" }));
+  const children = quick.getByRole("button", { name: "Children" });
+  fireEvent.click(children);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const advanced = within(document.getElementById("weekly-filter-options")!);
+  const brief = advanced.getByRole("button", { name: "Filter by content type: Brief Insights" });
+  fireEvent.click(brief);
+  expect(children.getAttribute("aria-pressed")).toBe("true");
+  expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  fireEvent.click(children);
+  expect(children.getAttribute("aria-pressed")).toBe("true");
+  expect(brief.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+  fireEvent.click(children);
+  expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
 it("keeps individual audience filtering after removing all public bundles", () => {

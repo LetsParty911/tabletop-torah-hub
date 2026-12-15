@@ -465,6 +465,9 @@ function ArchivePage() {
                     className={`min-h-11 w-full rounded-lg border-2 px-3 py-2 font-serif text-sm ${PUBLIC_FILTER_FIELD_TONE}`}
                   >
                     <option value="all">All Parshas</option>
+                    {parshaFilter !== "all" && !allParshiyos.includes(parshaFilter) && (
+                      <option value={parshaFilter}>{displayReadingName(parshaFilter)} (unavailable)</option>
+                    )}
                     {allParshiyos.map((p) => (
                       <option key={p} value={p}>
                         {displayReadingName(p)}

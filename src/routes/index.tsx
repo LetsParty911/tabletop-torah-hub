@@ -1071,13 +1071,14 @@ function Index() {
                       return (
                         <div key={rowIndex} className={`grid gap-1.5 sm:contents ${available.length === 3 ? "grid-cols-3" : available.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                           {available.map((choice) => {
-                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice && activeFilterCount === 1;
+                            const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
+                            const onlyFilterActive = active && activeFilterCount <= 1;
                             const label = audienceLabel(choice);
                             const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
                             return (
                               <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
                                 clearFilters();
-                                const next = active ? "All" : choice;
+                                const next = onlyFilterActive ? "All" : choice;
                                 setAudienceFilter(next);
                                 trackFp("filter_change", { metadata: { filter: "audience", value: next } });
                               }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="shrink-0 tabular-nums">({count})</span></Button>
@@ -1415,10 +1416,11 @@ function Index() {
             ref={originalsRef}
             id="our-originals"
             tabIndex={-1}
-            aria-label="Our Original Series"
+            aria-labelledby="original-series-link-heading"
             className="text-center"
           >
-            <Link to="/originals" className="inline-flex min-h-11 items-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent">
+            <h2 id="original-series-link-heading" className="sr-only">Our Original Series</h2>
+            <Link to="/originals" className="inline-flex min-h-11 items-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               Explore Our Original Series
             </Link>
           </section>

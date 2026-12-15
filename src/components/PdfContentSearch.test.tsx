@@ -15,17 +15,23 @@ describe("PDF content search pilot UI", () => {
     await waitFor(() => expect(mocks.config).toHaveBeenCalled());
     expect(screen.queryByText("Search inside our Divrei Torah")).toBeNull();
   });
-  it("shows actual verified coverage without claiming all nine editions are searchable", async () => {
+  it("shows actual verified coverage without a fixed week or denominator", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: 6 });
     render(<PdfContentSearch archiveSearch={{}} />);
-    expect(await screen.findByText(/6 of 9 editions included in this search/)).toBeTruthy();
+    expect(await screen.findByText(/6 editions included in this search/)).toBeTruthy();
     expect(screen.getByText(/Browse the archive for other editions/)).toBeTruthy();
+    expect(screen.queryByText(/Mikeitz 5787|of 9 editions/)).toBeNull();
+  });
+  it.each([0, 1, 12])("reports %i searchable editions from current metadata", async (count) => {
+    mocks.config.mockResolvedValue({ enabled: true, searchableCount: count });
+    render(<PdfContentSearch archiveSearch={{}} />);
+    expect(await screen.findByText(new RegExp(`${count} ${count === 1 ? "edition" : "editions"} included in this search`))).toBeTruthy();
   });
   it("uses non-numeric coverage wording when coverage is unavailable", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: null });
     render(<PdfContentSearch archiveSearch={{}} />);
     expect(await screen.findByText(/Search covers selected PDFs only/)).toBeTruthy();
-    expect(screen.queryByText(/of 9 editions included in this search/)).toBeNull();
+    expect(screen.queryByText(/\d+ editions? included in this search/)).toBeNull();
   });
   it("returns page matches and records the correct search mode", async () => {
     mocks.search.mockResolvedValue({ status:"ok", hits:[{id:"0f80d083-0969-4f2d-8cc2-0900ba92c0fd",title:"In the Margins",pageNumbers:[1,3]}] });
