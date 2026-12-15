@@ -917,3 +917,52 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   fireEvent.click(screen.getByRole("button", { name: /^Ready-made Shabbos selections.*Noach/ }));
   expect(within(screen.getByRole("region", { name: "Ready-made Shabbos selections" })).getAllByRole("listitem")).toHaveLength(1);
 });
+
+// One-off visual geometry check using only synthetic data on the hosted runner.
+it("checks the weekly layout in Chrome at mobile and desktop widths", async () => {
+  const {execFileSync} = await import("node:child_process");
+  const {mkdtempSync, writeFileSync, rmSync} = await import("node:fs");
+  const {tmpdir} = await import("node:os");
+  const dir=mkdtempSync(tmpdir()+"/tftt-layout-");
+  try {
+    setHomepage(true);
+    state.loader.resources=ORIGINAL_PROMOTION_SERIES.map((s,i)=>({...example(i+1,"Noach"),title:s.title,publication_id:s.publicationId,thumb_url:"/sample.png",publisher:"Torah For The Table"}));
+    const {container}=render(<Homepage/>);
+    const css=execFileSync("node",["--input-type=module","-e",`
+      import {build} from 'vite';
+      import tw from '@tailwindcss/vite';
+      const result=await build({configFile:false,logLevel:"silent",plugins:[tw()],build:{write:false,rollupOptions:{input:"src/styles.css"}}});
+      process.stdout.write(result.output.find(f=>f.fileName.endsWith('.css')).source);
+    `],{encoding:"utf8",timeout:30000});
+    expect(css).toContain("--site-header-height");
+    const header="<header class=\"sticky top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm\"><nav class=\"mx-auto max-w-5xl px-4 sm:px-6\"><div class=\"flex items-center justify-between gap-3 py-1.5 md:py-2.5\"><a class=\"shrink-0\"><img width=\"610\" height=\"208\" class=\"block h-auto w-[160px] max-w-full object-contain sm:w-[185px] md:w-[205px] max-sm:!w-[min(44vw,190px)]\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='610' height='208'%3E%3C/svg%3E\"></a><div class=\"hidden items-center gap-5 md:flex\"><a class=\"font-serif whitespace-nowrap text-base\">This Week</a><a class=\"font-serif whitespace-nowrap text-base\">Explore</a><a class=\"font-serif whitespace-nowrap text-base\">Brief Insights</a><a class=\"font-serif whitespace-nowrap text-base\">Our Originals</a><button class=\"h-11 w-11\">⌕</button></div><button class=\"inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 text-primary md:hidden\"><span class=\"inline-flex h-9 w-9\">☰</span>Menu</button></div></nav></header>";
+    const sample=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>${css}*{scroll-behavior:auto!important}</style>${header}<main id="main-content">${container.innerHTML}<div style="height:1500px"></div></main>`;
+    const widths=[320,360,375,390,412,430,768,1024,1366,1440];
+    const probe=`<!doctype html><body>${widths.map(w=>'<iframe width="'+w+'" height="850" srcdoc="'+sample.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>').join("")}
+      <script>window.onload=()=>{
+        let rows=[];
+        for(const frame of document.querySelectorAll('iframe')){
+          const d=frame.contentDocument, root=d.documentElement, h=d.querySelector("header");
+          const box=e=>e.getBoundingClientRect();
+          root.style.setProperty('--site-header-height',Math.ceil(box(h).height)+'px');
+          let rest=box(d.querySelector("h1")).top-box(h).bottom;
+          const targets=[...d.querySelectorAll('#this-weeks-collection,#filters,#weekly-original-publications,#homepage-weekly-reminders,#weekly-publication-list h4,#weekly-publication-list h4 a')];
+          const gaps=targets.map(t=>{t.scrollIntoView({block:"start",behavior:"instant"});return box(t).top-box(h).bottom});
+          rows.push([root.clientWidth,rest,root.scrollWidth-root.clientWidth,gaps.length,Math.min(...gaps),Math.max(...gaps)]);
+        }
+        document.body.textContent='GEOMETRY'+JSON.stringify(rows)+'END';
+      }</script>`;
+    writeFileSync(dir+"/probe.html",probe);
+    const dom=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--no-first-run","--user-data-dir="+dir+"/profile","--dump-dom","file://"+dir+"/probe.html"],{encoding:"utf8",timeout:30000,stdio:["ignore","pipe","pipe"]});
+    const rows=JSON.parse(dom.match(/GEOMETRY(\[\[.*?\]\])END/)![1]);
+    console.log("TFTT layout measurements",JSON.stringify(rows));
+    expect(rows.map((r:number[])=>r[0])).toEqual(widths);
+    for (const [,rest,overflow,count,min,max] of rows) {
+      expect(rest).toBeGreaterThanOrEqual(0);
+      expect(overflow).toBe(0);
+      expect(count).toBeGreaterThanOrEqual(20);
+      expect(min).toBeGreaterThan(9);
+      expect(max).toBeLessThan(16);
+    }
+  } finally {rmSync(dir,{recursive:true,force:true});}
+},80000);
