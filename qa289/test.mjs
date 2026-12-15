@@ -79,16 +79,18 @@ try{
  await page.screenshot({path:'qa289/cards-'+width+'.png'})
  }
  const quick=page.getByRole('group',{name:'Quick filters'})
- for (const name of ['Children','Families','Deeper Learning','All']){
+ for (const width of [390,1440]) for (const name of ['Children','Families','Deeper Learning','All']){
+ await page.setViewportSize({width,height:844})
  const b=quick.getByRole('button',{name,exact:true})
  const count=Number((await b.innerText()).match(/\((\d+)\)/)[1])
  await b.click()
  await page.waitForFunction(n=>document.querySelectorAll('#weekly-publication-list h4').length===n,count,{timeout:2000}).catch(()=>failures.push(name))
- console.log('FILTER',name,count,await weekly.locator('h4').count())
+ console.log('FILTER',width,name,count,await weekly.locator('h4').count())
  
  }
  const archive=await visit('/archive')
  if(!archive.toLowerCase().includes('11 pdfs across all weeks')) failures.push('archive count')
+ if(await page.getByText('Yamim Noraim',{exact:true}).count()) failures.push('empty holiday filters')
  await measure('archive')
  const brief=await visit('/brief-insights')
  if(!brief.includes('Brief Insights for Parshas Vayigash will appear here when published.')) failures.push('brief label')

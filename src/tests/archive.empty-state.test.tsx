@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 const state = vi.hoisted(() => ({
   search: { q: "zzzxq", audience: "Children", year: 5787 },
   navigate: vi.fn(),
+  readings: ["Vayishlach"],
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -14,7 +15,7 @@ vi.mock("@tanstack/react-router", async () => {
       ...options,
       fullPath: "/archive",
       useLoaderData: () => ({
-        years: [], yearOptions: [5787], allParshiyos: ["Vayishlach"],
+        years: [], yearOptions: [5787], allParshiyos: state.readings,
         typeOptions: ["Stories"], publicationOptions: ["Sample"],
         audienceCounts: { All: 0, Children: 0, Families: 0, Adults: 0 },
         totalPdfs: 0, totalPages: 1, safePage: 1, archiveTotal: 491,
@@ -43,10 +44,20 @@ vi.mock("@/components/SiteFooter", () => ({ SiteFooter: () => null }));
 import { Route } from "../routes/archive";
 const Archive = (Route as any).component as React.ComponentType;
 
-beforeEach(() => state.navigate.mockClear());
+beforeEach(() => { state.navigate.mockClear(); state.readings = ["Vayishlach"]; });
 afterEach(() => cleanup());
 
 describe("archive empty result recovery", () => {
+  it("shows the holiday heading only with a usable filter", () => {
+    const view = render(<Archive />);
+    expect(screen.queryByText("Yamim Noraim")).toBeNull();
+    state.readings = ["Vayishlach", "Yom Kippur"];
+    view.rerender(<Archive />);
+    expect(screen.getByText("Yamim Noraim")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yom Kippur" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rosh Hashanah" })).toBeNull();
+  });
+
   it("keeps the query and all audience options available at zero results", () => {
     render(<Archive />);
     expect(screen.getByText("No matches for these filters.")).toBeTruthy();
