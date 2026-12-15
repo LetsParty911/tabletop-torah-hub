@@ -1,0 +1,24 @@
+name: Isolated homepage Chromium QA
+on:
+  push:
+    branches: [qa/tftt-browser-20261215]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Install existing locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Install browser-only testing tools on disposable runner
+        run: bun add --no-save --exact @vitest/browser-playwright@5.0.5 playwright@1.66.0
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+      - name: Run synthetic homepage browser checks
+        run: bunx vitest run --config vitest.browser-qa.config.ts
