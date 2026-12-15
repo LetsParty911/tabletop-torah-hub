@@ -89,7 +89,6 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
                   {hasPublished && series.archiveQuery && (
                     <Link to="/archive" search={{ q: series.archiveQuery }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent">Browse Archive</Link>
                   )}
-                  {!hasPublished && !latest && <span className="text-sm font-medium text-muted-foreground">Coming Soon</span>}
                 </div>
               </div>
             </div>

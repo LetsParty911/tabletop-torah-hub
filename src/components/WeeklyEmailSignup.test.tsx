@@ -34,8 +34,10 @@ describe("homepage weekly email signup", () => {
     expect(signup).toContain('variant="compact"');
     expect(signup).toContain('ctaLabel="Email reminders — available now"');
     expect(homepage).toContain("Never Miss a Week");
-    expect(homepage).toContain("Text message and phone call reminders — coming soon");
-    expect(homepage.indexOf("Text message and phone call reminders — coming soon")).toBeGreaterThan(homepage.indexOf("<WeeklyEmailSignup"));
+    expect(homepage).not.toMatch(/coming soon/i);
+    expect(homepage).not.toMatch(/text messages? and (short )?phone call reminders/i);
+    expect(homepage).not.toContain("These options are not available yet");
+    expect(homepage).not.toContain("Divrei Torah in Hebrew — Coming Soon");
     const filters = homepage.indexOf('id="filters"');
     expect(filters).toBeGreaterThan(-1);
     expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(homepage.indexOf('id="weekly-publication-list"'));
@@ -46,6 +48,13 @@ describe("homepage weekly email signup", () => {
     expect(homepage).toContain("<DownloadAndPrintButtons");
     expect(countdown).not.toContain("#weekly-email-signup-top");
     expect((countdown.match(/href="#weekly-email-signup"/g) ?? []).length).toBe(2);
+  });
+
+  it("omits Coming Soon placeholders from Originals while retaining published edition and archive links", () => {
+    const originals = readFileSync("src/routes/originals.tsx", "utf8");
+    expect(originals).not.toMatch(/coming soon/i);
+    expect(originals).toContain("Open Latest PDF");
+    expect(originals).toContain("Browse Archive");
   });
 
   it("keeps a single email field, explicit consent, and the stable signup anchor", () => {
