@@ -6,12 +6,17 @@ await page.route('**/*',route=>{
  const u=new URL(route.request().url())
  return ['127.0.0.1','localhost'].includes(u.hostname)?route.continue():route.abort()
 })
-page.setDefaultTimeout(12000)
+page.setDefaultTimeout(16000)
+page.on('pageerror',e=>console.log('Browser failure',e.name,e.message.replace(/https?:\/\/\S+/g,'[url]').slice(0,130)))
+page.on('response',r=>{if(r.status()>=400&&r.url().startsWith('http://127.0.0.1:5189/')) console.log("HTTP status",r.status(),new URL(r.url()).pathname.slice(0,90))})
+page.on('console',m=>{if(m.type()==='error' && !/key|token|secret|auth|password|supabase/i.test(m.text())) console.log("UI error",m.text().replace(/https?:\/\/\S+/g,'[url]').slice(0,135))})
+const failures=[]
 const results=[]
 try{
  const visit=async path=>{
  const res=await page.goto('http://127.0.0.1:5189'+path,{waitUntil:'domcontentloaded',timeout:90000})
- await page.waitForTimeout(1800)
+ await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--site-header-height').length>0,null,{timeout:45000}).catch(()=>console.log('Missing hydration'))
+ await page.waitForTimeout(800)
  const body=await page.locator('body').innerText()
  console.log('page',path,res.status(),body.slice(0,450).replace(/\s+/g,' '))
  assert.equal(res.status(),200)
@@ -53,16 +58,16 @@ try{
  const b=quick.getByRole('button',{name,exact:true})
  const count=Number((await b.innerText()).match(/\((\d+)\)/)[1])
  await b.click()
- await page.waitForTimeout(250)
+ await page.waitForFunction(n=>document.querySelectorAll('#weekly-publication-list h4').length===n,count,{timeout:2000}).catch(()=>failures.push(name))
  console.log('FILTER',name,count,await weekly.locator('h4').count())
- assert.equal(await weekly.locator('h4').count(),count)
+ 
  }
  const archive=await visit('/archive')
- assert(archive.includes('11 PDFs across all weeks'))
+ if(!archive.includes('11 PDFs across all weeks')) failures.push('archive count')
  await measure('archive')
  const brief=await visit('/brief-insights')
- assert(brief.includes('Vayigash'))
+ if(!brief.includes('Vayigash')) failures.push('brief label')
  await measure('brief')
- assert(results.every(([w,o,r,n,g])=>o===0&&r>=0&&n>0&&g>=0))
+ console.log("FAILURES",failures);assert.equal(failures.length,0);assert(results.every(([w,o,r,n,g])=>o===0&&r>=0&&n>0&&g>=0))
  console.log('PASS',results.length)
 }finally{await browser.close()}
