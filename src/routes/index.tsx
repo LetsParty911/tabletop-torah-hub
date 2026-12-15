@@ -813,7 +813,7 @@ function Index() {
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? <>This week's Divrei Torah are being prepared. {currentLabel}: {currentPublishedCount} selections available.{showExpected && <> {expectedPublicationCount} {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</>}</>
+                  ? <><span>This week's Divrei Torah are being prepared.</span>{" "}{currentLabel}: {currentPublishedCount} selections available.{showExpected && <> {expectedPublicationCount} {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</>}</>
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
@@ -922,7 +922,7 @@ function Index() {
             <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
             <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
             <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4 sm:[&>*:only-child]:col-span-2">
               <div className="rounded-lg border border-accent/30 px-3 py-2">
                 <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
                 <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
@@ -1087,7 +1087,7 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-foreground">Counts show selections in this collection. Some suit more than one audience. Each choice clears other filters.</p>
+                  <p className="mt-2 text-xs leading-relaxed text-foreground">Counts show selections in this collection. Some selections suit more than one audience. Each choice clears other filters.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (

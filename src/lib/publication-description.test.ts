@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { leadWithPublicationTitle, homepageCardDescription, homepageDisplayHeading } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
 
+it("standardizes reader copy without rewriting the publication name", () => {
+  expect(leadWithPublicationTitle("Parsha Potpourri", "Parsha Potpourri on the Parsha for Shabbat Miketz."))
+    .toBe("Parsha Potpourri on the parsha for Shabbos Mikeitz.");
+});
+
 describe("title-first publication descriptions", () => {
   it("replaces generic subjects while preserving the verb and meaning", () => {
     expect(leadWithPublicationTitle("Parsha Potpourri", "This publication offers insights from Chazal."))

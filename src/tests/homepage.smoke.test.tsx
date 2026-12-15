@@ -346,6 +346,12 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Children" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Families" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Deeper Learning" })).toBeTruthy();
+    for (const name of ["Children", "Families", "Deeper Learning", "All"]) {
+      const button = quick.getByRole("button", { name });
+      const advertised = Number(button.textContent?.match(/\((\d+)\)/)?.[1]);
+      fireEvent.click(button);
+      expect(within(document.getElementById("weekly-publication-list")!).getAllByRole("link", { name: "Open PDF" })).toHaveLength(advertised);
+    }
     const reading = within(screen.getByRole("group", { name: "Quick content and reading choices" }));
     expect(quick.queryByRole("button", { name: "Brief Insights" })).toBeNull();
     expect(screen.getByText(/Some selections suit more than one audience/)).toBeTruthy();
