@@ -218,6 +218,7 @@ function ArchivePage() {
     safePage,
     archiveTotal,
   } = Route.useLoaderData();
+  const availableHolidays = ["Rosh Hashanah", "Yom Kippur"].filter(holiday => allParshiyos.includes(holiday));
   const committedSearch = Route.useSearch();
   // While new results load, the router still serves the previous match's
   // search. Controls follow the requested URL so a reader's choice stays
@@ -412,28 +413,29 @@ function ArchivePage() {
                 </div>
               )}
               <div id="archive-mobile-filter-options" className={`${mobileFiltersOpen ? "block" : "hidden"} sm:block`}>
-              <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Yamim Noraim
-                </span>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {["Rosh Hashanah", "Yom Kippur"].map((holiday) => {
-                    const active = parshaFilter === holiday;
-                    const available = allParshiyos.includes(holiday);
-                    return available ? (
-                      <button
-                        key={holiday}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setParshaFilter(active ? "all" : holiday)}
-                        className={`min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0 ${publicFilterTone(active)}`}
-                      >
-                        {holiday}
-                      </button>
-                    ) : null;
-                  })}
+              {availableHolidays.length > 0 && (
+                <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                    Yamim Noraim
+                  </span>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {availableHolidays.map((holiday) => {
+                      const active = parshaFilter === holiday;
+                      return (
+                        <button
+                          key={holiday}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setParshaFilter(active ? "all" : holiday)}
+                          className={`min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0 ${publicFilterTone(active)}`}
+                        >
+                          {holiday}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid gap-3 sm:gap-4 sm:grid-cols-[1fr_1fr_2fr] items-end">
                 <label className="block text-left">
