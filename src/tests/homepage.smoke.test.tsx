@@ -243,9 +243,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       expect(image.getAttribute("height")).toBe("145");
       expect(["eager", "lazy"]).toContain(image.getAttribute("loading"));
     }
-    const eagerImages = weekly.querySelectorAll('img[loading="eager"]');
+    const weeklyImages = weekly.getAllByRole("img").filter((image) => image.tagName === "IMG");
+    const eagerImages = weeklyImages.filter((image) => image.getAttribute("loading") === "eager");
     expect(eagerImages).toHaveLength(1);
-    expect(weekly.querySelector("img")).toBe(eagerImages[0]);
+    expect(weeklyImages[0]).toBe(eagerImages[0]);
     const external = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     expect(external.getAttribute("src")).toBe("/external.png");
     expect(external.getAttribute("loading")).toBe("lazy");
