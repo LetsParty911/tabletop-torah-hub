@@ -1,0 +1,63 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true,args:['--hide-scrollbars']})
+const page=await browser.newPage({reducedMotion:'reduce',serviceWorkers:'block'})
+await page.route('**/*',route=>{
+ const u=new URL(route.request().url())
+ return ['127.0.0.1','localhost'].includes(u.hostname)?route.continue():route.abort()
+})
+page.setDefaultTimeout(12000)
+const results=[]
+try{
+ const visit=async path=>{
+ const res=await page.goto('http://127.0.0.1:5189'+path,{waitUntil:'domcontentloaded',timeout:90000})
+ await page.waitForTimeout(1800)
+ const body=await page.locator('body').innerText()
+ console.log('page',path,res.status(),body.slice(0,450).replace(/\s+/g,' '))
+ assert.equal(res.status(),200)
+ assert(!body.includes('Closed for Maintenance'))
+ return body
+ }
+ const home=await visit('/')
+ const weekly=page.locator('#weekly-publication-list')
+ await weekly.waitFor()
+ assert.equal(await weekly.locator('h4').count(),10)
+ assert(home.includes('Vayigash') && home.includes('Mikeitz') && home.includes('10 selections available'))
+ assert.equal(await page.locator('#our-originals').count(),1)
+ assert.equal(await page.locator('#our-originals h2').count(),0)
+ const widths=[320,360,375,390,412,430,768,1024,1366,1440]
+ async function measure(path){
+ for (const width of widths){
+ await page.setViewportSize({width,height:width>700?900:844})
+ await page.evaluate(()=>window.scrollTo(0,0))
+ await page.waitForTimeout(140)
+ const row=await page.evaluate(()=>{
+ const root=document.documentElement
+ const h=document.querySelector('header:has(nav[aria-label="Primary"])')
+ const box=e=>e.getBoundingClientRect()
+ const rest=box(document.querySelector('main h1')).top-box(h).bottom
+ const anchors=[...document.querySelectorAll('main h1,#filters,#this-weeks-collection,#weekly-original-publications,#weekly-additional-publications,#homepage-weekly-reminders,main h4 a,main h2 button,main article h3,main a[href*="/view/"]')].filter(t=>t.offsetWidth>0)
+ const gaps=anchors.map(t=>{t.scrollIntoView({block:'start',behavior:'instant'});return box(t).top-box(h).bottom})
+ return [innerWidth,root.scrollWidth-root.clientWidth,rest,anchors.length,Math.min(...gaps)]
+ })
+ console.log('LAYOUT',path,JSON.stringify(row));results.push(row)
+ }}
+ await measure('home')
+ const quick=page.getByRole('group',{name:'Quick filters'})
+ for (const name of ['Children','Families','Deeper Learning','All']){
+ const b=quick.getByRole('button',{name,exact:true})
+ const count=Number((await b.innerText()).match(/\((\d+)\)/)[1])
+ await b.click()
+ await page.waitForTimeout(250)
+ console.log('FILTER',name,count,await weekly.locator('h4').count())
+ assert.equal(await weekly.locator('h4').count(),count)
+ }
+ const archive=await visit('/archive')
+ assert(archive.includes('11 PDFs across all weeks'))
+ await measure('archive')
+ const brief=await visit('/brief-insights')
+ assert(brief.includes('Vayigash'))
+ await measure('brief')
+ assert(results.every(([w,o,r,n,g])=>o===0&&r>=0&&n>0&&g>=0))
+ console.log('PASS',results.length)
+}finally{await browser.close()}
