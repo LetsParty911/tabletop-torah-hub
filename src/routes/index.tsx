@@ -1392,12 +1392,6 @@ function Index() {
             ctaLabel="Email reminders — available now"
             description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
           />
-          <div className="mt-4 border-t border-accent/30 pt-3 text-center">
-            <h3 className="text-sm font-semibold text-primary">Text message and phone call reminders — coming soon</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              We're preparing weekly text messages and short phone call reminders. These options are not available yet; email reminders are available now.
-            </p>
-          </div>
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
             <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">Coming Next Week</p>
