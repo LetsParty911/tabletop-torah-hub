@@ -28,6 +28,21 @@ try{
  }
  return body
  }
+ const setup=await browser.newPage({viewport:{width:320,height:414}})
+ await setup.setContent('<body style="margin:10px;border:4px solid #ae8132;color:#11274b;text-align:center;height:380px"><h1>Sample edition</h1><p>Layout test</p></body>')
+ const png=await setup.screenshot()
+ await setup.close()
+ const {createClient}=await import('@supabase/supabase-js')
+ const local=process.env.EXT_SUPABASE_URL
+ assert(['localhost','127.0.0.1'].includes(new URL(local).hostname))
+ const db=createClient(local,process.env.EXT_SUPABASE_SERVICE_ROLE_KEY)
+ const records=await db.from('pdfs').select('id');assert.equal(records.data?.length,11)
+ const bucket=await db.storage.createBucket('pdf-thumbs',{public:true})
+ assert.equal(bucket.error?.message,undefined)
+ for(const record of records.data){
+ const upload=await db.storage.from('pdf-thumbs').upload(record.id+'.png',png,{contentType:'image/png'})
+ assert.equal(upload.error?.message,undefined)
+ }
  const home=await visit('/')
  const weekly=page.locator('#weekly-publication-list')
  await weekly.waitFor()
@@ -53,6 +68,16 @@ try{
  console.log('LAYOUT',path,JSON.stringify(row));results.push(row)
  }}
  await measure('home')
+ for(const width of [390,1440]){
+ await page.setViewportSize({width,height:844})
+ const card=weekly.locator('h4').first()
+ await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+ await page.waitForTimeout(700)
+ const sizes=await weekly.locator('img').evaluateAll(els=>els.filter(i=>i.naturalWidth>0).map(i=>[i.clientWidth,i.clientHeight,getComputedStyle(i).objectFit]))
+ console.log('COVERS',width,sizes.length,JSON.stringify(sizes.slice(0,2)))
+ if(!sizes.some(([w,h,fit])=>w>=100 && h>=130 && fit==='contain')) failures.push('covers '+width)
+ await page.screenshot({path:'qa289/cards-'+width+'.png'})
+ }
  const quick=page.getByRole('group',{name:'Quick filters'})
  for (const name of ['Children','Families','Deeper Learning','All']){
  const b=quick.getByRole('button',{name,exact:true})
@@ -63,10 +88,10 @@ try{
  
  }
  const archive=await visit('/archive')
- if(!archive.includes('11 PDFs across all weeks')) failures.push('archive count')
+ if(!archive.toLowerCase().includes('11 pdfs across all weeks')) failures.push('archive count')
  await measure('archive')
  const brief=await visit('/brief-insights')
- if(!brief.includes('Vayigash')) failures.push('brief label')
+ if(!brief.includes('Brief Insights for Parshas Vayigash will appear here when published.')) failures.push('brief label')
  await measure('brief')
  console.log("FAILURES",failures);assert.equal(failures.length,0);assert(results.every(([w,o,r,n,g])=>o===0&&r>=0&&n>0&&g>=0))
  console.log('PASS',results.length)
