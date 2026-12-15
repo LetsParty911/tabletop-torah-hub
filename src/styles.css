@@ -142,7 +142,7 @@
 
   /* Keep anchor jumps and keyboard focus clear of the sticky site header. */
   html {
-    scroll-padding-top: 6.25rem;
+    scroll-padding-top: calc(var(--site-header-height, 6.25rem) + 12px);
   }
 
   body {
@@ -264,4 +264,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress-bar { animation: none; width: 100%; opacity: 0.7; }
+}
+
+/* Apply after Tailwind utilities so scroll-mt-* never doubles the measured header gap. */
+#main-content :where([id], a, button, input, select, summary) {
+  scroll-margin-top: 0;
 }

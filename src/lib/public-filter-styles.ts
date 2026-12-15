@@ -19,4 +19,4 @@ export const PUBLIC_FILTER_FIELD_TONE =
 export const PUBLIC_FILTER_COUNT_TONE = (active: boolean) =>
   active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-accent/10 text-accent-readable";
 
-export const PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER = "Search title or topic";
+export const PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER = "Title or description";
