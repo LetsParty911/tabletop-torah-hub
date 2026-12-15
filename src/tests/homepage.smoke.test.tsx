@@ -238,8 +238,11 @@ describe("homepage publication and discovery smoke test with isolated data", () 
       const image = weekly.getByRole("img", { name: `Cover for ${series.title} for Lech-Lecha` });
       expect(image.getAttribute("src")).toBe(`/weekly-issue-${index}.png`);
       expect(image.getAttribute("height")).toBe("145");
-      expect(image.getAttribute("loading")).toBe("eager");
+      expect(["eager", "lazy"]).toContain(image.getAttribute("loading"));
     }
+    const eagerImages = weekly.querySelectorAll('img[loading="eager"]');
+    expect(eagerImages).toHaveLength(1);
+    expect(weekly.querySelector("img")).toBe(eagerImages[0]);
     const external = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     expect(external.getAttribute("src")).toBe("/external.png");
     expect(external.getAttribute("loading")).toBe("lazy");
@@ -651,7 +654,7 @@ it("lists expected weekly publications separately from available PDFs", async ()
   state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
   state.loader.progressFillStep = null;
   await act(async () => { render(<Homepage />); });
-  const upcoming = screen.getByRole("region", { name: "Coming this week" });
+  const upcoming = screen.getByRole("region", { name: "More this week" });
   expect(screen.getByText("2 more publications expected.")).toBeTruthy();
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
@@ -788,7 +791,7 @@ it("shows a calendar-confirmed next reading without pretending its issues are pu
   state.loader.upcomingAfterYomTovKey = "Vayera";
   state.loader.nextReadingDate = "2026-10-31";
   render(<Homepage />);
-  const preview = screen.getByRole("complementary", { name: "Coming Next Week" });
+  const preview = screen.getByRole("complementary", { name: "Next week" });
   expect(within(preview).getByText("Parshas Vayeira")).toBeTruthy();
   expect(within(preview).queryByRole("link", { name: "Open PDF" })).toBeNull();
   expect(followingShabbosDate("2026-12-12")).toBe("2026-12-19");
@@ -823,7 +826,7 @@ it("shows completion only for current-reading editorial progress", async () => {
   render(<Homepage />);
   expect(screen.getByText("This week's collection is complete.")).toBeTruthy();
   expect(screen.queryByText("1 more publication expected.")).toBeNull();
-  expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "More this week" })).toBeNull();
 });
 
 it("keeps My Shabbos Table in selection order across filters and scopes it to the edition", () => {
