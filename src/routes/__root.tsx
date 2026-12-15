@@ -403,7 +403,7 @@ function SiteNav() {
           else menuTrigger.current?.focus();
         }
       }}
-      className="relative sm:sticky sm:top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
+      className="sticky top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
     >
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">

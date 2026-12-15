@@ -83,6 +83,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { Route as BriefRoute } from "../routes/brief-insights";
 import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
@@ -313,6 +314,18 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(detailClicks).toHaveLength(1);
     expect(detailClicks[0]?.[1]).toMatchObject({ publication_id: "example-1" });
     expect(detailClicks[0]?.[1]?.metadata?.action).not.toBe("open_pdf");
+  });
+
+  it("shows one current Brief Insights notice until a published item exists", () => {
+    const BriefPage = (BriefRoute as any).component as React.ComponentType;
+    state.loader = { label: "Parshas Vayigash", parshaKey: "Vayigash", current: [], publishedPdfs: [] };
+    const view = render(<BriefPage />);
+    expect(screen.getByText("Brief Insights for Parshas Vayigash will appear here when published.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /This Week/ })).toBeNull();
+    state.loader.publishedPdfs = [{ ...example(1, "Vayigash"), title: "Test insight" }];
+    view.rerender(<BriefPage />);
+    expect(screen.queryByText(/will appear here when published/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Test insight" })).toBeTruthy();
   });
 
   it("shows every PDF and one stable collection anchor for small weekly releases", () => {

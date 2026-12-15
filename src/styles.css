@@ -145,10 +145,7 @@
     scroll-padding-top: calc(var(--site-header-height, 6.25rem) + 12px);
   }
 
-  /* Keep the full header in flow on phones. The root owns the anchor gap. */
-  @media (max-width: 39.999rem) {
-    html { scroll-padding-top: 12px; }
-  }
+  /* One measured gap for native anchors and scrollIntoView at every width. */
   #main-content :where([id], a, button, input, select, summary) {
     scroll-margin-top: 0;
   }

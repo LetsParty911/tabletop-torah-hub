@@ -329,7 +329,7 @@ function ArchivePage() {
               Archive
             </h1>
             <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
-              Divrei Torah from current and past weeks, organized by Jewish year and Parsha.
+              Divrei Torah from current and past weeks, organized by Jewish year and parsha.
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { safePublicationDescription } from "@/lib/publication-description";
 import { useState } from "react";
 import { ChevronDown, FileText, Sparkles } from "lucide-react";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
@@ -57,7 +58,7 @@ async function loadVortsWeek(): Promise<LoaderData> {
       publishedPdfs = currentBriefInsights(week).map(r => ({
         id: r.id,
         title: r.title,
-        description: r.description || r.summary_quick || r.subtitle || null,
+        description: safePublicationDescription(r.title, r.description || r.summary_quick || r.subtitle),
         publisher: r.publisher ?? null,
         parsha_key: r.parsha_key ?? null,
         publication_name: r.publication_name ?? r.publication ?? null,
@@ -74,7 +75,7 @@ export const Route = createFileRoute("/brief-insights")({
   component: ShortVortsPage,
   loader: () => loadVortsWeek(),
   head: ({ loaderData }) => {
-    const title = "Brief Insights on the Parsha | Torah For The Table";
+    const title = "Brief Insights on the parsha | Torah For The Table";
     const description =
       "Short Divrei Torah on the weekly parsha — one-minute insights from Rashi, Midrash and Chazal, ready to share at the Shabbos table.";
     const url = "https://torahforthetable.com/brief-insights";
@@ -201,12 +202,12 @@ function ParshaSection({
       {open && (
         <div id={`${id}-panel`} className="px-4 pb-5">
           {vorts.length > 0 && (
-            <div className="grid gap-5 pt-3 sm:grid-cols-2">
+            <div className="grid gap-5 pt-3 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {vorts.map(v => <VortCard key={v.id} vort={v} />)}
             </div>
           )}
           {publishedPdfs.length > 0 && (
-            <div className="grid gap-3 pt-3 sm:grid-cols-2">
+            <div className="grid gap-3 pt-3 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {publishedPdfs.map(pdf => (
                 <article key={pdf.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
                   <h3 className="font-serif text-lg font-bold text-primary"><Link to="/view/$id" params={{ id: pdf.id }} className="inline-flex min-h-11 items-center hover:underline">{pdf.title}</Link></h3>
