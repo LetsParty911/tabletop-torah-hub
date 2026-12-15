@@ -953,7 +953,7 @@ it("checks the weekly layout in Chrome at mobile and desktop widths", async () =
         document.body.textContent='GEOMETRY'+JSON.stringify(rows)+'END';
       }</script>`;
     writeFileSync(dir+"/probe.html",probe);
-    const dom=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--no-first-run","--user-data-dir="+dir+"/profile","--dump-dom","file://"+dir+"/probe.html"],{encoding:"utf8",timeout:30000,stdio:["ignore","pipe","pipe"]});
+    const dom=execFileSync("google-chrome",["--headless","--hide-scrollbars","--disable-gpu","--disable-background-networking","--no-first-run","--user-data-dir="+dir+"/profile","--dump-dom","file://"+dir+"/probe.html"],{encoding:"utf8",timeout:30000,stdio:["ignore","pipe","pipe"]});
     const rows=JSON.parse(dom.match(/GEOMETRY(\[\[.*?\]\])END/)![1]);
     console.log("TFTT layout measurements",JSON.stringify(rows));
     expect(rows.map((r:number[])=>r[0])).toEqual(widths);
