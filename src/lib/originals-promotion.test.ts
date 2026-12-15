@@ -97,7 +97,7 @@ describe("actual issue artwork policy", () => {
   it("keeps the listing policy wired to all current discovery surfaces and explicit archive exceptions", () => {
     const source = (path: string) => readFileSync(path, "utf8");
     expect(source("src/routes/index.tsx")).toContain("resolveListingCover(r.publication_id, r.thumb_url, r.small_thumb_url)");
-    expect(source("src/routes/index.tsx")).toContain("originalCover(r, true) ??");
+    expect(source("src/routes/index.tsx")).toContain("originalCover(r, true, groupIndex === 0 && index === 0) ??");
     expect(source("src/routes/publications.tsx")).toContain("resolveListingCover(publication.id, publication.thumb_url)");
     expect(source("src/components/PdfCoverThumbnail.tsx")).toContain("resolveListingCover(seriesPublicationId, thumbnailUrl, smallThumbnailUrl, coverContext)");
     expect(source("src/components/ReadingCollectionView.tsx")).toContain("seriesPublicationId={resource.publication_id}");
