@@ -16,6 +16,11 @@ try{
  console.log('page',path,res.status(),body.slice(0,450).replace(/\s+/g,' '))
  assert.equal(res.status(),200)
  assert(!body.includes('Closed for Maintenance'))
+ for(const width of [390,1440]){
+ await page.setViewportSize({width,height:width===390?844:900})
+ await page.waitForTimeout(200)
+ await page.screenshot({path:'qa289/'+(path.slice(1)||'home')+'-'+width+'.png'})
+ }
  return body
  }
  const home=await visit('/')

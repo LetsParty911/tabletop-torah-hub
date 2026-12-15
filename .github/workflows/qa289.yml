@@ -21,3 +21,10 @@ jobs:
       - run: npm install --prefix qa289 --no-audit --no-fund playwright-core
       - name: Start disposable loopback test services
         run: bash qa289/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-layout
+          path: qa289/*.png
+          retention-days: 1
+          if-no-files-found: ignore
