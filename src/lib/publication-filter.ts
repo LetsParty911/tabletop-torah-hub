@@ -1,4 +1,5 @@
 import { renameLegacySeriesText, tfttOriginalSeriesById } from "@/lib/tftt-originals";
+import { isNissiUploadSlot } from "@/lib/pdf-display-title";
 
 /** Reader-facing publication/source facet.
  *
@@ -59,7 +60,7 @@ export function weeklyPublicationFilterName(r: PublicationFilterResource): strin
   // canonical catalog names use legacy poetry upload slots.
   const heading = r.title?.trim() ?? "";
   if (/^(?:The Parsha in Rhyme|Parsha Inspiration in Poetry)(?:\s*[—–-]\s*.*)?$/i.test(heading)) return heading;
-  if (series === KLEIN_PUBLICATION_FILTER || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
+  if (series === KLEIN_PUBLICATION_FILTER || isNissiUploadSlot(r.publication_id) || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
     return renameLegacySeriesText(r.title?.trim() || "") || series;
   }
   return series;
