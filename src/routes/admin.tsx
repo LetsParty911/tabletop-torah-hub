@@ -1,4 +1,4 @@
-import { usesIndividualPdfTitle } from "@/lib/pdf-display-title";
+import { isNissiUploadSlot, linkedIndividualChecklistPublicationId, suggestedPdfUploadTitle, usesIndividualPdfTitle } from "@/lib/pdf-display-title";
 import { originalPublicationError, requiredOriginalSeries } from "@/lib/original-upload-validation";
 import { publicationQualityError } from "@/lib/publication-quality";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -724,7 +724,9 @@ function AdminPage() {
     const pub = canonicalPubs.find((p) => p.id === id);
     if (!pub) return;
     // Individual titles are suggested from the uploaded filename for these slots.
-    setTitle(usesIndividualPdfTitle(id) ? "" : pub.name);
+    setTitle(isNissiUploadSlot(id) && file
+      ? suggestedPdfUploadTitle(file.name, id, parshaKey)
+      : usesIndividualPdfTitle(id) ? "" : pub.name);
     setUploadAudience(pub.default_audience ?? "");
     setUploadFormatType(pub.default_format_type ?? "");
     setUploadDescription((pub as { default_description?: string | null }).default_description ?? "");
@@ -745,9 +747,10 @@ function AdminPage() {
   const useExpectedTitle = (title: string) => {
     setTitle(title);
     const original = requiredOriginalSeries(title);
+    const linkedId = linkedIndividualChecklistPublicationId(title, sources, canonicalPubs);
     const match = canonicalPubs.find((p) => p.active && (original
       ? p.id === original.id
-      : p.name.trim().toLowerCase() === title.trim().toLowerCase()));
+      : linkedId ? p.id === linkedId : p.name.trim().toLowerCase() === title.trim().toLowerCase()));
     if (match) {
       selectPublicationId(match.id);
       setTitleFreeText(false);
@@ -1539,13 +1542,8 @@ function AdminPage() {
                   setFile(null);
                   return;
                 }
-                if (!title.trim()) {
-                  const cleaned = picked.name
-                    .replace(/\.pdf$/i, "")
-                    .replace(/_/g, " ")
-                    .replace(/\s+/g, " ")
-                    .trim();
-                  setTitle(cleaned);
+                if (!title.trim() || isNissiUploadSlot(publicationId)) {
+                  setTitle(suggestedPdfUploadTitle(picked.name, publicationId, parshaKey));
                 }
                 try {
                   setFile(await snapshotPickedFile(picked));
