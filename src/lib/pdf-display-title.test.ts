@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfDisplayTitle } from "./pdf-display-title";
+import { linkedIndividualChecklistPublicationId, pdfDisplayTitle, suggestedPdfUploadTitle } from "./pdf-display-title";
 
 describe("individual weekly article titles", () => {
   it("shows each week's uploaded title, not the recurring slot name", () => {
@@ -50,5 +50,34 @@ describe("documented upload-title corrections", () => {
   });
   it("does not rewrite an unrelated hyphenated title", () => {
     expect(pdfDisplayTitle("A Well-Deserved Rest", null, null)).toBe("A Well-Deserved Rest");
+  });
+});
+
+describe("Nissi's checklist upload titles", () => {
+  const rhyme = "6a7d9744-96ef-4728-b329-eb7a4b2dba32";
+  const poetry = "3213db01-2e86-49bc-9ef1-16f977c02336";
+  const sources = [
+    { title: "The Parsha in Rhyme — Nissi Merenstein", publication_id: rhyme, active: true },
+    { title: "Parsha Inspiration in Poetry — Nissi Merenstein", publication_id: poetry, active: true },
+  ];
+  const pubs = [{ id: rhyme, active: true }, { id: poetry, active: true }];
+  it("resolves both checklist aliases to their distinct existing IDs", () => {
+    for (const source of sources) {
+      expect(linkedIndividualChecklistPublicationId(source.title, sources, pubs)).toBe(source.publication_id);
+    }
+    expect(linkedIndividualChecklistPublicationId(sources[0]!.title, sources, [{ id: rhyme, active: false }])).toBeUndefined();
+    expect(linkedIndividualChecklistPublicationId("Unknown", sources, pubs)).toBeUndefined();
+  });
+  it("derives the title and byline from each actual filename, omitting only the selected parsha", () => {
+    expect(suggestedPdfUploadTitle("Parsha in Rhyme - Vayigash - Nissi Merenstein.pdf", rhyme, "Vayigash")).toBe("Parsha in Rhyme — Nissi Merenstein");
+    expect(suggestedPdfUploadTitle("Keep Smiling! - Vayigash - Nissi Merenstein.pdf", poetry, "Vayigash")).toBe("Keep Smiling! — Nissi Merenstein");
+    expect(suggestedPdfUploadTitle("A Two-Part Story - Vayigash - Nissi Merenstein.PDF", poetry, "Vayigash")).toBe("A Two-Part Story — Nissi Merenstein");
+    expect(suggestedPdfUploadTitle("Keep Smiling! - Vayigash - Nissi Merenstein.pdf", poetry, "Mikeitz")).toBe("Keep Smiling! - Vayigash — Nissi Merenstein");
+    expect(suggestedPdfUploadTitle("Another Title.pdf", poetry, "Vayigash")).toBe("Another Title");
+  });
+  it("preserves the existing Klein and generic filename behavior", () => {
+    const klein = "4d5f000c-6e90-4d58-aa9f-fd73fc005115";
+    expect(suggestedPdfUploadTitle("An_Article - R' Yehuda Zev Klein.pdf", klein, "Vayigash")).toBe("An Article - R' Yehuda Zev Klein");
+    expect(suggestedPdfUploadTitle("Other_File.pdf", null, "Vayigash")).toBe("Other File");
   });
 });
