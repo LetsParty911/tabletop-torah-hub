@@ -654,6 +654,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     originalsReadership: summarizeOriginalsReadership(
       keptRows,
       new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),
+      pdfAccess.countedActions,
     ),
     readingJourney: buildReadingJourney(rows, keptIds),
     aggregateEngagement: summarizeAggregateEngagement(keptRows, keptSessions),
