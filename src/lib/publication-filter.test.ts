@@ -87,3 +87,15 @@ describe("weekly publication choices", () => {
     expect(weeklyPublicationFilterName({ publication_name: "Toras Avigdor", title: "A weekly essay" })).toBe("Toras Avigdor");
   });
 });
+
+describe("current Nissi catalogue IDs", () => {
+  it("shows both individual weekly articles while retaining distinct stable archive facets", () => {
+    const rhyme = { publication_id: "6a7d9744-96ef-4728-b329-eb7a4b2dba32", publication_name: "The Parsha in Rhyme", title: "Parsha in Rhyme — Nissi Merenstein" };
+    const poetry = { publication_id: "3213db01-2e86-49bc-9ef1-16f977c02336", publication_name: "Parsha Inspiration in Poetry", title: "Keep Smiling! — Nissi Merenstein" };
+    expect(weeklyPublicationFilterName(rhyme)).toBe(rhyme.title);
+    expect(weeklyPublicationFilterName(poetry)).toBe(poetry.title);
+    expect(publicationFilterName(rhyme)).toBe(rhyme.publication_name);
+    expect(publicationFilterName(poetry)).toBe(poetry.publication_name);
+    expect(weeklyPublicationFilterName({ ...poetry, title: "" })).toBe(poetry.publication_name);
+  });
+});
