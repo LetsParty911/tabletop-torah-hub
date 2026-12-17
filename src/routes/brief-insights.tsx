@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { safePublicationDescription } from "@/lib/publication-description";
 import { useState } from "react";
 import { ChevronDown, FileText, Sparkles } from "lucide-react";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
@@ -57,7 +58,7 @@ async function loadVortsWeek(): Promise<LoaderData> {
       publishedPdfs = currentBriefInsights(week).map(r => ({
         id: r.id,
         title: r.title,
-        description: r.description || r.summary_quick || r.subtitle || null,
+        description: safePublicationDescription(r.title, r.description || r.summary_quick || r.subtitle),
         publisher: r.publisher ?? null,
         parsha_key: r.parsha_key ?? null,
         publication_name: r.publication_name ?? r.publication ?? null,
@@ -74,7 +75,7 @@ export const Route = createFileRoute("/brief-insights")({
   component: ShortVortsPage,
   loader: () => loadVortsWeek(),
   head: ({ loaderData }) => {
-    const title = "Brief Insights on the Parsha | Torah For The Table";
+    const title = "Brief Insights on the parsha | Torah For The Table";
     const description =
       "Short Divrei Torah on the weekly parsha — one-minute insights from Rashi, Midrash and Chazal, ready to share at the Shabbos table.";
     const url = "https://torahforthetable.com/brief-insights";
@@ -201,12 +202,12 @@ function ParshaSection({
       {open && (
         <div id={`${id}-panel`} className="px-4 pb-5">
           {vorts.length > 0 && (
-            <div className="grid gap-5 pt-3 sm:grid-cols-2">
+            <div className="grid gap-5 pt-3 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {vorts.map(v => <VortCard key={v.id} vort={v} />)}
             </div>
           )}
           {publishedPdfs.length > 0 && (
-            <div className="grid gap-3 pt-3 sm:grid-cols-2">
+            <div className="grid gap-3 pt-3 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {publishedPdfs.map(pdf => (
                 <article key={pdf.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
                   <h3 className="font-serif text-lg font-bold text-primary"><Link to="/view/$id" params={{ id: pdf.id }} className="inline-flex min-h-11 items-center hover:underline">{pdf.title}</Link></h3>
@@ -244,10 +245,7 @@ function ShortVortsPage() {
   const { label, parshaKey, current, publishedPdfs } = Route.useLoaderData();
   const isYomTov =
     !!parshaKey && YOM_TOV_KEYS.includes(parshaKey.replace(/^parshas\s+/i, "").trim());
-  const normalizedCurrent = (parshaKey ?? "")
-    .replace(/^parshas\s+/i, "")
-    .trim()
-    .toLowerCase();
+  const awaitingCurrent = current.length === 0 && publishedPdfs.length === 0;
 
   // Only show weeks that have already been read, never a future week that
   // happens to be authored ahead of time (same protection as the homepage
@@ -257,12 +255,11 @@ function ShortVortsPage() {
     ? PARSHIYOS.findIndex((p) => toParshaComparableKey(p) === liveComparable)
     : -1;
   const others = VORTS.filter((p) => {
-    if (p.parshaKey.toLowerCase() === normalizedCurrent) return false;
     if (liveIndex < 0) return false; // can't confirm this is a past week — omit rather than risk a leak
     const idx = PARSHIYOS.findIndex(
       (pp) => toParshaComparableKey(pp) === toParshaComparableKey(p.parshaKey),
     );
-    return idx >= 0 && idx <= liveIndex;
+    return idx >= 0 && idx < liveIndex;
   });
 
   const sections = [
@@ -310,6 +307,11 @@ function ShortVortsPage() {
           </p>
         </header>
 
+        {awaitingCurrent && parshaKey && (
+          <p className="mx-auto mt-4 max-w-xl rounded-xl border border-accent/40 bg-card px-4 py-3 text-center text-primary">
+            Brief Insights for {label} will appear here when published.
+          </p>
+        )}
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published Brief Insights</Link></div>
         {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
@@ -334,7 +336,7 @@ function ShortVortsPage() {
         </div>}
 
         <div className="mt-3 space-y-4">
-          {sections.length === 0 && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
+          {sections.length === 0 && !parshaKey && <p className="text-center text-sm text-muted-foreground">New Brief Insights are being prepared. Browse previously published editions above.</p>}
           {sections.map((s) => (
             <ParshaSection
               key={s.id}

@@ -218,6 +218,7 @@ function ArchivePage() {
     safePage,
     archiveTotal,
   } = Route.useLoaderData();
+  const availableHolidays = ["Rosh Hashanah", "Yom Kippur"].filter(holiday => allParshiyos.includes(holiday));
   const committedSearch = Route.useSearch();
   // While new results load, the router still serves the previous match's
   // search. Controls follow the requested URL so a reader's choice stays
@@ -329,17 +330,17 @@ function ArchivePage() {
               Archive
             </h1>
             <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
-              Divrei Torah from current and past weeks, organized by Jewish year and Parsha.
+              Divrei Torah from current and past weeks, organized by Jewish year and parsha.
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} in the full library`}
+                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} PDFs across all weeks`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
-              The full library includes all available editions. Not every Parsha has selections yet; more are added as the library grows.
+              The archive includes published editions from all available years. A weekly collection shows one reading at a time.
             </p>
             <div className="mt-1">
               <Link
@@ -374,7 +375,7 @@ function ArchivePage() {
         {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
-              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search catalogue titles, publications and descriptions. This search does not read PDF text.</p>
+              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Find a PDF by title, publication name or description. To look for words on a page, use the separate PDF search when available.</p>
               <div className="sm:hidden">
                 <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search Divrei Torah</label>
                 <div className="relative">
@@ -393,7 +394,7 @@ function ArchivePage() {
                   <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`} />
                 </button>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {isUpdating ? "Updating results…" : `${totalPdfs} ${totalPdfs === 1 ? "result" : "results"} available`}
+                  {isUpdating ? "Updating results…" : `${totalPdfs} ${totalPdfs === 1 ? "archive result" : "archive results"}`}
                 </p>
                 {hasActiveFilters && (
                   <button type="button" onClick={clearFilters} className="mt-1 min-h-11 text-sm font-semibold text-primary underline underline-offset-4">
@@ -412,28 +413,29 @@ function ArchivePage() {
                 </div>
               )}
               <div id="archive-mobile-filter-options" className={`${mobileFiltersOpen ? "block" : "hidden"} sm:block`}>
-              <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Yamim Noraim
-                </span>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {["Rosh Hashanah", "Yom Kippur"].map((holiday) => {
-                    const active = parshaFilter === holiday;
-                    const available = allParshiyos.includes(holiday);
-                    return available ? (
-                      <button
-                        key={holiday}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setParshaFilter(active ? "all" : holiday)}
-                        className={`min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0 ${publicFilterTone(active)}`}
-                      >
-                        {holiday}
-                      </button>
-                    ) : null;
-                  })}
+              {availableHolidays.length > 0 && (
+                <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                    Yamim Noraim
+                  </span>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {availableHolidays.map((holiday) => {
+                      const active = parshaFilter === holiday;
+                      return (
+                        <button
+                          key={holiday}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setParshaFilter(active ? "all" : holiday)}
+                          className={`min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0 ${publicFilterTone(active)}`}
+                        >
+                          {holiday}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid gap-3 sm:gap-4 sm:grid-cols-[1fr_1fr_2fr] items-end">
                 <label className="block text-left">
@@ -463,6 +465,9 @@ function ArchivePage() {
                     className={`min-h-11 w-full rounded-lg border-2 px-3 py-2 font-serif text-sm ${PUBLIC_FILTER_FIELD_TONE}`}
                   >
                     <option value="all">All Parshas</option>
+                    {parshaFilter !== "all" && !allParshiyos.includes(parshaFilter) && (
+                      <option value={parshaFilter}>{displayReadingName(parshaFilter)} (unavailable)</option>
+                    )}
                     {allParshiyos.map((p) => (
                       <option key={p} value={p}>
                         {displayReadingName(p)}
@@ -647,7 +652,7 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different parsha or year. Catalogue search covers titles, publication names and available descriptions; it does not search inside PDFs.
+                Try clearing the search or choosing a different parsha or year. This search checks titles, publication names and descriptions.
               </p>
               <button type="button" onClick={clearFilters}
                 className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -691,7 +696,7 @@ function ArchivePage() {
                             </Link>
                           )}
                         </h3>
-                        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+                        <div className="grid gap-4 grid-cols-1 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:mx-auto md:[&>*:last-child:nth-child(odd)]:w-full md:[&>*:last-child:nth-child(odd)]:max-w-2xl">
                           {p.pdfs.map((r: ArchivePdf) => (
                             <PublicationCardTracker
                               key={r.id}

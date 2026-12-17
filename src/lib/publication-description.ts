@@ -25,7 +25,18 @@ export function safePublicationDescription(title: string | null | undefined, cop
   if (article.startsWith("Shmoozing During the Rabbi’s Speech") &&
       /Yaakov[’']s unwavering belief in Yosef/i.test(normalized) &&
       /parent[’']s trust and example/i.test(normalized)) return null;
-  return normalized;
+  // Only change summary prose. Keep a leading publication name verbatim.
+  const prefix = article && normalized.slice(0, article.length).toLocaleLowerCase() === article.toLocaleLowerCase() &&
+    (normalized.length === article.length || /^[\s,.:;!?—–-]/.test(normalized.slice(article.length)))
+    ? normalized.slice(0, article.length) : "";
+  const prose = normalized.slice(prefix.length)
+    .replace(/\bShabbat\b/gi, "Shabbos")
+    .replace(/\b(?:Miketz|Mikketz|Mikaitz)\b/gi, "Mikeitz")
+    .replace(/\bParsha\b(?!\s+[A-Z])/g, (word, offset: number, text: string) => {
+      const before = prefix + text.slice(0, offset);
+      return !before.trim() || /[.!?]\s+["“‘(]*$/.test(before) ? word : "parsha";
+    });
+  return prefix + prose;
 }
 
 /**
@@ -38,16 +49,17 @@ export function leadWithPublicationTitle(
   title: string | null | undefined,
   copy: string | null | undefined,
 ): string | null {
-  const body = standardizeCopy(safePublicationDescription(title, copy))?.trim();
-  if (!body) return null;
+  const safe = safePublicationDescription(title, copy)?.trim();
+  if (!safe) return null;
   const name = title ? cleanUploadedDisplayTitle(title) : undefined;
-  if (!name) return body;
+  if (!name) return standardizeCopy(safe);
 
   // Do not prepend the name twice or alter a proper name's capitalization.
   const alreadyNamed =
-    body.slice(0, name.length).toLocaleLowerCase() === name.toLocaleLowerCase() &&
-    (body.length === name.length || /^[\s,.:;!?—–-]/.test(body.slice(name.length)));
-  if (alreadyNamed) return name + stripFileArtifact(body.slice(name.length));
+    safe.slice(0, name.length).toLocaleLowerCase() === name.toLocaleLowerCase() &&
+    (safe.length === name.length || /^[\s,.:;!?—–-]/.test(safe.slice(name.length)));
+  if (alreadyNamed) return name + stripFileArtifact(standardizeCopy(safe.slice(name.length)));
+  const body = standardizeCopy(safe);
 
   // A description that opens with the leftover file-name word ("Corrected explores…").
   if (FILE_ARTIFACT_LEAD.test(" " + body)) return name + stripFileArtifact(" " + body);

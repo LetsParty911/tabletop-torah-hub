@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { leadWithPublicationTitle, homepageCardDescription, homepageDisplayHeading } from "./publication-description";
+import { leadWithPublicationTitle, homepageCardDescription, homepageDisplayHeading, safePublicationDescription } from "./publication-description";
 import { originalDescriptionFallback, TFTT_ORIGINAL_EDITION_SERIES, PARSHA_DETECTIVE_PUBLICATION_ID } from "./tftt-originals";
+
+it("standardizes reader copy without rewriting the publication name", () => {
+  expect(leadWithPublicationTitle("Parsha Potpourri", "Parsha Potpourri on the Parsha for Shabbat Miketz."))
+    .toBe("Parsha Potpourri on the parsha for Shabbos Mikeitz.");
+});
+
+it("preserves sentence-initial Parsha and case-variant title prefixes", () => {
+  expect(safePublicationDescription(null, "Parsha insights for Shabbat. Parsha questions for the table."))
+    .toBe("Parsha insights for Shabbos. Parsha questions for the table.");
+  expect(safePublicationDescription("Shabbat Reflections", "shabbat reflections offers ideas for Shabbat."))
+    .toBe("shabbat reflections offers ideas for Shabbos.");
+  expect(leadWithPublicationTitle("Shabbat Reflections", "shabbat reflections offers ideas for Shabbat."))
+    .toBe("Shabbat Reflections offers ideas for Shabbos.");
+});
 
 describe("title-first publication descriptions", () => {
   it("replaces generic subjects while preserving the verb and meaning", () => {

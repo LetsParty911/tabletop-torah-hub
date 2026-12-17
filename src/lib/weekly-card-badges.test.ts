@@ -3,12 +3,12 @@ import { weeklyCardBadges } from "./weekly-card-badges";
 import { seriesBrief, TFTT_ORIGINAL_EDITION_SERIES } from "./tftt-originals";
 
 describe("homepage weekly card badges", () => {
-  it("shows TFTT Original as quiet provenance", () => {
-    expect(weeklyCardBadges(true, null)).toEqual([{ label: "TFTT Original", tone: "subtle" }]);
+  it("shows Our Original as quiet provenance", () => {
+    expect(weeklyCardBadges(true, null)).toEqual([{ label: "Our Original", tone: "subtle" }]);
   });
   it("keeps a NEW status visible on an original instead of hiding it", () => {
     expect(weeklyCardBadges(true, "NEW")).toEqual([
-      { label: "TFTT Original", tone: "subtle" },
+      { label: "Our Original", tone: "subtle" },
       { label: "NEW", tone: "status" },
     ]);
   });
