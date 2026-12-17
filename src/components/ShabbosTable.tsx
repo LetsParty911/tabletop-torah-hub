@@ -79,6 +79,8 @@ export function TableChoice({ table, id, title }: { table: Table; id: string; ti
 }
 
 function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string }) {
+  const logCopy = (action: "start" | "ready" | "failed" | "open" | "save") =>
+    trackFp("my_table_copy", { metadata: { action, count: items.length } });
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState<{ url: string; pages: number } | null>(null);
@@ -94,12 +96,15 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
     task.current = controller;
     setError("");
     setProgress("Preparing your PDF…");
+    logCopy("start");
     try {
       const result = await prepareTable(items, edition, controller.signal, setProgress);
       if (controller.signal.aborted) return;
       url.current = URL.createObjectURL(result.blob);
       setReady({ url: url.current, pages: result.pages });
+      logCopy("ready");
     } catch (e) {
+      if (!controller.signal.aborted) logCopy("failed");
       if (!controller.signal.aborted) setError(e instanceof Error && e.message.startsWith("Couldn’t prepare") ? e.message : "Couldn’t create the print copy. Try fewer selections or open them individually.");
     } finally {
       task.current = null;
@@ -109,9 +114,9 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
   const primary = "flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground";
   return ready ? (
     <div className="space-y-2 text-center">
-      <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer"><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
+      <a className={primary} href={ready.url} onClick={() => logCopy("open")} target="_blank" rel="noopener noreferrer"><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
       <p role="status" className="text-sm">Choose Print in the PDF viewer. On iPhone or iPad, tap Share, then Print.</p>
-      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={`My Shabbos Table - ${edition}.pdf`}>Save PDF</a>
+      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} onClick={() => logCopy("save")} download={`My Shabbos Table - ${edition}.pdf`}>Save PDF</a>
     </div>
   ) : (
     <div className="space-y-2">

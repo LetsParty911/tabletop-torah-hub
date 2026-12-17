@@ -77,7 +77,7 @@ describe("legacy public redirects", () => {
       status: 302, location: K_REDIRECT_TARGET,
     });
   });
-  it.each(["/k\u2060", "/k\uFFFD", "/k\u2060\uFFFD", "/K%E2%81%A0%EF%BF%BD/"])(
+  it.each(["/k\u2060", "/k\uFFFD", "/k\u2060\uFFFD", "/K%E2%81%A0%EF%BF%BD/", "/kâ", "/k%C3%A2"])(
     "recovers the OurKehilla link %s without forwarding query overrides", (path) => {
       for (const method of ["GET", "HEAD"]) {
         expect(getLegacyPublicRedirect(origin + path + "?utm_source=wrong&next=/admin", method))
@@ -114,10 +114,23 @@ describe("legacy public redirects", () => {
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
     expect(config.redirects.some((r: { source: string }) => r.source === "/sn-miketz-5787")).toBe(false);
   });
-  it("keeps the original Sender.net campaign destination", () => {
+  it.each([
+    ["/sn-vayigash-5787", "/?utm_source=sender.net&utm_medium=email&utm_campaign=vayigash-5787"],
+    ["/k-vayigash-5787", "/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=vayigash-5787"],
+    ["/browse", "/archive"],
+    ["/selection/the-illustrated-parsha-mikeitz-5787", "/view/f5037cf3-a24a-47f6-9cee-6c999f15c066"],
+  ])("limits recovery to exact public paths %s", (path, target) => {
+    for (const method of ["GET", "HEAD"]) {
+      expect(getLegacyPublicRedirect(origin + path + "?next=/admin", method)).toEqual({ status: 302, location: origin + target });
+    }
+    expect(getLegacyPublicRedirect(origin + path, "POST")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + path + "/other")).toBeUndefined();
+  });
+  it("keeps undated Sender.net visits separate from weekly campaigns", () => {
+    expect(LEGACY_SENDER_TARGET).toContain("utm_campaign=sender-legacy");
     expect(getLegacyPublicRedirect(origin + "/sn")).toEqual({ status: 302, location: LEGACY_SENDER_TARGET });
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
-    expect(config.redirects.find((r: { source: string }) => r.source === "/sn").destination).toBe(LEGACY_SENDER_TARGET);
+    expect(config.redirects.some((r: { source: string }) => r.source === "/sn")).toBe(false);
   });
   it("recovers /search using the canonical archive without accepting a redirect destination", () => {
     expect(getLegacyPublicRedirect(origin + "/search?q=Yosef%20and%20Chanukah&utm_source=email&next=https://example.com")).toEqual({
