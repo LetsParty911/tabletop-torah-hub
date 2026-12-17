@@ -7,7 +7,8 @@ const SITE = "https://torahforthetable.com";
 
 export const CHANNEL_PRESETS: Array<{ label: string; source: string; medium: string }> = [
   { label: "WhatsApp", source: "whatsapp", medium: "message" },
-  { label: "Sender.net email", source: "sender", medium: "email" },
+  { label: "Sender.net email", source: "sender.net", medium: "email" },
+  { label: "OurKehilla", source: "ourkehilla", medium: "referral" },
   { label: "Email (other)", source: "email", medium: "newsletter" },
   { label: "Facebook", source: "facebook", medium: "social" },
   { label: "Instagram", source: "instagram", medium: "social" },
@@ -45,7 +46,12 @@ export default function CampaignLinkBuilder({ defaultCampaign }: { defaultCampai
     const base = path.startsWith("http")
       ? path
       : `${SITE}${path.startsWith("/") ? "" : "/"}${path}`;
-    return buildTrackingUrl({ baseUrl: base, source, medium, campaign, content });
+    const tagged = buildTrackingUrl({ baseUrl: base, source, medium, campaign, content });
+    if (!tagged || source !== "sender.net") return tagged;
+    // Keep the dotted provider name identical to the Sender short links.
+    const sender = new URL(tagged);
+    sender.searchParams.set("utm_source", source);
+    return sender.toString();
   }, [destination, source, medium, campaign, content]);
 
   const copy = async () => {
@@ -70,6 +76,7 @@ export default function CampaignLinkBuilder({ defaultCampaign }: { defaultCampai
             size="sm"
             variant={source === preset.source && medium === preset.medium ? "default" : "outline"}
             onClick={() => {
+              if (campaign === defaultCampaign && ["sender.net", "ourkehilla"].includes(preset.source)) setCampaign("");
               setSource(preset.source);
               setMedium(preset.medium);
             }}
@@ -82,7 +89,7 @@ export default function CampaignLinkBuilder({ defaultCampaign }: { defaultCampai
         {field("Destination path or URL", destination, setDestination, "e.g. / or /view/abc")}
         {field("Source", source, setSource)}
         {field("Medium", medium, setMedium)}
-        {field("Campaign", campaign, setCampaign)}
+        {field("Campaign", campaign, setCampaign, "Use the issue name and year, e.g. vayigash-5787")}
         {field("Variant (optional)", content, setContent, "e.g. message-a")}
       </div>
       <div className="mt-3 flex items-start gap-2">

@@ -41,7 +41,7 @@ describe("Sender.net Vayishlach bundle short links", () => {
     expect(getSenderNetRedirectTarget("/sn-family/extra")).toBeUndefined();
   });
 
-  it("keeps Vercel configuration synchronized and temporary without changing /sn", () => {
+  it("keeps Vercel configuration synchronized and temporary with an undated /sn", () => {
     const config = JSON.parse(
       readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"),
     ) as {
@@ -59,7 +59,7 @@ describe("Sender.net Vayishlach bundle short links", () => {
     expect(config.redirects.find((redirect) => redirect.source === "/sn")).toEqual({
       source: "/sn",
       destination:
-        "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787",
+        "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=sender-legacy",
       permanent: false,
     });
   });
