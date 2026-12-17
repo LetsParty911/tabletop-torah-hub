@@ -1909,6 +1909,60 @@ export const adminSevenWeekAudience = createServerFn({ method: "POST" })
 export type HealthStatus = "healthy" | "warning" | "not_enough_data";
 export type HealthCheck = { name: string; status: HealthStatus; detail: string };
 
+// Supplemental evidence only. Never feed these sessions to the human classifier.
+type LegacyView = { visitor_id: string | null; session_id: string | null; created_at: string; utm_source: string | null; utm_campaign: string | null };
+export async function pdfEvidenceCheck(rows: EventRow[], lookup: (ids: string[]) => Promise<LegacyView[]>): Promise<HealthCheck> {
+  const name = "PDF redirects without browser events";
+  const key = (r: {visitor_id: string | null; session_id: string | null}) => JSON.stringify([r.visitor_id, r.session_id]);
+  const excluded = new Set<string>();
+  const seen = new Set<string>();
+  const candidates = new Map<string, EventRow[]>();
+  for (const r of rows) {
+    const k = key(r);
+    if (r.event_name !== "pdf_route_result" || r.is_internal || r.utm_source === "tftt_audit" || r.utm_campaign?.startsWith("qa_")) {
+      excluded.add(k);
+      continue;
+    }
+    const id = r.metadata?.action_id;
+    if (r.metadata?.http_status !== 302 || !r.publication_id || !r.visitor_id || !r.session_id ||
+        typeof id !== "string" || !id.trim() || seen.has(id)) continue;
+    seen.add(id);
+    const group = candidates.get(k) ?? [];
+    group.push(r);
+    candidates.set(k, group);
+  }
+  for (const k of excluded) candidates.delete(k);
+  const sessions = Array.from(candidates.values(), group => group[0]!.session_id!);
+  if (!sessions.length) return {name, status: seen.size ? "healthy" : "not_enough_data", detail: "No redirect-only sessions detected in the last seven days."};
+  try {
+    const matched = new Set<string>();
+    const tests = new Set<string>();
+    for (let i = 0; i < sessions.length; i += 20) {
+      for (const p of await lookup(sessions.slice(i, i + 20))) {
+        const k = key(p);
+        const group = candidates.get(k);
+        if (!group) continue;
+        if (p.utm_source === "tftt_audit" || p.utm_campaign?.startsWith("qa_")) tests.add(k);
+        if (group.some(r => Math.abs(Date.parse(r.occurred_at) - Date.parse(p.created_at)) <= 1800000)) matched.add(k);
+      }
+    }
+    let redirects = 0, supported = 0, pairs = 0;
+    const visitors = new Set<string>();
+    for (const [k, group] of candidates) {
+      if (tests.has(k)) continue;
+      redirects += group.length;
+      if (!matched.has(k)) continue;
+      pairs++;
+      visitors.add(group[0]!.visitor_id!);
+      supported += group.length;
+    }
+    return {name, status: redirects ? "warning" : "healthy",
+      detail: `${redirects} distinct redirects in sessions with no browser events in this seven-day window. ${supported} belong to ${pairs} sessions (${visitors.size} visitor IDs) with a matching legacy page view within 30 minutes of at least one redirect. Human activity and file delivery remain unverified. Excluded from headline counts.`};
+  } catch {
+    return {name, status: "warning", detail: "Legacy page-view comparison incomplete. No supplemental totals reported."};
+  }
+}
+
 export const adminAnalyticsHealth = createServerFn({ method: "POST" })
   .inputValidator((input: { accessToken: string }) =>
     z.object({ accessToken: z.string().min(10) }).parse(input),
@@ -2036,6 +2090,16 @@ export const adminAnalyticsHealth = createServerFn({ method: "POST" })
             : "warning",
       detail: `${recentSessionsWithGeo.size} of ${recentSessions.size} sessions in the last 24 hours carry an approximate country, region or city; ${recentSessionsLowReliability.size} flagged low reliability and ${recentSessionsWithNetwork.size} carry network context (carrier, VPN or hosting). Older events from before geo enrichment rolled out are not counted.`,
     });
+
+    checks.push(await pdfEvidenceCheck(rows, async ids => {
+      const { data: views, error, count } = await getSupabaseAdmin().from("page_views")
+        .select("visitor_id,session_id,created_at,utm_source,utm_campaign", { count: "exact" })
+        .in("session_id", ids)
+        .gte("created_at", new Date(Date.parse(start) - 1800000).toISOString())
+        .lt("created_at", end).limit(1000);
+      if (error || !views || views.length !== count) throw new Error("Incomplete legacy lookup");
+      return views;
+    }));
 
     // 4b. Counted PDF opens — integrity of the canonical PDF-access metric.
     {
