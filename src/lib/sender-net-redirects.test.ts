@@ -41,7 +41,7 @@ describe("Sender.net Vayishlach bundle short links", () => {
     expect(getSenderNetRedirectTarget("/sn-family/extra")).toBeUndefined();
   });
 
-  it("keeps Vercel configuration synchronized and temporary with an undated /sn", () => {
+  it("keeps Vercel configuration synchronized and temporary and leaves /sn to middleware", () => {
     const config = JSON.parse(
       readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"),
     ) as {
@@ -56,11 +56,7 @@ describe("Sender.net Vayishlach bundle short links", () => {
       });
     }
 
-    expect(config.redirects.find((redirect) => redirect.source === "/sn")).toEqual({
-      source: "/sn",
-      destination:
-        "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=sender-legacy",
-      permanent: false,
-    });
+    // The middleware owns /sn so edge rules cannot override its campaign.
+    expect(config.redirects.some((redirect) => redirect.source === "/sn")).toBe(false);
   });
 });

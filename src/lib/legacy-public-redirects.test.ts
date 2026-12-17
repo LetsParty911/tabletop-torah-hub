@@ -130,7 +130,7 @@ describe("legacy public redirects", () => {
     expect(LEGACY_SENDER_TARGET).toContain("utm_campaign=sender-legacy");
     expect(getLegacyPublicRedirect(origin + "/sn")).toEqual({ status: 302, location: LEGACY_SENDER_TARGET });
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
-    expect(config.redirects.find((r: { source: string }) => r.source === "/sn").destination).toBe(LEGACY_SENDER_TARGET);
+    expect(config.redirects.some((r: { source: string }) => r.source === "/sn")).toBe(false);
   });
   it("recovers /search using the canonical archive without accepting a redirect destination", () => {
     expect(getLegacyPublicRedirect(origin + "/search?q=Yosef%20and%20Chanukah&utm_source=email&next=https://example.com")).toEqual({
