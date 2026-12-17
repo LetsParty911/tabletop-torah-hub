@@ -83,6 +83,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { Route as BriefRoute } from "../routes/brief-insights";
 import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
@@ -189,6 +190,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.queryByText(/Recommended Picks/)).toBeNull();
     const promotion = screen.getByRole("region", { name: "Our Original Series" });
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
+    expect(within(promotion).getByRole("heading", { name: "Our Original Series" }).classList.contains("sr-only")).toBe(true);
+    expect(within(promotion).getByRole("link", { name: "Explore Our Original Series" }).classList.contains("focus-visible:outline-2")).toBe(true);
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
     if (!collection) throw new Error("Missing weekly collection");
@@ -272,7 +275,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const originalCover = weekly.getByRole("img", { name: /Cover for Parsha Pearls from the Ramban/ });
     const externalCover = weekly.getByRole("img", { name: /Cover for Sample Torah Sheet 101/ });
     for (const cover of [originalCover, externalCover]) {
-      expect(cover.className).toContain("h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]");
+      expect(cover.className).toContain("h-[124px] w-24");
       expect(cover.className).toContain("object-contain");
     }
     expect(weekly.getAllByText("Long edition-specific description.")).toHaveLength(9);
@@ -314,6 +317,18 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(detailClicks[0]?.[1]?.metadata?.action).not.toBe("open_pdf");
   });
 
+  it("shows one current Brief Insights notice until a published item exists", () => {
+    const BriefPage = (BriefRoute as any).component as React.ComponentType;
+    state.loader = { label: "Parshas Vayigash", parshaKey: "Vayigash", current: [], publishedPdfs: [] };
+    const view = render(<BriefPage />);
+    expect(screen.getByText("Brief Insights for Parshas Vayigash will appear here when published.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /This Week/ })).toBeNull();
+    state.loader.publishedPdfs = [{ ...example(1, "Vayigash"), title: "Test insight" }];
+    view.rerender(<BriefPage />);
+    expect(screen.queryByText(/will appear here when published/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Test insight" })).toBeTruthy();
+  });
+
   it("shows every PDF and one stable collection anchor for small weekly releases", () => {
     setHomepage(false);
     state.loader.resources = [1, 2].map((n) => example(n, "Lech-Lecha"));
@@ -345,6 +360,12 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Children" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Families" })).toBeTruthy();
     expect(quick.getByRole("button", { name: "Deeper Learning" })).toBeTruthy();
+    for (const name of ["Children", "Families", "Deeper Learning", "All"]) {
+      const button = quick.getByRole("button", { name });
+      const advertised = Number(button.textContent?.match(/\((\d+)\)/)?.[1]);
+      fireEvent.click(button);
+      expect(within(document.getElementById("weekly-publication-list")!).getAllByRole("link", { name: "Open PDF" })).toHaveLength(advertised);
+    }
     const reading = within(screen.getByRole("group", { name: "Quick content and reading choices" }));
     expect(quick.queryByRole("button", { name: "Brief Insights" })).toBeNull();
     expect(screen.getByText(/Some selections suit more than one audience/)).toBeTruthy();
@@ -386,7 +407,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByRole("link", { name: "Subscribe for the weekly email" })).toBeNull();
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
+    expect(screen.getByText("Parshas Noach: 4 selections available from the previous collection")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
@@ -399,7 +420,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available this week")).toBeTruthy();
+    expect(screen.getByText("Parshas Lech-Lecha: 4 selections available this week")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse This Week's Printables" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
   });
@@ -433,6 +454,31 @@ it("keeps advanced options available when another filter leaves zero matches", (
   expect((brief as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: /Fewer filters/ }));
   expect(advanced.hidden).toBe(true);
+});
+
+it("keeps the audience button pressed with a second filter and preserves quick reset behavior", () => {
+  setHomepage(false);
+  state.loader.resources = [1, 2, 3, 4, 5, 6].map(n => example(n, "Lech-Lecha"));
+  state.loader.resources[0] = { ...state.loader.resources[0], content_type: "Brief Insights", format_type: "Short Vorts" };
+  render(<Homepage />);
+  const quick = within(screen.getByRole("group", { name: "Quick filters" }));
+  const children = quick.getByRole("button", { name: "Children" });
+  fireEvent.click(children);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const advanced = within(document.getElementById("weekly-filter-options")!);
+  const brief = advanced.getByRole("button", { name: "Filter by content type: Brief Insights" });
+  fireEvent.click(brief);
+  expect(children.getAttribute("aria-pressed")).toBe("true");
+  expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+  fireEvent.click(children);
+  expect(children.getAttribute("aria-pressed")).toBe("true");
+  expect(brief.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(3);
+  fireEvent.click(children);
+  expect(quick.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });
 
 it("keeps individual audience filtering after removing all public bundles", () => {
