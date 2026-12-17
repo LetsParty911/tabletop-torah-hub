@@ -5,7 +5,6 @@ import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/compo
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
-import { getTableThought } from "@/lib/table-thoughts";
 import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -387,7 +386,6 @@ function Index() {
     .replace(/^Parshas\s+/i, "")
     .trim()
     .toLowerCase();
-  const tableThought = getTableThought(currentParshaKey ?? currentLabel);
   const isYomTovCollection = [
     "rosh hashanah",
     "yom kippur",
@@ -892,28 +890,6 @@ function Index() {
             )}
           </div>
         </section>
-        {tableThought && (
-          <section
-            aria-labelledby="table-thought-heading"
-            className="mx-auto w-full max-w-3xl rounded-2xl border border-accent/50 bg-card/70 px-4 py-3 text-center shadow-sm sm:px-6 sm:py-4"
-          >
-            <h2
-              id="table-thought-heading"
-              className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-accent-readable sm:text-xs"
-            >
-              TABLE TALK
-            </h2>
-            <p className="mt-1 font-sans text-[11px] uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">
-              A THOUGHT FOR YOUR SHABBOS TABLE · {currentLabel}
-            </p>
-            <blockquote className="mx-auto mt-2 max-w-2xl font-serif text-base leading-relaxed text-primary sm:text-xl sm:leading-relaxed">
-              “{tableThought.quote}”
-            </blockquote>
-            <p lang="he" dir="rtl" className="mt-2 font-serif text-sm text-muted-foreground">
-              {tableThought.sourceHebrew}
-            </p>
-          </section>
-        )}
         {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
           <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
             <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
