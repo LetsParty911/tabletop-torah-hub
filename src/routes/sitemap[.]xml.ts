@@ -47,6 +47,21 @@ export const Route = createFileRoute("/sitemap.xml")({
         const permanentParshaDates = new Map<string, string | null>(evergreenParshaSlugs().map(slug => [slug, null]));
         try {
           const admin = getSupabaseAdmin();
+          // Use the public collection's RLS and validation, never the admin client for Gems.
+          const { publicGemClient, parseGemRow } = await import("@/lib/hidden-gems.server");
+          urls.push({ loc: `${SITE_URL}/hidden-gems`, lastmod: null, priority: "0.7" });
+          for (let offset = 0; ; offset += 50) {
+            const gems = await publicGemClient().from("hidden_gem_editions")
+              .select("content, reading_date, status, source_verified, question")
+              .eq("status", "published").order("reading_date", { ascending: false }).order("slug")
+              .range(offset, offset + 49).abortSignal(AbortSignal.timeout(8000));
+            if (gems.error || !gems.data) throw new Error("Hidden Gems sitemap lookup failed");
+            for (const row of gems.data) {
+              const gem = parseGemRow(row);
+              urls.push({ loc: `${SITE_URL}/hidden-gems/${gem.slug}`, lastmod: null, priority: "0.6" });
+            }
+            if (gems.data.length < 50) break;
+          }
 
           const pubs = await admin
             .from("publications")
@@ -68,6 +83,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             const linked = linkedWithCreation.error
               ? await admin.from("pdfs").select("publication_id").eq("published", true).not("publication_id", "is", null)
               : linkedWithCreation;
+            if (linked.error) throw linked.error;
             const publicationDates = new Map<string, string | null>();
             for (const row of linked.data ?? []) {
               const id = row.publication_id as string | null;
@@ -84,7 +100,7 @@ export const Route = createFileRoute("/sitemap.xml")({
               });
             }
           } else {
-            console.error("sitemap publications query error", pubs.error);
+            throw pubs.error;
           }
 
           // Prefer updated_at > week_of > created_at. updated_at / week_of may
@@ -113,7 +129,7 @@ export const Route = createFileRoute("/sitemap.xml")({
                 .select("id, parsha_key, jewish_year, created_at")
                 .eq("published", true);
               if (base.error) {
-                console.error("sitemap pdfs query error", base.error);
+                throw base.error;
               } else {
                 rows = (base.data ?? []) as unknown as PdfRow[];
               }
@@ -160,6 +176,10 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         } catch (e) {
           console.error("sitemap unexpected error", e);
+          return new Response("Sitemap temporarily unavailable", {
+            status: 503,
+            headers: { "Cache-Control": "no-store", "Retry-After": "300" },
+          });
         }
 
         for (const [slug, lastmod] of permanentParshaDates) {

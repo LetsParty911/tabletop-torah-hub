@@ -1,3 +1,4 @@
+import { collectionSchema } from "@/lib/collection-schema";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -13,15 +14,19 @@ export const Route = createFileRoute("/hidden-gems")({
   loader: ({ deps }) => listHiddenGems({ data: deps }),
   pendingComponent: () => <p role="status" className="p-8 text-muted-foreground">Loading Hidden Gems…</p>,
   component: HiddenGemsArchive,
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "Hidden Gems of the Parsha | Torah For The Table" },
       { name: "description", content: HIDDEN_GEMS_TAGLINE },
       { property: "og:title", content: "Hidden Gems of the Parsha | Torah For The Table" },
       { property: "og:description", content: HIDDEN_GEMS_TAGLINE },
+      { property: "og:url", content: "https://torahforthetable.com/hidden-gems" },
+      { property: "og:site_name", content: "Torah For The Table" },
       { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     ],
-    links: [{ rel: "canonical", href: "https://torahforthetable.com/hidden-gems" }],
+    scripts: [collectionSchema("Hidden Gems of the Parsha", "https://torahforthetable.com/hidden-gems",
+        (loaderData?.editions ?? []).map(gem => ({ name: gem.title, url: `https://torahforthetable.com/hidden-gems/${gem.slug}` })))],
+      links: [{ rel: "canonical", href: "https://torahforthetable.com/hidden-gems" }],
   }),
 });
 function HiddenGemsArchive() {

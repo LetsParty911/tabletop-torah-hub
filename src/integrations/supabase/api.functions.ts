@@ -877,7 +877,11 @@ export const getPdfById = createServerFn({ method: "GET" })
       // A quota restriction is not a missing-column error: all fallbacks fail.
       if (isSupabaseQuotaRestricted(res.error)) break;
     }
-    if (!resolved || !row || !row.published) {
+    if (!resolved) {
+      // A failed lookup says nothing about whether this edition exists.
+      throw new Error("This publication is temporarily unavailable. Please try again.");
+    }
+    if (!row || !row.published) {
       return { pdf: null as null | PublicPdf };
     }
     // Prefer the canonical publication name when the row is linked.
