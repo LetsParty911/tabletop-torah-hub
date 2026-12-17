@@ -271,7 +271,8 @@ function ShortVortsPage() {
   const { label, parshaKey, current, publishedPdfs } = Route.useLoaderData();
   const isYomTov =
     !!parshaKey && YOM_TOV_KEYS.includes(parshaKey.replace(/^parshas\s+/i, "").trim());
-  const others = previousInsights(parshaKey);\n  const sections = [
+  const others = previousInsights(parshaKey);
+  const sections = [
     {
       key: "current",
       heading:
