@@ -23,7 +23,12 @@ export function getLegacyPublicRedirect(
   const url = new URL(requestUrl);
   const path = url.pathname.replace(/\/$/, "").toLowerCase();
 
-  if (path === "/k" || path === "/k*" || path === "/k%2a") {
+  // The URL parser percent-encodes the word joiner (U+2060) and replacement
+  // character (U+FFFD) seen after /k in shared links. Match only these suffixes.
+  if (
+    path === "/k" || path === "/k*" || path === "/k%2a" ||
+    path === "/k%e2%81%a0" || path === "/k%ef%bf%bd" || path === "/k%e2%81%a0%ef%bf%bd"
+  ) {
     return { status: 302, location: K_REDIRECT_TARGET };
   }
   if (path === "/sn") {
