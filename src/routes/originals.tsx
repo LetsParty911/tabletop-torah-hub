@@ -1,3 +1,4 @@
+import { collectionSchema } from "@/lib/collection-schema";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/originals")({
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: image },
       ],
+      scripts: [collectionSchema(title, url,
+        ORIGINAL_PROMOTION_SERIES.map(series => ({ name: series.title, url: `${url}#series-${series.key}` })))],
       links: [{ rel: "canonical", href: url }],
     };
   },

@@ -126,9 +126,10 @@ export const Route = createFileRoute("/archive")({
         : null;
     const yearPart = search.year !== "all" ? ` ${search.year}` : "";
 
+    const archivePage = loaderData?.safePage ?? search.page;
     const title = parshaLabel
       ? fitPageTitle(`${parshaLabel}${yearPart}`, " — Archive")
-      : "Archive | Torah For The Table";
+      : archivePage > 1 ? `Archive — Page ${archivePage} | Torah For The Table` : "Archive | Torah For The Table";
     const description = parshaLabel
       ? `Printable Divrei Torah for ${parshaLabel}${yearPart} from the Torah For The Table archive — printable PDFs for children, families, and deeper Torah learning.`
       : "Browse the archive of past weekly Divrei Torah collections for Shabbos and Yom Tov.";
@@ -139,8 +140,9 @@ export const Route = createFileRoute("/archive")({
       canonicalParams.set("parsha", search.parsha);
       if (search.year !== "all") canonicalParams.set("year", search.year);
     }
+    if (archivePage > 1) canonicalParams.set("page", String(archivePage));
     const url = canonicalParams.toString() ? `${base}?${canonicalParams}` : base;
-    const faceted = search.q !== "" || search.audience !== "All" || search.length !== "All" || search.type !== "All" || search.pub !== "All" || search.page > 1 || (search.year !== "all" && !parshaLabel);
+    const faceted = search.q !== "" || search.audience !== "All" || search.length !== "All" || search.type !== "All" || search.pub !== "All" || search.page !== archivePage || (search.page > 1 && search.parsha !== "all") || (search.year !== "all" && !parshaLabel);
 
     const image = parshaLabel
       ? `${base.replace("/archive", "")}/og/image.png?parsha=${encodeURIComponent(search.parsha)}&v=f3-v2`
@@ -786,28 +788,30 @@ function ArchivePage() {
         {filteredYears.length > 0 && totalPages > 1 && (
           <nav aria-label="Archive pages" className="flex flex-wrap items-center justify-center gap-3">
             {safePage > 1 && (
-              <button
-                type="button"
+              <Link
+                to="/archive"
+                search={(prev) => nextArchiveSearch(prev, { page: safePage - 1 }) as never}
+                resetScroll={false}
                 disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage - 1 })}
                 className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
               >
                 ← Previous
-              </button>
+              </Link>
             )}
             <span className="text-sm text-muted-foreground">
               {isUpdating ? `Loading page ${page}…` : `Page ${safePage} of ${totalPages} · ${pagedYears.reduce((sum, y) => sum + y.parshiyos.reduce((n, reading) => n + reading.pdfs.length, 0), 0)} on this page · ${totalPdfs} ${totalPdfs === 1 ? "result" : "results"}`}
             </span>
             <label className="flex items-center gap-2 text-sm text-primary">Go to page<select aria-label="Go to archive page" disabled={isUpdating} value={safePage} onChange={(event) => setSearch({ page: Number(event.target.value) })} className={`min-h-11 rounded-md border px-2 ${PUBLIC_FILTER_FIELD_TONE}`}>{Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
             {safePage < totalPages && (
-              <button
-                type="button"
+              <Link
+                to="/archive"
+                search={(prev) => nextArchiveSearch(prev, { page: safePage + 1 }) as never}
+                resetScroll={false}
                 disabled={isUpdating}
-                onClick={() => setSearch({ page: safePage + 1 })}
                 className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10"
               >
                 Next →
-              </button>
+              </Link>
             )}
           </nav>
         )}

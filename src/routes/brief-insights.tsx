@@ -28,6 +28,30 @@ type LoaderData = {
   publishedPdfs: BriefInsightsPdf[];
 };
 
+function previousInsights(parshaKey: string | null) {
+  const normalizedCurrent = (parshaKey ?? "")
+    .replace(/^parshas\s+/i, "")
+    .trim()
+    .toLowerCase();
+
+  // Only show weeks that have already been read, never a future week that
+  // happens to be authored ahead of time (same protection as the homepage
+  // and Resources page: content should never leak before its release).
+  const liveComparable = parshaKey ? toParshaComparableKey(parshaKey) : null;
+  const liveIndex = liveComparable
+    ? PARSHIYOS.findIndex((p) => toParshaComparableKey(p) === liveComparable)
+    : -1;
+  return VORTS.filter((p) => {
+    if (p.parshaKey.toLowerCase() === normalizedCurrent) return false;
+    if (liveIndex < 0) return false; // can't confirm this is a past week — omit rather than risk a leak
+    const idx = PARSHIYOS.findIndex(
+      (pp) => toParshaComparableKey(pp) === toParshaComparableKey(p.parshaKey),
+    );
+    return idx >= 0 && idx <= liveIndex;
+  });
+
+}
+
 async function loadVortsWeek(): Promise<LoaderData> {
   let label = "Parshas Hashavua";
   let parshaKey: string | null = null;
@@ -80,10 +104,14 @@ export const Route = createFileRoute("/brief-insights")({
     const url = "https://torahforthetable.com/brief-insights";
     const image = "https://torahforthetable.com/brand/f3-v2/social-share.jpg";
 
-    const all = (loaderData?.current ?? []).slice(
-      0,
-      20,
-    );
+    const all = loaderData ? [
+      ...loaderData.current.map(v => ({ name: v.title, description: v.text })),
+      ...loaderData.publishedPdfs.map(pdf => ({
+        name: pdf.title, url: `https://torahforthetable.com/view/${pdf.id}`,
+      })),
+      ...previousInsights(loaderData.parshaKey).flatMap(p =>
+        p.vorts.map(v => ({ name: v.title, description: v.text }))),
+    ] : [];
 
     return {
       meta: [
@@ -121,11 +149,10 @@ export const Route = createFileRoute("/brief-insights")({
               itemListElement: all.map((v, i) => ({
                 "@type": "ListItem",
                 position: i + 1,
-                name: v.title,
-                description: v.text,
+                ...v,
               })),
             },
-          }),
+          }).replace(/</g, "\\u003c"),
         },
       ],
     };
@@ -244,27 +271,7 @@ function ShortVortsPage() {
   const { label, parshaKey, current, publishedPdfs } = Route.useLoaderData();
   const isYomTov =
     !!parshaKey && YOM_TOV_KEYS.includes(parshaKey.replace(/^parshas\s+/i, "").trim());
-  const normalizedCurrent = (parshaKey ?? "")
-    .replace(/^parshas\s+/i, "")
-    .trim()
-    .toLowerCase();
-
-  // Only show weeks that have already been read, never a future week that
-  // happens to be authored ahead of time (same protection as the homepage
-  // and Resources page: content should never leak before its release).
-  const liveComparable = parshaKey ? toParshaComparableKey(parshaKey) : null;
-  const liveIndex = liveComparable
-    ? PARSHIYOS.findIndex((p) => toParshaComparableKey(p) === liveComparable)
-    : -1;
-  const others = VORTS.filter((p) => {
-    if (p.parshaKey.toLowerCase() === normalizedCurrent) return false;
-    if (liveIndex < 0) return false; // can't confirm this is a past week — omit rather than risk a leak
-    const idx = PARSHIYOS.findIndex(
-      (pp) => toParshaComparableKey(pp) === toParshaComparableKey(p.parshaKey),
-    );
-    return idx >= 0 && idx <= liveIndex;
-  });
-
+  const others = previousInsights(parshaKey);
   const sections = [
     {
       key: "current",

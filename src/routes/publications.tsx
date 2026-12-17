@@ -1,3 +1,4 @@
+import { collectionSchema } from "@/lib/collection-schema";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { BookOpen, ArrowLeft } from "lucide-react";
@@ -11,7 +12,7 @@ import { TFTT_ORIGINAL_EDITION_SERIES, tfttOriginalSeriesById } from "@/lib/tftt
 
 export const Route = createFileRoute("/publications")({
   loader: () => listPublicationPages(),
-  head: () => {
+  head: ({ loaderData }) => {
     const title = "Browse Torah Publications | Torah For The Table";
     const description =
       "Browse recurring Torah publications curated by Torah For The Table and find current and earlier editions in one place.";
@@ -27,6 +28,8 @@ export const Route = createFileRoute("/publications")({
         { property: "og:url", content: url },
         { property: "og:site_name", content: "Torah For The Table" },
       ],
+      scripts: [collectionSchema(title, url,
+        (loaderData?.publications ?? []).map(pub => ({ name: pub.name, url: `https://torahforthetable.com/publication/${pub.slug}` })))],
       links: [{ rel: "canonical", href: url }],
     };
   },
