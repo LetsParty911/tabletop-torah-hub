@@ -312,11 +312,8 @@ const INDEX_PUBLISHED_SELECTIONS = [
   "id, title, publication_id, parsha_key, jewish_year, created_at",
 ];
 
-// Only coalesce simultaneous reads of the same projection; never cache a
-// successful snapshot across requests. The existing failure backoff is shared.
+// Keep quota backoff as resolved state; never share request-owned promises.
 let publishedRowsCache: { until: number } | null = null;
-let publishedRowsPending: Promise<any[]> | null = null;
-let publishedIndexPending: Promise<any[]> | null = null;
 
 async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, selections: readonly string[], ids?: readonly string[]): Promise<any[]> {
   if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
@@ -331,23 +328,11 @@ async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, sel
       throw new Error("Published catalogue temporarily unavailable");
     }
   }
-  publishedRowsCache = { until: Date.now() + 10_000 };
   throw new Error("Published catalogue temporarily unavailable");
 }
 
 async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, indexOnly = false): Promise<any[]> {
-  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
-  const pending = indexOnly ? publishedIndexPending : publishedRowsPending;
-  if (pending) return pending;
-  const request = readPublishedRows(admin, indexOnly ? INDEX_PUBLISHED_SELECTIONS : FULL_PUBLISHED_SELECTIONS);
-  if (indexOnly) publishedIndexPending = request;
-  else publishedRowsPending = request;
-  try {
-    return await request;
-  } finally {
-    if (indexOnly && publishedIndexPending === request) publishedIndexPending = null;
-    if (!indexOnly && publishedRowsPending === request) publishedRowsPending = null;
-  }
+  return readPublishedRows(admin, indexOnly ? INDEX_PUBLISHED_SELECTIONS : FULL_PUBLISHED_SELECTIONS);
 }
 
 async function fetchDisplayedDetails(admin: ReturnType<typeof getSupabaseAdmin>, indexRows: any[]): Promise<any[] | null> {
