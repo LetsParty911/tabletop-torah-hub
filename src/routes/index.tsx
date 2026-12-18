@@ -1,3 +1,4 @@
+import { optionalRead, retryRead, failureKind } from "@/lib/weekly-reliability";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -50,6 +51,7 @@ import { formatReadingLabel } from "@/lib/parshiyos";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
 import {
   listHomepageWeek,
+  reportWeeklyHomepageDiagnostic,
   getParshaOverride,
   getActiveSubscriberCount,
   getAnnouncementBanner,
@@ -170,19 +172,36 @@ type LoaderData = {
   progressEta?: string | null;
   renderedAt?: number;
   hiddenGem: DatedHiddenGem | null;
+  recoveredFromSnapshot?: boolean;
 };
 
+// SSR has server-side bounded retries; only retry a failed browser transport
+// here, and never retry a rejected/unauthorized server-function result.
+const browserCollectionPending = new Map<string | null, ReturnType<typeof listHomepageWeek>>();
+async function requestHomepageCollection(parshaKey: string | null) {
+  if (typeof window === "undefined") return listHomepageWeek({ data: { parshaKey } });
+  const pending = browserCollectionPending.get(parshaKey);
+  if (pending) return pending;
+  const report = (event: "retry" | "failure" | "recovered", kind: ReturnType<typeof failureKind>) => {
+    // This is an operational event, not a page-view or PDF event. Failure to
+    // reach the diagnostic endpoint must never hold up the visitor.
+    void reportWeeklyHomepageDiagnostic({ data: { event, kind } }).catch(() => {});
+  };
+  const request = retryRead(signal => listHomepageWeek({ data: { parshaKey }, signal }), report,
+    { attempts: 2, timeoutMs: 36_000, budgetMs: 40_000 });
+  browserCollectionPending.set(parshaKey, request);
+  try { return await request; }
+  finally { if (browserCollectionPending.get(parshaKey) === request) browserCollectionPending.delete(parshaKey); }
+}
+
 async function loadCurrentWeek(): Promise<LoaderData> {
-  const announcementPromise = getAnnouncementBanner().catch(() => ({ enabled: false, text: null, linkUrl: null, linkLabel: null }));
-  const subscriberCountPromise = getActiveSubscriberCount().catch((e) => {
-    console.error("Failed to load subscriber count", e);
-    return { count: 0 };
-  });
+  const announcementPromise = optionalRead(getAnnouncementBanner(), { enabled: false, text: null, linkUrl: null, linkLabel: null });
+  const subscriberCountPromise = optionalRead(getActiveSubscriberCount(), { count: 0 });
 
   // Start independent public reads together; keep all values fresh per request.
-  const progressPromise = getThursdayProgress().catch(() => null);
+  const progressPromise = optionalRead(getThursdayProgress(), null);
   const [o, resolved] = await Promise.all([
-    getParshaOverride().catch(() => null),
+    optionalRead(getParshaOverride(), null, 4000),
     resolveHebcalParsha(),
   ]);
   let label = "Parshas Hashavua";
@@ -198,7 +217,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     label = resolved.label;
   }
 
-  const hiddenGemPromise = getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
+  const hiddenGemPromise = optionalRead(getCurrentHiddenGem({ data: { parshaKey, readingDate } }), null);
   // Optional preview, never guess the following reading from a static list:
   // Yom Tov and combined readings can change the order. Run alongside the
   // catalogue request and omit the preview when the calendar is unavailable.
@@ -212,19 +231,21 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   let resources: Resource[] = [];
   let missingPublications: string[] = [];
   let isFallback = false;
+  let recoveredFromSnapshot = false;
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
   try {
-    const r = await listHomepageWeek({ data: { parshaKey } });
+    const r = await requestHomepageCollection(parshaKey);
     resources = r.resources;
     missingPublications = r.missingPublications ?? [];
     isFallback = r.isFallback;
+    recoveredFromSnapshot = r.recoveredFromSnapshot;
     if (r.isFallback && r.fallbackParshaKey) {
       fallbackParshaKey = r.fallbackParshaKey;
       fallbackParshaLabel = formatReadingLabel(r.fallbackParshaKey);
     }
   } catch (e) {
-    console.error("Failed to load PDFs", e);
+    console.error("Weekly collection load failed", failureKind(e));
     throw new Error("Weekly collection temporarily unavailable");
   }
 
@@ -249,6 +270,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     resources,
     missingPublications,
     isFallback,
+    recoveredFromSnapshot,
     fallbackParshaLabel,
     fallbackParshaKey,
     subscriberCount,
@@ -413,6 +435,7 @@ function Index() {
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
+    let usingSnapshot = loaderData.recoveredFromSnapshot === true;
     const refreshCurrentCollection = async () => {
       try {
         // Re-resolve the current reading first: if the server-rendered key is
@@ -430,7 +453,7 @@ function Index() {
           await router.invalidate();
           return;
         }
-        const latest = await listHomepageWeek({ data: { parshaKey: currentParshaKey } });
+        const latest = await requestHomepageCollection(currentParshaKey);
         if (cancelled) return;
         if (hasDisplayedCollectionChanged(
           { isFallback, fallbackParshaKey },
@@ -440,26 +463,42 @@ function Index() {
           await router.invalidate();
           return;
         }
+        usingSnapshot = latest.recoveredFromSnapshot === true;
         setResources(latest.resources as Resource[]);
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
       } catch (error) {
-        console.error("Failed to refresh current collection", error);
+        console.error("Failed to refresh current collection", failureKind(error));
+        // A recovery snapshot cannot be kept on screen indefinitely when its
+        // current authorization is no longer confirmable.
+        if (!cancelled && usingSnapshot) {
+          setResources([]);
+          await router.invalidate();
+        }
       }
     };
-    void refreshCurrentCollection();
-    // Recheck real publications/reading while the page remains open; no synthetic events.
+    // A fresh SSR collection already came from the live database. Avoid an
+    // immediate duplicate catalogue read, but retain periodic and resumed-tab
+    // freshness. The same guard covers every trigger.
     let refreshing = false;
-    const interval = window.setInterval(async () => {
-      if (document.visibilityState !== "visible" || refreshing) return;
+    let lastAttempt = loaderData.renderedAt ?? 0;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || refreshing || Date.now() - lastAttempt < 30_000) return;
       refreshing = true;
+      lastAttempt = Date.now();
       try { await refreshCurrentCollection(); } finally { refreshing = false; }
-    }, 60_000);
+    };
+    void refresh();
+    // Offset polling across readers, not in lockstep.
+    const interval = window.setInterval(refresh, 60_000 + Math.round(Math.random() * 10_000));
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [currentParshaKey, isFallback, fallbackParshaKey, router]);
+  }, [currentParshaKey, isFallback, fallbackParshaKey, router, loaderData.renderedAt, loaderData.recoveredFromSnapshot]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
     setMissingPublications(loaderData.missingPublications ?? []);
@@ -1021,7 +1060,7 @@ function Index() {
             {(isFallback || !isCurrentYomKippur) && (
               <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
                 {isFallback
-                  ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
+                  ? `These ${resources.length} selections are from ${availableEditionLabel}, not this week’s ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
                   : "Open a PDF to read or print."}
               </p>
             )}
