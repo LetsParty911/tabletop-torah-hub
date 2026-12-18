@@ -35,6 +35,7 @@ vi.mock("@tanstack/react-router", async () => {
 });
 
 vi.mock("@/integrations/supabase/api.functions", () => ({
+  reportWeeklyHomepageDiagnostic: vi.fn(async () => ({ ok: true })),
   listOriginalEditions: vi.fn(async () => ({ groups: [], activeSeriesIds: [], promotionCovers: [] })),
   getParshaOverride: vi.fn(async () => ({ override: null, isActive: false })),
   getActiveSubscriberCount: vi.fn(async () => ({ count: 0 })),
@@ -42,6 +43,7 @@ vi.mock("@/integrations/supabase/api.functions", () => ({
   getThursdayProgress: vi.fn(async () => ({ fillStep: null })),
   listHomepageWeek: vi.fn(async () => ({
     resources: state.loader.resources,
+    recoveredFromSnapshot: false,
     missingPublications: state.loader.missingPublications ?? [],
     isFallback: state.loader.isFallback,
     fallbackParshaKey: state.loader.fallbackParshaKey,
@@ -138,6 +140,7 @@ beforeEach(() => {
   // A failed polling test must not leak its queued response into another test.
   vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
     resources: state.loader.resources,
+    recoveredFromSnapshot: false,
     missingPublications: state.loader.missingPublications ?? [],
     isFallback: state.loader.isFallback,
     fallbackParshaKey: state.loader.fallbackParshaKey,
@@ -153,7 +156,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(screen.getByText("Release countdown")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Parshas Lech-Lecha — Weekly Divrei Torah" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
-    expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
+    expect(screen.getByText(/These 4 selections are from Parshas Noach, not this week’s Parshas Lech-Lecha/)).toBeTruthy();
     expect(screen.getByText(/This week's Divrei Torah are being prepared/)).toBeTruthy();
     expect(screen.getByText("This Week's Parsha")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
@@ -616,6 +619,7 @@ it("polls actual publications and invalidates when the first current PDF goes li
   // React's scheduler timers (which can hang asynchronous act()).
   const interval = vi.spyOn(window, "setInterval");
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const clock = vi.spyOn(Date, "now");
   try {
     setHomepage(true);
     await act(async () => { render(<Homepage />); });
@@ -623,16 +627,18 @@ it("polls actual publications and invalidates when the first current PDF goes li
     // Child components (including HiddenGemTeaser) also schedule 60-second
     // timers. Invoke all matching callbacks rather than assuming the first
     // timer belongs to the catalogue. Verify the real catalogue RPC ran.
-    const polls = interval.mock.calls.filter(call => call[1] === 60_000).map(call => call[0]).filter((cb): cb is () => Promise<void> => typeof cb === "function");
+    const polls = interval.mock.calls.filter(call => Number(call[1]) >= 60_000 && Number(call[1]) <= 70_000).map(call => call[0]).filter((cb): cb is () => Promise<void> => typeof cb === "function");
     expect(polls.length).toBeGreaterThan(0);
     vi.mocked(listHomepageWeek).mockClear();
-    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], recoveredFromSnapshot: false, missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    clock.mockReturnValue(Date.now() + 71_000);
     await act(async () => { for (const poll of polls) await poll(); });
     expect(listHomepageWeek).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally {
     interval.mockRestore();
     visibility.mockRestore();
+    clock.mockRestore();
   }
 });
 

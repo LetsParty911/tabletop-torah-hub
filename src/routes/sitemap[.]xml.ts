@@ -63,89 +63,52 @@ export const Route = createFileRoute("/sitemap.xml")({
             if (gems.data.length < 50) break;
           }
 
-          const pubs = await admin
-            .from("publications")
-            .select("id, name")
-            .eq("active", true)
-            .order("name", { ascending: true });
-          if (!pubs.error) {
-            // Hub lastmod comes from its published editions, not sitemap generation time.
-            // Older database versions may lack updated_at; retain the original lookup
-            // as a final fallback so publication pages stay discoverable.
-            const linkedWithUpdates = await admin
-              .from("pdfs")
-              .select("publication_id, created_at, updated_at")
-              .eq("published", true)
-              .not("publication_id", "is", null);
-            const linkedWithCreation = linkedWithUpdates.error
-              ? await admin.from("pdfs").select("publication_id, created_at").eq("published", true).not("publication_id", "is", null)
-              : linkedWithUpdates;
-            const linked = linkedWithCreation.error
-              ? await admin.from("pdfs").select("publication_id").eq("published", true).not("publication_id", "is", null)
-              : linkedWithCreation;
-            if (linked.error) throw linked.error;
-            const publicationDates = new Map<string, string | null>();
-            for (const row of linked.data ?? []) {
-              const id = row.publication_id as string | null;
-              if (!id) continue;
-              const date = toLastmod(row.updated_at as string | null) ?? toLastmod(row.created_at as string | null);
-              publicationDates.set(id, latestSitemapDate(publicationDates.get(id) ?? null, date));
-            }
-            for (const pub of pubs.data ?? []) {
-              if (!publicationDates.has(pub.id as string)) continue;
-              urls.push({
-                loc: `${SITE_URL}/publication/${canonicalPublicationSlug(pub)}`,
-                lastmod: publicationDates.get(pub.id as string) ?? null,
-                priority: "0.7",
-              });
-            }
-          } else {
-            throw pubs.error;
-          }
-
-          // Prefer updated_at > week_of > created_at. updated_at / week_of may
-          // not exist in all environments; fall back progressively.
+          // pdfs.created_at is an insertion timestamp. There is no updated_at
+          // column; week_of is a reading date, not a modification timestamp.
           type PdfRow = {
             id: string;
+            publication_id: string | null;
             parsha_key: string | null;
             jewish_year: number | null;
             created_at: string | null;
-            week_of?: string | null;
-            updated_at?: string | null;
           };
-          let rows: PdfRow[] = [];
-          const full = await admin
-            .from("pdfs")
-            .select("id, parsha_key, jewish_year, created_at, week_of, updated_at")
-            .eq("published", true);
-          if (full.error) {
-            const noUpdated = await admin
-              .from("pdfs")
-              .select("id, parsha_key, jewish_year, created_at, week_of")
-              .eq("published", true);
-            if (noUpdated.error) {
-              const base = await admin
-                .from("pdfs")
-                .select("id, parsha_key, jewish_year, created_at")
-                .eq("published", true);
-              if (base.error) {
-                throw base.error;
-              } else {
-                rows = (base.data ?? []) as unknown as PdfRow[];
-              }
-            } else {
-              rows = (noUpdated.data ?? []) as unknown as PdfRow[];
-            }
-          } else {
-            rows = (full.data ?? []) as unknown as PdfRow[];
+          const rows: PdfRow[] = [];
+          for (let offset = 0; ; offset += 500) {
+            const page = await admin.from("pdfs")
+              .select("id, publication_id, parsha_key, jewish_year, created_at")
+              .eq("published", true)
+              .order("id", { ascending: true })
+              .range(offset, offset + 499)
+              .abortSignal(AbortSignal.timeout(8000));
+            if (page.error || !page.data) throw new Error("Published sitemap lookup failed");
+            rows.push(...page.data as PdfRow[]);
+            if (page.data.length < 500) break;
+          }
+
+          const pubs = await admin.from("publications")
+            .select("id, name").eq("active", true)
+            .order("name", { ascending: true }).abortSignal(AbortSignal.timeout(8000));
+          if (pubs.error) throw pubs.error;
+          const publicationDates = new Map<string, string | null>();
+          for (const row of rows) {
+            if (!row.publication_id) continue;
+            publicationDates.set(row.publication_id, latestSitemapDate(
+              publicationDates.get(row.publication_id) ?? null, toLastmod(row.created_at)));
+          }
+          for (const pub of pubs.data ?? []) {
+            if (!publicationDates.has(pub.id as string)) continue;
+            urls.push({
+              loc: `${SITE_URL}/publication/${canonicalPublicationSlug(pub)}`,
+              lastmod: publicationDates.get(pub.id as string) ?? null,
+              priority: "0.7",
+            });
           }
 
           const collectionDates = new Map<string, string | null>();
           for (const row of rows) {
-            const best =
-              toLastmod(row.updated_at) ??
-              toLastmod(row.week_of) ??
-              toLastmod(row.created_at);
+            // No reliable "last modified" column is available. Creation is
+            // the known date, not a claim about later edits.
+            const best = toLastmod(row.created_at);
             urls.push({
               loc: `${SITE_URL}/view/${row.id}`,
               lastmod: best,
@@ -155,7 +118,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             if (row.parsha_key && row.jewish_year) {
               // A reading date is not a modification timestamp. Only use real
               // updated/created timestamps for the containing page's lastmod.
-              const changed = toLastmod(row.updated_at) ?? toLastmod(row.created_at);
+              const changed = toLastmod(row.created_at);
               const canonical = canonicalLibraryReading(row.parsha_key);
               const reading = canonical ?? row.parsha_key;
               const path = readingPagePath(reading, row.jewish_year);
