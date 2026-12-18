@@ -19,7 +19,7 @@ import { isSupabaseQuotaRestricted } from "@/lib/supabase-quota";
 import { isOverrideCurrent, validateParshaOverride } from "@/lib/parsha-override";
 import { bindCompletedProgressEta, currentYearRows } from "@/lib/collection-status";
 import { missingWeeklySources } from "@/lib/publication-identity";
-import { CatalogueFailure, failureKind, canFallback, retryRead, optionalRead } from "@/lib/weekly-reliability";
+import { CatalogueFailure, failureKind, canFallback, retryRead, optionalRead, retryPublicQuery } from "@/lib/weekly-reliability";
 import { weeklyDiagnostic } from "@/lib/weekly-diagnostics.server";
 
 // Recompresses safe embedded JPEGs (grayscale/RGB, never CMYK) via MozJPEG.
@@ -950,18 +950,18 @@ export const getPdfById = createServerFn({ method: "GET" })
     let row: PdfRow | null = null;
     let resolved = false;
     for (const select of selects) {
-      const res = await admin
-        .from("pdfs")
-        .select(select)
-        .eq("id", data.id)
-        .maybeSingle();
-      if (!res.error) {
-        row = (res.data ?? null) as PdfRow | null;
+      try {
+        row = await retryPublicQuery<PdfRow>(
+          () => admin.from("pdfs").select(select).eq("id", data.id).maybeSingle(),
+          (event, kind, attempt) => weeklyDiagnostic(event, "reader_catalogue", kind, attempt),
+          { attempts: 2, timeoutMs: 3000, budgetMs: 6500 },
+        );
         resolved = true;
         break;
+      } catch (error) {
+        // Only a confirmed missing-column error may advance the legacy ladder.
+        if (failureKind(error) !== "schema") break;
       }
-      // A quota restriction is not a missing-column error: all fallbacks fail.
-      if (isSupabaseQuotaRestricted(res.error)) break;
     }
     if (!resolved) {
       // A failed lookup says nothing about whether this edition exists.

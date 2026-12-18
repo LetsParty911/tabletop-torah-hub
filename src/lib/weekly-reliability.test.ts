@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CatalogueFailure, canRetry, canFallback, failureKind, retryRead, optionalRead, retryDelay } from "./weekly-reliability";
+import { CatalogueFailure, canRetry, canFallback, failureKind, retryRead, optionalRead, retryDelay, retryPublicQuery } from "./weekly-reliability";
 
 describe("bounded catalogue recovery", () => {
   it.each([401, 403, 402, 400, 404])("never retries HTTP %s", async status => {
@@ -38,5 +38,34 @@ describe("bounded catalogue recovery", () => {
   it("does not let optional services block collection availability", async () => {
     expect(await optionalRead(new Promise(() => {}), "safe", 10)).toBe("safe");
     expect(await optionalRead(Promise.reject(Error("unavailable")), "safe", 10)).toBe("safe");
+  });
+});
+
+describe("public archive and reader PostgREST queries", () => {
+  const query = (results: any[]) => {
+    const signals: AbortSignal[] = [];
+    const sdkRetry = vi.fn();
+    const build = vi.fn(() => ({
+      retry(enabled: boolean) { sdkRetry(enabled); return this; },
+      abortSignal(signal: AbortSignal) { signals.push(signal); return this; },
+      then(resolve: (value: any) => void) { resolve(results.shift()); },
+    }));
+    return { build, signals, sdkRetry };
+  };
+  it("retries a transient response with a fresh cancellable query", async () => {
+    const q = query([{ error: { message: "bad gateway" }, status: 502 }, { data: [{ id: "published" }], error: null, status: 200 }]);
+    expect(await retryPublicQuery(q.build, vi.fn())).toEqual([{ id: "published" }]);
+    expect(q.build).toHaveBeenCalledTimes(2);
+    expect(q.signals).toHaveLength(2);
+    expect(q.sdkRetry).toHaveBeenCalledWith(false);
+  });
+  it.each([401, 403, 402, 400])("does not retry or report empty results on status %s", async status => {
+    const q = query([{ error: { message: "denied" }, status }]);
+    await expect(retryPublicQuery(q.build, vi.fn())).rejects.toBeInstanceOf(CatalogueFailure);
+    expect(q.build).toHaveBeenCalledTimes(1);
+  });
+  it("preserves legitimate empty results and null single-row reads", async () => {
+    expect(await retryPublicQuery(query([{data: [], error: null}]).build, vi.fn())).toEqual([]);
+    expect(await retryPublicQuery(query([{data: null, error: null}]).build, vi.fn())).toBeNull();
   });
 });
