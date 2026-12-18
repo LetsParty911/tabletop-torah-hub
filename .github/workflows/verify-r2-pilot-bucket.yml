@@ -1,0 +1,80 @@
+name: Verify private R2 pilot bucket
+
+on:
+  push:
+    branches: [ops/backup-r2-pilot-20261214]
+    paths: [.github/workflows/verify-r2-pilot-bucket.yml]
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: tftt-r2-pilot
+    steps:
+      - name: Verify private object upload, signed reads and byte ranges
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_S3_ENDPOINT: ${{ vars.R2_S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_MAX_ATTEMPTS: "2"
+        shell: bash
+        run: |
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" || -z "$R2_S3_ENDPOINT" ]]; then
+            echo "::error::The pilot environment needs R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_S3_ENDPOINT."
+            exit 1
+          fi
+          # Normalize the missing colon in the dashboard value before checking the host.
+          R2_S3_ENDPOINT="${R2_S3_ENDPOINT/#https\/\//https:\/\/}"
+          if [[ ! "$R2_S3_ENDPOINT" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]; then
+            echo "::error::Use the standard HTTPS R2 S3 endpoint without a trailing slash."
+            exit 1
+          fi
+
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          export AWS_CONFIG_FILE="$work/aws-config"
+          printf '[default]\ns3 =\n    addressing_style = path\n    signature_version = s3v4\n' > "$AWS_CONFIG_FILE"
+          bucket=tftt-pdf-library
+          key="pilot-fixtures/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.txt"
+          printf '%s\n' 'Torah For The Table synthetic R2 verification fixture' > "$work/source"
+
+          if ! aws --endpoint-url "$R2_S3_ENDPOINT" s3api put-object \
+            --bucket "$bucket" --key "$key" --body "$work/source" \
+            --content-type text/plain --if-none-match '*' > /dev/null 2> "$work/aws-error"; then
+            echo "::error::R2 rejected the pilot upload. Check endpoint and bucket-scoped write access."
+            exit 1
+          fi
+
+          if ! signed_url="$(aws --endpoint-url "$R2_S3_ENDPOINT" s3 presign \
+            "s3://$bucket/$key" --expires-in 60 2> "$work/aws-error")"; then
+            echo "::error::Could not sign the pilot object."
+            exit 1
+          fi
+          printf 'url = "%s"\n' "$signed_url" > "$work/curl-config"
+          status="$(curl --silent --max-time 15 --config "$work/curl-config" \
+            --output "$work/download" --write-out '%{http_code}')"
+          [[ "$status" == 200 ]] && cmp --silent "$work/source" "$work/download" || {
+            echo "::error::Signed full-object read failed verification (HTTP $status)."
+            exit 1
+          }
+
+          status="$(curl --silent --max-time 15 --config "$work/curl-config" --range 0-7 \
+            --output "$work/range" --write-out '%{http_code}')"
+          head -c 8 "$work/source" > "$work/expected-range"
+          [[ "$status" == 206 ]] && cmp --silent "$work/expected-range" "$work/range" || {
+            echo "::error::Signed range read failed verification (HTTP $status)."
+            exit 1
+          }
+          # Repeat the successful read against the identical path without its signature.
+          unsigned_url="${signed_url%%\?*}"
+          status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$unsigned_url")"
+          [[ "$status" == 400 || "$status" == 401 || "$status" == 403 ]] || {
+            echo "::error::Expected unsigned reads to be rejected (HTTP $status)."
+            exit 1
+          }
+          echo "Private R2 fixture verified. This run used synthetic bytes only."

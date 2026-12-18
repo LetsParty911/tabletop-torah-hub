@@ -1,0 +1,146 @@
+name: Copy and verify three approved published PDFs in private R2
+
+on:
+  push:
+    branches: [ops/backup-r2-pilot-20261214]
+    paths: [.github/workflows/verify-r2-publication-copies.yml]
+
+permissions: {}
+
+concurrency:
+  group: tftt-r2-publication-copies
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: tftt-r2-pilot
+    steps:
+      - name: Verify three live source PDFs, then copy and verify private mirrors
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_S3_ENDPOINT: ${{ vars.R2_S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_MAX_ATTEMPTS: "2"
+        run: |
+          umask 077
+          [[ -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" ]]
+          R2_S3_ENDPOINT="${R2_S3_ENDPOINT/#https\/\//https:\/\/}"
+          [[ "$R2_S3_ENDPOINT" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          export AWS_CONFIG_FILE="$work/aws-config"
+          printf '[default]\ns3 =\n    addressing_style = path\n    signature_version = s3v4\n' > "$AWS_CONFIG_FILE"
+          bucket=tftt-pdf-library
+
+          cat > "$work/verify-sources.py" <<'PY'
+          import hashlib
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          from urllib.parse import quote, urlencode
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise RuntimeError("Unexpected upstream redirect")
+
+          base = "https://kwdeyzumetmjcvtbqnzl.supabase.co"
+          # Supabase's browser publishable key is intentionally public and subject to RLS.
+          publishable = "sb_publishable_ChGeQQmV7Zdno3SwQXE7SQ_2TuoTphm"
+          approved = {
+              "0e0c63b5-9bae-4aa7-a19f-d3d09573c215": (1336085, "2fcbda8c43d293dc9f05f139ba47e61a5d6dad83cbcb48013e480719a0c44880"),
+              "72aadf1b-6637-49ce-988c-809448f5bb1d": (927897, "2e03ef746df5683df09ea6530937ceb70ee5a1c0854e46175b29c9bb0bba929c"),
+              "f5037cf3-a24a-47f6-9cee-6c999f15c066": (1310104, "df4ecaf7f19303fbec35460fd3a309224061fe374b6659223432df7b1f6e8205"),
+          }
+          work = Path(sys.argv[1])
+          opener = build_opener(NoRedirect())
+
+          def current_paths():
+              query = urlencode({
+                  "select": "id,file_path,published",
+                  "published": "eq.true",
+                  "id": "in.(" + ",".join(approved) + ")",
+              })
+              request = Request(f"{base}/rest/v1/pdfs?{query}", headers={"apikey": publishable, "Cache-Control": "no-cache"})
+              with opener.open(request, timeout=20) as source:
+                  rows = json.load(source)
+              paths = {row["id"]: row["file_path"] for row in rows if row["published"] is True}
+              if set(paths) != set(approved):
+                  raise RuntimeError("The published catalogue does not match the approved documents")
+              if not all(re.fullmatch(r"Mikeitz/[A-Za-z0-9_.-]+\.pdf", path) for path in paths.values()):
+                  raise RuntimeError("Unexpected object path for an approved edition")
+              return paths
+
+          paths = current_paths()
+          inventory = work / "paths.json"
+          if len(sys.argv) > 2:
+              if paths != json.loads(inventory.read_text()):
+                  raise RuntimeError("A catalogue path or publication status changed during copying")
+              print("All three source catalogue paths and publication states were stable.")
+              sys.exit(0)
+
+          for publication_id, path in paths.items():
+              size, sha = approved[publication_id]
+              url = f"{base}/storage/v1/object/public/pdfs/{quote(path, safe='/')}"
+              with opener.open(Request(url, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"}), timeout=20) as source:
+                  data = source.read(size + 1)
+              if len(data) != size or not data.startswith(b"%PDF-") or hashlib.sha256(data).hexdigest() != sha:
+                  raise RuntimeError("Source bytes differ from the approved PDF")
+              (work / f"{sha}.pdf").write_bytes(data)
+          if paths != current_paths():
+              raise RuntimeError("A catalogue path or publication status changed during source verification")
+          inventory.write_text(json.dumps(paths))
+          print("Verified all three approved source PDFs before copying.")
+          PY
+          python3 "$work/verify-sources.py" "$work"
+
+          for pdf in "$work"/*.pdf; do
+            filename="${pdf##*/}"
+            key="sha256/$filename"
+            # Existing digest keys are never replaced. The signed read below must
+            # verify an identical pre-existing object if the conditional write fails.
+            if ! aws --endpoint-url "$R2_S3_ENDPOINT" s3api put-object \
+              --bucket "$bucket" --key "$key" --body "$pdf" --if-none-match '*' \
+              --content-type application/pdf --cache-control 'private, no-store' \
+              > /dev/null 2> "$work/aws-error"; then
+              grep -Eq 'PreconditionFailed|412' "$work/aws-error" || {
+                echo "::error::R2 rejected a conditional PDF copy."
+                exit 1
+              }
+            fi
+
+            if ! signed="$(aws --endpoint-url "$R2_S3_ENDPOINT" s3 presign \
+              "s3://$bucket/$key" --expires-in 90 2> "$work/aws-error")"; then
+              echo "::error::Could not sign the private PDF."
+              exit 1
+            fi
+            [[ "$signed" == "$R2_S3_ENDPOINT/$bucket/$key?"* ]]
+            printf 'url = "%s"\n' "$signed" > "$work/curl-config"
+            code="$(curl --silent --max-time 20 --config "$work/curl-config" \
+              --dump-header "$work/headers" --output "$work/read-back" --write-out '%{http_code}')"
+            if [[ "$code" != 200 ]] || ! cmp -s "$pdf" "$work/read-back"; then
+              echo "::error::Signed PDF read-back failed (HTTP $code or byte mismatch)."
+              exit 1
+            fi
+            grep -Eiq '^content-type:[[:space:]]*application/pdf([[:space:]]|;|$)' "$work/headers"
+
+            code="$(curl --silent --max-time 20 --config "$work/curl-config" --range 0-31 \
+              --output "$work/range" --write-out '%{http_code}')"
+            head -c 32 "$pdf" > "$work/expected-range"
+            if [[ "$code" != 206 ]] || ! cmp -s "$work/expected-range" "$work/range"; then
+              echo "::error::Signed PDF range read failed (HTTP $code or byte mismatch)."
+              exit 1
+            fi
+
+            unsigned="${signed%%\?*}"
+            code="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "$unsigned")"
+            [[ "$code" == 400 || "$code" == 401 || "$code" == 403 ]]
+            echo "Verified $filename: identical bytes, PDF MIME type, signed range and unsigned rejection."
+          done
+          python3 "$work/verify-sources.py" "$work" final
