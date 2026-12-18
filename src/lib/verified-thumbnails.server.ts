@@ -12,7 +12,6 @@ export type ThumbnailInventory = {
   originalVersions: ReadonlyMap<string, string>;
 };
 let cached: { value: ThumbnailInventory; expiresAt: number } | null = null;
-let pending: Promise<ThumbnailInventory> | null = null;
 
 export function clearVerifiedThumbnailCache(): void {
   cached = null;
@@ -20,45 +19,39 @@ export function clearVerifiedThumbnailCache(): void {
 
 export async function readThumbnailInventory(admin: any): Promise<ThumbnailInventory> {
   if (cached && cached.expiresAt > Date.now()) return cached.value;
-  if (pending) return pending;
-
-  pending = (async () => {
-    let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
-    let ttl = FAILURE_TTL_MS;
-    try {
-      const objects: ThumbnailObject[] = [];
-      for (let offset = 0; offset < 10000; offset += 1000) {
-        const { data, error } = await admin.storage.from("pdf-thumbs").list("", {
-          limit: 1000, offset, sortBy: { column: "name", order: "asc" },
-        });
-        if (error || !data) break;
-        objects.push(...data);
-        if (data.length < 1000) {
-          result = {
-            originalIds: new Set(objects.flatMap((object) => {
-              const match = /^([a-f0-9-]{36})\.png$/.exec(object.name);
-              return match ? [match[1]] : [];
-            })),
-            smallPaths: verifiedThumbnailPaths(objects),
-            originalVersions: new Map(objects.flatMap((object): [string, string][] => {
-              const match = /^([a-f0-9-]{36})\.png$/.exec(object.name);
-              const version = thumbnailVersion(object.metadata?.eTag);
-              return match && version ? [[match[1], version]] : [];
-            })),
-          };
-          ttl = SUCCESS_TTL_MS;
-          break;
-        }
+  let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
+  let ttl = FAILURE_TTL_MS;
+  try {
+    const objects: ThumbnailObject[] = [];
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const { data, error } = await admin.storage.from("pdf-thumbs").list("", {
+        limit: 1000, offset, sortBy: { column: "name", order: "asc" },
+      });
+      if (error || !data) break;
+      objects.push(...data);
+      if (data.length < 1000) {
+        result = {
+          originalIds: new Set(objects.flatMap((object) => {
+            const match = /^([a-f0-9-]{36})\.png$/.exec(object.name);
+            return match ? [match[1]] : [];
+          })),
+          smallPaths: verifiedThumbnailPaths(objects),
+          originalVersions: new Map(objects.flatMap((object): [string, string][] => {
+            const match = /^([a-f0-9-]{36})\.png$/.exec(object.name);
+            const version = thumbnailVersion(object.metadata?.eTag);
+            return match && version ? [[match[1], version]] : [];
+          })),
+        };
+        ttl = SUCCESS_TTL_MS;
+        break;
       }
-    } catch {
-      // Missing inventory is not fatal: use the original thumbnail URLs.
-    } finally {
-      cached = { value: result, expiresAt: Date.now() + ttl };
-      pending = null;
     }
-    return result;
-  })();
-  return pending;
+  } catch {
+    // Missing inventory is not fatal: use the original thumbnail URLs.
+  } finally {
+    cached = { value: result, expiresAt: Date.now() + ttl };
+  }
+  return result;
 }
 
 /** Preserve the existing derivative-only interface for weekly/archive cards. */
