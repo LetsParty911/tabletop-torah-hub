@@ -118,8 +118,14 @@ export function homepageCardDescription(resource: {
  * Preserve raw titles and publishers for identity and analytics.
  */
 export function homepageDisplayHeading(title: string, publisher: string | null) {
-  const match = title.match(/^(.+?)[\s—–-]+Nissi[\s-]+Merenstein(?:\.pdf)?\s*$/i);
-  if (!match) return { title, publisher };
+  const normalizedTitle = cleanUploadedDisplayTitle(title);
+  // Only split the expressly credited, documented Klein title. Otherwise keep
+  // the original publisher metadata and the normalized title together.
+  if (normalizedTitle === "Reb Nosson Tzvi’s Legendary Phrase — R' Yehuda Zev Klein") {
+    return { title: "Reb Nosson Tzvi’s Legendary Phrase", publisher: "R' Yehuda Zev Klein" };
+  }
+  const match = normalizedTitle.match(/^(.+?)[\s—–-]+Nissi[\s-]+Merenstein(?:\.pdf)?\s*$/i);
+  if (!match) return { title: normalizedTitle, publisher };
   const heading = match[1]!.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
   return heading ? { title: heading, publisher: "Nissi Merenstein" } : { title, publisher };
 }

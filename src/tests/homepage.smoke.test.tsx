@@ -151,11 +151,15 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Lech-Lecha", readingDate: "2026-10-24", collectionComplete: false }));
     expect(screen.getByText("Release countdown")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "Parshas Lech-Lecha — Weekly Divrei Torah" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Parshas Noach — Weekly Divrei Torah" })).toBeTruthy();
+    const latestButton = screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" });
+    const upcoming = screen.getByText(/Coming next: Parshas Lech-Lecha/);
+    expect(latestButton.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
     expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
-    expect(screen.getByText(/This week's Divrei Torah are being prepared/)).toBeTruthy();
-    expect(screen.getByText("This Week's Parsha")).toBeTruthy();
+    expect(screen.getByText(/Divrei Torah are being prepared and will appear as they are published/)).toBeTruthy();
+    expect(screen.getByText("Latest Available Collection")).toBeTruthy();
+    expect(screen.getByText(/Upcoming reading: Shabbos/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Get notification/i })).toBeNull();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
@@ -409,6 +413,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByText("Release countdown")).toBeNull();
     expect(screen.queryByText(/Coming next: Parshas Lech-Lecha/)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: /Parshas Lech-Lecha.*Weekly Divrei Torah/ })).toBeTruthy();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
     const share = screen.getByRole("link", { name: "Share on WhatsApp" });
     const message = new URL(share.getAttribute("href") ?? "").searchParams.get("text") ?? "";

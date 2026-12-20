@@ -787,11 +787,11 @@ function Index() {
         <section className="border-b border-accent/30">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
-              {isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
+              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? `${currentLabel} — Weekly Divrei Torah`
+                ? `${availableEditionLabel} — Weekly Divrei Torah`
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
@@ -800,6 +800,17 @@ function Index() {
                     ? `${currentLabel} — This Week's Parsha`
                     : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
             </h1>
+            {resources.length > 0 && (
+              <div className="mt-2 sm:mt-3">
+                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
+                  {isFallback
+                    ? `Browse Latest Collection: ${availableEditionLabel}`
+                    : isCurrentYomKippur
+                      ? "Browse Yom Kippur Printables"
+                      : "Browse This Week's Printables"}
+                </Button>
+              </div>
+            )}
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
@@ -808,14 +819,14 @@ function Index() {
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? "This week's Divrei Torah are being prepared. New selections every Thursday."
+                  ? `Coming next: ${currentLabel}. Divrei Torah are being prepared and will appear as they are published.`
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
               </p>
             )}
             {heroDateLine && (
-              <p className="mt-1 text-sm font-medium text-primary">{heroDateLine}</p>
+              <p className="mt-1 text-sm font-medium text-primary">{hasAvailableFallback ? `Upcoming reading: ${heroDateLine}` : heroDateLine}</p>
             )}
             {showWeeklyStatus && collectionComplete && (
               <p aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
@@ -833,17 +844,6 @@ function Index() {
                   <>Updated throughout the week. Additional selections will appear as they become available.</>
                 )}
               </p>
-            )}
-            {resources.length > 0 && (
-              <div className="mt-2 sm:mt-3">
-                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
-                  {isFallback
-                    ? `Browse Latest Collection: ${availableEditionLabel}`
-                    : isCurrentYomKippur
-                      ? "Browse Yom Kippur Printables"
-                      : "Browse This Week's Printables"}
-                </Button>
-              </div>
             )}
             <div className="mt-2">
               <a
@@ -885,7 +885,7 @@ function Index() {
                     </Button>
                   )}
                 </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
           </div>
@@ -903,7 +903,7 @@ function Index() {
               </div>
               {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
                 <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series on this device and find its weekly editions again.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series in this browser and find its weekly editions again. Favorites do not sync across devices.</p>
                 <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
               </div>}
             </div>

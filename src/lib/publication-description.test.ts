@@ -122,6 +122,14 @@ describe("Folk review: public metadata corrections", () => {
 
 
 describe("reconciled homepage author credits", () => {
+  it("cleans the two verified Vayigash title and byline artifacts", () => {
+    expect(homepageDisplayHeading("Keep Smiling - by Nissi Merenstein ", "Nissi Merenstein"))
+      .toEqual({ title: "Keep Smiling", publisher: "Nissi Merenstein" });
+    expect(homepageDisplayHeading("Keep Smiling — Nissi Merenstein", null))
+      .toEqual({ title: "Keep Smiling", publisher: "Nissi Merenstein" });
+    expect(homepageDisplayHeading("Reb Nosson Tzvis Legendary Phrase R Yehuda Zev Klein", null))
+      .toEqual({ title: "Reb Nosson Tzvi’s Legendary Phrase", publisher: "R' Yehuda Zev Klein" });
+  });
   it("splits a normalized title without leaving the em dash in the heading", () => {
     expect(homepageDisplayHeading("Take Responsibility — Nissi Merenstein", null)).toEqual({title:"Take Responsibility", publisher:"Nissi Merenstein"});
   });
