@@ -1,0 +1,28 @@
+name: Verify isolated synthetic browser fixture
+on:
+  push:
+    branches: [codex/isolated-review-dec20]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build:isolated-preview
+      - name: Install isolated Chromium test tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fixture-browser" --no-package-lock --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/fixture-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify desktop and mobile with generated PDFs only
+        run: FIXTURE_PLAYWRIGHT_MODULE="$RUNNER_TEMP/fixture-browser/node_modules/playwright/index.mjs" node isolated-preview/browser-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-fixture-screenshots
+          path: isolated-preview-evidence
+          retention-days: 1
+          if-no-files-found: ignore

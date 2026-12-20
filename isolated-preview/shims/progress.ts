@@ -1,0 +1,1 @@
+export const getProgressVisibility = async () => ({ visible: true });

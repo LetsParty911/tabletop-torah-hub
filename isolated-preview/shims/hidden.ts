@@ -1,0 +1,1 @@
+export const getCurrentHiddenGem = async () => null;

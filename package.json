@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test:signup": "vitest run --config vitest.signup.config.ts"
+    "test:signup": "vitest run --config vitest.signup.config.ts",
+    "build:isolated-preview": "vite build --config isolated-preview/vite.config.ts && node isolated-preview/generate.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",

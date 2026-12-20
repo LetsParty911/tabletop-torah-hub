@@ -1,62 +1,69 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [
-    {
-      "source": "/k",
-      "destination": "https://torahforthetable.com/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=ourkehilla",
-      "permanent": false
-    },
-    {
-      "source": "/sn",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787",
-      "permanent": false
-    },
-    {
-      "source": "/sn-family",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=vayishlach_bundles&utm_content=family",
-      "permanent": false
-    },
-    {
-      "source": "/sn-children",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=vayishlach_bundles&utm_content=children",
-      "permanent": false
-    },
-    {
-      "source": "/sn-deeper",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=vayishlach_bundles&utm_content=deeper",
-      "permanent": false
-    },
-    {
-      "source": "/sn-main",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=vayishlach_bundles&utm_content=main_button",
-      "permanent": false
-    },
-    {
-      "source": "/sn-footer",
-      "destination": "https://torahforthetable.com/?utm_source=sender.net&utm_medium=email&utm_campaign=vayishlach_bundles&utm_content=footer",
-      "permanent": false
-    },
+  "framework": null,
+  "buildCommand": "bun run build:isolated-preview",
+  "outputDirectory": "isolated-preview-dist",
+  "headers": [
     {
       "source": "/:path*",
-      "has": [
+      "headers": [
         {
-          "type": "host",
-          "value": "torahforthetable.org"
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; frame-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
-      ],
-      "destination": "https://torahforthetable.com/:path*",
-      "permanent": true
+      ]
     },
     {
-      "source": "/:path*",
-      "has": [
+      "source": "/view/:id/pdf",
+      "headers": [
         {
-          "type": "host",
-          "value": "www.torahforthetable.org"
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline"
         }
-      ],
-      "destination": "https://torahforthetable.com/:path*",
-      "permanent": true
+      ]
+    },
+    {
+      "source": "/view/:id/download",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=synthetic-test.pdf"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/view/:id/pdf",
+      "destination": "/test-pdfs/:id.pdf"
+    },
+    {
+      "source": "/view/:id/download",
+      "destination": "/test-pdfs/:id.pdf"
+    },
+    {
+      "source": "/view/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/brief-insights",
+      "destination": "/index.html"
     }
   ]
 }
