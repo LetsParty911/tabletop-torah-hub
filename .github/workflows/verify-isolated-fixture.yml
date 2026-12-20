@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +16,7 @@ jobs:
       - name: Install isolated Chromium test tooling
         run: |
           npm install --prefix "$RUNNER_TEMP/fixture-browser" --no-package-lock --no-audit --no-fund playwright@1.55.0
-          "$RUNNER_TEMP/fixture-browser/node_modules/.bin/playwright" install chromium
+          "$RUNNER_TEMP/fixture-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Verify desktop and mobile with generated PDFs only
         run: FIXTURE_PLAYWRIGHT_MODULE="$RUNNER_TEMP/fixture-browser/node_modules/playwright/index.mjs" node isolated-preview/browser-check.mjs
       - uses: actions/upload-artifact@v4
