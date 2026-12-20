@@ -3,6 +3,8 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import UploadPdfForm, { type UploadResult } from "@/components/admin/UploadPdfForm";
+import { pdfSizeReview } from "@/lib/pdf-size-review";
+import { PdfSizeReview } from "@/components/admin/PdfSizeReview";
 
 // Focused tests for the two-action upload form: Upload & Publish (default
 // submit) vs Save as Draft, busy/double-submit handling, and the persistent
@@ -154,5 +156,30 @@ describe("individual poetry upload titles", () => {
     expect(title.required).toBe(true);
     fireEvent.change(title, { target: { value: "The Wells" } });
     expect(props.onTitleChange).toHaveBeenCalledWith("The Wells");
+  });
+});
+
+describe("PDF size advisory", () => {
+  it("has no warning below 3 MB or with no selected file", () => {
+    expect(pdfSizeReview(undefined)).toBeNull();
+    expect(pdfSizeReview(2_999_999)).toBeNull();
+    const { rerender } = render(<PdfSizeReview bytes={1_000_000} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<PdfSizeReview bytes={15_924_941} />);
+    expect(screen.getByRole("status").textContent).toContain("Very large PDF: 15.9 MB");
+    rerender(<PdfSizeReview bytes={null} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  it("warns before upload without blocking publication or draft", () => {
+    const props = renderForm({ selectedFileBytes: 3_000_000, title: "Outside Torah Publication" });
+    expect(screen.getByRole("status").textContent).toContain("Large PDF: 3.0 MB");
+    expect((screen.getByRole("button", { name: "Upload & Publish" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Save as Draft" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.submit(document.querySelector("form")!);
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+  });
+  it("labels the severe threshold exactly", () => {
+    expect(pdfSizeReview(9_999_999)?.severity).toBe("review");
+    expect(pdfSizeReview(10_000_000)?.severity).toBe("high");
   });
 });

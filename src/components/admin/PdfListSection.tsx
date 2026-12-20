@@ -1,3 +1,4 @@
+import { PdfSizeReview } from "@/components/admin/PdfSizeReview";
 import React from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Download, Eye } from "lucide-react";
@@ -368,6 +369,7 @@ export default function PdfListSection({
                             <div className="text-xs text-muted-foreground mt-0.5">
                               This will replace the current PDF when saved
                             </div>
+                            <PdfSizeReview bytes={replaceFile.size} />
                           </div>
                         )}
                         <div className="mt-3 flex items-center gap-2">
