@@ -7,6 +7,7 @@ import { audienceLabel } from "@/lib/audience";
 import { PARSHIYOS } from "@/lib/parshiyos";
 import { AUDIENCE_OPTIONS, FORMAT_TYPE_OPTIONS } from "@/lib/pdf-constants";
 import WordCountHint from "@/components/admin/WordCountHint";
+import { PdfSizeReview } from "@/components/admin/PdfSizeReview";
 
 export type CanonicalPub = {
   id: string;
@@ -50,6 +51,7 @@ type UploadPdfFormProps = {
   uploadDescription: string;
   onUploadDescriptionChange: (value: string) => void;
   onFileInputChange: (file: File | null) => void;
+  selectedFileBytes?: number | null;
   busyAction: "publish" | "draft" | null;
   uploadResult: UploadResult | null;
   msg: { kind: "success" | "error"; text: string } | null;
@@ -77,6 +79,7 @@ export default function UploadPdfForm({
   uploadDescription,
   onUploadDescriptionChange,
   onFileInputChange,
+  selectedFileBytes,
   busyAction,
   uploadResult,
   msg,
@@ -235,7 +238,8 @@ export default function UploadPdfForm({
         </>
       )}
 
-      <label className="block md:col-span-2">
+      <div className="md:col-span-2">
+      <label className="block">
         <span className="text-sm font-medium">PDF file</span>
         <input
           id="pdf-file-input"
@@ -246,6 +250,8 @@ export default function UploadPdfForm({
           className="mt-1 w-full"
         />
       </label>
+      <PdfSizeReview bytes={selectedFileBytes} />
+      </div>
       {missing.length > 0 && (
         <p className="md:col-span-2 text-sm text-muted-foreground" aria-live="polite">
           Required before publishing: {missing.join(", ")}. You can save a draft first.
