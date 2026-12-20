@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   loader: null as any,
   invalidate: vi.fn(async () => {}),
   countdown: vi.fn(),
+  location: { href: "/", hash: "", state: {} as any },
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -21,8 +22,8 @@ vi.mock("@tanstack/react-router", async () => {
       useLoaderData: () => state.loader,
     }),
     useRouter: () => router,
-    useRouterState: ({ select }: any) => select({ location: { href: "/", hash: "" } }),
-    Link: ({ to, params, children, ...props }: any) =>
+    useRouterState: ({ select }: any) => select({ location: state.location }),
+    Link: ({ to, params, children, state: _state, ...props }: any) =>
       createElement(
         "a",
         {
@@ -133,6 +134,7 @@ function setHomepage(isFallback: boolean) {
 const Homepage = (Route as any).component as React.ComponentType;
 
 beforeEach(() => {
+  state.location = { href: "/", hash: "", state: {} };
   window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
@@ -390,7 +392,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByRole("link", { name: "Subscribe for the weekly email" })).toBeNull();
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
+    expect(screen.getByText(/4 selections available for Parshas Noach/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
@@ -403,7 +405,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available this week")).toBeTruthy();
+    expect(screen.getByText(/4 selections available for Parshas/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse This Week's Printables" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
   });
@@ -894,4 +896,13 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   render(<Homepage />);
   fireEvent.click(screen.getByRole("button", { name: /^Ready-made Shabbos selections.*Noach/ }));
   expect(within(screen.getByRole("region", { name: "Ready-made Shabbos selections" })).getAllByRole("listitem")).toHaveLength(1);
+});
+
+ it("offers immediate audience choices and preserves the actual collection list", () => {
+  setHomepage(false);
+  render(<Homepage />);
+  const audience = screen.getByRole("group", { name: "Choose an audience" });
+  fireEvent.click(within(audience).getByRole("button", { name: "Browse Children selections" }));
+  expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
 });

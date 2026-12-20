@@ -1,5 +1,7 @@
 import { parseArchiveSearch, type ArchiveSearch } from "@/lib/archive-search";
 import type { ReaderBackLink } from "@/lib/reader-back-link";
+import { WEEKLY_LENGTH_OPTIONS, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
+import type { ChooserKey } from "@/lib/table-chooser";
 
 export type CollectionFilters = Pick<ArchiveSearch, "audience" | "length" | "type">;
 
@@ -13,13 +15,36 @@ export function parseCollectionFilters(input: Record<string, unknown>): Collecti
   };
 }
 
+export type HomepageReturn = {
+  weekKey: string;
+  audience: "All" | "Children" | "Families" | "Adults";
+  length: WeeklyLengthFilter;
+  contentType: string;
+  publication: string;
+  guide: ChooserKey | null;
+  favorites: boolean;
+};
+
+/** Only restore entry-specific filters for the same available edition. */
+export function restoreHomepageFilters(value: HomepageReturn | undefined, weekKey: string | null): HomepageReturn | undefined {
+  if (!value || !weekKey || value.weekKey !== weekKey) return undefined;
+  if (!["All", "Children", "Families", "Adults"].includes(value.audience) ||
+    !WEEKLY_LENGTH_OPTIONS.some(option => option.key === value.length) ||
+    typeof value.contentType !== "string" || typeof value.publication !== "string" ||
+    (value.guide !== null && !["quick", "kids", "family", "story", "deeper"].includes(value.guide)) ||
+    typeof value.favorites !== "boolean") return undefined;
+  return value;
+}
+
 export type ReaderListOrigin =
+  | { kind: "home"; resourceId: string; home: HomepageReturn }
   | { kind: "archive"; resourceId: string; search: ArchiveSearch }
   | { kind: "parsha" | "yom-tov"; resourceId: string; slug: string; year: string; search: CollectionFilters };
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
     tfttReaderOrigin?: ReaderListOrigin;
+    tfttHomeReturn?: HomepageReturn;
   }
 }
 
@@ -31,6 +56,7 @@ export function matchingReaderOrigin(
 ): ReaderListOrigin | undefined {
   if (!origin || origin.resourceId !== resourceId) return undefined;
   if (origin.kind === "archive") return origin;
+  if (origin.kind === "home") return restoreHomepageFilters(origin.home, origin.home?.weekKey ?? null) ? origin : undefined;
   if (
     canonicalCollection.kind === origin.kind &&
     canonicalCollection.slug === origin.slug &&

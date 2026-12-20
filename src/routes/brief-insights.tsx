@@ -229,11 +229,13 @@ function ParshaSection({
         <div id={`${id}-panel`} className="px-4 pb-5">
           {vorts.length > 0 && (
             <div className="grid gap-5 pt-3 sm:grid-cols-2">
+              <h3 className="font-serif text-base font-semibold text-primary sm:col-span-2">Read online</h3>
               {vorts.map(v => <VortCard key={v.id} vort={v} />)}
             </div>
           )}
           {publishedPdfs.length > 0 && (
             <div className="grid gap-3 pt-3 sm:grid-cols-2">
+              <h3 className="font-serif text-base font-semibold text-primary sm:col-span-2">Printable Brief Insights editions</h3>
               {publishedPdfs.map(pdf => (
                 <article key={pdf.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
                   <h3 className="font-serif text-lg font-bold text-primary"><Link to="/view/$id" params={{ id: pdf.id }} className="inline-flex min-h-11 items-center hover:underline">{pdf.title}</Link></h3>
@@ -315,9 +317,10 @@ function ShortVortsPage() {
           <p className="mx-auto mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
           </p>
+          {current.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No online vorts are currently available for {label}. {publishedPdfs.length > 0 ? "Printable editions are listed below." : "Browse earlier printable editions in the archive."}</p>}
         </header>
 
-        <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published Brief Insights</Link></div>
+        <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published printable Brief Insights</Link></div>
         {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
             htmlFor="parsha-jump"

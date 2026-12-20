@@ -110,7 +110,7 @@ function ContactPage() {
         <section id="contact-form" className="parchment-frame scroll-mt-24">
           <div className="parchment-panel">
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              <div><label htmlFor="contact-topic" className="block text-sm font-medium text-primary mb-1.5">Topic</label><select id="contact-topic" value={topic} onChange={e => setTopic(e.target.value)} disabled={submitting} className="w-full rounded-md border-2 border-accent/40 bg-background px-3 py-2 text-base">{["General question", "Dvar Torah submission", "Correction", "Suggestion", "Technical issue"].map(option => <option key={option}>{option}</option>)}</select></div>
+              <div><label htmlFor="contact-topic" className="block text-sm font-medium text-primary mb-1.5">Topic</label><select id="contact-topic" value={topic} onChange={e => setTopic(e.target.value)} disabled={submitting} className="w-full rounded-md border-2 border-accent/40 bg-background px-3 py-2 text-base">{["General question", "Sponsorship inquiry", "Dvar Torah submission", "Correction", "Suggestion", "Technical issue"].map(option => <option key={option}>{option}</option>)}</select></div>
               <div>
                 <label
                   htmlFor="contact-name"

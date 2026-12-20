@@ -9,7 +9,7 @@ export function AnnouncementBanner({ initialBanner }: { initialBanner: Banner })
 
   return (
     <div className="bg-primary text-primary-foreground border-y-2 border-accent shadow-md">
-      <div className="mx-auto max-w-5xl px-4 py-3 flex flex-col sm:flex-row items-center justify-center gap-x-4 gap-y-2 text-center">
+      <div className="mx-auto max-w-5xl px-3 py-1.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row items-center justify-center gap-x-4 gap-y-1 sm:gap-y-2 text-center">
         <div className="flex items-center gap-2">
           <Megaphone className="h-5 w-5 shrink-0" style={{ color: "#E8C468" }} aria-hidden="true" />
           <p className="font-semibold text-sm sm:text-base tracking-wide text-primary-foreground">
