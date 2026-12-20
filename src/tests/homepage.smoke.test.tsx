@@ -482,8 +482,9 @@ it("keeps the available earlier edition and next release separate without bundle
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
-  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayeishev — Weekly Divrei Torah" })).toBeTruthy();
-  expect(screen.getByText("Shabbos, December 5, 2026")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
+  expect(screen.getByText(/Coming next: Parshas Vayeishev/)).toBeTruthy();
+  expect(screen.getByText("Upcoming reading: Shabbos, December 5, 2026")).toBeTruthy();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
@@ -505,7 +506,8 @@ it("retires expired Chanukah pieces from the Miketz fallback without hiding regu
     {...example(5, "Mikeitz"), title:"Ordinary Weekly Sheet"},
   ];
   render(<Homepage />);
-  expect(screen.getByRole("heading", {level:1,name:"Parshas Vayigash — Weekly Divrei Torah"})).toBeTruthy();
+  expect(screen.getByRole("heading", {level:1,name:"Parshas Mikeitz — Weekly Divrei Torah"})).toBeTruthy();
+  expect(screen.getByText(/Coming next: Parshas Vayigash/)).toBeTruthy();
   expect(screen.queryByRole("region", { name: "TABLE TALK" })).toBeNull();
   expect(screen.queryByRole("heading",{name:"Special Chanukah Selections"})).toBeNull();
   expect(screen.queryByRole("link",{name:"Chanukah selections"})).toBeNull();
