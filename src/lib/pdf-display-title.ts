@@ -4,6 +4,8 @@ import { renameLegacySeriesText } from "./tftt-originals";
  * Preserve author attribution; never change uploaded filenames or catalog IDs.
  */
 const KNOWN_DISPLAY_TITLE_CORRECTIONS = [
+  ["Keep Smiling - by Nissi Merenstein", "Keep Smiling — Nissi Merenstein"],
+  ["Reb Nosson Tzvis Legendary Phrase R Yehuda Zev Klein", "Reb Nosson Tzvi’s Legendary Phrase — R' Yehuda Zev Klein"],
   ["Take-Responsibility- Nissi-Merenstein", "Take Responsibility — Nissi Merenstein"],
   ["Parsha-in-Poetry- Nissi-Merenstein", "Parsha in Poetry — Nissi Merenstein"],
   ["The Dignity of Another Jew R Yehuda Zev Klein", "The Dignity of Another Jew — R' Yehuda Zev Klein"],

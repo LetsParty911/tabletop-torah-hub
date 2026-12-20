@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   loader: null as any,
   invalidate: vi.fn(async () => {}),
   countdown: vi.fn(),
+  location: { href: "/", hash: "", state: {} as any },
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -21,8 +22,8 @@ vi.mock("@tanstack/react-router", async () => {
       useLoaderData: () => state.loader,
     }),
     useRouter: () => router,
-    useRouterState: ({ select }: any) => select({ location: { href: "/", hash: "" } }),
-    Link: ({ to, params, children, ...props }: any) =>
+    useRouterState: ({ select }: any) => select({ location: state.location }),
+    Link: ({ to, params, children, state: _state, ...props }: any) =>
       createElement(
         "a",
         {
@@ -133,6 +134,7 @@ function setHomepage(isFallback: boolean) {
 const Homepage = (Route as any).component as React.ComponentType;
 
 beforeEach(() => {
+  state.location = { href: "/", hash: "", state: {} };
   window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
@@ -151,11 +153,15 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Lech-Lecha", readingDate: "2026-10-24", collectionComplete: false }));
     expect(screen.getByText("Release countdown")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "Parshas Lech-Lecha — Weekly Divrei Torah" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Parshas Noach — Weekly Divrei Torah" })).toBeTruthy();
+    const latestButton = screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" });
+    const upcoming = screen.getByText(/Coming next: Parshas Lech-Lecha/);
+    expect(latestButton.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Latest Available Collection — Parshas Noach" })).toBeTruthy();
     expect(screen.getByText(/These 4 selections are from Parshas Noach, not Parshas Lech-Lecha/)).toBeTruthy();
-    expect(screen.getByText(/This week's Divrei Torah are being prepared/)).toBeTruthy();
-    expect(screen.getByText("This Week's Parsha")).toBeTruthy();
+    expect(screen.getByText(/Divrei Torah are being prepared and will appear as they are published/)).toBeTruthy();
+    expect(screen.getByText("Latest Available Collection")).toBeTruthy();
+    expect(screen.getByText(/Upcoming reading: Shabbos/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Get notification/i })).toBeNull();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
@@ -386,7 +392,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByRole("link", { name: "Subscribe for the weekly email" })).toBeNull();
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available to read and print")).toBeTruthy();
+    expect(screen.getByText(/4 selections available for Parshas Noach/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse Latest Collection: Parshas Noach" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Sample Torah Sheet 4" }).length).toBeGreaterThan(0);
@@ -399,7 +405,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     setHomepage(false);
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
-    expect(screen.getByText("4 selections available this week")).toBeTruthy();
+    expect(screen.getByText(/4 selections available for Parshas/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Browse This Week's Printables" }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
   });
@@ -409,6 +415,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByText("Release countdown")).toBeNull();
     expect(screen.queryByText(/Coming next: Parshas Lech-Lecha/)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: /Parshas Lech-Lecha.*Weekly Divrei Torah/ })).toBeTruthy();
     expect(screen.getAllByRole("form", { name: /Weekly Torah signup/i })).toHaveLength(1);
     const share = screen.getByRole("link", { name: "Share on WhatsApp" });
     const message = new URL(share.getAttribute("href") ?? "").searchParams.get("text") ?? "";
@@ -477,8 +484,9 @@ it("keeps the available earlier edition and next release separate without bundle
     publication_id: series.publicationId,
   }));
   render(<Homepage />);
-  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayeishev — Weekly Divrei Torah" })).toBeTruthy();
-  expect(screen.getByText("Shabbos, December 5, 2026")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: "Parshas Vayishlach 5787 — Weekly Divrei Torah" })).toBeTruthy();
+  expect(screen.getByText(/Coming next: Parshas Vayeishev/)).toBeTruthy();
+  expect(screen.getByText("Upcoming reading: Shabbos, December 5, 2026")).toBeTruthy();
   expect(state.countdown).toHaveBeenLastCalledWith(expect.objectContaining({ contentLive: false, availableCount: 0, liveParshaLabel: "Parshas Vayeishev" }));
   expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(9);
@@ -500,7 +508,8 @@ it("retires expired Chanukah pieces from the Miketz fallback without hiding regu
     {...example(5, "Mikeitz"), title:"Ordinary Weekly Sheet"},
   ];
   render(<Homepage />);
-  expect(screen.getByRole("heading", {level:1,name:"Parshas Vayigash — Weekly Divrei Torah"})).toBeTruthy();
+  expect(screen.getByRole("heading", {level:1,name:"Parshas Mikeitz — Weekly Divrei Torah"})).toBeTruthy();
+  expect(screen.getByText(/Coming next: Parshas Vayigash/)).toBeTruthy();
   expect(screen.queryByRole("region", { name: "TABLE TALK" })).toBeNull();
   expect(screen.queryByRole("heading",{name:"Special Chanukah Selections"})).toBeNull();
   expect(screen.queryByRole("link",{name:"Chanukah selections"})).toBeNull();
@@ -887,4 +896,13 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   render(<Homepage />);
   fireEvent.click(screen.getByRole("button", { name: /^Ready-made Shabbos selections.*Noach/ }));
   expect(within(screen.getByRole("region", { name: "Ready-made Shabbos selections" })).getAllByRole("listitem")).toHaveLength(1);
+});
+
+ it("offers immediate audience choices and preserves the actual collection list", () => {
+  setHomepage(false);
+  render(<Homepage />);
+  const audience = screen.getByRole("group", { name: "Choose an audience" });
+  fireEvent.click(within(audience).getByRole("button", { name: "Browse Children selections" }));
+  expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
 });

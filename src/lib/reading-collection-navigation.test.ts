@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseCollectionQuickPicks, matchingReaderOrigin, parseCollectionFilters, type ReaderListOrigin } from "./reading-collection-navigation";
+import { chooseCollectionQuickPicks, matchingReaderOrigin, parseCollectionFilters, restoreHomepageFilters, type ReaderListOrigin } from "./reading-collection-navigation";
 import { readerBackLink } from "./reader-back-link";
 
 describe("collection navigation", () => {
@@ -44,4 +44,14 @@ describe("distinct collection starter links", () => {
     const unknown = items.slice(0, 3).map((r) => ({ ...r, page_count: null }));
     expect(new Set(chooseCollectionQuickPicks(unknown, hasAudience).map((p) => p.resource.id)).size).toBe(3);
   });
+});
+
+ it("restores homepage results only for the same available edition and reader", () => {
+  const home = { weekKey: "vayigash-5787", audience: "Children", length: "one-two", contentType: "All", publication: "All", guide: null, favorites: false } as const;
+  const origin: ReaderListOrigin = { kind: "home", resourceId: "a", home };
+  const collection = readerBackLink({ isCurrentWeek: false, parshaKey: "Vayigash", jewishYear: 5787 });
+  expect(matchingReaderOrigin(origin, "a", collection)).toEqual(origin);
+  expect(matchingReaderOrigin(origin, "b", collection)).toBeUndefined();
+  expect(restoreHomepageFilters(home, "vayigash-5787")).toEqual(home);
+  expect(restoreHomepageFilters(home, "vayechi-5787")).toBeUndefined();
 });

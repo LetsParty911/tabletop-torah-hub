@@ -5,6 +5,7 @@ import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/compo
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
+import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
 import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -110,7 +111,7 @@ function additionalPriority(r: Resource): number {
 }
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
-function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false }: {
+function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false, origin }: {
   src: string;
   smallSrc?: string | null;
   alt: string;
@@ -119,6 +120,7 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
   compactOnMobile?: boolean;
   seriesCover?: boolean;
   eager?: boolean;
+  origin?: ReaderListOrigin;
 }) {
   const [failed, setFailed] = useState(false);
   const sizeClass = compactOnMobile ? WEEKLY_COVER_FRAME : "h-[140px] w-28";
@@ -133,6 +135,7 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
     <Link
       to="/view/$id"
       params={{ id: resourceId }}
+      state={{ tfttReaderOrigin: origin }}
       aria-label={`View publication: ${title}`}
       title={`View publication: ${title}`}
       className={`block shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${sizeClass}`}
@@ -538,6 +541,7 @@ function Index() {
   };
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const collectionHash = useRouterState({ select: (s) => s.location.hash });
+  const homeReturn = useRouterState({ select: (s) => s.location.state?.tfttHomeReturn });
   // Audience shortcuts use the actual audience filter; content-intent shortcuts
   // narrow the same publication list, never rendering a second set of cards.
   const [selectedChooser, setSelectedChooser] = useState<ChooserKey | null>(null);
@@ -564,6 +568,10 @@ function Index() {
   const reminderWeekKey = displayedParshaKey && typeof sortedResources[0]?.jewish_year === "number"
     ? `${displayedParshaKey.toLowerCase()}-${sortedResources[0].jewish_year}`
     : null;
+  const readerOrigin = (resourceId: string): ReaderListOrigin | undefined => reminderWeekKey ? {
+    kind: "home", resourceId, home: { weekKey: reminderWeekKey, audience: audienceFilter, length: lengthFilter,
+      contentType: contentTypeFilter, publication: publicationFilter, guide: selectedChooser, favorites: favoritesOnly },
+  } : undefined;
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
@@ -723,6 +731,7 @@ function Index() {
         alt={cover.series ? `${cover.series.title} permanent cover` : isMiKaamcha ? "Mi Ka'amcha Yisroel permanent cover" : `Cover for ${displayTitle(r)} for ${r.parsha_key ?? displayedParshaKey ?? "this week"}`}
         title={displayTitle(r)}
         resourceId={r.id}
+        origin={readerOrigin(r.id)}
       />
     );
   };
@@ -762,10 +771,18 @@ function Index() {
   };
   useEffect(() => {
     if (!isWeeklyCollectionHash(collectionHash)) return;
-    clearFilters();
+    const restored = restoreHomepageFilters(homeReturn, reminderWeekKey);
+    if (restored) {
+      setAudienceFilter(restored.audience);
+      setLengthFilter(restored.length);
+      setContentTypeFilter(restored.contentType);
+      setPublicationFilter(restored.publication);
+      setSelectedChooser(restored.guide);
+      setFavoritesOnly(restored.favorites);
+    } else clearFilters();
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
-  }, [locationHref]);
+  }, [locationHref, homeReturn, reminderWeekKey]);
   useEffect(() => {
     document.addEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
@@ -787,11 +804,11 @@ function Index() {
         <section className="border-b border-accent/30">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
-              {isCurrentYomKippur ? "Yom Kippur Resources" : "This Week's Parsha"}
+              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? `${currentLabel} — Weekly Divrei Torah`
+                ? `${availableEditionLabel} — Weekly Divrei Torah`
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
@@ -800,6 +817,27 @@ function Index() {
                     ? `${currentLabel} — This Week's Parsha`
                     : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
             </h1>
+            {resources.length > 0 && (
+              <div className="mt-2 sm:mt-3">
+                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
+                  {isFallback
+                    ? `Browse Latest Collection: ${availableEditionLabel}`
+                    : isCurrentYomKippur
+                      ? "Browse Yom Kippur Printables"
+                      : "Browse This Week's Printables"}
+                </Button>
+                <p className="mt-1.5 text-sm font-medium text-foreground">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Free to read and print. No account required.</p>
+                {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
+                    <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
+                      clearFilters(); setAudienceFilter(choice); setShowAllResources(true); setCollectionScrollRequest(n => n + 1);
+                      trackFp("filter_change", { metadata: { filter: "audience", value: choice, placement: "hero" } });
+                    }}>{audienceLabel(choice)}</Button>
+                  ))}
+                </div>}
+              </div>
+            )}
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
@@ -808,14 +846,14 @@ function Index() {
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? "This week's Divrei Torah are being prepared. New selections every Thursday."
+                  ? `Coming next: ${currentLabel}. Divrei Torah are being prepared and will appear as they are published.${beforeRelease ? ` Full collection targeted for ${releaseDateLabel} at 8 PM ET.` : ""}`
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
               </p>
             )}
             {heroDateLine && (
-              <p className="mt-1 text-sm font-medium text-primary">{heroDateLine}</p>
+              <p className="mt-1 text-sm font-medium text-primary">{hasAvailableFallback ? `Upcoming reading: ${heroDateLine}` : heroDateLine}</p>
             )}
             {showWeeklyStatus && collectionComplete && (
               <p aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
@@ -834,94 +872,8 @@ function Index() {
                 )}
               </p>
             )}
-            {resources.length > 0 && (
-              <div className="mt-2 sm:mt-3">
-                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
-                  {isFallback
-                    ? `Browse Latest Collection: ${availableEditionLabel}`
-                    : isCurrentYomKippur
-                      ? "Browse Yom Kippur Printables"
-                      : "Browse This Week's Printables"}
-                </Button>
-              </div>
-            )}
-            <div className="mt-2">
-              <a
-                href="#homepage-weekly-reminders"
-                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
-                Get Weekly Reminders
-              </a>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
-            </div>
-            {resources.length > 0 && (
-              <div>
-                <p className="mt-1.5 text-sm font-medium text-foreground">Free to read and print. No account required.</p>
-                <p className="mt-1.5 text-sm text-muted-foreground">
-                  {resources.length} {resources.length === 1 ? "selection" : "selections"} available {isFallback ? "to read and print" : "this week"}
-                </p>
-                <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
-                  {!isCurrentYomKippur && [
-                    { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
-                    { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
-                    { id: "weekly-additional-publications", label: "Other publications", count: allAdditionalCount },
-                  ].filter(item => item.count > 0).map(item => (
-                    <a key={item.id} href={`#${item.id}`} onClick={event => {
-                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      jumpToSection(item.id);
-                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
-                      {item.label}
-                    </a>
-                  ))}
-                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
-                  <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
-                  {(hasSavableSeries || favoriteIds.length > 0) && (
-                    <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
-                      className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
-                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
-                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-accent-foreground">New</span>}
-                    </Button>
-                  )}
-                </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart on a publication to save that series on this device." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
-              </div>
-            )}
           </div>
         </section>
-        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
-          <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
-            <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
-            <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
-            <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
-              <div className="rounded-lg border border-accent/30 px-3 py-2">
-                <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
-                <button type="button" onClick={() => { browseAllSelections(); }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">Choose your publications</button>
-              </div>
-              {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
-                <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series on this device and find its weekly editions again.</p>
-                <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
-              </div>}
-            </div>
-          </section>
-        )}
-        {(isFallback || resources.length === 0) && (
-          <UpdateCountdown
-            showCompactSignup={resources.length === 0}
-            compact
-            contentLive={false}
-            liveParshaLabel={currentLabel}
-            readingDate={readingDate}
-            availableCount={0}
-            collectionComplete={false}
-            initialNow={loaderData.renderedAt}
-          />
-        )}
-
         {(featuredPick || starterSelections.length > 0) && (
           <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2.5 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
@@ -997,10 +949,83 @@ function Index() {
               <aside aria-label="A Question for Your Shabbos Table" className="mt-2 border-t border-accent/30 px-1 pt-2 text-center">
                 <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
                 <p className="mt-1 font-serif text-sm font-semibold leading-snug text-primary sm:text-base">{discussionQuestion.question}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
+                <p className="mt-1 text-xs text-muted-foreground">{discussionQuestion.sourceReference} · <Link to="/view/$id" params={{ id: discussionResource.id }} state={{ tfttReaderOrigin: readerOrigin(discussionResource.id) }} className="inline-block min-h-11 content-center font-semibold text-primary underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2">From {discussionQuestion.sourceTitle}</Link></p>
               </aside>
             )}
           </section>
+        )}
+
+        <section aria-label="More ways to use this collection" className="text-center px-2">
+            <div className="mt-2">
+              <a
+                href="#homepage-weekly-reminders"
+                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+                Get Weekly Reminders
+              </a>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
+            </div>
+            {resources.length > 0 && (
+              <div>
+                <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
+                  {!isCurrentYomKippur && [
+                    { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
+                    { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
+                    { id: "weekly-additional-publications", label: "Other publications", count: allAdditionalCount },
+                  ].filter(item => item.count > 0).map(item => (
+                    <a key={item.id} href={`#${item.id}`} onClick={event => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      jumpToSection(item.id);
+                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {item.label}
+                    </a>
+                  ))}
+                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
+                  <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
+                  {(hasSavableSeries || favoriteIds.length > 0) && (
+                    <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
+                      className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
+                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
+                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-accent-foreground">New</span>}
+                    </Button>
+                  )}
+                </nav>
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
+              </div>
+            )}
+        </section>
+        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
+          <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
+            <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
+            <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
+            <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
+              <div className="rounded-lg border border-accent/30 px-3 py-2">
+                <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
+                <button type="button" onClick={() => { browseAllSelections(); }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">Choose your publications</button>
+              </div>
+              {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
+                <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series in this browser and find its weekly editions again. Favorites do not sync across devices.</p>
+                <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
+              </div>}
+            </div>
+          </section>
+        )}
+        {(isFallback || resources.length === 0) && (
+          <UpdateCountdown
+            showCompactSignup={resources.length === 0}
+            compact
+            contentLive={false}
+            liveParshaLabel={currentLabel}
+            readingDate={readingDate}
+            availableCount={0}
+            collectionComplete={false}
+            initialNow={loaderData.renderedAt}
+          />
         )}
 
         {!isCurrentYomKippur && (
@@ -1286,7 +1311,7 @@ function Index() {
                             ) : null;
                           })()}
                           <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
-                            <Link to="/view/$id" params={{ id: r.id }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
+                            <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
                           </h4>
@@ -1512,6 +1537,7 @@ function Index() {
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
+        <div className="text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables. <Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</div>
         <SiteFooter />
       </div>
     </div>
