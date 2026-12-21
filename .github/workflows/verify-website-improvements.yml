@@ -10,6 +10,13 @@ on:
       - "src/lib/publication-discovery*"
       - "src/lib/publication-filter*"
       - "src/lib/collection-status*"
+      - "src/lib/weekly-reliability*"
+      - "src/lib/weekly-diagnostics.server.ts"
+      - "src/lib/catalogue-roundtrips.test.ts"
+      - "src/lib/hebcal.ts"
+      - "src/lib/pdf-size-review.ts"
+      - "src/components/admin/PdfSizeReview.tsx"
+      - "vitest.weekly.config.ts"
       - "src/lib/discovery-rotation*"
       - "src/lib/seasonal-homepage*"
       - "src/routes/archive.tsx"
@@ -162,7 +169,7 @@ jobs:
       - name: Verify fresh PDF redirects and emergency maintenance gate
         run: bunx vitest run --config vitest.ux.config.ts src/lib/pdf-download-route.test.ts
       - name: Verify fresh catalogue history and fallback selection
-        run: bunx vitest run --config vitest.weekly.config.ts src/lib/catalogue-roundtrips.test.ts
+        run: bunx vitest run --config vitest.weekly.config.ts src/lib/catalogue-roundtrips.test.ts src/lib/weekly-reliability.test.ts
       - name: Verify PDF timing preserves request gates and response metadata
         run: bunx vitest run --config vitest.ux.config.ts src/lib/pdf-middleware-timing.test.ts
       - name: Build application

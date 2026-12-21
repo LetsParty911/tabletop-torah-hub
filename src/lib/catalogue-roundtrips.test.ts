@@ -4,6 +4,16 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   pdfSelections: [] as string[],
   failCatalogue: false,
+  failCode: "503",
+  failRemaining: 0,
+  holdNextRange: null as {started: () => void; release: Promise<void>} | null,
+  failVerification: false,
+  snapshotRows: [] as Record<string, unknown>[],
+  snapshotReads: 0,
+  maintenance: false,
+  readingKey: "Vayeira",
+  readingDate: "2026-10-31",
+  thumbnailStalls: false,
   detailIds: [] as string[][],
   unpublishOnDetails: [] as string[],
   calendar: vi.fn(async () => ({
@@ -28,8 +38,10 @@ vi.mock("@tanstack/react-start/server", () => ({
 vi.mock("@/integrations/supabase/ext.server", () => ({
   getSupabaseAdmin: () => ({
     from: (table: string) => {
-      let rows = table === "pdfs" ? [...state.rows] : [];
+      let rows = table === "pdfs" ? [...state.rows] : table === "weekly_catalogue_snapshot" ? [...state.snapshotRows] : [];
+      if (table === "weekly_catalogue_snapshot") state.snapshotReads++;
       let selectedColumns: string[] = [];
+      let isVerification = false;
       const project = (row: Record<string, unknown>) => Object.fromEntries(
         selectedColumns.filter(key => key in row).map(key => [key, row[key]]),
       );
@@ -45,7 +57,8 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
         },
         in: (column: string, values: string[]) => {
           if (table === "pdfs" && column === "id") {
-            state.detailIds.push(values);
+            isVerification = !selectedColumns.includes("summary_quick");
+            if (!isVerification) state.detailIds.push(values);
             if (state.unpublishOnDetails.length) {
               const removed = state.unpublishOnDetails.splice(0);
               state.rows = state.rows.filter(row => !removed.includes(String(row.id)));
@@ -56,10 +69,23 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
           return query;
         },
         order: () => query, // fixture already follows newest-first catalogue order
-        range: async (from: number, to: number) => state.failCatalogue && table === "pdfs"
-          ? { data: null, error: { message: "Temporary read failure" } }
-          : { data: rows.slice(from, to + 1).map(project), error: null },
-        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+        abortSignal: () => query,
+        range: async (from: number, to: number) => {
+          if (table === "pdfs" && state.holdNextRange) {
+            const hold = state.holdNextRange;
+            state.holdNextRange = null;
+            hold.started();
+            await hold.release;
+          }
+          if (table === "pdfs" && (state.failCatalogue || state.failRemaining > 0) && (!isVerification || state.failVerification)) {
+            if (state.failRemaining > 0) state.failRemaining--;
+            return { data: null, error: { message: "Temporary read failure" }, status: Number(state.failCode) };
+          }
+          return { data: rows.slice(from, to + 1).map(project), error: null, status: 200 };
+        },
+        maybeSingle: async () => table === "pdfs" && state.failCatalogue
+          ? { data: null, error: { message: "Temporary read failure" }, status: Number(state.failCode) }
+          : { data: rows[0] ?? null, error: null },
         then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
       };
       return query;
@@ -69,17 +95,20 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
 }));
 vi.mock("@/lib/hebcal", () => ({
   fetchHebcalShabbatData: state.calendar,
-  resolveReadingFromHebcal: () => ({ parshaKey: "Vayeira", readingDate: "2026-10-31" }),
+  resolveReadingFromHebcal: () => ({ parshaKey: state.readingKey, readingDate: state.readingDate }),
 }));
 vi.mock("@/lib/verified-thumbnails.server", () => ({
-  readThumbnailInventory: async () => ({
+  readThumbnailInventory: async () => state.thumbnailStalls ? new Promise(() => {}) : ({
     originalIds: null, smallPaths: new Map(), originalVersions: new Map(),
   }),
 }));
+vi.mock("@/lib/maintenance.server", () => ({ defaultMaintenanceReader: async () => state.maintenance }));
+vi.mock("@/lib/weekly-diagnostics.server", () => ({ weeklyDiagnostic: vi.fn() }));
 vi.mock("@/lib/pdf-edge-cache", () => ({ purgePdfEdgeCache: vi.fn(), warmPdfEdgeCache: vi.fn() }));
 vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: vi.fn() }));
 
-import { listHomepageWeek, listPublishedPdfs } from "@/integrations/supabase/api.functions";
+import { listHomepageWeek, listPublishedPdfs, getPdfById } from "@/integrations/supabase/api.functions";
+import { listArchiveAll } from "@/integrations/supabase/archive-all.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 
 const series = TFTT_ORIGINAL_SERIES[0];
@@ -107,6 +136,16 @@ beforeEach(() => {
   state.detailIds = [];
   state.unpublishOnDetails = [];
   state.failCatalogue = false;
+  state.failCode = "503";
+  state.failRemaining = 0;
+  state.holdNextRange = null;
+  state.failVerification = false;
+  state.snapshotRows = [];
+  state.snapshotReads = 0;
+  state.maintenance = false;
+  state.readingKey = "Vayeira";
+  state.readingDate = "2026-10-31";
+  state.thumbnailStalls = false;
   state.calendar.mockClear();
 });
 
@@ -150,21 +189,105 @@ describe("fresh catalogue round trips", () => {
     expect(result.resources.map(r => r.id)).toEqual(["third", "duplicate-third"]);
     expect(state.detailIds).toEqual([["fourth", "independent"], ["third", "duplicate-third"]]);
   });
-  it("rejects failed catalogue reads and backoff instead of reporting an empty collection", async () => {
-    state.failCatalogue = true;
-    const now = vi.spyOn(Date, "now");
-    const start = Date.now();
-    now.mockReturnValue(start);
+  it("recovers a transient failure without losing publications", async () => {
+    state.failRemaining = 1;
+    const result = await home();
+    expect(result.resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+    expect(state.pdfSelections).toHaveLength(3);
+    expect(state.snapshotReads).toBe(0);
+  });
+
+  it("isolates simultaneous catalogue index and details reads", async () => {
+    const [first, second] = await Promise.all([home(), home()]);
+    expect(first).toEqual(second);
+    expect(state.pdfSelections).toHaveLength(4);
+  });
+
+  it("a suspended request cannot block a second Worker request", async () => {
+    let markStarted!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>(resolve => { markStarted = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    state.holdNextRange = {started: markStarted, release: held};
+    const first = home();
+    await started;
     try {
-      await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
-      const attempts = state.pdfSelections.length;
-      state.failCatalogue = false;
-      await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
-      expect(state.pdfSelections).toHaveLength(attempts);
-      now.mockReturnValue(start + 16_000);
-      expect((await home()).resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+      const second = await home();
+      expect(second.resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+      expect(state.pdfSelections).toHaveLength(3);
     } finally {
-      now.mockRestore();
+      release();
+      await first;
     }
+  });
+
+  it("never retries or falls back on authorization failures", async () => {
+    state.failCatalogue = true;
+    state.failCode = "403";
+    state.snapshotRows = state.rows.filter(r => r.published);
+    await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
+    expect(state.pdfSelections).toHaveLength(1);
+    expect(state.snapshotReads).toBe(0);
+  });
+
+  it("never retries quota restriction", async () => {
+    state.failCatalogue = true;
+    state.failCode = "402";
+    await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
+    expect(state.pdfSelections).toHaveLength(1);
+    expect(state.snapshotReads).toBe(0);
+  });
+
+  it("allows a healthy request immediately after a failed request, without poisoning catalogue state", async () => {
+    state.failCatalogue = true;
+    state.failCode = "403";
+    await expect(home()).rejects.toThrow("Published catalogue temporarily unavailable");
+    state.failCatalogue = false;
+    expect((await home()).resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+    expect(state.snapshotReads).toBe(0);
+  });
+
+  it("rejects a stale reading request instead of serving a mismatched week", async () => {
+    await expect(home("Noach")).rejects.toThrow("Published catalogue temporarily unavailable");
+  });
+
+  it("does not fail a valid homepage when thumbnail inventory stalls", async () => {
+    state.thumbnailStalls = true;
+    expect((await home()).resources.map(r => r.id)).toEqual(["fourth", "independent"]);
+  });
+});
+
+describe("archive and reader handlers with isolated published catalogue fixtures", () => {
+  const archive = (q = "") => listArchiveAll({data: {
+    year: "all", parsha: "all", audience: "All", q, length: "All", type: "All", pub: "All", page: 1,
+  }});
+
+  it("counts the complete historical catalogue beyond the PostgREST page cap and excludes drafts", async () => {
+    state.rows = Array.from({length: 1005}, (_, i) => edition("edition-" + i, "Vayeira", i !== 1004));
+    const result = await archive();
+    expect(result.archiveTotal).toBe(1004);
+    expect(result.totalPdfs).toBe(1004);
+    expect(result.totalPages).toBe(21);
+    expect(state.pdfSelections).toHaveLength(2);
+  });
+
+  it("recovers a transient archive read, and distinguishes a successful empty search from an error", async () => {
+    state.failRemaining = 1;
+    expect((await archive()).archiveTotal).toBe(6);
+    expect((await archive("ZZZZ no matching publication")).totalPdfs).toBe(0);
+    state.failCatalogue = true;
+    state.failCode = "403";
+    await expect(archive()).rejects.toThrow("Published catalogue temporarily unavailable");
+    state.failCatalogue = false;
+    expect((await archive()).archiveTotal).toBe(6);
+  });
+
+  it("does not expose unpublished reader metadata or treat a failed lookup as a missing edition", async () => {
+    const id = "d6fe8aa5-7d0f-474d-bf38-90ccd3f65ec9";
+    state.rows = [edition(id, "Vayeira", false)];
+    expect(await getPdfById({ data: { id } })).toEqual({pdf: null});
+    state.failCatalogue = true;
+    state.failCode = "403";
+    await expect(getPdfById({ data: { id } })).rejects.toThrow("This publication is temporarily unavailable");
   });
 });

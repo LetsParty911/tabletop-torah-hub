@@ -12,17 +12,18 @@ export type ThumbnailInventory = {
   originalVersions: ReadonlyMap<string, string>;
 };
 let cached: { value: ThumbnailInventory; expiresAt: number } | null = null;
-let pending: Promise<ThumbnailInventory> | null = null;
+let generation = 0;
 
 export function clearVerifiedThumbnailCache(): void {
+  generation++;
   cached = null;
 }
 
 export async function readThumbnailInventory(admin: any): Promise<ThumbnailInventory> {
   if (cached && cached.expiresAt > Date.now()) return cached.value;
-  if (pending) return pending;
+  const startedGeneration = generation;
 
-  pending = (async () => {
+  {
     let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
     let ttl = FAILURE_TTL_MS;
     try {
@@ -53,12 +54,15 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
     } catch {
       // Missing inventory is not fatal: use the original thumbnail URLs.
     } finally {
-      cached = { value: result, expiresAt: Date.now() + ttl };
-      pending = null;
+      // Cache only a successful listing, or a short unavailable sentinel when
+      // no fresh success exists. An admin invalidation wins over old I/O.
+      if (startedGeneration === generation &&
+          (result.originalIds !== null || !cached || cached.expiresAt <= Date.now())) {
+        cached = { value: result, expiresAt: Date.now() + ttl };
+      }
     }
     return result;
-  })();
-  return pending;
+  }
 }
 
 /** Preserve the existing derivative-only interface for weekly/archive cards. */

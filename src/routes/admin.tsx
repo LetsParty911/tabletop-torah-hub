@@ -1537,6 +1537,7 @@ function AdminPage() {
               onToggleDetails={() => setShowUploadDetails((v) => !v)}
               uploadDescription={uploadDescription}
               onUploadDescriptionChange={setUploadDescription}
+              selectedFileBytes={file?.size ?? null}
               onFileInputChange={async (picked) => {
                 if (!picked) {
                   setFile(null);
