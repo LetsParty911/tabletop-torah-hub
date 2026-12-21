@@ -25,7 +25,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { hebrewYearOf, readerBackLink, type ReaderBackLink } from "@/lib/reader-back-link";
-import { matchingReaderOrigin, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
+import { hasHomepageSnapshot, matchingReaderOrigin, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
 import { WeeklyEngagementReminder } from "@/components/WeeklyEngagementReminder";
 
 /** For a same-tab arrival from a list, pop its actual history entry so the router
@@ -33,10 +33,16 @@ import { WeeklyEngagementReminder } from "@/components/WeeklyEngagementReminder"
 function ReaderBack({ link, origin, className, children }: { link: ReaderBackLink; origin?: ReaderListOrigin; className: string; children: React.ReactNode }) {
   const onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!origin || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.history.length <= 1) return;
+    if (origin.kind === "home") {
+      // If storage was restricted or this was a copied/shared URL, use the
+      // normal edition-scoped Link with its validated filter state instead.
+      try { if (!hasHomepageSnapshot(window.sessionStorage, origin.historyKey)) return; }
+      catch { return; }
+    }
     event.preventDefault();
     window.history.back();
   };
-  if (origin?.kind === "home") return <Link to="/" hash="this-weeks-collection" state={{ tfttHomeReturn: origin.home }} className={className}>{children}</Link>;
+  if (origin?.kind === "home") return <Link to="/" hash="this-weeks-collection" state={{ tfttHomeReturn: origin.home }} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "archive") return <Link to="/archive" search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;

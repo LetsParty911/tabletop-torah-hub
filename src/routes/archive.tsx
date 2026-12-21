@@ -240,6 +240,8 @@ function ArchivePage() {
   const page = search.page;
   const PAGE_SIZE = 48;
 
+  const countScope = [parshaFilter !== "all" ? displayReadingName(parshaFilter) : null, yearFilter !== "all" ? yearFilter : null].filter(Boolean).join(" ");
+
   const isUpdating = useRouterState({
     select: (s) => s.status === "pending" && s.location.pathname === "/archive",
   });
@@ -336,7 +338,7 @@ function ArchivePage() {
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
               <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
-                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} in the full library`}
+                {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"}${countScope ? ` for ${countScope}` : ""} · ${archiveTotal} in the full library`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
             </div>

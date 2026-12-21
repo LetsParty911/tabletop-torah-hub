@@ -50,6 +50,7 @@ describe("archive empty result recovery", () => {
   it("keeps the query and all audience options available at zero results", () => {
     render(<Archive />);
     expect(screen.getByText("No matches for these filters.")).toBeTruthy();
+    expect(screen.getByText("0 matches for 5787 · 491 in the full library")).toBeTruthy();
     expect(screen.getAllByRole("searchbox").every((input) => (input as HTMLInputElement).value === "zzzxq")).toBe(true);
     const children = screen.getByRole("button", { name: "Filter by audience: Children, 0 selections" });
     expect(children.getAttribute("aria-pressed")).toBe("true");
