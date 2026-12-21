@@ -37,7 +37,7 @@ export function restoreHomepageFilters(value: HomepageReturn | undefined, weekKe
 }
 
 export type ReaderListOrigin =
-  | { kind: "home"; resourceId: string; home: HomepageReturn }
+  | { kind: "home"; resourceId: string; home: HomepageReturn; historyKey?: string }
   | { kind: "archive"; resourceId: string; search: ArchiveSearch }
   | { kind: "parsha" | "yom-tov"; resourceId: string; slug: string; year: string; search: CollectionFilters };
 
@@ -89,4 +89,31 @@ export function chooseCollectionQuickPicks<T extends PickResource>(
     add("More to Explore", resource);
   }
   return picks;
+}
+
+export type HomepageSnapshot = { filters: HomepageReturn; filtersOpen: boolean; scrollY: number };
+const HOME_SNAPSHOT_PREFIX = "tftt:home-return:v1:";
+
+/** One same-tab history entry only, consumed once; no persistent cross-week filters. */
+export function hasHomepageSnapshot(storage: Pick<Storage, "getItem">, key: string | undefined): boolean {
+  if (!key) return false;
+  try { return storage.getItem(HOME_SNAPSHOT_PREFIX + key) !== null; } catch { return false; }
+}
+
+export function saveHomepageSnapshot(storage: Pick<Storage, "setItem">, key: string, snapshot: HomepageSnapshot) {
+  storage.setItem(HOME_SNAPSHOT_PREFIX + key, JSON.stringify(snapshot));
+}
+
+export function readHomepageSnapshot(storage: Pick<Storage, "getItem" | "removeItem">, key: string | undefined, weekKey: string | null): HomepageSnapshot | undefined {
+  if (!key) return undefined;
+  const storageKey = HOME_SNAPSHOT_PREFIX + key;
+  try {
+    const raw = storage.getItem(storageKey);
+    if (!raw) return undefined;
+    storage.removeItem(storageKey);
+    const value: HomepageSnapshot = JSON.parse(raw);
+    const filters = restoreHomepageFilters(value?.filters, weekKey);
+    if (!filters || typeof value.filtersOpen !== "boolean" || !Number.isFinite(value.scrollY) || value.scrollY < 0) return undefined;
+    return { filters, filtersOpen: value.filtersOpen, scrollY: value.scrollY };
+  } catch { return undefined; }
 }

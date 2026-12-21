@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentBriefInsights, collectionCountLine, displayContentType, hasDisplayedCollectionChanged, isCollectionComplete, pdfActionHrefs } from "./collection-status";
+import { currentBriefInsights, collectionCountLine, displayContentType, hasDisplayedCollectionChanged, isCollectionComplete, pdfActionHrefs, publishedEditionYear } from "./collection-status";
 import { formatTypeLabel } from "./format-labels";
 
 describe("collection status", () => {
@@ -89,5 +89,14 @@ describe("current Brief Insights editions", () => {
   it("does not show last year's or last week's fallback as current", () => {
     expect(currentBriefInsights({ isFallback: true, resources })).toEqual([]);
     expect(currentBriefInsights({ isFallback: false, resources: [] })).toEqual([]);
+  });
+});
+
+ describe("published collection year", () => {
+  it("uses actual published metadata, never the upcoming calendar or the first row only", () => {
+    expect(publishedEditionYear([{ jewish_year: null }, { jewish_year: 5787 }, { jewish_year: 5787 }])).toBe(5787);
+    expect(publishedEditionYear([{ jewish_year: 5786 }, { jewish_year: 5787 }])).toBeNull();
+    expect(publishedEditionYear([])).toBeNull();
+    expect(publishedEditionYear([{ jewish_year: 0 }])).toBeNull();
   });
 });

@@ -92,3 +92,9 @@ export function currentBriefInsights<T extends { content_type?: string | null; f
   if (week.isFallback) return [];
   return week.resources.filter(resource => displayContentType(resource.content_type, resource.format_type, formatTypeLabel) === "Brief Insights");
 }
+
+/** Read the displayed edition's year from its actual published rows, never from the upcoming calendar. */
+export function publishedEditionYear(resources: readonly { jewish_year?: number | null }[]): number | null {
+  const years = new Set(resources.flatMap(({ jewish_year }) => typeof jewish_year === "number" && Number.isInteger(jewish_year) && jewish_year >= 5000 && jewish_year <= 7000 ? [jewish_year] : []));
+  return years.size === 1 ? [...years][0]! : null;
+}

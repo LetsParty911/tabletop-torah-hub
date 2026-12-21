@@ -102,7 +102,7 @@ export function ReadingCollectionView({
               {collection.jewish_year}
             </p>
             <p className="mx-auto mt-4 max-w-2xl font-serif text-base sm:text-lg leading-relaxed text-primary/85">
-              {collection.count} carefully selected {collection.count === 1 ? "Dvar Torah" : "Divrei Torah"} for children, families, and deeper learning.
+              {collection.count} {collection.count === 1 ? "selection" : "selections"} available for {collection.label} {collection.jewish_year}.
             </p>
           </div>
         </section>
@@ -202,7 +202,7 @@ export function ReadingCollectionView({
         </section>
 
         <p className="mt-5 text-sm text-muted-foreground">
-          Showing {filtered.length} of {resources.length} selections
+          Showing {filtered.length} of {resources.length} selections for {collection.label} {collection.jewish_year}
         </p>
 
         <div className="mt-3 grid gap-4 sm:grid-cols-2">

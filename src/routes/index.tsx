@@ -2,10 +2,10 @@ import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } fro
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
-import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
+import { readHomepageSnapshot, restoreHomepageFilters, saveHomepageSnapshot, type HomepageReturn, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
 import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -27,7 +27,7 @@ import type { DatedHiddenGem } from "@/lib/hidden-gems";
 import { HiddenGemTeaser } from "@/components/HiddenGem";
 import { normalizeAudiences, audienceDisplay, audienceLabel } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
-import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete } from "@/lib/collection-status";
+import { displayContentType, hasDisplayedCollectionChanged, isProgressForReading, isCollectionComplete, publishedEditionYear } from "@/lib/collection-status";
 import { renameLegacySeriesText, TFTT_ORIGINAL_EDITION_SERIES, tfttOriginalSeriesById } from "@/lib/tftt-originals";
 import { canShowOriginalsLaunch, NEW_ORIGINAL_SERIES, resolveListingCover, promotionSeriesById } from "@/lib/originals-promotion";
 import { weeklyCardBadges } from "@/lib/weekly-card-badges";
@@ -61,6 +61,7 @@ import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
+import { pickDiscoveryIssue } from "@/lib/discovery-rotation";
 import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
 import { WeeklyEngagementReminder } from "@/components/WeeklyEngagementReminder";
 
@@ -407,12 +408,16 @@ function Index() {
   // has newer published PDFs. A client-side server-function refresh ensures readers
   // see the current published collection without requiring a hard refresh.
   const [rawResources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
+  const [resourceSource, setResourceSource] = useState(loaderData.resources);
+  // A route transition can render before the syncing effect runs. Never pair
+  // the new reading heading with the old state's PDFs during that render.
+  const displayedRows = resourceSource === loaderData.resources ? rawResources : loaderData.resources ?? [];
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const resources = useMemo(() => {
     const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
-    return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
-  }, [rawResources, collectionCheckedAt, readingDate]);
+    return displayedRows.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
+  }, [displayedRows, collectionCheckedAt, readingDate]);
   const router = useRouter();
   useEffect(() => {
     let cancelled = false;
@@ -465,6 +470,7 @@ function Index() {
   }, [currentParshaKey, isFallback, fallbackParshaKey, router]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
+    setResourceSource(loaderData.resources);
     setMissingPublications(loaderData.missingPublications ?? []);
     setCollectionCheckedAt(loaderData.renderedAt ?? Date.now());
   }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt]);
@@ -513,20 +519,14 @@ function Index() {
   const [sectionScrollRequest, setSectionScrollRequest] = useState<{ id: string } | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [personalizationDismissed, setPersonalizationDismissed] = useState(false);
   const [personalizationNow, setPersonalizationNow] = useState<number | null>(null);
   useEffect(() => {
     const refresh = () => setPersonalizationNow(Date.now());
     refresh();
     const timer = window.setInterval(refresh, 60_000);
-    try { setPersonalizationDismissed(window.localStorage.getItem("tftt:personalization-announcement-20261213") === "dismissed"); } catch { /* dismissal still works for this visit */ }
     return () => window.clearInterval(timer);
   }, []);
   const showPersonalizationNew = personalizationNow !== null && personalizationNow >= Date.parse("2026-12-13T00:00:00-05:00") && personalizationNow < Date.parse("2026-12-27T00:00:00-05:00");
-  const dismissPersonalization = () => {
-    setPersonalizationDismissed(true);
-    try { window.localStorage.setItem("tftt:personalization-announcement-20261213", "dismissed"); } catch { /* dismissal still works for this visit */ }
-  };
   const [favoritesPersistent, setFavoritesPersistent] = useState(true);
   useEffect(() => {
     try { setFavoriteIds(parseFavoriteSeries(window.localStorage.getItem(FAVORITE_SERIES_STORAGE_KEY))); }
@@ -542,6 +542,7 @@ function Index() {
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const collectionHash = useRouterState({ select: (s) => s.location.hash });
   const homeReturn = useRouterState({ select: (s) => s.location.state?.tfttHomeReturn });
+  const historyKey = useRouterState({ select: (s) => s.location.state?.__TSR_key ?? s.location.state?.key });
   // Audience shortcuts use the actual audience filter; content-intent shortcuts
   // narrow the same publication list, never rendering a second set of cards.
   const [selectedChooser, setSelectedChooser] = useState<ChooserKey | null>(null);
@@ -549,10 +550,9 @@ function Index() {
   const sortedResources = resources;
   // The server returns exactly one published parsha/year group on fallback.
   const hasAvailableFallback = isFallback && !!fallbackParshaKey && !!fallbackParshaLabel && resources.length > 0;
-  const fallbackYear = hasAvailableFallback ? resources[0]?.jewish_year : null;
-  const availableEditionLabel = hasAvailableFallback && typeof fallbackYear === "number"
-    ? `${displayedLabel} ${fallbackYear}`
-    : displayedLabel;
+  const availableYear = publishedEditionYear(resources);
+  const availableEditionLabel = availableYear === null ? displayedLabel : `${isSukkosSeason && !isFallback ? "Sukkos, Shmini Atzeres & Simchas Torah" : displayedLabel} ${availableYear}`;
+  const discoveryIssue = !isCurrentYomKippur && !isSukkosSeason ? pickDiscoveryIssue(sortedResources, displayedParshaKey, availableYear) : null;
   const hasOriginals = !isCurrentYomKippur && sortedResources.some(resource => Boolean(promotionSeriesById(resource.publication_id)));
   const starterSelections = !isCurrentYomKippur && (!isFallback || hasAvailableFallback)
     ? pickStartHereSelections(sortedResources)
@@ -562,16 +562,35 @@ function Index() {
   const featuredPick = !isFallback && !isCurrentYomKippur ? pickWeeklyOnePage(sortedResources) : null;
   const discussionQuestion = currentDiscussionQuestion(sortedResources, currentParshaKey, isFallback);
   const discussionResource = discussionQuestion ? sortedResources.find(r => r.id === discussionQuestion.pdfId) : null;
-  const remainingStarterSelections = featuredPick
-    ? starterSelections.filter(({ resource }) => resource.id !== featuredPick.id)
-    : starterSelections;
-  const reminderWeekKey = displayedParshaKey && typeof sortedResources[0]?.jewish_year === "number"
-    ? `${displayedParshaKey.toLowerCase()}-${sortedResources[0].jewish_year}`
+  // Prioritize the actual Illustrated Parsha edition (canonical series ID).
+  // Keep the one-page recommendation if the illustrated issue is absent.
+  const illustratedPick = starterSelections.find(pick => pick.key === "pictures")?.resource ?? null;
+  const primaryPick = illustratedPick ?? featuredPick;
+  const primaryIsOnePage = !!primaryPick && primaryPick.id === featuredPick?.id;
+  const remainingStarterSelections = [
+    ...starterSelections.filter(({ resource }) => resource.id !== primaryPick?.id),
+    ...(featuredPick && featuredPick.id !== primaryPick?.id && !starterSelections.some(pick => pick.resource.id === featuredPick.id)
+      ? [{ key: "quick" as const, label: "One-page pick", seriesTitle: featuredPick.title, resource: featuredPick }] : []),
+  ];
+  const reminderWeekKey = displayedParshaKey && availableYear !== null
+    ? `${displayedParshaKey.toLowerCase()}-${availableYear}`
     : null;
-  const readerOrigin = (resourceId: string): ReaderListOrigin | undefined => reminderWeekKey ? {
-    kind: "home", resourceId, home: { weekKey: reminderWeekKey, audience: audienceFilter, length: lengthFilter,
-      contentType: contentTypeFilter, publication: publicationFilter, guide: selectedChooser, favorites: favoritesOnly },
+  const homeFilters: HomepageReturn | undefined = reminderWeekKey ? { weekKey: reminderWeekKey,
+    audience: audienceFilter, length: lengthFilter, contentType: contentTypeFilter, publication: publicationFilter,
+    guide: selectedChooser, favorites: favoritesOnly } : undefined;
+  const readerOrigin = (resourceId: string): ReaderListOrigin | undefined => homeFilters ? {
+    kind: "home", resourceId, home: homeFilters, historyKey,
   } : undefined;
+  const saveReaderContext = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!homeFilters || !historyKey || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || (link.target && link.target !== "_self")) return;
+    try {
+      const url = new URL(link.href, window.location.origin);
+      if (url.origin !== window.location.origin || !/^\/view\/[^/]+\/?$/.test(url.pathname)) return;
+      saveHomepageSnapshot(window.sessionStorage, historyKey, { filters: homeFilters, filtersOpen, scrollY: window.scrollY });
+    } catch { /* Navigation still works if storage is unavailable. */ }
+  };
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
   // Section views are passive; they do not establish human engagement.
@@ -769,9 +788,18 @@ function Index() {
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   };
+  const previousEdition = useRef(reminderWeekKey);
+  const restoredEntry = useRef<string | null>(null);
+  const [pendingReturnScroll, setPendingReturnScroll] = useState<number | null>(null);
   useEffect(() => {
-    if (!isWeeklyCollectionHash(collectionHash)) return;
-    const restored = restoreHomepageFilters(homeReturn, reminderWeekKey);
+    const entryIdentity = JSON.stringify([locationHref, historyKey, reminderWeekKey, collectionHash, homeReturn]);
+    if (restoredEntry.current === entryIdentity) return;
+    restoredEntry.current = entryIdentity;
+    const changedEdition = previousEdition.current !== reminderWeekKey;
+    previousEdition.current = reminderWeekKey;
+    let snapshot;
+    try { snapshot = readHomepageSnapshot(window.sessionStorage, historyKey, reminderWeekKey); } catch { /* Unavailable storage */ }
+    const restored = snapshot?.filters ?? restoreHomepageFilters(homeReturn, reminderWeekKey);
     if (restored) {
       setAudienceFilter(restored.audience);
       setLengthFilter(restored.length);
@@ -779,10 +807,26 @@ function Index() {
       setPublicationFilter(restored.publication);
       setSelectedChooser(restored.guide);
       setFavoritesOnly(restored.favorites);
-    } else clearFilters();
-    setShowAllResources(true);
-    setCollectionScrollRequest((n) => n + 1);
-  }, [locationHref, homeReturn, reminderWeekKey]);
+      if (snapshot) {
+        setFiltersOpen(snapshot.filtersOpen);
+        setPendingReturnScroll(snapshot.scrollY);
+      }
+    } else if (changedEdition || isWeeklyCollectionHash(collectionHash)) {
+      clearFilters();
+      setFiltersOpen(false);
+    }
+    if (isWeeklyCollectionHash(collectionHash) && !snapshot) {
+      setShowAllResources(true);
+      setCollectionScrollRequest(n => n + 1);
+    }
+  }, [locationHref, historyKey, homeReturn, reminderWeekKey, collectionHash]);
+  // Router scroll restoration can run before restored filters are committed.
+  // Restore the saved scroll once, after the actual list has rendered.
+  useEffect(() => {
+    if (pendingReturnScroll === null || !showCompleteCollection) return;
+    window.scrollTo({ top: pendingReturnScroll, behavior: "auto" });
+    setPendingReturnScroll(null);
+  }, [pendingReturnScroll, showCompleteCollection]);
   useEffect(() => {
     document.addEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
@@ -795,10 +839,11 @@ function Index() {
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showWeeklyStatus = !isFallback && !postShabbos && !isYomTovCollection && !isPastReading(readingDate);
   const beforeRelease = (releaseAt?.getTime() ?? 0) > collectionCheckedAt;
-  const expectedPublicationCount = new Set(missingPublications).size;
+  const displayedMissing = resourceSource === loaderData.resources ? missingPublications : loaderData.missingPublications ?? [];
+  const expectedPublicationCount = new Set(displayedMissing).size;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" onClickCapture={saveReaderContext}>
       <AnnouncementBanner initialBanner={Route.useLoaderData().announcement} />
       <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-4 md:px-8 md:py-5 space-y-3 sm:space-y-4 md:space-y-5">
         <section className="border-b border-accent/30">
@@ -815,7 +860,7 @@ function Index() {
                   ? sukkosSeasonTitle
                   : isFallback
                     ? `${currentLabel} — This Week's Parsha`
-                    : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
+                    : <><span className="block sm:inline">{availableEditionLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
             </h1>
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
@@ -839,7 +884,7 @@ function Index() {
               </div>
             )}
             {!isCurrentYomKippur && (
-              <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
+              <p className="mx-auto mt-1 hidden max-w-xl text-sm font-medium leading-snug text-primary sm:block sm:text-base">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
               </p>
             )}
@@ -874,37 +919,37 @@ function Index() {
             )}
           </div>
         </section>
-        {(featuredPick || starterSelections.length > 0) && (
+        {(primaryPick || starterSelections.length > 0) && (
           <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2.5 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
-            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+            <p className="mt-1 hidden text-center text-xs text-muted-foreground sm:block sm:text-sm">
               Handpicked from {availableEditionLabel}. Open a PDF or browse the collection below.
             </p>
-            {featuredPick && (
-              <article aria-label="This week's one-page pick" className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-2 text-left">
+            {primaryPick && (
+              <article aria-label={primaryIsOnePage ? "This week's one-page pick" : "Featured selection"} className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-2 text-left">
                 <div className="min-w-0 flex-1 basis-32">
-                  <p className="font-sans text-[11px] font-bold uppercase tracking-wide text-accent-readable">This week’s one-page pick</p>
-                  <h3 className="mt-0.5 break-words font-serif text-base font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
+                  <p className="font-sans text-[11px] font-bold uppercase tracking-wide text-accent-readable">{illustratedPick ? "Start here · Illustrated Torah" : "This week’s one-page pick"}</p>
+                  <h3 className="mt-0.5 break-words font-serif text-base font-bold leading-snug text-primary">{displayTitle(primaryPick)}</h3>
                 </div>
                   <a
-                    href={pdfActionHrefs(featuredPick.id).open}
+                    href={pdfActionHrefs(primaryPick.id).open}
                     target="_blank"
                     rel="nofollow noopener noreferrer"
-                    aria-label={`Read this week’s pick: ${displayTitle(featuredPick)}`}
-                    onClick={event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
-                      publicationId: featuredPick.id,
-                      publicationName: displayPublicationName(featuredPick),
-                      publicationTitle: displayTitle(featuredPick),
-                      publicationSeries: featuredPick.publication,
-                      publisher: featuredPick.publisher,
-                      parsha: featuredPick.parsha_key ?? displayedParshaKey,
-                      jewishYear: featuredPick.jewish_year ?? null,
+                    aria-label={primaryIsOnePage ? `Read this week’s pick: ${displayTitle(primaryPick)}` : `Read featured selection: ${displayTitle(primaryPick)}`}
+                    onClick={event => recordPdfAction(event, "open_pdf", pdfActionHrefs(primaryPick.id).open, {
+                      publicationId: primaryPick.id,
+                      publicationName: displayPublicationName(primaryPick),
+                      publicationTitle: displayTitle(primaryPick),
+                      publicationSeries: primaryPick.publication,
+                      publisher: primaryPick.publisher,
+                      parsha: primaryPick.parsha_key ?? displayedParshaKey,
+                      jewishYear: primaryPick.jewish_year ?? null,
                     })}
                     className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    Read this week’s pick
+                    {primaryIsOnePage ? "Read this week’s pick" : "Read The Illustrated Parsha"}
                   </a>
               </article>
             )}
@@ -955,20 +1000,20 @@ function Index() {
           </section>
         )}
 
-        <section aria-label="More ways to use this collection" className="text-center px-2">
-            <div className="mt-2">
+        <section aria-label="More ways to use this collection" className="px-1 text-center">
+            <div className="mt-1">
               <a
                 href="#homepage-weekly-reminders"
-                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border border-accent/60 bg-background px-3 py-1 text-center text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Get Weekly Reminders
               </a>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
+              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:text-sm">Never miss a new weekly collection.</p>
             </div>
             {resources.length > 0 && (
               <div>
-                <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
+                <nav aria-label="Explore this collection" className="mx-auto mt-1 flex max-w-2xl flex-wrap justify-center gap-1.5">
                   {!isCurrentYomKippur && [
                     { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
                     { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
@@ -978,11 +1023,11 @@ function Index() {
                       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                       event.preventDefault();
                       jumpToSection(item.id);
-                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
+                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
                       {item.label}
                     </a>
                   ))}
-                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
+                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-2.5 py-1 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
                   <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
@@ -992,47 +1037,10 @@ function Index() {
                     </Button>
                   )}
                 </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1 text-xs text-muted-foreground">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
         </section>
-        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
-          <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
-            <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
-            <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
-            <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
-              <div className="rounded-lg border border-accent/30 px-3 py-2">
-                <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
-                <button type="button" onClick={() => { browseAllSelections(); }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">Choose your publications</button>
-              </div>
-              {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
-                <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series in this browser and find its weekly editions again. Favorites do not sync across devices.</p>
-                <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
-              </div>}
-            </div>
-          </section>
-        )}
-        {(isFallback || resources.length === 0) && (
-          <UpdateCountdown
-            showCompactSignup={resources.length === 0}
-            compact
-            contentLive={false}
-            liveParshaLabel={currentLabel}
-            readingDate={readingDate}
-            availableCount={0}
-            collectionComplete={false}
-            initialNow={loaderData.renderedAt}
-          />
-        )}
-
-        {!isCurrentYomKippur && (
-          <ReadyMadeSelections key={reminderWeekKey} resources={sortedResources} parsha={displayedParshaKey}
-            edition={availableEditionLabel} table={table} />
-        )}
-
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
           <div className="px-1 sm:px-2">
@@ -1044,7 +1052,7 @@ function Index() {
                   : "Choose a Publication"}
             </h2>
             {(isFallback || !isCurrentYomKippur) && (
-              <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
+              <p className="mx-auto mt-1 max-w-2xl text-center text-xs text-muted-foreground sm:text-sm">
                 {isFallback
                   ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
                   : "Open a PDF to read or print."}
@@ -1060,7 +1068,7 @@ function Index() {
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
-                  <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
+                  <h3 className="mb-1 hidden text-center font-serif text-lg font-bold text-primary sm:block">What would you like for your Shabbos table?</h3>
                   <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
                     {([["All", "Children", "Families"], ["Adults"]] as const).map((row, rowIndex) => {
@@ -1085,7 +1093,7 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
+                  <p className="mt-1 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. These quick choices start a new filter.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1152,7 +1160,7 @@ function Index() {
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {filtersOpen ? "Fewer filters" : "More filters"}
                     </Button>
-                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
+                    <span role="status" aria-label={`Selections in ${availableEditionLabel}`} className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
                     {(
                       <Button
                         variant="ghost"
@@ -1278,6 +1286,13 @@ function Index() {
                     {group.heading && (
                       <h3 tabIndex={-1} id={group.key === "seasonal" ? "weekly-seasonal-selections" : group.key === "originals" ? "weekly-original-publications" : "weekly-additional-publications"} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
                         {group.heading}
+                        {group.key === "additional" && discoveryIssue && group.items.some(r => r.id === discoveryIssue.id) && (
+                          <a href={`#publication-${discoveryIssue.id}`} className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2 font-sans text-xs font-semibold text-primary underline underline-offset-2 focus-visible:outline-2" onClick={event => {
+                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            event.preventDefault();
+                            setSectionScrollRequest({ id: `publication-${discoveryIssue.id}` });
+                          }}>Discover: {displayTitle(discoveryIssue)}</a>
+                        )}
                         <span aria-hidden="true" className="font-sans text-xs font-medium text-muted-foreground">{group.items.length} {group.items.length === 1 ? "selection" : "selections"}</span>
                       </h3>
                     )}
@@ -1310,7 +1325,7 @@ function Index() {
                               </p>
                             ) : null;
                           })()}
-                          <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
+                          <h4 id={`publication-${r.id}`} tabIndex={-1} className="scroll-mt-24 min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
                             <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
@@ -1385,6 +1400,24 @@ function Index() {
         </section>
         )}
 
+        {(isFallback || resources.length === 0) && (
+          <UpdateCountdown
+            showCompactSignup={resources.length === 0}
+            compact
+            contentLive={false}
+            liveParshaLabel={currentLabel}
+            readingDate={readingDate}
+            availableCount={0}
+            collectionComplete={false}
+            initialNow={loaderData.renderedAt}
+          />
+        )}
+
+        {!isCurrentYomKippur && (
+          <ReadyMadeSelections key={reminderWeekKey} resources={sortedResources} parsha={displayedParshaKey}
+            edition={availableEditionLabel} table={table} />
+        )}
+
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
           <WeeklyEmailSignup
@@ -1428,13 +1461,13 @@ function Index() {
           </section>
         )}
 
-        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
+        {displayedMissing.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
           <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
             <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
             <details className="mt-2">
               <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
               <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {missingPublications.map((title) => (
+                {displayedMissing.map((title) => (
                   <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
                 ))}
               </ul>

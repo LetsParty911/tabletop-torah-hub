@@ -87,6 +87,7 @@ import { Route } from "../routes/index";
 import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
+import { DISCOVERY_SERIES } from "@/lib/discovery-rotation";
 import { trackFp } from "@/lib/first-party-analytics";
 import { FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, parseFavoriteSeries } from "@/lib/weekly-reader-tools";
 
@@ -905,4 +906,70 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   fireEvent.click(within(audience).getByRole("button", { name: "Browse Children selections" }));
   expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
   expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
+});
+
+ it("uses the live published edition year in the available count", () => {
+  setHomepage(false);
+  state.loader.resources = state.loader.resources.map((r: any) => ({ ...r, jewish_year: 5787 }));
+  render(<Homepage />);
+  expect(screen.getByText("4 selections available for Parshas Lech-Lecha 5787")).toBeTruthy();
+});
+
+it("prioritizes a multi-page Illustrated Parsha over an unrelated one-page recommendation", () => {
+  setHomepage(false);
+  state.loader.resources = [
+    { ...example(1, "Lech-Lecha"), jewish_year: 5787 },
+    { ...example(2, "Lech-Lecha"), title: "The Illustrated Parsha", publication_id: ORIGINAL_PROMOTION_SERIES[0]!.publicationId, jewish_year: 5787 },
+  ];
+  render(<Homepage />);
+  const primary = screen.getByRole("article", { name: "Featured selection" });
+  expect(within(primary).getByRole("link", { name: "Read featured selection: The Illustrated Parsha" }).getAttribute("href")).toBe("/view/example-2/pdf");
+  expect(screen.getByRole("link", { name: /One-page pick/ }).getAttribute("href")).toBe("/view/example-1/pdf");
+});
+
+it("restores filters and the saved scroll when the same tab returns from a publication", async () => {
+  setHomepage(false);
+  state.loader.resources = state.loader.resources.map((r: any) => ({ ...r, jewish_year: 5787 }));
+  state.location.state = { __TSR_key: "reader-history-test" };
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const position = vi.spyOn(window, "scrollY", "get").mockReturnValue(420);
+  try {
+    const page = render(<Homepage />);
+    fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
+    const link = within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Sample Torah Sheet 1" });
+    link.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(link);
+    page.unmount();
+    await act(async () => { render(<Homepage />); });
+    expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
+    expect(scroll).toHaveBeenCalledWith({ top: 420, behavior: "auto" });
+  } finally { scroll.mockRestore(); position.mockRestore(); }
+});
+
+ it("keeps a reviewed discovery shortcut tied to an existing card without duplicating or reordering PDFs", () => {
+  setHomepage(false);
+  state.loader.resources = [1, 2, 3, 4].map(n => ({ ...example(n, "Lech-Lecha"), jewish_year: 5787, publication_id: n === 4 ? DISCOVERY_SERIES[0] : null }));
+  render(<Homepage />);
+  const shortcut = screen.getByRole("link", { name: "Discover: Sample Torah Sheet 4" });
+  expect(shortcut.getAttribute("href")).toBe("#publication-example-4");
+  expect(document.getElementById("publication-example-4")).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
+  expect(screen.queryByRole("link", { name: /Discover:/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByRole("link", { name: "Discover: Sample Torah Sheet 4" })).toBeTruthy();
+});
+
+it("clears an old audience even when it remains available in the new published reading", async () => {
+  setHomepage(true);
+  state.loader.resources = state.loader.resources.map((r: any) => ({ ...r, jewish_year: 5787 }));
+  const page = render(<Homepage />);
+  fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
+  expect(screen.queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
+  setHomepage(false);
+  state.loader.resources = state.loader.resources.map((r: any) => ({ ...r, jewish_year: 5787 }));
+  await act(async () => { page.rerender(<Homepage />); });
+  expect(screen.getByText("4 selections available for Parshas Lech-Lecha 5787")).toBeTruthy();
+  expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Sample Torah Sheet 2" })).toBeTruthy();
 });

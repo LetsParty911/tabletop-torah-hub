@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseCollectionQuickPicks, matchingReaderOrigin, parseCollectionFilters, restoreHomepageFilters, type ReaderListOrigin } from "./reading-collection-navigation";
+import { chooseCollectionQuickPicks, matchingReaderOrigin, parseCollectionFilters, restoreHomepageFilters, readHomepageSnapshot, saveHomepageSnapshot, hasHomepageSnapshot, type ReaderListOrigin } from "./reading-collection-navigation";
 import { readerBackLink } from "./reader-back-link";
 
 describe("collection navigation", () => {
@@ -54,4 +54,20 @@ describe("distinct collection starter links", () => {
   expect(matchingReaderOrigin(origin, "b", collection)).toBeUndefined();
   expect(restoreHomepageFilters(home, "vayigash-5787")).toEqual(home);
   expect(restoreHomepageFilters(home, "vayechi-5787")).toBeUndefined();
+});
+
+ it("restores only the exact history entry and same published edition; consumes snapshots once", () => {
+  const data = new Map<string, string>();
+  const storage = { setItem: (key: string, value: string) => { data.set(key, value); }, getItem: (key: string) => data.get(key) ?? null, removeItem: (key: string) => { data.delete(key); } };
+  const filters = { weekKey: "vayigash-5787", audience: "Children", length: "one-two", contentType: "All", publication: "All", guide: null, favorites: true } as const;
+  const snapshot = { filters, filtersOpen: true, scrollY: 420 };
+  saveHomepageSnapshot(storage, "entry-a", snapshot);
+  expect(hasHomepageSnapshot(storage, "entry-a")).toBe(true);
+  expect(readHomepageSnapshot(storage, "other", "vayigash-5787")).toBeUndefined();
+  expect(readHomepageSnapshot(storage, "entry-a", "vayigash-5787")).toEqual(snapshot);
+  expect(readHomepageSnapshot(storage, "entry-a", "vayigash-5787")).toBeUndefined();
+  saveHomepageSnapshot(storage, "entry-b", snapshot);
+  expect(readHomepageSnapshot(storage, "entry-b", "vayechi-5787")).toBeUndefined();
+  saveHomepageSnapshot(storage, "entry-c", { ...snapshot, scrollY: -1 });
+  expect(readHomepageSnapshot(storage, "entry-c", "vayigash-5787")).toBeUndefined();
 });
