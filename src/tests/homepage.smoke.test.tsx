@@ -625,6 +625,9 @@ it("polls actual publications and invalidates when the first current PDF goes li
   // Invoke the real polling callback without waiting a minute or faking
   // React's scheduler timers (which can hang asynchronous act()).
   const interval = vi.spyOn(window, "setInterval");
+  const clock = vi.spyOn(Date, "now");
+  const now = Date.now();
+  clock.mockReturnValue(now);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   try {
     setHomepage(true);
@@ -637,26 +640,27 @@ it("polls actual publications and invalidates when the first current PDF goes li
     expect(polls.length).toBeGreaterThan(0);
     vi.mocked(listHomepageWeek).mockClear();
     vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    clock.mockReturnValue(now + 60_000);
     await act(async () => { for (const poll of polls) await poll(); });
     expect(listHomepageWeek).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally {
     interval.mockRestore();
+    clock.mockRestore();
     visibility.mockRestore();
   }
 });
 
 
-it("lists expected weekly publications separately from available PDFs", async () => {
+it("keeps the public upcoming status but hides expected publication names", async () => {
   setHomepage(false);
   state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
   state.loader.progressFillStep = null;
   await act(async () => { render(<Homepage />); });
-  const upcoming = screen.getByRole("region", { name: "Coming this week" });
   expect(screen.getByText("2 more publications expected.")).toBeTruthy();
-  expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
-  expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
-  expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
+  expect(screen.queryByText("Toras Avigdor")).toBeNull();
+  expect(screen.queryByText("Torah Wellsprings")).toBeNull();
 });
 
 
