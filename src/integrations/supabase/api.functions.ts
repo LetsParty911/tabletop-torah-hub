@@ -788,6 +788,8 @@ export function pdfThumbUrl(id: string, publicationId?: string | null, version?:
 }
 
 // Published editions only: permanent promotional artwork is served from the repository.
+import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
+
 export const listOriginalEditions = createServerFn({ method: "GET" }).handler(async () => {
   try {
     const admin = getSupabaseAdmin();
@@ -811,7 +813,7 @@ export const listOriginalEditions = createServerFn({ method: "GET" }).handler(as
     const hasCover = (id: string) => inventory.originalIds === null || inventory.originalIds.has(id);
     const allGroups = groupOriginalEditions(rows, (id) => hasCover(id) ? pdfThumbUrl(id, null, inventory.originalVersions.get(id)) : null, 300);
     return {
-      groups: allGroups.slice(0, 12),
+      groups: allGroups.slice(0, 12).map(group => ({ ...group, editions: group.editions.map(edition => ({ ...edition, smallThumbUrl: edition.thumbUrl ? verifiedSmallThumbnailUrl(pdfThumbUrl(edition.id, null), edition.id, inventory.smallPaths) : null })) })),
       activeSeriesIds: activeOriginalSeriesIds(rows),
     };
   } catch (e) {
