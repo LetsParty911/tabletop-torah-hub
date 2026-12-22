@@ -26,6 +26,7 @@ export type OriginalEditionCard = {
   seriesId: string;
   seriesTitle: string;
   thumbUrl: string | null;
+  smallThumbUrl?: string | null;
 };
 
 export type OriginalEditionGroup = {
