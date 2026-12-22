@@ -66,6 +66,40 @@ describe("legacy public redirects", () => {
       window.history.replaceState({}, "", "/");
     }
   });
+  it.each([
+    ["/beit", "beit_shemesh"],
+    ["/rbsa", "rbs_aleph"],
+    ["/rbsg", "rbs_gimmel"],
+    ["/sunshine", "sunshine_magazine"],
+    ["/shemeshlist", "shemeshlist"],
+  ])("recovers %s when a messaging app appends characters", (path, source) => {
+    const expected = {
+      status: 302,
+      location: origin + "/?utm_source=" + source + "&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+    };
+    const suffixes = [
+      ".", ",", "!", "?", ")", "*", "_", "~", "//", "%2A", "%20", ".%20",
+      "\u200E", "\u200F", "\u2060", "\uFFFD", "\u200B", "\uFEFF", "\u00A0", "\u202C",
+      "%E2%80%8E", "%e2%80%8f", "%E2%81%A0", "%EF%BF%BD", "*\u2060", ".\u200F", "/\u200E",
+    ];
+    for (const suffix of suffixes) {
+      for (const method of ["GET", "HEAD"]) {
+        expect(getLegacyPublicRedirect(origin + path + suffix, method), path + " + " + JSON.stringify(suffix)).toEqual(expected);
+        expect(getLegacyPublicRedirect(origin + path.toUpperCase() + suffix, method)).toEqual(expected);
+      }
+      expect(getLegacyPublicRedirect(origin + path + suffix, "POST")).toBeUndefined();
+    }
+    // A stray question mark turns the rest into a query, which is ignored.
+    expect(getLegacyPublicRedirect(origin + path + "?*&next=https://example.com")).toEqual(expected);
+  });
+  it("does not widen the outreach links beyond trailing junk", () => {
+    for (const path of ["/beitx", "/beit-shemesh", "/beit/extra", "/beit./extra", "/x/beit", "/*beit", "/beit%2Fadmin", "/be.it", "/", "/.", "/*"]) {
+      expect(getLegacyPublicRedirect(origin + path), path).toBeUndefined();
+    }
+    // Other pages are untouched by the suffix rule.
+    expect(getLegacyPublicRedirect(origin + "/archive.")).toBeUndefined();
+    expect(getLegacyPublicRedirect(origin + "/sn.")).toBeUndefined();
+  });
   it("does not create the rejected /bs redirect", () => {
     expect(getLegacyPublicRedirect(origin + "/bs")).toBeUndefined();
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));

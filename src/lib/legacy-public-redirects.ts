@@ -15,6 +15,17 @@ const BEIT_SHEMESH_SOURCES = new Map<string, string>([
 
 type LegacyRedirect = { status: 301 | 302; location: string };
 
+// Messaging apps (WhatsApp bold/italic markers, sentence punctuation, invisible
+// direction marks in Hebrew chats) glue extra characters onto a pasted link.
+// The URL parser percent-encodes the invisible ones, so both forms are listed.
+const SHARED_LINK_SUFFIX =
+  /(?:[/*_~.,;:!?)\]>'"]|%(?:20|22|2a|5d|3e|60|c2%a0|e2%80%8[b-f]|e2%80%a[a-e]|e2%81%a0|e2%81%a[6-9]|ef%bb%bf|ef%bf%bd))+$/;
+
+/** Removes only trailing junk from an already lower-cased path; never touches the middle. */
+export function stripSharedLinkSuffix(path: string): string {
+  return path.replace(SHARED_LINK_SUFFIX, "");
+}
+
 export function getLegacyPublicRedirect(
   requestUrl: string,
   method = "GET",
@@ -41,7 +52,7 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: SITE + "/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=miketz_zos_chanukah_5787" };
   }
 
-  const outreachSource = BEIT_SHEMESH_SOURCES.get(path);
+  const outreachSource = BEIT_SHEMESH_SOURCES.get(stripSharedLinkSuffix(path));
   if (outreachSource) {
     return {
       status: 302,
