@@ -1,6 +1,7 @@
 import { collectionSchema } from "@/lib/collection-schema";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { BookOpen, ArrowLeft } from "lucide-react";
 import { listPublicationPages, type PublicationPageSummary } from "@/integrations/supabase/publication-pages.functions";
 import { audienceDisplay } from "@/lib/audience";
@@ -39,6 +40,8 @@ export const Route = createFileRoute("/publications")({
 function PublicationsPage() {
   const { publications } = Route.useLoaderData();
   const [query, setQuery] = useState("");
+  const [failedCovers, setFailedCovers] = useState<Record<string, string>>({});
+  const markFailed = (id: string, src: string) => setFailedCovers(prev => ({ ...prev, [id]: src }));
   const matches = (p: PublicationPageSummary) => [tfttOriginalSeriesById(p.id)?.title, p.name, p.publisher, p.default_description].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase());
   const originalPublications = TFTT_ORIGINAL_EDITION_SERIES.flatMap((series) =>
     publications.filter((publication) => publication.id === series.id && matches(publication)),
@@ -80,7 +83,7 @@ function PublicationsPage() {
             <h2 id="original-series-heading" className="font-serif text-2xl font-bold text-primary">Our Originals</h2>
             <p className="mt-1 text-sm text-muted-foreground">Torah For The Table original publications prepared for the Shabbos table, ready to read or print.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
-              {renderPublicationCards(originalPublications)}
+              {renderPublicationCards(originalPublications, failedCovers, markFailed)}
             </div>
           </section>
         )}
@@ -88,7 +91,7 @@ function PublicationsPage() {
           <h2 id="other-publications-heading" className="font-serif text-2xl font-bold text-primary">More Torah Publications</h2>
           <p className="mt-1 text-sm text-muted-foreground">Browse other available publications and their earlier editions.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {renderPublicationCards(otherPublications)}
+            {renderPublicationCards(otherPublications, failedCovers, markFailed)}
           </div>
         </section>}
       </div>
@@ -97,10 +100,10 @@ function PublicationsPage() {
   );
 }
 
-function renderPublicationCards(publications: PublicationPageSummary[]) {
+function renderPublicationCards(publications: PublicationPageSummary[], failedCovers: Record<string, string>, markFailed: (id: string, src: string) => void) {
   return publications.map((publication) => {
             const original = tfttOriginalSeriesById(publication.id);
-            const cover = resolveListingCover(publication.id, publication.thumb_url);
+            const cover = resolveListingCover(publication.id, publication.thumb_url, publication.small_thumb_url);
             const meta = [
               audienceDisplay(publication.default_audience, publication.name, publication.id),
               formatTypeLabel(publication.default_format_type),
@@ -118,7 +121,7 @@ function renderPublicationCards(publications: PublicationPageSummary[]) {
               >
                 <div className="flex items-start gap-3">
                   <div className={`${cover.series ? "h-20" : "h-[83px]"} w-16 shrink-0 overflow-hidden rounded-sm border border-accent/40 bg-card`}>
-                    {cover.src ? <img src={cover.src} alt="" width={64} height={cover.series ? 80 : 83} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-5 w-5" /></div>}
+                    {cover.src && failedCovers[publication.id] !== cover.src ? <SmallPdfImage key={cover.src} src={cover.src} verifiedSmallSrc={cover.smallSrc} onUnavailable={() => markFailed(publication.id, cover.src!)} alt="" width={64} height={cover.series ? 80 : 83} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-5 w-5" /></div>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="font-serif text-lg sm:text-xl font-bold text-primary group-hover:text-accent group-hover:underline">
