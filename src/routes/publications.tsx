@@ -79,7 +79,7 @@ function PublicationsPage() {
           <section className="mt-8" aria-labelledby="original-series-heading">
             <h2 id="original-series-heading" className="font-serif text-2xl font-bold text-primary">Our Originals</h2>
             <p className="mt-1 text-sm text-muted-foreground">Torah For The Table original publications prepared for the Shabbos table, ready to read or print.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
               {renderPublicationCards(originalPublications)}
             </div>
           </section>
