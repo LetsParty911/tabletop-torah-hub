@@ -39,16 +39,14 @@ const LENGTH_VALUES = ["All", "short", "medium", "long", "study"] as const;
 export function parseArchiveSearch(input: Record<string, unknown>): ResolvedArchiveSearch {
   const str = (v: unknown) =>
     typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
-  const audience = str(input["audience"]);
-  const length = str(input["length"]);
+  const audience = AUDIENCE_VALUES.find(value => value.toLowerCase() === str(input["audience"]).toLowerCase());
+  const length = LENGTH_VALUES.find(value => value.toLowerCase() === str(input["length"]).toLowerCase());
   return {
     year: str(input["year"]).slice(0, 10) || "all",
     parsha: str(input["parsha"]).slice(0, 60) || "all",
-    audience: (AUDIENCE_VALUES as readonly string[]).includes(audience)
-      ? (audience as ResolvedArchiveSearch["audience"])
-      : "All",
+    audience: audience ?? "All",
     q: str(input["q"]).slice(0, 100),
-    length: (LENGTH_VALUES as readonly string[]).includes(length) ? (length as LengthFilter) : "All",
+    length: length ?? "All",
     type: formatTypeLabel(str(input["type"]).slice(0, 60)) || "All",
     pub: str(input["pub"]).slice(0, 120) || "All",
     page: Math.max(1, Math.min(999, Number.parseInt(str(input["page"]), 10) || 1)),
