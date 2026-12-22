@@ -7,6 +7,7 @@ import { canonicalPublicationName, canonicalPublicationSlug, findPublicationBySl
 import { standardizeCopy } from "@/lib/standardize-copy";
 import { renameLegacySeriesText } from "@/lib/tftt-originals";
 import { pdfThumbUrl } from "@/integrations/supabase/api.functions";
+import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
 import { readThumbnailInventory } from "@/lib/verified-thumbnails.server";
 
 export type PublicationEdition = {
@@ -34,6 +35,7 @@ export type PublicationPageSummary = {
   default_description: string | null;
   edition_count: number;
   thumb_url: string | null;
+  small_thumb_url?: string | null;
 };
 
 export const listPublicationPages = createServerFn({ method: "GET" }).handler(
@@ -84,6 +86,7 @@ export const listPublicationPages = createServerFn({ method: "GET" }).handler(
           default_format_type: (p.default_format_type as string | null) ?? null,
           default_description: originalDescriptionFallback(p.id, renameLegacySeriesText(standardizeCopy((p.default_description as string | null) ?? null))),
           edition_count: counts.get(p.id as string) ?? 0,
+          small_thumb_url: latest.get(p.id as string) ? verifiedSmallThumbnailUrl(pdfThumbUrl(latest.get(p.id as string)!.id, p.id as string), latest.get(p.id as string)!.id, inventory.smallPaths) : null,
           thumb_url: latest.get(p.id as string) ? pdfThumbUrl(latest.get(p.id as string)!.id, p.id as string, inventory.originalVersions.get(latest.get(p.id as string)!.id)) : null,
         }))
         .filter((p: any) => p.edition_count > 0),
