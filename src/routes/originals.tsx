@@ -156,7 +156,7 @@ function trackOpen(
 
 function EditionCover({ edition, group, historical = false }: { edition: OriginalEditionCard; group: OriginalEditionGroup; historical?: boolean }) {
   const seriesTitle = promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle;
-  const cover = resolveListingCover(edition.seriesId, edition.thumbUrl, null, historical ? "archive" : "listing");
+  const cover = resolveListingCover(edition.seriesId, edition.thumbUrl, edition.smallThumbUrl, historical ? "archive" : "listing");
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = !!cover.src && failedUrl !== cover.src;
   return (
@@ -173,11 +173,12 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
           <SmallPdfImage
             key={cover.src}
             src={cover.src}
+            verifiedSmallSrc={cover.smallSrc}
             alt={`First page of ${seriesTitle}, ${group.label}`}
             width={340}
             height={440}
-            loading={historical ? "lazy" : "eager"}
-            decoding={historical ? "async" : "auto"}
+            loading="lazy"
+            decoding="async"
             onUnavailable={() => setFailedUrl(cover.src)}
             className="h-full w-full object-contain"
           />
