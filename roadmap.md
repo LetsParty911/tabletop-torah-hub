@@ -1,3 +1,13 @@
+## 2026-12-23 follow-up release candidate (preview only, no publish)
+- [x] Share images: engines packaged with the build; production-style runtime returns the same custom cards as preview, generic fallback kept
+- [x] Fresh quick and deep security scans of the live release: no findings
+- [x] Mobile homepage journey start: 3 loads -> 1 start in a phone-sized browser
+- [x] Internal/test origins in reports (owner, confirmed QA, builder QA, preview); raw records untouched
+- [x] Bare parsha links keep ref, fbclid, gclid, msclkid and utm_* labels only
+- [x] Unsubscribe verified with a temporary record (removed); signup suite passes
+- [ ] Real signup through Sender.net — waits for the owner's test address
+- [ ] Publish — waits for owner approval; then confirm custom share images on the live site
+
 ## 2026-11-18 external review fixes (no publish)
 - [x] Archive client navigation: pending/error/retry, abort+timeout, parallel reads, SW bypass, stale-release recovery; e2e 22/22 (original "stuck" symptom not reproduced)
 - [x] Homepage copy: hero notice kept, originals intro mentions outside publishers, archive-anytime vs Thursday deadline, NEW badge semantics

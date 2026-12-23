@@ -6,9 +6,14 @@
 import {
   classifySession,
   emptyConfidenceCounts,
+  emptyInternalOriginCounts,
   isInfrastructureOrganization,
+  isQaTestOrganization,
+  strongerInternalOrigin,
   isSuspiciousEmailScannerOrigin,
   type ConfidenceCounts,
+  type InternalOrigin,
+  type InternalOriginCounts,
   type TrafficConfidence,
 } from "./traffic-confidence";
 
@@ -48,6 +53,8 @@ export type SessionAgg = {
   meaningfulIntent: boolean;
   internalTestTraffic: boolean;
   markedInternal: boolean;
+  /** Why the session is internal / test; null for every other session. */
+  internalOrigin: InternalOrigin | null;
   asOrganization: string | null;
 };
 
@@ -117,6 +124,7 @@ export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> 
         meaningfulIntent: false,
         internalTestTraffic: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
         markedInternal: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
+        internalOrigin: KNOWN_OWNER_QA_SESSION_IDS.has(sid) ? "owner_confirmed_qa" : null,
         asOrganization: null,
       };
       sessions.set(sid, session);
@@ -132,6 +140,12 @@ export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> 
     if (row.is_internal === true) {
       session.internalTestTraffic = true;
       session.markedInternal = true;
+      session.internalOrigin = strongerInternalOrigin(session.internalOrigin, "owner_device");
+    }
+    // The builder's own automated checks, identified by exact network name only.
+    if (isQaTestOrganization(row.as_organization)) {
+      session.internalTestTraffic = true;
+      session.internalOrigin = strongerInternalOrigin(session.internalOrigin, "qa_automation");
     }
     // Lovable editor/preview traffic is internal testing, not public readership.
     const referrerHost = row.referrer_host?.trim().toLowerCase() ?? "";
@@ -145,6 +159,7 @@ export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> 
       userAgent.includes("lovableapp/")
     ) {
       session.internalTestTraffic = true;
+      session.internalOrigin = strongerInternalOrigin(session.internalOrigin, "preview");
     }
 
     if (time) {
@@ -232,6 +247,8 @@ export type SessionClassification = {
   sessions: Map<string, SessionAgg>;
   confidence: Map<string, TrafficConfidence>;
   counts: ConfidenceCounts;
+  /** Internal / test sessions split by why they were set aside. Sums to counts.internal_test. */
+  internalOrigins: InternalOriginCounts;
   /** Sessions counted in headline metrics. */
   humanIds: Set<string>;
   /** Sessions matching a burst, known incident, or narrow email-scanner signature. */
@@ -245,6 +262,7 @@ export function classifySessions(rows: SessionEventRow[]): SessionClassification
   const ruleFlagged = new Set([...classifyAutomation(list), ...classifyKnownIncident(list)]);
   const confidence = new Map<string, TrafficConfidence>();
   const counts = emptyConfidenceCounts();
+  const internalOrigins = emptyInternalOriginCounts();
   const humanIds = new Set<string>();
 
   for (const session of list) {
@@ -264,8 +282,9 @@ export function classifySessions(rows: SessionEventRow[]): SessionClassification
     });
     confidence.set(session.id, label);
     counts[label] += 1;
+    if (label === "internal_test") internalOrigins[session.internalOrigin ?? "owner_confirmed_qa"] += 1;
     if (isHeadlineConfidence(label)) humanIds.add(session.id);
   }
 
-  return { sessions, confidence, counts, humanIds, ruleFlagged };
+  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged };
 }

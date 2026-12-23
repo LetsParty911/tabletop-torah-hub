@@ -29,6 +29,37 @@ describe("classifySessions (headline filter)", () => {
     expect(result.humanIds.has("genuine-reader")).toBe(true);
   });
 
+  it("sets aside builder QA visits by exact network name and reports why, keeping every record", () => {
+    const qaRows: SessionEventRow[] = [
+      // Ordinary browser signature, no referrer, real-looking clicks: only the network name differs.
+      ev("qa-run", "page_view", 0, { as_organization: "Lovable Sandbox", source_group: "Direct", device_type: "desktop" }),
+      ev("qa-run", "human_signal", 1_000, { as_organization: "Lovable Sandbox" }),
+      ev("qa-run", "publication_click", 2_000, { as_organization: "Lovable Sandbox" }),
+      ev("qa-run", "pdf_open", 3_000, { as_organization: "Lovable Sandbox" }),
+      ev("qa-infra", "page_view", 0, { as_organization: "Lovable Infra" }),
+      ev("owner-phone", "page_view", 0, { is_internal: true, as_organization: "Lovable Sandbox" }),
+      ev("editor", "page_view", 0, { referrer_host: "lovable.dev" }),
+      // A similar-sounding network and the same country are NOT enough.
+      ev("lookalike", "page_view", 0, { as_organization: "Lovable Sandbox Hosting AB" }),
+      ev("lookalike", "publication_click", 4_000, { as_organization: "Lovable Sandbox Hosting AB" }),
+      ev("reader-se", "page_view", 0, { as_organization: "Telia Company AB" }),
+      ev("reader-se", "download", 5_000, { as_organization: "Telia Company AB" }),
+    ];
+    const result = classifySessions(qaRows);
+    for (const id of ["qa-run", "qa-infra", "owner-phone", "editor"]) {
+      expect(result.confidence.get(id), id).toBe("internal_test");
+      expect(result.humanIds.has(id), id).toBe(false);
+    }
+    expect(result.sessions.get("qa-run")?.events).toBe(4);
+    expect(result.sessions.get("qa-run")?.internalOrigin).toBe("qa_automation");
+    // A signed owner-device marker outranks the network name.
+    expect(result.sessions.get("owner-phone")?.internalOrigin).toBe("owner_device");
+    expect(result.internalOrigins).toEqual({ owner_device: 1, owner_confirmed_qa: 0, qa_automation: 2, preview: 1 });
+    expect(Object.values(result.internalOrigins).reduce((a, b) => a + b, 0)).toBe(result.counts.internal_test);
+    expect(result.humanIds.has("lookalike")).toBe(true);
+    expect(result.humanIds.has("reader-se")).toBe(true);
+  });
+
   const rows: SessionEventRow[] = [
     ...Array.from({ length: 42 }, (_, i) => ev(`amz-${i}`, "page_view", i * 60_000, { as_organization: "Amazon.com Inc." })),
     ...Array.from({ length: 15 }, (_, i) => ev(`cisco-${i}`, "page_view", i * 60_000, { as_organization: i % 2 ? "Cisco OpenDNS, LLC" : "Cisco OpenDNS LLC" })),

@@ -23,6 +23,25 @@ const BARE_PARSHA_SLUGS = new Set(
 
 type LegacyRedirect = { status: 301 | 302; location: string };
 
+// Referral and campaign labels a shared parsha link may legitimately carry:
+// the campaign tags plus the click identifiers and "ref" label that social
+// networks, ad platforms and partner sites add. Nothing else is forwarded, so
+// a link can never smuggle a destination or an arbitrary value through.
+export const SHARED_LINK_ATTRIBUTION_PARAMS: readonly string[] = [
+  "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id",
+  "ref", "fbclid", "gclid", "msclkid",
+];
+const ATTRIBUTION_VALUE_MAX = 300;
+
+/** Copies only allowlisted attribution labels, in their incoming order per key. */
+function copyAttributionParams(from: URL, to: URL): void {
+  for (const key of SHARED_LINK_ATTRIBUTION_PARAMS) {
+    for (const value of from.searchParams.getAll(key)) {
+      if (value && value.length <= ATTRIBUTION_VALUE_MAX) to.searchParams.append(key, value);
+    }
+  }
+}
+
 // Messaging apps (WhatsApp bold/italic markers, sentence punctuation, invisible
 // direction marks in Hebrew chats) glue extra characters onto a pasted link.
 // The URL parser percent-encodes the invisible ones, so both forms are listed.
@@ -81,9 +100,7 @@ export function getLegacyPublicRedirect(
 
   if (BARE_PARSHA_SLUGS.has(path.slice(1))) {
     const target = new URL("/parsha/" + path.slice(1), SITE);
-    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
-      for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
-    }
+    copyAttributionParams(url, target);
     return { status: 302, location: target.toString() };
   }
 

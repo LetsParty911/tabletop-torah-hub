@@ -110,6 +110,27 @@ describe("legacy public redirects", () => {
     }
     expect(getLegacyPublicRedirect(origin + "/vayechi", "POST")).toBeUndefined();
   });
+  it("keeps referral and campaign labels on a bare parsha link", () => {
+    expect(getLegacyPublicRedirect(
+      origin + "/vayechi?fbclid=IwAR0abc_123-x&ref=shul-bulletin&utm_source=facebook&utm_medium=social&utm_campaign=vayechi&utm_content=a&utm_term=b&utm_id=7&gclid=g1&msclkid=m1",
+    )).toEqual({
+      status: 302,
+      location: origin + "/parsha/vayechi?utm_source=facebook&utm_medium=social&utm_campaign=vayechi&utm_content=a&utm_term=b&utm_id=7&ref=shul-bulletin&fbclid=IwAR0abc_123-x&gclid=g1&msclkid=m1",
+    });
+    // Destinations, admin flags and unknown keys never pass through.
+    expect(getLegacyPublicRedirect(
+      origin + "/shemos?ref=friend&next=https://example.com&redirect=/admin&admin=1&q=x&fbclid=",
+    )).toEqual({ status: 302, location: origin + "/parsha/shemos?ref=friend" });
+    // An oversized value is dropped rather than forwarded.
+    expect(getLegacyPublicRedirect(origin + "/shemos?ref=" + "a".repeat(301))).toEqual({
+      status: 302, location: origin + "/parsha/shemos",
+    });
+    // The fixed outreach links keep emitting only their own labels.
+    expect(getLegacyPublicRedirect(origin + "/beit?ref=x&fbclid=y")).toEqual({
+      status: 302,
+      location: origin + "/?utm_source=beit_shemesh&utm_medium=referral&utm_campaign=beit_shemesh_outreach",
+    });
+  });
   it("does not create the rejected /bs redirect", () => {
     expect(getLegacyPublicRedirect(origin + "/bs")).toBeUndefined();
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));

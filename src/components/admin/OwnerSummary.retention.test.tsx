@@ -16,7 +16,7 @@ const data = {
   rangeLabel: "Today",
   report: {
     metrics: {},
-    confidence: { counts: { high_confidence_human: 0, likely_human: 0, uncertain: 0, suspected_automation: 0, internal_test: 0 }, labels: {}, explanations: {}, markedInternalSessions: 0 },
+    confidence: { counts: { high_confidence_human: 0, likely_human: 0, uncertain: 0, suspected_automation: 0, internal_test: 0 }, labels: {}, explanations: {}, markedInternalSessions: 0, internalOrigins: { owner_device: 0, owner_confirmed_qa: 0, qa_automation: 0, preview: 0 }, internalOriginLabels: {} },
     sources: [], utmSources: [], campaigns: [], publications: [],
     geoInsights: { quality: {}, networkTypes: [], providers: [], topCities: [], reviewCities: [] },
     recentStories: [], locations: [],

@@ -79,6 +79,53 @@ export function isInfrastructureOrganization(org: string | null | undefined): bo
 }
 
 /**
+ * Networks used by the site builder's own automated checks (owner-identified
+ * on 2026-12-23: commissioned test visits arrived with an ordinary browser
+ * signature and no referrer, so only the network name tells them apart).
+ * Matched as the WHOLE normalized organization name, never as a fragment, and
+ * never by country, region, city, browser or device.
+ */
+export const QA_TEST_ORGANIZATIONS: readonly string[] = ["lovable infra", "lovable sandbox"];
+
+export function isQaTestOrganization(org: string | null | undefined): boolean {
+  const value = normalizeOrganization(org);
+  return value !== "" && QA_TEST_ORGANIZATIONS.includes(value);
+}
+
+/**
+ * Why a session was set aside as internal / test. Reporting-only: nothing is
+ * written back to the rows, and every raw event stays available for audits.
+ */
+export type InternalOrigin = "owner_device" | "owner_confirmed_qa" | "qa_automation" | "preview";
+
+export const INTERNAL_ORIGIN_LABELS: Record<InternalOrigin, string> = {
+  owner_device: "Owner devices",
+  owner_confirmed_qa: "Owner-confirmed test visits",
+  qa_automation: "Builder QA and automated checks",
+  preview: "Editor preview",
+};
+
+export type InternalOriginCounts = Record<InternalOrigin, number>;
+
+export function emptyInternalOriginCounts(): InternalOriginCounts {
+  return { owner_device: 0, owner_confirmed_qa: 0, qa_automation: 0, preview: 0 };
+}
+
+// Strongest evidence first: a signed owner-device marker outranks a network name.
+const INTERNAL_ORIGIN_PRIORITY: readonly InternalOrigin[] = [
+  "owner_device", "owner_confirmed_qa", "qa_automation", "preview",
+];
+
+/** Keeps the stronger of two reasons so one session is counted under one origin. */
+export function strongerInternalOrigin(
+  current: InternalOrigin | null,
+  next: InternalOrigin,
+): InternalOrigin {
+  if (!current) return next;
+  return INTERNAL_ORIGIN_PRIORITY.indexOf(next) < INTERNAL_ORIGIN_PRIORITY.indexOf(current) ? next : current;
+}
+
+/**
  * Observed Nov 5 email-link scan: the EXACT Shopfeed tracking referrer
  * combined with a Microsoft/Amazon cloud network. Neither attribution
  * alone nor cloud hosting alone justifies labeling a reader automated.
@@ -123,7 +170,7 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
   suspected_automation:
     "The session matched a specific automation pattern and showed no deliberate action. Rows are kept; they are set aside from headline counts.",
   internal_test:
-    "The request came from a device marked internal by an administrator, or from the editor preview.",
+    "The visit came from a device marked internal by an administrator, an owner-confirmed test visit, the builder's own automated checks, or the editor preview.",
 };
 
 /**

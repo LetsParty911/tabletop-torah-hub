@@ -178,6 +178,13 @@ export default function OwnerSummary({
             ))}
           </dl>
           <p className="mt-2 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Internal / test sessions by origin: </span>
+            {Object.entries(confidence.internalOriginLabels)
+              .map(([key, label]) => `${label} ${confidence.internalOrigins[key as keyof typeof confidence.internalOrigins]}`)
+              .join(" · ")}
+            . All of their records are kept; they are only left out of reader counts.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
             These are reporting labels, not identity claims. Visitor IDs are never merged on network
             or device evidence; where two IDs share a network we can only say “possible relationship
             — insufficient evidence”.

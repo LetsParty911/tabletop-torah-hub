@@ -35,13 +35,25 @@ async function getRenderer() {
         import("satori/standalone"),
         import("@resvg/resvg-wasm"),
       ]);
-      const [yogaBytes, resvgBytes] = await Promise.all([
-        fetchWasm(YOGA_WASM_URL),
-        fetchWasm(RESVG_WASM_URL),
-      ]);
-      await init(yogaBytes);
+      // Published build: engines precompiled and bundled with the release
+      // (the hosting runtime refuses to compile downloaded engine bytes).
+      // Dev server (Node): download the same engine versions instead.
+      const [yogaEngine, resvgEngine]: [
+        ArrayBuffer | WebAssembly.Module,
+        ArrayBuffer | WebAssembly.Module,
+      ] = import.meta.env.DEV
+        ? await Promise.all([fetchWasm(YOGA_WASM_URL), fetchWasm(RESVG_WASM_URL)])
+        : await import("@/lib/og-wasm-modules.server").then(
+            (m): [WebAssembly.Module, WebAssembly.Module] => {
+              if (!m.yogaModule || !m.resvgModule) {
+                throw new Error("share-image engines were not packaged with this build");
+              }
+              return [m.yogaModule, m.resvgModule];
+            },
+          );
+      await init(yogaEngine);
       try {
-        await resvg.initWasm(resvgBytes);
+        await resvg.initWasm(resvgEngine);
       } catch (e) {
         // A hot-reloaded module may have initialized resvg already; that's fine.
         if (!String((e as Error)?.message ?? e).includes("Already initialized")) throw e;

@@ -10,6 +10,7 @@ import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import {
   CONFIDENCE_EXPLANATIONS,
   CONFIDENCE_LABELS,
+  INTERNAL_ORIGIN_LABELS,
   classifySession,
   emptyConfidenceCounts,
   type TrafficConfidence,
@@ -695,6 +696,8 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       labels: CONFIDENCE_LABELS,
       explanations: CONFIDENCE_EXPLANATIONS,
       markedInternalSessions,
+      internalOrigins: classified.internalOrigins,
+      internalOriginLabels: INTERNAL_ORIGIN_LABELS,
     },
     recentStories,
     raw: { sessions: canonical.rawSessions, visitors: canonical.rawUniqueVisitors },
