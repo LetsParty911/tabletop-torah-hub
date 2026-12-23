@@ -20,14 +20,23 @@ function webpDimensions(path: string) {
 }
 
 describe("publication-specific sharing images", () => {
-  it("uses every original's real permanent cover with accurate dimensions and a PNG alternative", () => {
+  it("uses each original's approved permanent cover when available and safe fallbacks otherwise", () => {
     for (const series of ORIGINAL_PROMOTION_SERIES) {
       expect(series.publicationId).toBeTruthy();
       const images = publicationShareImages({ publicationId: series.publicationId, title: series.title });
-      expect(images[0].url).toBe(SITE_URL + series.coverSrc);
-      expect(webpDimensions(series.coverSrc)).toEqual([images[0].width, images[0].height]);
-      expect(images[1].mime).toBe("image/png");
-      expect(new URL(images[1].url).searchParams.get("title")).toBe(series.title);
+      if (series.coverSrc) {
+        expect(images[0].url).toBe(SITE_URL + series.coverSrc);
+        expect(webpDimensions(series.coverSrc)).toEqual([images[0].width, images[0].height]);
+        expect(images[1].mime).toBe("image/png");
+        expect(new URL(images[1].url).searchParams.get("title")).toBe(series.title);
+      } else {
+        expect(images[0].mime).toBe("image/png");
+        expect(new URL(images[0].url).searchParams.get("title")).toBe(series.title);
+        expect(images[1]).toMatchObject({
+          url: SITE_URL + "/brand/f3-v2/social-share.jpg",
+          mime: "image/jpeg",
+        });
+      }
     }
   });
 

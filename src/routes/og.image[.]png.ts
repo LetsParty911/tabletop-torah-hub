@@ -45,10 +45,12 @@ async function getRenderer() {
         ? await Promise.all([fetchWasm(YOGA_WASM_URL), fetchWasm(RESVG_WASM_URL)])
         : await import("@/lib/og-wasm-modules.server").then(
             (m): [WebAssembly.Module, WebAssembly.Module] => {
-              if (!m.yogaModule || !m.resvgModule) {
+              const yogaModule = m.yogaModule;
+              const resvgModule = m.resvgModule;
+              if (!yogaModule || !resvgModule) {
                 throw new Error("share-image engines were not packaged with this build");
               }
-              return [m.yogaModule, m.resvgModule];
+              return [yogaModule, resvgModule];
             },
           );
       await init(yogaEngine);
