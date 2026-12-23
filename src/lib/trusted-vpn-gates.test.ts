@@ -44,16 +44,22 @@ describe("trusted cookie exempts only the existing VPN gate", () => {
     expect(mocks.mode).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled(); expect(mocks.notification).not.toHaveBeenCalled(); expect(mocks.provider).not.toHaveBeenCalled();
   });
-  it("retains a normal 403 VPN block for non-enrolled visitors", async () => {
-    const response = await checkVpnBlock(request());
-    expect(response?.status).toBe(403); expect(fetch).toHaveBeenCalledOnce(); expect(mocks.notification).toHaveBeenCalledOnce();
+  it("never refuses a detected VPN visitor even when the stored mode is block", async () => {
+    for (const path of ["/", "/view/test-publication/pdf"]) expect(await checkVpnBlock(request("", path))).toBeNull();
+    expect(mocks.notification).not.toHaveBeenCalled();
   });
-  it("retains a normal block for tampering, expiry and missing secret", async () => {
+  it("never refuses for a tampered or expired cookie or a missing secret", async () => {
     const valid = await issueTrustedVpnToken(secret);
     const expired = await issueTrustedVpnToken(secret, Date.now() - 91 * 24 * 60 * 60 * 1000);
-    for (const value of [valid + "x", expired]) expect((await checkVpnBlock(request(`${TRUSTED_VPN_COOKIE}=${value}`)))?.status).toBe(403);
+    for (const value of [valid + "x", expired]) expect(await checkVpnBlock(request(`${TRUSTED_VPN_COOKIE}=${value}`))).toBeNull();
     vi.stubEnv("TRUSTED_VPN_BROWSER_SECRET", "");
-    expect((await checkVpnBlock(request(`${TRUSTED_VPN_COOKIE}=${valid}`)))?.status).toBe(403);
+    expect(await checkVpnBlock(request(`${TRUSTED_VPN_COOKIE}=${valid}`))).toBeNull();
+    expect(mocks.notification).not.toHaveBeenCalled();
+  });
+  it("never refuses a visitor whose address is missing or unknown", async () => {
+    const req = new Request("https://torahforthetable.com/", { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (iPhone)" } });
+    expect(await checkVpnBlock(req)).toBeNull();
+    expect(await checkGeoBlock(req)).toBeNull();
   });
   it("preserves existing internal-device bypass independently", async () => {
     mocks.internal.mockResolvedValue(true);
@@ -77,12 +83,10 @@ describe("trusted cookie exempts only the existing VPN gate", () => {
     const response = await checkGeoBlock(req);
     expect(response?.status).toBe(403); expect(response?.headers.get("x-tftt-gate")).toBe("geo-block");
   });
-  it("trusted browser still gets exact Fulton KY city denial", async () => {
+  it("no visitor is refused by city, and no location lookup runs", async () => {
     mocks.resolveGeo.mockResolvedValue({ city: "Fulton", region: "KY", country: "US", geoSource: "test", provider: "test" });
-    const req = request(`${TRUSTED_VPN_COOKIE}=${await issueTrustedVpnToken(secret)}`);
-    expect(await checkVpnBlock(req)).toBeNull();
-    expect((await checkGeoBlock(req))?.status).toBe(403);
-    expect(mocks.resolveGeo).toHaveBeenCalled();
+    for (const path of ["/", "/view/test-publication/pdf"]) expect(await checkGeoBlock(request("", path))).toBeNull();
+    expect(mocks.resolveGeo).not.toHaveBeenCalled();
   });
   it("admin and API paths remain reachable by non-enrolled VPN browsers", async () => {
     for (const path of ["/admin", "/api/trusted-vpn-browser"]) expect(await checkVpnBlock(request("", path))).toBeNull();

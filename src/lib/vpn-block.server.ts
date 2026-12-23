@@ -36,6 +36,19 @@ export function isTemporaryBrooklynVpnException(
     ["us", "usa", "united states"].includes(norm(location?.country));
 }
 
+/**
+ * Owner decision 2026-12-23: public visitors are never refused for using a
+ * VPN, proxy, Tor or a relay such as iCloud Private Relay. While this is
+ * false a stored "block" setting is treated as "monitor": observations are
+ * still audited, but no visitor receives the restricted page.
+ */
+export const VPN_ENFORCEMENT_ENABLED = false;
+
+/** The mode that is actually applied to visitors. */
+export function effectiveVpnMode(mode: VpnBlockMode): VpnBlockMode {
+  return mode === "block" && !VPN_ENFORCEMENT_ENABLED ? "monitor" : mode;
+}
+
 // Fail safely to monitoring if the runtime configuration lookup is unavailable.
 let modeMemo: { mode: VpnBlockMode; expires: number } | null = null;
 // A restricted service cannot accept audit writes. Avoid one failed write (and
@@ -387,7 +400,7 @@ export async function checkVpnBlock(request: Request): Promise<Response | null> 
   // This capability skips ONLY this gate, not downstream geo/IP or site/PDF gates.
   // Check before mode/audit/provider work; failures never grant an exemption.
   if (await isTrustedVpnBrowser(request)) return null;
-  const mode = await getVpnBlockMode();
+  const mode = effectiveVpnMode(await getVpnBlockMode());
   if (mode === "off") return null;
   let denied = false;
   try {

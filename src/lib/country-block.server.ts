@@ -1,21 +1,18 @@
 /**
- * Origin-level policy, not an upstream WAF. Lovable's hosting router forwards
- * cf-ipcountry; request.runtime.cloudflare has no original cf geo object.
- * Do not use getRequestTelemetry here: its Vercel fallback is not authoritative
- * for this policy. Router header sanitization is not independently attested.
+ * Origin-level policy, not an upstream WAF.
+ *
+ * Owner decision 2026-12-23: public visitors are no longer denied by country.
+ * This gate keeps only the exact-IP abuse denials below. Do not add country,
+ * region, city, unknown-location, VPN, proxy or relay rules here.
  */
-const DENIED_COUNTRIES: ReadonlySet<string> = new Set(["IN", "PK", "BD", "VN", "CN"]);
-
 // Owner-authorized exact-IP abuse denials. Check at the first request gate,
 // before auth, geolocation, VPN lookups, analytics or any database writes.
 const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120"]);
 
 export function checkCountryBlock(request: Request): Response | null {
-  // Exact uppercase only; no normalization, alternate headers or identity bypass.
-  const country = request.headers.get("cf-ipcountry");
+  // Exact edge-supplied address only; the visitor's country is never consulted.
   const ip = request.headers.get("cf-connecting-ip");
-  const deniedIp = ip !== null && DENIED_ABUSE_IPS.has(ip);
-  if (!deniedIp && (country === null || !DENIED_COUNTRIES.has(country))) return null;
+  if (ip === null || !DENIED_ABUSE_IPS.has(ip)) return null;
 
   const path = new URL(request.url).pathname;
   const machineResponse = path === "/api" || path.startsWith("/api/") ||
@@ -28,8 +25,8 @@ export function checkCountryBlock(request: Request): Response | null {
   const body = machineResponse
     ? JSON.stringify({ error: "Access unavailable" })
     : htmlResponse
-      ? '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Access unavailable</title></head><body><main><h1>Access unavailable</h1><p>This service is not available from your location.</p></main></body></html>'
-      : "Access unavailable. This service is not available from your location.\n";
+      ? '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Access unavailable</title></head><body><main><h1>Access unavailable</h1><p>This service is not available.</p></main></body></html>'
+      : "Access unavailable. This service is not available.\n";
 
   return new Response(request.method === "HEAD" ? null : body, {
     status: 403,

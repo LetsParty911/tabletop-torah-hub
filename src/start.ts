@@ -4,8 +4,8 @@ import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
-// All methods and paths reaching Start, before redirects/auth/security/telemetry.
-// No admin, internal-device or trusted-VPN exemptions. Not a static-assets WAF.
+// First gate for every request reaching Start: exact abuse-IP denials only.
+// Visitors are never refused by country. Also owns the PDF timing headers.
 const countryGate = createMiddleware().server(async ({ next, request }) => {
   const started = performance.now();
   const timings = beginPdfTiming(request);

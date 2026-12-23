@@ -19,6 +19,14 @@ import type { ApproximateGeo } from "./ip-geo.server";
  */
 export const GEO_BLOCKING_ENABLED = true;
 
+/**
+ * Owner decision 2026-12-23: public visitors are no longer refused by city,
+ * region or country. The BLOCKED_CITIES list is retained for reference and
+ * historical reports only; no location lookup runs for visitors while this is
+ * false. Exact-IP and temporary known-bot denials are unaffected.
+ */
+export const CITY_BLOCKING_ENABLED = false;
+
 export const BLOCK_ACTION = "location-restricted page served";
 
 export type BlockedCity = {
@@ -247,6 +255,7 @@ export async function checkGeoBlock(request: Request): Promise<Response | null> 
     }
     // Do not apply the older location-based rule to any new paths.
     if (!isDocument) return null;
+    if (!CITY_BLOCKING_ENABLED) return null;
     const { memoizedLookup, withBudget, blockedCountries, NEGATIVE_MEMO_TTL_MS, BLOCK_MEMO_TTL_MS } = await import("./geo-block-memo");
 
     // Fast path 1: the hosting edge already knows the country. No blocked city
