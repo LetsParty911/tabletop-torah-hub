@@ -1430,19 +1430,6 @@ function Index() {
           </section>
         )}
 
-        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
-          <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
-            <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
-            <details className="mt-2">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
-              <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {missingPublications.map((title) => (
-                  <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
-                ))}
-              </ul>
-            </details>
-          </section>
-        )}
         <ThursdayProgressMeter
           readingDate={readingDate}
           isFallback={isFallback}

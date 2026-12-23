@@ -646,16 +646,20 @@ it("polls actual publications and invalidates when the first current PDF goes li
 });
 
 
-it("lists expected weekly publications separately from available PDFs", async () => {
+it("keeps published PDF links available without listing expected publications", async () => {
   setHomepage(false);
+  state.loader.renderedAt = Date.parse("2026-10-22T22:00:00Z");
   state.loader.missingPublications = ["Toras Avigdor", "Torah Wellsprings"];
   state.loader.progressFillStep = null;
   await act(async () => { render(<Homepage />); });
-  const upcoming = screen.getByRole("region", { name: "Coming this week" });
-  expect(screen.getByText("2 more publications expected.")).toBeTruthy();
-  expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
-  expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
-  expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
+
+  expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
+  expect(screen.queryByText("See expected publications")).toBeNull();
+  expect(screen.queryByText("Toras Avigdor", { exact: true })).toBeNull();
+  expect(screen.queryByText("Torah Wellsprings", { exact: true })).toBeNull();
+
+  const weeklyList = document.getElementById("weekly-publication-list")!;
+  expect(within(weeklyList).getAllByRole("link", { name: "Open PDF" })).toHaveLength(4);
 });
 
 
