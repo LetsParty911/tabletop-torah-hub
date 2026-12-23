@@ -1980,8 +1980,14 @@ export const adminListSubscribers = createServerFn({ method: "POST" })
       // Keep the independent subscriber list usable before migration or during an
       // attribution outage. Undefined acquisition is displayed as unavailable.
       console.warn("[admin subscribers] acquisition unavailable", error.code ?? "unknown");
-      const basic = await admin.from("subscribers").select("id, email, created_at, source")
+      let basic = await admin.from("subscribers").select("id, email, created_at, source")
         .order("created_at", { ascending: false });
+      // The signup-source column is optional (signups also retry without it),
+      // so its absence must not hide the list itself.
+      if (basic.error) {
+        basic = await admin.from("subscribers").select("id, email, created_at")
+          .order("created_at", { ascending: false });
+      }
       if (basic.error) throw new Error(basic.error.message);
       return { subscribers: basic.data ?? [] };
     }
