@@ -7,6 +7,20 @@ const DWELL_MS = 1000;
 
 // In-memory de-duplication; reporting also de-duplicates by session ID.
 const sent = new Set<string>();
+const JOURNEY_KEY = "tftt-journey-start";
+function tabStorage(): Pick<Storage, "getItem" | "setItem"> | null {
+  try { return window.sessionStorage; } catch { return null; }
+}
+/** True the first time a key is claimed in this tab. Storage failures never suppress tracking. */
+export function claimJourneyStart(key: string, storage: Pick<Storage, "getItem" | "setItem"> | null): boolean {
+  if (!storage) return true;
+  try {
+    if (storage.getItem(JOURNEY_KEY) === key) return false;
+    storage.setItem(JOURNEY_KEY, key);
+  } catch { /* private mode or full storage: keep tracking */ }
+  return true;
+}
+
 function trackOnce(kind: "homepage_journey_start" | "section_impression", label: string, metadata: Record<string, unknown>) {
   if (typeof window === "undefined") return;
   const sid = getSessionId();
@@ -14,6 +28,9 @@ function trackOnce(kind: "homepage_journey_start" | "section_impression", label:
   const key = [sid, kind, label].join(":");
   if (sent.has(key)) return;
   sent.add(key);
+  // A reload clears the in-memory set, so the journey start is also remembered
+  // for this tab: one start per visit, however often the homepage reloads.
+  if (kind === "homepage_journey_start" && !claimJourneyStart(key, tabStorage())) return;
   trackFp(kind, { metadata: { tracking_version: 1, ...metadata } });
 }
 

@@ -7,7 +7,7 @@ export default defineConfig({
     "src/lib/length-filter.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts",
     "src/lib/geo-block-rules.test.ts", "src/lib/geo-block-page.test.ts",
       "src/lib/seasonal-homepage.test.ts", "src/lib/weekly-navigation.test.ts", "src/lib/reading-library.test.ts",
-    "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts",
+    "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts", "src/hooks/use-homepage-section-impression.test.ts",
     "src/lib/public-label-sizing.test.ts",
     "src/lib/publication-thumbnail-fit.test.ts",
     "src/lib/view-description.test.ts", "src/components/SmallPdfImage.test.tsx",

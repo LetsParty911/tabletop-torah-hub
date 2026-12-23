@@ -100,6 +100,16 @@ describe("legacy public redirects", () => {
     expect(getLegacyPublicRedirect(origin + "/archive.")).toBeUndefined();
     expect(getLegacyPublicRedirect(origin + "/sn.")).toBeUndefined();
   });
+  it("sends a bare parsha name to its parsha page and nothing else", () => {
+    expect(getLegacyPublicRedirect(origin + "/vayechi")).toEqual({ status: 302, location: origin + "/parsha/vayechi" });
+    expect(getLegacyPublicRedirect(origin + "/Lech-Lecha/?utm_source=x&next=/admin")).toEqual({
+      status: 302, location: origin + "/parsha/lech-lecha?utm_source=x",
+    });
+    for (const path of ["/pesach", "/vayechi/5787", "/vayechix", "/about", "/archive", "/originals", "/parsha/vayechi"]) {
+      expect(getLegacyPublicRedirect(origin + path), path).toBeUndefined();
+    }
+    expect(getLegacyPublicRedirect(origin + "/vayechi", "POST")).toBeUndefined();
+  });
   it("does not create the rejected /bs redirect", () => {
     expect(getLegacyPublicRedirect(origin + "/bs")).toBeUndefined();
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));

@@ -1,4 +1,6 @@
 import { K_REDIRECT_TARGET } from "./k-redirect";
+import { PARSHIYOS } from "./parshiyos";
+import { isYomTovReading, readingSlug } from "./reading-page";
 
 const SITE = "https://torahforthetable.com";
 export const LEGACY_SENDER_TARGET =
@@ -12,6 +14,12 @@ const BEIT_SHEMESH_SOURCES = new Map<string, string>([
   ["/sunshine", "sunshine_magazine"],
   ["/shemeshlist", "shemeshlist"],
 ]);
+
+// Readers type or share a parsha name on its own (/vayechi). Only exact names
+// of weekly readings qualify, so no other address changes.
+const BARE_PARSHA_SLUGS = new Set(
+  PARSHIYOS.filter((name) => !isYomTovReading(name)).map(readingSlug),
+);
 
 type LegacyRedirect = { status: 301 | 302; location: string };
 
@@ -65,6 +73,14 @@ export function getLegacyPublicRedirect(
     const target = new URL("/archive", SITE);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
     if (q) target.searchParams.set("q", q);
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+      for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
+    }
+    return { status: 302, location: target.toString() };
+  }
+
+  if (BARE_PARSHA_SLUGS.has(path.slice(1))) {
+    const target = new URL("/parsha/" + path.slice(1), SITE);
     for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
       for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
     }
