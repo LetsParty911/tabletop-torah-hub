@@ -28,7 +28,6 @@ export function memoSet(key: string, value: unknown, ttl = BLOCK_MEMO_TTL_MS, no
 
 export function memoClear(): void {
   memo.clear();
-  inflight.clear();
 }
 
 /** Resolves to the promise result, or `null` if it takes longer than `ms`. */
@@ -53,33 +52,11 @@ export function blockedCountries(list: { country: string }[]): Set<string> {
   return new Set(list.map((c) => c.country.toLowerCase()));
 }
 
-// Single-flight: concurrent requests for the same key share ONE in-progress
-// lookup instead of each starting their own provider calls.
-const inflight = new Map<string, Promise<unknown>>();
-
-export function singleFlight<T>(key: string, factory: () => Promise<T>): Promise<T> {
-  const existing = inflight.get(key);
-  if (existing) return existing as Promise<T>;
-  const p = (async () => {
-    try {
-      return await factory();
-    } finally {
-      inflight.delete(key);
-    }
-  })();
-  inflight.set(key, p);
-  return p;
-}
-
-export function inflightCount(): number {
-  return inflight.size;
-}
-
 export const NEGATIVE_MEMO_TTL_MS = 5 * 60 * 1000;
 export const TIMEOUT_RETRY_MS = 60 * 1000;
 
 /**
- * Memoized, coalesced, time-boxed lookup. The underlying lookup keeps running
+ * Memoized, time-boxed lookup. The underlying lookup keeps running
  * after the budget expires and stores its real result when it lands, so the
  * visitor's NEXT navigation reuses it instead of paying for providers again.
  * A timeout lets the visitor through (fail open) and is never treated as blocked.
@@ -92,7 +69,9 @@ export async function memoizedLookup<T>(
 ): Promise<T | null> {
   const hit = memoGet<T | null>(key);
   if (hit !== undefined) return hit;
-  const shared = singleFlight(key, async () => {
+  // Each request runs its own lookup. An in-progress lookup is never shared
+  // across requests: the runtime cannot settle another request's promise.
+  const own = (async () => {
     let v: T | null = null;
     try {
       v = await lookup();
@@ -101,8 +80,8 @@ export async function memoizedLookup<T>(
     }
     memoSet(key, v, ttlFor(v));
     return v;
-  });
-  const result = await withBudget(shared, budgetMs);
+  })();
+  const result = await withBudget(own, budgetMs);
   if (result === null && memoGet(key) === undefined) {
     // Still running (or failed before storing): short retry window so a slow
     // provider is not re-called on every navigation.

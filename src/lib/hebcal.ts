@@ -37,7 +37,6 @@ export type HebcalShabbat = {
 // Cache keyed by the target Shabbos date, so a response for one week can never
 // be reused once the upcoming Shabbos (America/New_York) rolls over.
 const cache = new Map<string, { at: number; data: HebcalShabbat }>();
-const inFlight = new Map<string, Promise<HebcalShabbat>>();
 
 // Cloudflare Workers' fetch() accepts this extra `cf` option to cache a
 // subrequest at the edge, independent of any in-memory state. Ignored
@@ -60,27 +59,20 @@ export function hebcalShabbatUrlForDate(dateISO: string): string {
 async function fetchPinnedHebcalShabbatData(target: string): Promise<HebcalShabbat> {
   const hit = cache.get(target);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
-  const pending = inFlight.get(target);
-  if (pending) return pending;
-
-  const p = (async () => {
-    const data = await fetchHebcalShabbatPayload(hebcalShabbatUrlForDate(target));
-    const fetchedAt = Date.now();
-    for (const [key, entry] of cache) {
-      if (fetchedAt - entry.at >= CACHE_MS) cache.delete(key);
-    }
-    cache.set(target, { at: fetchedAt, data });
-    while (cache.size > 2) {
-      const oldestKey = cache.keys().next().value;
-      if (oldestKey === undefined) break;
-      cache.delete(oldestKey);
-    }
-    return data;
-  })().finally(() => {
-    inFlight.delete(target);
-  });
-  inFlight.set(target, p);
-  return p;
+  // No sharing of an in-progress fetch between requests (the runtime cannot
+  // settle another request's promise); the edge cache absorbs repeats.
+  const data = await fetchHebcalShabbatPayload(hebcalShabbatUrlForDate(target));
+  const fetchedAt = Date.now();
+  for (const [key, entry] of cache) {
+    if (fetchedAt - entry.at >= CACHE_MS) cache.delete(key);
+  }
+  cache.set(target, { at: fetchedAt, data });
+  while (cache.size > 2) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+  return data;
 }
 
 /**

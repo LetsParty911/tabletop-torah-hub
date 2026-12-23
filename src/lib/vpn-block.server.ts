@@ -176,7 +176,6 @@ export function privacyRestrictedResponse(): Response {
 type CheckResult = { value: PrivacyLookup | null; source: "provider" | "cache" | "inflight"; status: string; elapsed: number; additionalBlock?: boolean; brooklynVpnException?: boolean; icloudRelayException?: boolean };
 type Cached = { value: PrivacyLookup | null; status: string; expires: number };
 const lookupCache = new Map<string, Cached>();
-const inFlight = new Map<string, Promise<CheckResult>>();
 const CACHE_MAX = 3000;
 const POSITIVE_TTL = 10 * 60 * 1000;
 const CLEAN_TTL = 60 * 60 * 1000;
@@ -297,24 +296,13 @@ async function privacyLookup(ip: string, keyChoice: ProxycheckKeyChoice): Promis
   const before = Date.now();
   const cached = lookupCache.get(ip);
   if (cached && cached.expires > before) return { value: cached.value, source: "cache", status: cached.status, elapsed: 0 };
-  const pending = inFlight.get(ip);
-  if (pending) {
-    const result = await pending;
-    return { ...result, source: "inflight" };
-  }
-  const task: Promise<CheckResult> = (async () => {
-    try {
-      const result = await fetchPrivacy(ip, keyChoice);
-      const ttl = !result.value ? ERROR_TTL : result.value.signals.length ? POSITIVE_TTL : CLEAN_TTL;
-      if (lookupCache.size >= CACHE_MAX) lookupCache.delete(lookupCache.keys().next().value!);
-      lookupCache.set(ip, { ...result, expires: Date.now() + ttl });
-      return { value: result.value, status: result.status, source: "provider" as const, elapsed: Date.now() - before };
-    } finally {
-      inFlight.delete(ip);
-    }
-  })();
-  inFlight.set(ip, task);
-  return task;
+  // Each request performs its own lookup; in-progress lookups are never shared
+  // across requests (the runtime cannot settle another request's promise).
+  const result = await fetchPrivacy(ip, keyChoice);
+  const ttl = !result.value ? ERROR_TTL : result.value.signals.length ? POSITIVE_TTL : CLEAN_TTL;
+  if (lookupCache.size >= CACHE_MAX) lookupCache.delete(lookupCache.keys().next().value!);
+  lookupCache.set(ip, { ...result, expires: Date.now() + ttl });
+  return { value: result.value, status: result.status, source: "provider" as const, elapsed: Date.now() - before };
 }
 
 type Attribution = { detectedBy: string[]; providerResults: Record<string, unknown> };

@@ -312,11 +312,10 @@ const INDEX_PUBLISHED_SELECTIONS = [
   "id, title, publication_id, parsha_key, jewish_year, created_at",
 ];
 
-// Only coalesce simultaneous reads of the same projection; never cache a
-// successful snapshot across requests. The existing failure backoff is shared.
+// Never share an in-progress read between requests: on the hosting runtime a
+// promise can only settle in the request that created it, so a visitor waiting
+// on another visitor's read would fail. Only the failure backoff is shared.
 let publishedRowsCache: { until: number } | null = null;
-let publishedRowsPending: Promise<any[]> | null = null;
-let publishedIndexPending: Promise<any[]> | null = null;
 
 async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, selections: readonly string[], ids?: readonly string[]): Promise<any[]> {
   if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
@@ -336,18 +335,7 @@ async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, sel
 }
 
 async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, indexOnly = false): Promise<any[]> {
-  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
-  const pending = indexOnly ? publishedIndexPending : publishedRowsPending;
-  if (pending) return pending;
-  const request = readPublishedRows(admin, indexOnly ? INDEX_PUBLISHED_SELECTIONS : FULL_PUBLISHED_SELECTIONS);
-  if (indexOnly) publishedIndexPending = request;
-  else publishedRowsPending = request;
-  try {
-    return await request;
-  } finally {
-    if (indexOnly && publishedIndexPending === request) publishedIndexPending = null;
-    if (!indexOnly && publishedRowsPending === request) publishedRowsPending = null;
-  }
+  return readPublishedRows(admin, indexOnly ? INDEX_PUBLISHED_SELECTIONS : FULL_PUBLISHED_SELECTIONS);
 }
 
 async function fetchDisplayedDetails(admin: ReturnType<typeof getSupabaseAdmin>, indexRows: any[]): Promise<any[] | null> {

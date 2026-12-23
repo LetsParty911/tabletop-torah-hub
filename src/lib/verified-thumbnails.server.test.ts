@@ -11,16 +11,20 @@ function adminWithList(list: ReturnType<typeof vi.fn>) {
 }
 
 describe("per-isolate thumbnail inventory cache", () => {
-  it("coalesces simultaneous page loads into one Storage listing", async () => {
-    const list = vi.fn(async () => ({ data: [], error: null }));
+  it("never makes one page load wait on another's unfinished Storage listing", async () => {
+    // The first request's listing never settles (its request ended). On the
+    // hosting runtime a second request awaiting that promise would fail.
+    const list = vi.fn()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockImplementation(async () => ({ data: [], error: null }));
     const admin = adminWithList(list);
-    const [first, second] = await Promise.all([
-      readVerifiedThumbnails(admin),
-      readVerifiedThumbnails(admin),
-    ]);
-    expect(first.size).toBe(0);
+    void readVerifiedThumbnails(admin);
+    const second = await readVerifiedThumbnails(admin);
     expect(second.size).toBe(0);
-    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
+    // Later page loads reuse the finished result.
+    await readVerifiedThumbnails(admin);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("avoids repeated listings inside the two-minute freshness window", async () => {

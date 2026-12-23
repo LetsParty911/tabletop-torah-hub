@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { memoizedLookup, memoClear, memoGet, inflightCount, blockedCountries, TIMEOUT_RETRY_MS } from "./geo-block-memo";
+import { memoizedLookup, memoClear, memoGet, blockedCountries, TIMEOUT_RETRY_MS } from "./geo-block-memo";
 import { matchBlockedCity, BLOCKED_CITIES } from "./geo-block.server";
 
 type G = { city: string | null; region: string | null; country: string | null };
@@ -13,15 +13,16 @@ describe("blocking lookup memo / single-flight", () => {
     for (let i = 0; i < 5; i++) expect(await memoizedLookup("1.1.1.1", fn)).toEqual(ashburn);
     expect(fn).toHaveBeenCalledTimes(1);
   });
-  it("concurrent requests share one in-flight lookup", async () => {
-    let release!: (v: G) => void;
-    const fn = vi.fn(() => new Promise<G>((r) => (release = r)));
-    const all = Promise.all([1, 2, 3, 4].map(() => memoizedLookup("2.2.2.2", fn, 5000)));
-    expect(inflightCount()).toBe(1);
-    release(ashburn);
-    expect(await all).toEqual([ashburn, ashburn, ashburn, ashburn]);
-    expect(fn).toHaveBeenCalledTimes(1);
-    expect(inflightCount()).toBe(0);
+  it("concurrent requests never wait on each other's lookup", async () => {
+    const releases: Array<(v: G) => void> = [];
+    const fn = vi.fn(() => new Promise<G>((r) => releases.push(r)));
+    const calls = [1, 2, 3].map(() => memoizedLookup("2.2.2.2", fn, 5000));
+    expect(fn).toHaveBeenCalledTimes(3);
+    // The first request ends without ever settling; the others still complete.
+    releases[1]?.(ashburn); releases[2]?.(ashburn);
+    expect(await Promise.all(calls.slice(1))).toEqual([ashburn, ashburn]);
+    expect(await memoizedLookup("2.2.2.2", fn)).toEqual(ashburn); // memo reused
+    expect(fn).toHaveBeenCalledTimes(3);
   });
   it("slow lookup fails open within budget, then late result is reused (no second provider call)", async () => {
     let release!: (v: G) => void;
