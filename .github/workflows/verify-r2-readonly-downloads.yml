@@ -1,0 +1,44 @@
+name: Verify three private R2 downloads with read-only credentials
+
+on:
+  push:
+    branches: [ops/backup-r2-pilot-20261214]
+    paths: [.github/workflows/verify-r2-readonly-downloads.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tftt-r2-readonly-downloads
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'LetsParty911/tabletop-torah-hub' && github.ref == 'refs/heads/ops/backup-r2-pilot-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    # OWNER: restrict this environment to the pilot branch and configure
+    # required reviewers BEFORE adding credentials. Never use the write key.
+    environment: tftt-r2-readonly
+    steps:
+      - name: Check out exact owner-reviewed revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Set up Node without installing project dependencies
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run read-only approved-object verification
+        shell: bash
+        env:
+          TFTT_R2_READ_ACCOUNT_ID: ${{ vars.TFTT_R2_READ_ACCOUNT_ID }}
+          TFTT_R2_READ_ACCESS_KEY_ID: ${{ secrets.TFTT_R2_READ_ACCESS_KEY_ID }}
+          TFTT_R2_READ_SECRET_ACCESS_KEY: ${{ secrets.TFTT_R2_READ_SECRET_ACCESS_KEY }}
+        run: |
+          if [[ -z "$TFTT_R2_READ_ACCOUNT_ID" || -z "$TFTT_R2_READ_ACCESS_KEY_ID" || -z "$TFTT_R2_READ_SECRET_ACCESS_KEY" ]]; then
+            echo "::error::Configure the dedicated read-only environment with reviewer protection before supplying its two secrets and account ID."
+            exit 1
+          fi
+          node --experimental-strip-types --disable-warning=ExperimentalWarning tools/verify-private-r2-downloads.ts --approved-private-read-only
