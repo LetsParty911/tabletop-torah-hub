@@ -57,6 +57,13 @@
       "when": 1798035490375,
       "tag": "0007_hide_hidden_gem_editor_email",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798064750929,
+      "tag": "0008_create_pdf_direct_route_daily",
+      "breakpoints": true
     }
   ]
 }

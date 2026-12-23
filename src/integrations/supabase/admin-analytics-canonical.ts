@@ -1,4 +1,5 @@
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
+import { repairPublicationIdentity } from "@/lib/pdf-title-repair";
 import { summarizeBundleDownloads } from "@/lib/bundle-reporting";
 import { summarizeOriginalsReadership } from "@/lib/originals-readership";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
@@ -777,10 +778,15 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     const range = data.range ?? "collection";
     const window = reportWindow(range, windows[0] ?? null, { start: data.customStart, end: data.customEnd });
     const priorWindow = priorReportWindow(range, window);
-    const [rows, priorRows] = await Promise.all([
+    const [fetchedRows, fetchedPriorRows] = await Promise.all([
       fetchEventsBetween(window.start, window.end),
       fetchEventsBetween(priorWindow.start, priorWindow.end),
     ]);
+    // Older PDF link records were stored without a title. Fill it in memory
+    // from the catalogue row with exactly the same id; stored rows are untouched.
+    const repaired = repairPublicationIdentity(fetchedRows, catalog);
+    const rows = repaired.rows;
+    const priorRows = repairPublicationIdentity(fetchedPriorRows, catalog).rows;
     const [priorVisitors, comparisonPriorVisitors] = await Promise.all([
       fetchPriorVisitors(visitorIds(rows), window.start),
       fetchPriorVisitors(visitorIds(priorRows), priorWindow.start),
@@ -790,6 +796,7 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
       rangeLabel: window.label,
       windowStart: window.start,
       windowEnd: window.end,
+      titleRepair: repaired.stats,
       report: buildAnalyticsReport(rows, priorVisitors, window, catalog),
       ...(() => {
         const prior = buildAnalyticsReport(priorRows, comparisonPriorVisitors, priorWindow);

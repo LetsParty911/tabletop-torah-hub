@@ -47,7 +47,7 @@ export const Route = createFileRoute("/view/$id/pdf")({
           const admin = getSupabaseAdmin();
           const publicationPromise = Promise.resolve(admin
             .from("pdfs")
-            .select("file_path, published")
+            .select("title, file_path, published, parsha_key, publication, jewish_year")
             .eq("id", id)
             .maybeSingle()).finally(() => recordPdfTiming(request, "pdf_lookup", performance.now() - lookupStarted));
 
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/view/$id/pdf")({
           if (closed) return closed;
 
           if (error || !row || !row.published || !row.file_path) {
-            await recordPdfRouteOutcome(request, id, 404);
+            await recordPdfRouteOutcome(request, id, 404, undefined, undefined, "pdf", { catalog: error ? null : row ?? null });
             return new Response("Not found", { status: 404, headers: NOINDEX });
           }
 
@@ -68,14 +68,14 @@ export const Route = createFileRoute("/view/$id/pdf")({
           // published state before revealing the object URL.
           const { data } = admin.storage.from("pdfs").getPublicUrl(row.file_path);
           if (!data?.publicUrl) {
-            await recordPdfRouteOutcome(request, id, 500);
+            await recordPdfRouteOutcome(request, id, 500, undefined, undefined, "pdf", { catalog: row });
             return new Response("Load failed", { status: 500, headers: NOINDEX });
           }
 
           if (adminBypass && request.headers.get("X-Admin-Link") === "1") {
             return Response.json({ url: data.publicUrl }, { headers: { ...NOINDEX, "Cache-Control": "no-store" } });
           }
-          await recordPdfRouteOutcome(request, id, 302);
+          await recordPdfRouteOutcome(request, id, 302, undefined, undefined, "pdf", { catalog: row });
           return new Response(null, {
             status: 302,
             headers: {

@@ -18,7 +18,7 @@ export default defineConfig({
     "src/lib/verified-thumbnails.server.test.ts",
     "src/lib/verified-thumbnails.test.ts", "src/lib/pdf-display-title.test.ts",
     "src/pwa-register.test.ts", "src/lib/site-freshness.test.ts", "src/components/PdfCoverThumbnail.test.tsx",
-    "src/lib/open-pdf-clicks.test.ts", "src/lib/pdf-route-diagnostics.test.ts",
+    "src/lib/open-pdf-clicks.test.ts", "src/lib/pdf-route-diagnostics.test.ts", "src/lib/pdf-view-route.test.ts", "src/lib/pdf-direct-routes.test.ts",
     "src/lib/pdf-access.test.ts", "src/lib/pdf-reporting.test.ts",
     "src/integrations/supabase/counted-pdf-opens-report.test.ts",
     "src/lib/pdf-attribution-context.server.test.ts",

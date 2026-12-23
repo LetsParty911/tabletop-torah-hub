@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   publicUrl: vi.fn(),
   tracking: vi.fn(),
   failure: vi.fn(),
+  direct: vi.fn(),
   waitUntil: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/maintenance.server", () => ({ maintenanceGate: mocks.gate }));
 vi.mock("@/lib/pdf-route-diagnostics.server", () => ({
   readCorrelation: mocks.tracking,
   recordDownloadRouteFailure: mocks.failure,
+  recordDirectDownloadRedirect: mocks.direct,
   resolveWaitUntil: mocks.waitUntil,
   runInBackground: vi.fn(),
 }));
@@ -79,6 +81,26 @@ describe("PDF download route", () => {
     expect(res.headers.get("Location")).toBeNull();
     expect(mocks.lookup).toHaveBeenCalledTimes(3);
     expect(mocks.publicUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it("hands an uncorrelated redirect to the direct-link count with the validated catalogue row only", async () => {
+    expect((await request()).status).toBe(302);
+    expect(mocks.direct).toHaveBeenCalledExactlyOnceWith(expect.any(Request), id, expect.objectContaining({ title: "Torah Wellsprings", parsha_key: "Vayeishev", jewish_year: 5787 }));
+  });
+
+  it("still delivers the PDF when the direct-link count fails, and does not count closed, missing or correlated requests", async () => {
+    mocks.direct.mockRejectedValue(new Error("count unavailable"));
+    expect((await request()).status).toBe(302);
+    mocks.direct.mockClear();
+    mocks.tracking.mockReturnValue({ action: "a", sid: "s", vid: "v" });
+    expect((await request()).status).toBe(302);
+    mocks.tracking.mockReturnValue(null);
+    mocks.lookup.mockResolvedValue({ data: { ...row, published: false }, error: null });
+    expect((await request()).status).toBe(404);
+    expect(mocks.failure).toHaveBeenLastCalledWith(expect.any(Request), id, 404, expect.objectContaining({ title: "Torah Wellsprings" }));
+    mocks.gate.mockResolvedValue(new Response("Closed", { status: 503 }));
+    expect((await request()).status).toBe(503);
+    expect(mocks.direct).not.toHaveBeenCalled();
   });
 
   it("gives the closed gate precedence over a failed lookup", async () => {

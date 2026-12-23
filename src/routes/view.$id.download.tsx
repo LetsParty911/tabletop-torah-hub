@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readCorrelation, recordDownloadRouteFailure, resolveWaitUntil, runInBackground } from "@/lib/pdf-route-diagnostics.server";
+import { readCorrelation, recordDirectDownloadRedirect, recordDownloadRouteFailure, resolveWaitUntil, runInBackground } from "@/lib/pdf-route-diagnostics.server";
 import { buildDownloadServedRow, type DownloadCatalogRow } from "@/lib/download-served";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
@@ -106,8 +106,12 @@ async function recordDownloadServed(
 // making the visitor wait. Never fall back to awaiting analytics here: a slow
 // Supabase read/write must not delay or prevent delivery of a valid PDF.
 async function queueDownloadTracking(request: Request, id: string, filename: string, catalog: DownloadCatalogRow): Promise<void> {
-  // No correlated action means no event and no runtime hook to resolve.
-  if (!readCorrelation(request)) return;
+  // No correlated action means no visitor event: at most one is added to the
+  // separate daily count of direct links, which holds no visitor details.
+  if (!readCorrelation(request)) {
+    try { await recordDirectDownloadRedirect(request, id, catalog); } catch { /* never affects delivery */ }
+    return;
+  }
   try {
     await runInBackground(recordDownloadServed(request, id, filename, catalog), await resolveWaitUntil(request));
   } catch (err) {
@@ -195,7 +199,7 @@ export const Route = createFileRoute("/view/$id/download")({
             return new Response("Download temporarily unavailable", { status: 500, headers: { ...NOINDEX, "Server-Timing": routeTimings.join(", ") } });
           }
           if (!row || !row.published || !row.file_path) {
-            await recordDownloadRouteFailure(request, id, 404);
+            await recordDownloadRouteFailure(request, id, 404, row ?? null);
             return new Response("Not found", { status: 404, headers: { ...NOINDEX, "Server-Timing": routeTimings.join(", ") } });
           }
 

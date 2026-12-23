@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       blocked_visits: {
@@ -32,7 +27,6 @@ export type Database = {
           region: string | null
           user_agent: string | null
         }
-        ComputedFields: never
         Insert: {
           action: string
           block_reason: string
@@ -85,7 +79,6 @@ export type Database = {
           utm_medium: string | null
           utm_source: string | null
         }
-        ComputedFields: never
         Insert: {
           country?: string | null
           created_at?: string
@@ -129,7 +122,6 @@ export type Database = {
           provider: string | null
           region: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -154,7 +146,7 @@ export type Database = {
       }
       hidden_gem_editions: {
         Row: {
-          content: NonNullable<Json>
+          content: Json
           parsha_key: string
           question: string
           reading_date: string
@@ -164,9 +156,8 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
-        ComputedFields: never
         Insert: {
-          content: NonNullable<Json>
+          content: Json
           parsha_key: string
           question: string
           reading_date: string
@@ -177,7 +168,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          content?: NonNullable<Json>
+          content?: Json
           parsha_key?: string
           question?: string
           reading_date?: string
@@ -203,7 +194,6 @@ export type Database = {
           visitor_id: string
           watched_seconds: number | null
         }
-        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -246,7 +236,6 @@ export type Database = {
           visitor_key: string | null
           visitor_key_source: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           classification?: string
@@ -275,6 +264,36 @@ export type Database = {
         }
         Relationships: []
       }
+      pdf_direct_route_daily: {
+        Row: {
+          day: string
+          outcome: string
+          publication_id: string
+          request_class: string
+          requests: number
+          route: string
+          updated_at: string
+        }
+        Insert: {
+          day: string
+          outcome: string
+          publication_id: string
+          request_class: string
+          requests?: number
+          route: string
+          updated_at?: string
+        }
+        Update: {
+          day?: string
+          outcome?: string
+          publication_id?: string
+          request_class?: string
+          requests?: number
+          route?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       site_maintenance: {
         Row: {
           enabled: boolean
@@ -282,7 +301,6 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
-        ComputedFields: never
         Insert: {
           enabled?: boolean
           id?: number
@@ -312,7 +330,6 @@ export type Database = {
           request_path: string | null
           verdict: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -348,7 +365,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      record_pdf_direct_route: {
+        Args: {
+          p_day: string
+          p_outcome: string
+          p_publication_id: string
+          p_request_class: string
+          p_route: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -481,3 +507,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

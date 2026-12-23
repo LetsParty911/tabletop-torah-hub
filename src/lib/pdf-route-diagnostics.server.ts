@@ -7,6 +7,14 @@
  * only when v matches the first-party tftt_vid cookie; forged or incomplete
  * identifiers are discarded. No IP, raw user agent, or query string is stored.
  *
+ * Publication title, series, parsha and year come only from the catalogue row
+ * the route just validated, never from query parameters.
+ *
+ * Requests WITHOUT validated correlation (a pasted or shared link, a new tab)
+ * never enter visitor analytics. They add one to a daily count per publication
+ * in a separate store that holds no visitor, session, IP, user agent, referrer
+ * or location. A counted redirect is not a finished download or a reading.
+ *
  * Root cause of the earlier zero-row result: this module used
  * `@vercel/functions` waitUntil, which is a silent no-op outside Vercel. On the
  * Cloudflare Worker runtime the floating write was cancelled once the 302 was
@@ -21,6 +29,34 @@ export const FALLBACK_WAIT_MS = 250;
 
 export type PdfRouteStatus = 302 | 404 | 500;
 
+/** Catalogue fields of the pdfs row the route read. Never client supplied. */
+export type PdfCatalogIdentity = {
+  title?: string | null;
+  publication?: string | null;
+  parsha_key?: string | null;
+  jewish_year?: number | string | null;
+};
+
+const CATALOG_COLUMNS = ["publication_title", "publication_series", "parsha", "jewish_year"] as const;
+
+function clean(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, 300) : null;
+}
+
+/** Row fields taken from the validated catalogue row; empty when none was read. */
+export function catalogFields(catalog: PdfCatalogIdentity | null | undefined): {
+  publication_title?: string | null; publication_series?: string | null; parsha?: string | null; jewish_year?: number | null;
+} {
+  if (!catalog) return {};
+  const year = Number(catalog.jewish_year);
+  return {
+    publication_title: clean(catalog.title),
+    publication_series: clean(catalog.publication),
+    parsha: clean(catalog.parsha_key),
+    jewish_year: Number.isFinite(year) && year > 0 ? Math.trunc(year) : null,
+  };
+}
+
 export interface PdfOutcomeRow {
   event_id: string;
   event_name: "pdf_route_result" | "download_route_failed";
@@ -31,6 +67,10 @@ export interface PdfOutcomeRow {
   is_internal: boolean;
   path: string;
   publication_id: string;
+  publication_title?: string | null;
+  publication_series?: string | null;
+  parsha?: string | null;
+  jewish_year?: number | null;
   metadata: { action_id: string; http_status: PdfRouteStatus; outcome: "redirect_issued" | "route_failed" };
 }
 
@@ -73,8 +113,10 @@ export function buildOutcomeRow(
   internal: boolean,
   now: Date,
   route: "pdf" | "download" = "pdf",
+  catalog?: PdfCatalogIdentity | null,
 ): PdfOutcomeRow {
   return {
+    ...catalogFields(catalog),
     event_id: (route === "download" ? "download-failed-" : "pdf-outcome-") + c.action,
     event_name: route === "download" ? "download_route_failed" : "pdf_route_result",
     occurred_at: now.toISOString(),
@@ -99,6 +141,7 @@ export async function writePdfOutcome(
   status: PdfRouteStatus,
   deps: PdfOutcomeDeps,
   route: "pdf" | "download" = "pdf",
+  catalog?: PdfCatalogIdentity | null,
 ): Promise<boolean> {
   try {
     const c = readCorrelation(request);
@@ -107,12 +150,120 @@ export async function writePdfOutcome(
     const internal = await deps.isInternal(request).catch(() => false);
     if (internal) return false;
     if (route === "download" && status === 302) return false; // Success uses download_served.
-    await deps.write(buildOutcomeRow(c, publicationId, status, false, deps.now(), route));
+    await deps.write(buildOutcomeRow(c, publicationId, status, false, deps.now(), route, catalog));
     return true;
   } catch (e) {
     console.error("[pdf-route-diagnostics] write failed", e instanceof Error ? e.message : "unknown");
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Direct (uncorrelated) requests: counts only, never visitor analytics.
+// ---------------------------------------------------------------------------
+
+export const UNKNOWN_PUBLICATION_ID = "00000000-0000-0000-0000-000000000000";
+export type DirectRequestClass = "direct" | "unverified_link";
+export type DirectRouteOutcome = "redirect_issued" | "not_found" | "route_failed";
+
+export interface DirectRouteCount {
+  day: string; // New York calendar day
+  publication_id: string;
+  route: "pdf" | "download";
+  outcome: DirectRouteOutcome;
+  request_class: DirectRequestClass;
+}
+
+export interface DirectRouteDeps {
+  isAutomated: (ua: string) => boolean;
+  isInternal: (request: Request) => Promise<boolean>;
+  increment: (count: DirectRouteCount) => Promise<void>;
+  now: () => Date;
+}
+
+function newYorkDay(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * Pure and synchronous. Null means "do not count": a browser prefetch or
+ * prerender, a background fetch made by a page (My Shabbos Table assembly,
+ * thumbnails), an admin link, or a preview/builder host. "unverified_link"
+ * means tracking parameters were present but did not pass validation.
+ */
+export function directRequestClass(request: Request): DirectRequestClass | null {
+  if (request.method !== "GET") return null;
+  let url: URL;
+  try { url = new URL(request.url); } catch { return null; }
+  if (url.searchParams.get("admin") === "1") return null;
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".lovableproject.com") || host.includes("preview--")) return null;
+  const h = request.headers;
+  const purpose = `${h.get("sec-purpose") ?? ""} ${h.get("purpose") ?? ""} ${h.get("x-purpose") ?? ""} ${h.get("x-moz") ?? ""}`.toLowerCase();
+  if (/prefetch|prerender|preview/.test(purpose)) return null;
+  const dest = h.get("sec-fetch-dest");
+  if (dest && dest !== "document") return null;
+  const mode = h.get("sec-fetch-mode");
+  if (mode && mode !== "navigate") return null;
+  if (/(^|\/\/|\.)lovable\.(dev|app)\b|lovableproject\.com/.test((h.get("referer") ?? "").toLowerCase())) return null;
+  return ["a", "s", "v"].some((key) => url.searchParams.has(key)) ? "unverified_link" : "direct";
+}
+
+export function buildDirectRouteCount(
+  requestClass: DirectRequestClass,
+  publicationId: string,
+  known: boolean,
+  route: "pdf" | "download",
+  status: PdfRouteStatus,
+  now: Date,
+): DirectRouteCount {
+  return {
+    day: newYorkDay(now),
+    // An id that matched no catalogue row is caller-chosen: never store it.
+    publication_id: known && UUID.test(publicationId) ? publicationId.toLowerCase() : UNKNOWN_PUBLICATION_ID,
+    route,
+    outcome: status === 302 ? "redirect_issued" : status === 404 ? "not_found" : "route_failed",
+    request_class: requestClass,
+  };
+}
+
+/** Adds one to the daily count. Never throws. Returns whether it counted. */
+export async function writeDirectRoute(
+  request: Request,
+  publicationId: string,
+  known: boolean,
+  status: PdfRouteStatus,
+  deps: DirectRouteDeps,
+  route: "pdf" | "download" = "pdf",
+): Promise<boolean> {
+  try {
+    // A validated action is already one row in visitor analytics: never count it twice.
+    if (readCorrelation(request)) return false;
+    const requestClass = directRequestClass(request);
+    if (!requestClass) return false;
+    if (deps.isAutomated(request.headers.get("user-agent") ?? "")) return false;
+    if (await deps.isInternal(request).catch(() => false)) return false;
+    await deps.increment(buildDirectRouteCount(requestClass, publicationId, known, route, status, deps.now()));
+    return true;
+  } catch (e) {
+    console.error("[pdf-route-diagnostics] direct count failed", e instanceof Error ? e.message : "unknown");
+    return false;
+  }
+}
+
+/** Retries once without the catalogue columns if the store rejects them. */
+export async function upsertOutcomeRow(
+  row: PdfOutcomeRow,
+  upsert: (row: Record<string, unknown>) => Promise<{ error: { message: string } | null }>,
+): Promise<void> {
+  const first = await upsert(row as unknown as Record<string, unknown>);
+  if (!first.error) return;
+  const legacy: Record<string, unknown> = { ...row };
+  let dropped = false;
+  for (const column of CATALOG_COLUMNS) if (column in legacy) { delete legacy[column]; dropped = true; }
+  if (!dropped) throw new Error(first.error.message);
+  const second = await upsert(legacy);
+  if (second.error) throw new Error(second.error.message);
 }
 
 type WaitUntilFn = (p: Promise<unknown>) => void;
@@ -168,18 +319,43 @@ async function defaultDeps(): Promise<PdfOutcomeDeps> {
     isAutomated: isAutomatedAgent,
     isInternal: isInternalRequest,
     now: () => new Date(),
-    write: async (row) => {
-      const { error } = await getSupabaseAdmin()
-        .from("analytics_events")
-        .upsert(row, { onConflict: "event_id", ignoreDuplicates: true });
+    write: (row) => upsertOutcomeRow(row, async (candidate) => getSupabaseAdmin()
+      .from("analytics_events")
+      .upsert(candidate, { onConflict: "event_id", ignoreDuplicates: true })),
+  };
+}
+
+async function defaultDirectDeps(): Promise<DirectRouteDeps> {
+  const [{ isAutomatedAgent }, { isInternalRequest }, { supabaseAdmin }] = await Promise.all([
+    import("@/lib/request-telemetry.server"),
+    import("@/lib/internal-marker.server"),
+    import("@/integrations/supabase/client.server"),
+  ]);
+  return {
+    isAutomated: isAutomatedAgent,
+    isInternal: isInternalRequest,
+    now: () => new Date(),
+    increment: async (count) => {
+      const { error } = await supabaseAdmin.rpc("record_pdf_direct_route", {
+        p_day: count.day, p_publication_id: count.publication_id, p_route: count.route,
+        p_outcome: count.outcome, p_request_class: count.request_class,
+      });
       if (error) throw new Error(error.message);
     },
   };
 }
 
+export interface PdfRouteExtra {
+  /** The pdfs row the route read, if any. */
+  catalog?: PdfCatalogIdentity | null;
+  /** Test seam for the direct-request counter. */
+  directDeps?: DirectRouteDeps;
+}
+
 /**
- * Called by the PDF route before returning. Cheap pre-check first so requests
- * without valid correlation never touch the runtime or database. Never throws.
+ * Called by the PDF route before returning. A validated action writes one
+ * visitor-analytics row; any other countable request adds one to the daily
+ * direct count; everything else returns at once. Never throws.
  */
 export async function recordPdfRouteOutcome(
   request: Request,
@@ -188,16 +364,26 @@ export async function recordPdfRouteOutcome(
   depsOverride?: PdfOutcomeDeps,
   waitUntilOverride?: WaitUntilFn | null,
   route: "pdf" | "download" = "pdf",
+  extra: PdfRouteExtra = {},
 ): Promise<void> {
   try {
-    if (!readCorrelation(request)) return;
-    const task = (async () => writePdfOutcome(request, publicationId, status, depsOverride ?? (await defaultDeps()), route))();
+    const correlated = Boolean(readCorrelation(request));
+    if (!correlated && !directRequestClass(request)) return;
+    const task = correlated
+      ? (async () => writePdfOutcome(request, publicationId, status, depsOverride ?? (await defaultDeps()), route, extra.catalog))()
+      : (async () => writeDirectRoute(request, publicationId, Boolean(extra.catalog), status, extra.directDeps ?? (await defaultDirectDeps()), route))();
     const wu = waitUntilOverride !== undefined ? waitUntilOverride : await resolveWaitUntil(request);
     await runInBackground(task, wu);
   } catch { /* never interfere with file delivery */ }
 }
 
 /** Only failures on the individual Download PDF route use this diagnostic. */
-export function recordDownloadRouteFailure(request: Request, publicationId: string, status: 404 | 500): Promise<void> {
-  return recordPdfRouteOutcome(request, publicationId, status, undefined, undefined, "download");
+export function recordDownloadRouteFailure(request: Request, publicationId: string, status: 404 | 500, catalog?: PdfCatalogIdentity | null): Promise<void> {
+  return recordPdfRouteOutcome(request, publicationId, status, undefined, undefined, "download", { catalog: catalog ?? null });
+}
+
+/** A validated download redirect reached without correlation: count it, nothing more. */
+export function recordDirectDownloadRedirect(request: Request, publicationId: string, catalog: PdfCatalogIdentity): Promise<void> {
+  if (readCorrelation(request)) return Promise.resolve(); // download_served owns correlated actions
+  return recordPdfRouteOutcome(request, publicationId, 302, undefined, undefined, "download", { catalog });
 }
