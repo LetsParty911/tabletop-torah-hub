@@ -11,11 +11,14 @@ const RESVG_WASM_URL = "https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm"
 
 type SerifFonts = { regular: ArrayBuffer; bold: ArrayBuffer };
 
-let rendererPromise: Promise<{
+// Only finished results are kept between requests. An in-progress promise is
+// never stored at module scope: on the hosting runtime a promise can settle
+// only in the request that created it, so a later request awaiting it fails.
+let rendererReady: {
   satori: typeof import("satori/standalone").default;
   Resvg: typeof import("@resvg/resvg-wasm").Resvg;
-}> | null = null;
-let fontsPromise: Promise<SerifFonts> | null = null;
+} | null = null;
+let fontsReady: SerifFonts | null = null;
 
 async function fetchWasm(url: string) {
   const res = await fetch(url);
@@ -24,9 +27,10 @@ async function fetchWasm(url: string) {
 }
 
 /** Compile the layout + raster engines once per isolate. */
-function getRenderer() {
-  if (!rendererPromise) {
-    rendererPromise = (async () => {
+async function getRenderer() {
+  if (rendererReady) return rendererReady;
+  {
+    {
       const [{ default: satori, init }, resvg] = await Promise.all([
         import("satori/standalone"),
         import("@resvg/resvg-wasm"),
@@ -42,19 +46,17 @@ function getRenderer() {
         // A hot-reloaded module may have initialized resvg already; that's fine.
         if (!String((e as Error)?.message ?? e).includes("Already initialized")) throw e;
       }
-      return { satori, Resvg: resvg.Resvg };
-    })().catch((e) => {
-      rendererPromise = null;
-      throw e;
-    });
+      rendererReady = { satori, Resvg: resvg.Resvg };
+      return rendererReady;
+    }
   }
-  return rendererPromise;
 }
 
 /** Playfair Display TTFs so the card matches the site's serif. */
-function getFonts() {
-  if (!fontsPromise) {
-    fontsPromise = (async () => {
+async function getFonts() {
+  if (fontsReady) return fontsReady;
+  {
+    {
       const load = async (weight: 400 | 700) => {
         const css = await fetch(
           `https://fonts.googleapis.com/css?family=Playfair+Display:${weight}`,
@@ -68,36 +70,31 @@ function getFonts() {
         return font.arrayBuffer();
       };
       const [regular, bold] = await Promise.all([load(400), load(700)]);
-      return { regular, bold };
-    })().catch((e) => {
-      fontsPromise = null;
-      throw e;
-    });
+      fontsReady = { regular, bold };
+      return fontsReady;
+    }
   }
-  return fontsPromise;
 }
 
 type Node = { type: string; props: Record<string, unknown> };
 const el = (type: string, props: Record<string, unknown>): Node => ({ type, props });
 
-let watermarkPromise: Promise<string | null> | null = null;
+let watermarkReady: string | null = null;
 
 /** Circular brand icon, inlined as a data URI so satori can draw it. */
-function getWatermark(request: Request) {
-  if (!watermarkPromise) {
-    watermarkPromise = (async () => {
-      const res = await fetch(new URL("/og-icon.png", request.url).toString());
-      if (!res.ok) return null;
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      let binary = "";
-      for (const b of bytes) binary += String.fromCharCode(b);
-      return `data:image/png;base64,${btoa(binary)}`;
-    })().catch(() => {
-      watermarkPromise = null;
-      return null;
-    });
+async function getWatermark(request: Request): Promise<string | null> {
+  if (watermarkReady) return watermarkReady;
+  try {
+    const res = await fetch(new URL("/og-icon.png", request.url).toString());
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let binary = "";
+    for (const b of bytes) binary += String.fromCharCode(b);
+    watermarkReady = `data:image/png;base64,${btoa(binary)}`;
+    return watermarkReady;
+  } catch {
+    return null;
   }
-  return watermarkPromise;
 }
 
 /** Trim to a word boundary so long publication titles never overflow. */

@@ -7,7 +7,8 @@ export type ListedNetwork="VPN"|"Tor";
 type Range={base:number;mask:number};
 type Snapshot={vpn:Range[];tor:Set<number>;updated:number;state:"ok"|"stale"|"unavailable"};
 let snapshot:Snapshot={vpn:[],tor:new Set(),updated:0,state:"unavailable"};
-let inProgress:Promise<void>|null=null;
+// Refresh attempts are throttled by time; an in-progress promise is never shared across requests.
+let refreshStartedAt=0;
 const REFRESH=24*3600000;
 const MAX_STALE=72*3600000;
 export function ipv4Number(input:string):number|null{
@@ -73,8 +74,12 @@ export async function checkKnownNetwork(ip:string):Promise<{signal:ListedNetwork
  // v4 only until a separately validated v6 list format is added.
  const num=ipv4Number(ip);
  if(num===null)return {signal:null,status:ip.includes(":")?"ipv6_unchecked":"invalid_ip"};
- if(Date.now()-snapshot.updated>REFRESH&&!inProgress)inProgress=refresh().finally(()=>{inProgress=null;});
- if(inProgress&&snapshot.state==="unavailable")await inProgress;
+ if(Date.now()-snapshot.updated>REFRESH&&Date.now()-refreshStartedAt>10000){
+  refreshStartedAt=Date.now();
+  const own=refresh();
+  // Wait only when no list exists yet; otherwise serve the current list while this request refreshes it.
+  if(snapshot.state==="unavailable")await own;
+ }
  const usable=snapshot.state!=="unavailable"&&Date.now()-snapshot.updated<MAX_STALE;
  if(!usable)return {signal:null,status:"lists_unavailable"};
  if(snapshot.tor.has(num))return {signal:"Tor",status:snapshot.state};

@@ -3,7 +3,6 @@
 export type IpapiVerdict = { vpn: boolean; proxy: boolean; tor: boolean; operator: string|null };
 export type IpapiCheck = { value: IpapiVerdict|null; status: string; source:"provider"|"cache"|"skipped"; elapsed:number };
 const cache=new Map<string,{result:IpapiCheck;expires:number}>();
-const pending=new Map<string,Promise<IpapiCheck>>();
 let keyVersion:string|null=null;
 let pauseUntil=0;
 const maxEntries=2500;
@@ -26,14 +25,13 @@ export function getIpapiKey(request:Request):string|null {
 }
 export async function checkIpapi(ip:string,key:string|null):Promise<IpapiCheck>{
  if(!key)return {value:null,status:"not_configured",source:"skipped",elapsed:0};
- if(key!==keyVersion){cache.clear();pending.clear();pauseUntil=0;keyVersion=key;}
+ if(key!==keyVersion){cache.clear();pauseUntil=0;keyVersion=key;}
  const now=Date.now();
  if(now<pauseUntil)return {value:null,status:"quota_paused",source:"skipped",elapsed:0};
  const hit=cache.get(ip);
  if(hit&&hit.expires>now)return {...hit.result,source:"cache",elapsed:0};
- const inflight=pending.get(ip);
- if(inflight)return inflight.then(v=>({...v,source:"cache" as const}));
- const task:Promise<IpapiCheck>=(async()=>{
+ // Each request performs its own lookup; in-progress lookups are never shared across requests.
+ {
   const started=Date.now(),controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),1400);
   let value:IpapiVerdict|null=null,status="lookup_error";
@@ -52,6 +50,5 @@ export async function checkIpapi(ip:string,key:string|null):Promise<IpapiCheck>{
   if(cache.size>=maxEntries)cache.delete(cache.keys().next().value!);
   cache.set(ip,{result,expires:Date.now()+(value?(value.vpn||value.proxy||value.tor?3600000:6*3600000):120000)});
   return result;
- })().finally(()=>pending.delete(ip));
- pending.set(ip,task);return task;
+ }
 }

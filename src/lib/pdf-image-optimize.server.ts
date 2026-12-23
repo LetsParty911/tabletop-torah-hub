@@ -44,7 +44,8 @@ type JpegCodec = {
   ) => Promise<ArrayBuffer>;
 };
 
-let codecPromise: Promise<JpegCodec> | null = null;
+// Only the finished codec is kept between requests, never an in-progress promise.
+let codecReady: JpegCodec | null = null;
 
 function base64ToArrayBuffer(b64: string): ArrayBuffer {
   const bin = Buffer.from(b64, "base64");
@@ -57,9 +58,10 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
  * request time - fully self-contained, no runtime network dependency, and
  * no cold-start latency spent waiting on an external host.
  */
-function getJpegCodec(): Promise<JpegCodec> {
-  if (!codecPromise) {
-    const promise = (async (): Promise<JpegCodec> => {
+async function getJpegCodec(): Promise<JpegCodec> {
+  if (codecReady) return codecReady;
+  {
+    {
       const [decodeMod, encodeMod, { MOZJPEG_DEC_WASM_B64 }, { MOZJPEG_ENC_WASM_B64 }] = await Promise.all([
         import("@jsquash/jpeg/decode.js"),
         import("@jsquash/jpeg/encode.js"),
@@ -78,15 +80,10 @@ function getJpegCodec(): Promise<JpegCodec> {
       // constructor and the actual decode() output is a plain
       // {width,height,data} object - functionally identical to what this
       // module needs, just not structurally typed the same. Safe to cast.
-      return { decode: decodeMod.default, encode: encodeMod.default } as unknown as JpegCodec;
-    })().catch((e) => {
-      codecPromise = null;
-      throw e;
-    });
-    codecPromise = promise;
-    return promise;
+      codecReady = { decode: decodeMod.default, encode: encodeMod.default } as unknown as JpegCodec;
+      return codecReady;
+    }
   }
-  return codecPromise;
 }
 
 /**
