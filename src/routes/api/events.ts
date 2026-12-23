@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isShulPosterSource } from "@/lib/source-group";
-import { toIntroVideoRow, type IntroVideoRow } from "@/lib/intro-video";
+import {
+  classifyIntroVideoTraffic, isIntroVideoSchemaBehind, toIntroVideoRow, toLegacyIntroVideoRows, type IntroVideoRow,
+} from "@/lib/intro-video";
+import { isInfrastructureOrganization, isQaTestOrganization } from "@/lib/traffic-confidence";
 import {
   getRequestTelemetry,
   isAdminPath,
@@ -101,7 +104,11 @@ export const Route = createFileRoute("/api/events")({
           const isInternal = await isInternalRequest(request);
           // The owner's marked browser is excluded at ingest, including from
           // raw events and visitor-alert triggers. Never trust a payload flag.
-          if (isInternal) return new Response(null, { status: 204 });
+          // Only its introduction-video activity is kept, in the video table
+          // alone and labelled "owner", so it can never reach reader reports.
+          if (isInternal && !incoming.some((raw) => (raw as { event_name?: unknown } | null)?.event_name === "intro_video")) {
+            return new Response(null, { status: 204 });
+          }
 
           // Approximate, network-derived location only, alongside the raw
           // client IP, User-Agent and request header telemetry.
@@ -115,6 +122,14 @@ export const Route = createFileRoute("/api/events")({
           // Introduction-video activity is kept in its own table, never in the
           // canonical analytics rows, and carries no referral or campaign data.
           const videoRows: IntroVideoRow[] = [];
+          const networkOrganization = geo.asOrganization ?? t.asOrganization;
+          const videoTrafficClass = classifyIntroVideoTraffic({
+            ownerDevice: isInternal,
+            qaNetwork: isQaTestOrganization(networkOrganization),
+            infrastructureNetwork: isInfrastructureOrganization(networkOrganization),
+            networkKnown: Boolean(networkOrganization?.trim()),
+            siteHost: request.headers.get("origin") || referer || request.headers.get("host") || request.url,
+          });
 
           for (const raw of incoming.slice(0, 50)) {
             if (!raw || typeof raw !== "object") continue;
@@ -143,10 +158,12 @@ export const Route = createFileRoute("/api/events")({
                 : new Date().toISOString();
 
             if (eventName === "intro_video") {
-              const videoRow = toIntroVideoRow(e, occurred, deviceType);
+              const videoRow = toIntroVideoRow(e, occurred, deviceType, videoTrafficClass);
               if (videoRow) videoRows.push(videoRow);
               continue;
             }
+            // Nothing else from the owner's marked browser is ever stored.
+            if (isInternal) continue;
 
             const jy = Number(e["jewish_year"]);
 
@@ -216,9 +233,15 @@ export const Route = createFileRoute("/api/events")({
 
           if (videoRows.length) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { error: videoError } = await supabaseAdmin
-              .from("intro_video_events")
-              .upsert(videoRows, { onConflict: "event_id", ignoreDuplicates: true });
+            const table = supabaseAdmin.from("intro_video_events");
+            const options = { onConflict: "event_id", ignoreDuplicates: true };
+            let { error: videoError } = await table.upsert(videoRows as never, options);
+            // Before the audit columns are added to the database, keep what the
+            // table can hold today instead of losing the activity.
+            if (videoError && isIntroVideoSchemaBehind(videoError.message)) {
+              const legacyRows = toLegacyIntroVideoRows(videoRows);
+              videoError = legacyRows.length ? (await table.upsert(legacyRows as never, options)).error : null;
+            }
             if (videoError) console.error("[api/events] video insert failed", videoError.message);
           }
 

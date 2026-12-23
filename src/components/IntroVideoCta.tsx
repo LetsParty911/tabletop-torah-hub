@@ -5,8 +5,8 @@ import videoAsset from "@/assets/tftt-introduction-90s.mp4.asset.json";
 import posterAsset from "@/assets/tftt-introduction-poster.jpg.asset.json";
 import { flushEvents, trackFp } from "@/lib/first-party-analytics";
 import {
-  INTRO_VIDEO_ID, accumulateWatched, claimOncePerSession, isGenuineCompletion, reachedMilestones, unreportedWatchSeconds,
-  type IntroVideoAction,
+  INTRO_VIDEO_ID, claimOncePerSession, createPlaybackTracker, mediaErrorCode,
+  type IntroVideoSignal, type PlaybackTracker,
 } from "@/lib/intro-video";
 
 type Placement = "homepage" | "about";
@@ -18,49 +18,44 @@ type Placement = "homepage" | "about";
 export function IntroVideoCta({ placement, className = "" }: { placement: Placement; className?: string }) {
   const [open, setOpen] = useState(false);
   const reported = useRef(new Set<string>());
-  const watched = useRef(0);
-  const lastTime = useRef(0);
-  const reportedWatch = useRef(0);
+  const tracker = useRef<PlaybackTracker | null>(null);
   const banner = useRef<HTMLElement>(null);
 
-  const report = (action: IntroVideoAction) => {
-    if (!claimOncePerSession(action, reported.current)) return;
-    trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, action, placement } });
+  const send = (signal: IntroVideoSignal) => {
+    trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, placement, ...signal } });
   };
 
-  // Seconds actually played since the last report. Sent when the player
-  // closes, ends or the page is hidden, so nothing is counted twice.
-  const reportWatchTime = () => {
-    const seconds = unreportedWatchSeconds(watched.current, reportedWatch.current);
-    if (!seconds) return;
-    reportedWatch.current = watched.current;
-    trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, action: "watch_time", placement, watched_seconds: seconds } });
-  };
-
+  // Opening the player is one attempt with its own id; it is not playback.
   const onOpenChange = (next: boolean) => {
-    if (next && !open) { watched.current = 0; lastTime.current = 0; reportedWatch.current = 0; report("click"); }
-    if (!next && open) reportWatchTime();
+    if (next && !open) { tracker.current = createPlaybackTracker(send); tracker.current.opened(); }
+    if (!next && open) { tracker.current?.flush(); tracker.current = null; }
     setOpen(next);
   };
 
-  // One impression per browser session, only once the banner is really on screen.
+  // One impression per placement per browser session, only once the banner is really on screen.
   useEffect(() => {
     const node = banner.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) { report("impression"); observer.disconnect(); }
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (claimOncePerSession("impression", reported.current, placement)) {
+        trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, action: "impression", placement } });
+      }
     }, { threshold: 0.5 });
     observer.observe(node);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Seconds played are sent when the page is hidden or left; each second once.
   useEffect(() => {
     if (!open) return;
-    const onHide = () => { reportWatchTime(); flushEvents(); };
+    const onHide = () => { tracker.current?.flush(); flushEvents(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") onHide(); };
     window.addEventListener("pagehide", onHide);
-    return () => window.removeEventListener("pagehide", onHide);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { window.removeEventListener("pagehide", onHide); document.removeEventListener("visibilitychange", onVisibility); };
   }, [open]);
 
   return (
@@ -103,18 +98,18 @@ export function IntroVideoCta({ placement, className = "" }: { placement: Placem
               height={1528}
               aria-label="Torah For The Table 90-second introduction"
               className="max-h-full w-auto max-w-full sm:max-h-[calc(92dvh-3.75rem)] sm:rounded-b-xl"
-              onPlay={(e) => { lastTime.current = e.currentTarget.currentTime; report("start"); }}
-              onSeeked={(e) => { lastTime.current = e.currentTarget.currentTime; }}
+              onPlaying={(e) => tracker.current?.playing(e.currentTarget.currentTime)}
+              onSeeking={() => tracker.current?.seeking()}
+              onSeeked={(e) => tracker.current?.seeked(e.currentTarget.currentTime)}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget;
-                if (v.seeking || v.paused) { lastTime.current = v.currentTime; return; }
-                watched.current = accumulateWatched(watched.current, lastTime.current, v.currentTime);
-                lastTime.current = v.currentTime;
-                for (const action of reachedMilestones(watched.current, v.duration)) report(action);
+                tracker.current?.tick(v.currentTime, v.duration, v.seeking || v.paused, v.playbackRate);
               }}
-              onEnded={(e) => { if (isGenuineCompletion(watched.current, e.currentTarget.duration)) report("complete"); reportWatchTime(); }}
+              onPause={() => tracker.current?.flush()}
+              onEnded={(e) => tracker.current?.ended(e.currentTarget.duration)}
+              onError={(e) => tracker.current?.error(mediaErrorCode(e.currentTarget.error?.code))}
             >
-              <source src={videoAsset.url} type="video/mp4" />
+              <source src={videoAsset.url} type="video/mp4" onError={() => tracker.current?.error("src_not_supported")} />
             </video>
           </div>
         </DialogPrimitive.Content>
