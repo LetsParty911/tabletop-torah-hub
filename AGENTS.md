@@ -39,5 +39,3 @@
 - Originals readership review lives in src/lib/originals-readership.ts on the report's human-qualified rows; series are matched by title/aliases for reporting only. Why: events carry PDF ids and titles, not series ids.
 - Resolve download attribution against batched global action/session evidence before slicing reports; earliest evidence owns the reporting instant, matching the external view, while raw rows and qualification stay unchanged. Why: midnight, delayed redirects and retries cannot double-count across periods.
 - Required PDF CI suites must emit verified JSON results with no missing, empty or skipped suites. Why: filename filters cannot silently narrow an allowlist again.
-- No in-progress promise at server module scope; edge cache optional (guard test no-shared-request-promises). Why: host settles a promise only in its own request.
-- Unsubscribes use markUnsubscribed; signup answers use publicSubscribeSuccess. Why: no list-status leak.
