@@ -67,6 +67,14 @@ export default function OwnerSummary({
   const { report } = data;
   const m = report.metrics;
   const confidence = report.confidence;
+  // Older saved reports and test fixtures may not carry this section.
+  const adoption = (report as { featureAdoption?: typeof report.featureAdoption }).featureAdoption;
+  const linkTags = adoption ? [
+    ...adoption.linkTags.refs.map((t) => ({ ...t, label: `ref: ${t.label}` })),
+    ...adoption.linkTags.clickIds.map((t) => ({ ...t, label: `Ad click (${t.label})` })),
+    ...adoption.linkTags.terms.map((t) => ({ ...t, label: `utm_term: ${t.label}` })),
+    ...adoption.linkTags.ids.map((t) => ({ ...t, label: `utm_id: ${t.label}` })),
+  ] : [];
   // The retention endpoint reads up to 120 days of canonical history. Fetch
   // only after an explicit action, and share the result between both panels.
   const [retention, setRetention] = useState<{
@@ -262,6 +270,25 @@ export default function OwnerSummary({
           <Stat label="PDF requests diagnosed" value={m.pdfRouteTracked} note="New tracking only; older opens have no route result" />
           <Stat label="Chooser used" value={m.chooserSelections} note="Guided choices made" />
           <Stat label="My Table" value={m.myTableAdds} note={`${m.myTableOpens} opened the list`} />
+          {adoption && (
+            <>
+              <Stat
+                label="Print copies prepared"
+                value={adoption.tablePdf.attempts}
+                note={`${adoption.tablePdf.ready} ready · ${adoption.tablePdf.failed} failed`}
+              />
+              <Stat
+                label="Print copies opened"
+                value={adoption.tablePdf.opened}
+                note={`${adoption.tablePdf.saved} saved · opening is not proof of printing`}
+              />
+              <Stat
+                label="Favorites saved"
+                value={adoption.favorites.saves}
+                note={`${adoption.favorites.removes} removed · My Favorites opened ${adoption.favorites.viewOpens} times`}
+              />
+            </>
+          )}
           <Stat label="Signups" value={m.signups} note="Weekly email" />
         </div>
       </Block>
@@ -322,6 +349,19 @@ export default function OwnerSummary({
             )}
           </div>
         </div>
+        {linkTags.length > 0 && (
+          <div className="mt-6">
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground">Extra link tags (visits)</h4>
+            <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm md:grid-cols-3">
+              {linkTags.slice(0, 12).map((item) => (
+                <li key={item.label} className="flex justify-between gap-3">
+                  <span className="break-all">{item.label}</span>
+                  <span>{item.sessions}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Block>
 
       <Block title="What worked">

@@ -38,6 +38,7 @@ Admin routes are excluded on both client and ingest server. `/admin`, `/admin/*`
 | `publication_impression` | Publication card sufficiently visible; deduped per page view                                            |
 | `publication_click`      | Publication card interaction                                                                            |
 | `filter_change`          | Audience/length/content filter change                                                                   |
+| `my_table_pdf`           | My Shabbos Table print copy step: `metadata.action` = prepare / ready / failed / open / save, one `attempt_id` per preparation; never a publication action or proof of printing |
 | `search`                 | Submitted search                                                                                        |
 | `pdf_open`               | Embedded publication PDF viewer successfully loaded; a mobile detail-page visit alone is not a PDF open |
 | `download`               | User-initiated download action/request; one event per click/action                                      |

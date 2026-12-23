@@ -1,2 +1,3 @@
 # src/lib
 - Uncorrelated /pdf and /download requests never enter canonical analytics: they only increment Cloud public.pdf_direct_route_daily (counts, no identifiers); missing titles are joined by exact publication id at report time. Why: no fabricated visitors, no rewritten history.
+- Feature adoption counts live in the pure feature-adoption helper: Favorites stay `filter_change` rows (filter=favorites), print copies are one `my_table_pdf` event per step keyed by attempt id with no publication id, and click-ID link tags store the kind only. Why: no double counts, no inflated PDF metrics, no per-click identifiers.

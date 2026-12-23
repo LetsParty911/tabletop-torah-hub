@@ -1,4 +1,5 @@
 import { normalizeSourceGroup } from "./source-group";
+import { linkTagMetadata } from "./feature-adoption";
 export { normalizeSourceGroup } from "./source-group";
 
 // Phase 1 canonical first-party analytics client.
@@ -43,6 +44,7 @@ export type FpEventName =
   | "my_table_add"
   | "my_table_remove"
   | "my_table_open"
+  | "my_table_pdf"
   | "intro_video"
   | "error";
 
@@ -542,6 +544,8 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "outbound_click",
   // Same-site SPA navigation can occur before a batched event is delivered.
   "noahide_footer_click",
+  // The print copy opens in a new tab, which can suspend this page.
+  "my_table_pdf",
 ]);
 
 function send(events: WirePayload[]): void {
@@ -652,7 +656,12 @@ export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
       utm_campaign: attribution.utm_campaign,
       utm_content: attribution.utm_content,
       source_group: attribution.source_group,
-      metadata: { ...(input.metadata ?? {}), first_touch_referrer_host: firstTouch?.referrer_host ?? null },
+      metadata: {
+        ...(input.metadata ?? {}),
+        // Extra link tags (ref, utm_term, utm_id, click-id kind) of the page actually opened.
+        ...(name === "page_view" ? linkTagMetadata(window.location.search) : {}),
+        first_touch_referrer_host: firstTouch?.referrer_host ?? null,
+      },
     };
 
     enqueue(payload, IMMEDIATE.has(name));
@@ -681,7 +690,7 @@ function emitSessionStart(path: string, visitorId: string, sessionId: string): v
       utm_campaign: attribution.utm_campaign,
       utm_content: attribution.utm_content,
       source_group: attribution.source_group,
-      metadata: {},
+      metadata: linkTagMetadata(window.location.search),
     },
     true,
   );

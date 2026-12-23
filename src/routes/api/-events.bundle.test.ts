@@ -42,4 +42,20 @@ describe('bundle ingestion persistence contract with isolated storage', () => {
     expect(response.status).toBe(204);
     expect(mocks.persisted.get('bundle-failure')).toMatchObject({ event_name: 'bundle_diagnostic', metadata: event.metadata });
   });
+  it('accepts My Shabbos Table print-copy steps without attaching them to a publication', async () => {
+    mocks.persisted.clear();
+    mocks.upsert.mockImplementation(async (rows: Record<string, unknown>[]) => {
+      for (const row of rows) if (!mocks.persisted.has(String(row['event_id']))) mocks.persisted.set(String(row['event_id']), row);
+      return { error: null };
+    });
+    const handler = mocks.handler;
+    if (!handler) throw new Error('Missing POST handler');
+    const events = ['prepare', 'ready', 'open'].map(action => ({ event_id: `table-${action}`, event_name: 'my_table_pdf', visitor_id: 'qualified-browser', session_id: 'existing-session', path: '/', metadata: { feature: 'shabbos_table', action, attempt_id: 'attempt-1', count: 3 } }));
+    for (let retry = 0; retry < 2; retry++) {
+      const response = await handler({ request: new Request('https://example.test/api/events', { method: 'POST', body: JSON.stringify({ events }) }) });
+      expect(response.status).toBe(204);
+    }
+    expect(mocks.persisted.size).toBe(3);
+    expect(mocks.persisted.get('table-open')).toMatchObject({ event_name: 'my_table_pdf', publication_id: null, metadata: { action: 'open', attempt_id: 'attempt-1' } });
+  });
 });

@@ -3,6 +3,7 @@ import { Check, Plus, Printer, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { pageSummary, prepareTable, type TableIssue } from "@/lib/shabbos-table";
 import { trackFp } from "@/lib/first-party-analytics";
+import { tablePdfFailureReason, type MyTablePdfAction } from "@/lib/feature-adoption";
 
 const storageKey = "tftt.shabbos-table.v1";
 
@@ -84,6 +85,10 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
   const [ready, setReady] = useState<{ url: string; pages: number } | null>(null);
   const task = useRef<AbortController | null>(null);
   const url = useRef("");
+  // One id per preparation ties its attempt, outcome, open and save together.
+  const attempt = useRef("");
+  const track = (action: MyTablePdfAction, extra: Record<string, unknown> = {}) =>
+    trackFp("my_table_pdf", { metadata: { feature: "shabbos_table", action, attempt_id: attempt.current, count: items.length, ...extra } });
   useEffect(() => () => {
     task.current?.abort();
     if (url.current) URL.revokeObjectURL(url.current);
@@ -94,12 +99,16 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
     task.current = controller;
     setError("");
     setProgress("Preparing your PDF…");
+    attempt.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    track("prepare");
     try {
       const result = await prepareTable(items, edition, controller.signal, setProgress);
       if (controller.signal.aborted) return;
       url.current = URL.createObjectURL(result.blob);
       setReady({ url: url.current, pages: result.pages });
+      track("ready", { pages: result.pages });
     } catch (e) {
+      if (!controller.signal.aborted) track("failed", { reason: tablePdfFailureReason(e) });
       if (!controller.signal.aborted) setError(e instanceof Error && e.message.startsWith("Couldn’t prepare") ? e.message : "Couldn’t create the print copy. Try fewer selections or open them individually.");
     } finally {
       task.current = null;
@@ -109,9 +118,9 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
   const primary = "flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground";
   return ready ? (
     <div className="space-y-2 text-center">
-      <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer"><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
+      <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => track("open", { pages: ready.pages })}><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
       <p role="status" className="text-sm">Choose Print in the PDF viewer. On iPhone or iPad, tap Share, then Print.</p>
-      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={`My Shabbos Table - ${edition}.pdf`}>Save PDF</a>
+      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={`My Shabbos Table - ${edition}.pdf`} onClick={() => track("save", { pages: ready.pages })}>Save PDF</a>
     </div>
   ) : (
     <div className="space-y-2">

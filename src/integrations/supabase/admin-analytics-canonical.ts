@@ -1,3 +1,4 @@
+import { summarizeFeatureAdoption } from "@/lib/feature-adoption";
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
 import { repairPublicationIdentity } from "@/lib/pdf-title-repair";
 import { summarizeBundleDownloads } from "@/lib/bundle-reporting";
@@ -653,6 +654,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     noahideResources: summarizeNoahideResources(rows, priorVisitors, classified),
     homepageSharing: summarizeHomepageSharing(keptRows, countedRows),
     bundleDownloads: summarizeBundleDownloads(keptRows),
+    featureAdoption: summarizeFeatureAdoption(keptRows),
     originalsReadership: summarizeOriginalsReadership(
       keptRows,
       new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),
