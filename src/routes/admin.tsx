@@ -20,6 +20,7 @@ import { NotificationsSection } from "@/components/admin/NotificationsSection";
 import VisitorActivitySection from "@/components/admin/VisitorActivitySection";
 import BlockedVisitsSection from "@/components/admin/BlockedVisitsSection";
 import VpnTrackingSection from "@/components/admin/VpnTrackingSection";
+import VideoEngagementSection from "@/components/admin/VideoEngagementSection";
 import MaintenanceModeControl from "@/components/admin/MaintenanceModeControl";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -1812,6 +1813,7 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="visitor-activity" className="space-y-8 mt-8">
             <VisitorActivitySection accessToken={accessToken} />
+            <VideoEngagementSection accessToken={accessToken} />
           </TabsContent>
           <TabsContent value="security" className="space-y-8 mt-8">
             <BlockedVisitsSection accessToken={accessToken} />

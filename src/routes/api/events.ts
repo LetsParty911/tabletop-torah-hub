@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isShulPosterSource } from "@/lib/source-group";
+import { toIntroVideoRow, type IntroVideoRow } from "@/lib/intro-video";
 import {
   getRequestTelemetry,
   isAdminPath,
@@ -110,6 +111,9 @@ export const Route = createFileRoute("/api/events")({
           const geo = await resolveApproximateGeo(t);
 
           const rows: Array<Record<string, unknown>> = [];
+          // Introduction-video activity is kept in its own table, never in the
+          // canonical analytics rows, and carries no referral or campaign data.
+          const videoRows: IntroVideoRow[] = [];
 
           for (const raw of incoming.slice(0, 50)) {
             if (!raw || typeof raw !== "object") continue;
@@ -136,6 +140,12 @@ export const Route = createFileRoute("/api/events")({
               occurredAt && !Number.isNaN(Date.parse(occurredAt))
                 ? new Date(occurredAt).toISOString()
                 : new Date().toISOString();
+
+            if (eventName === "intro_video") {
+              const videoRow = toIntroVideoRow(e, occurred, deviceType);
+              if (videoRow) videoRows.push(videoRow);
+              continue;
+            }
 
             const jy = Number(e["jewish_year"]);
 
@@ -201,6 +211,14 @@ export const Route = createFileRoute("/api/events")({
               as_organization: geo.asOrganization ?? t.asOrganization,
               metadata,
             });
+          }
+
+          if (videoRows.length) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { error: videoError } = await supabaseAdmin
+              .from("intro_video_events")
+              .upsert(videoRows, { onConflict: "event_id", ignoreDuplicates: true });
+            if (videoError) console.error("[api/events] video insert failed", videoError.message);
           }
 
           if (!rows.length) return new Response(null, { status: 204 });

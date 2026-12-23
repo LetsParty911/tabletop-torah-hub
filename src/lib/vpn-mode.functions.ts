@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { displayedVpnMode, vpnAdminModeSchema } from "./vpn-admin-modes";
 const schema=z.object({accessToken:z.string().min(10)});
 export const adminGetVpnMode=createServerFn({method:"POST"}).inputValidator((x:unknown)=>schema.parse(x)).handler(async({data})=>{
  const {verifyAdminAccessToken}=await import("./admin-auth.server");
@@ -7,9 +8,9 @@ export const adminGetVpnMode=createServerFn({method:"POST"}).inputValidator((x:u
  const {getSupabaseAdmin}=await import("@/integrations/supabase/ext.server");
  const {data:row,error}=await getSupabaseAdmin().from("vpn_block_settings").select("mode,updated_at,updated_by").eq("id",1).single();
  if(error)throw Error(error.message);
- return {mode:row.mode as "off"|"monitor"|"block",updatedAt:row.updated_at as string,updatedBy:row.updated_by as string|null};
+ return {mode:displayedVpnMode(row.mode),updatedAt:row.updated_at as string,updatedBy:row.updated_by as string|null};
 });
-export const adminSetVpnMode=createServerFn({method:"POST"}).inputValidator((x:unknown)=>schema.extend({mode:z.enum(["off","monitor","block"]),confirm:z.literal("CHANGE_VPN_MODE")}).parse(x)).handler(async({data})=>{
+export const adminSetVpnMode=createServerFn({method:"POST"}).inputValidator((x:unknown)=>schema.extend({mode:vpnAdminModeSchema,confirm:z.literal("CHANGE_VPN_MODE")}).parse(x)).handler(async({data})=>{
  const {verifyAdminAccessToken}=await import("./admin-auth.server");
  const email=await verifyAdminAccessToken(data.accessToken);
  const {getSupabaseAdmin}=await import("@/integrations/supabase/ext.server");

@@ -17,8 +17,11 @@ vi.mock("./vpn-notify.server", () => ({ workerEnv: () => undefined, recordProvid
 vi.mock("./known-vpn-lists.server", () => ({ checkKnownNetwork: async () => ({ signal: null, status: "ok" }) }));
 vi.mock("./ipapi-privacy.server", () => ({ getIpapiKey: () => null, checkIpapi: async () => ({ value: null, status: "not_configured", elapsed: 0 }) }));
 vi.mock("./ip-geo.server", () => ({ resolveApproximateGeo: mocks.resolveGeo }));
-import { checkVpnBlock, clearVpnModeCache } from "./vpn-block.server";
-import { checkGeoBlock } from "./geo-block.server";
+import { readFileSync } from "node:fs";
+import { checkVpnBlock, clearVpnModeCache, effectiveVpnMode, VPN_ENFORCEMENT_ENABLED } from "./vpn-block.server";
+import { checkCountryBlock } from "./country-block.server";
+import { VPN_ADMIN_MODES, displayedVpnMode, vpnAdminModeSchema } from "./vpn-admin-modes";
+import { checkGeoBlock, CITY_BLOCKING_ENABLED } from "./geo-block.server";
 import { issueTrustedVpnToken, TRUSTED_VPN_COOKIE } from "./trusted-vpn-browser.server";
 const secret = "gate-test-key-only";
 let nextIp = 10;
@@ -91,5 +94,46 @@ describe("trusted cookie exempts only the existing VPN gate", () => {
   it("admin and API paths remain reachable by non-enrolled VPN browsers", async () => {
     for (const path of ["/admin", "/api/trusted-vpn-browser"]) expect(await checkVpnBlock(request("", path))).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("visitor restrictions cannot be reactivated by a stored setting", () => {
+  it.each([
+    ["VPN", { vpn: true, confidence: 100 }, null],
+    ["proxy", { proxy: true, confidence: 100 }, null],
+    ["Tor", { tor: true, confidence: 100 }, null],
+    ["iCloud Private Relay", { vpn: true, confidence: 100 }, { name: "iCloud Private Relay" }],
+  ])("allows a detected %s visitor on pages and PDFs while the stored mode is block", async (_label, detections, operator) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const ip = decodeURIComponent(new URL(input).pathname.split("/").pop() ?? "");
+      return Response.json({ status: "ok", [ip]: { detections, operator, location: { city_name: "Fulton", region_name: "Kentucky", country_code: "US" } } });
+    }));
+    for (const path of ["/", "/archive", "/view/test-publication/pdf", "/view/test-publication/download"]) {
+      const req = request("", path);
+      expect(await checkVpnBlock(req)).toBeNull();
+      expect(await checkGeoBlock(req)).toBeNull();
+    }
+    expect(mocks.notification).not.toHaveBeenCalled();
+  });
+  it("keeps both enforcement switches off and never yields a blocking mode", () => {
+    expect(VPN_ENFORCEMENT_ENABLED).toBe(false);
+    expect(CITY_BLOCKING_ENABLED).toBe(false);
+    for (const mode of ["off", "monitor", "block"] as const) expect(effectiveVpnMode(mode)).not.toBe("block");
+  });
+  it("gives administrators no way to choose or save a block mode", () => {
+    expect([...VPN_ADMIN_MODES]).toEqual(["off", "monitor"]);
+    expect(vpnAdminModeSchema.safeParse("block").success).toBe(false);
+    expect(displayedVpnMode("block")).toBe("monitor");
+    for (const file of ["src/lib/vpn-mode.functions.ts", "src/components/admin/VpnTrackingSection.tsx"]) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/["']block["']/);
+    }
+  });
+  it("has no country rule left in the first request gate", () => {
+    const source = readFileSync("src/lib/country-block.server.ts", "utf8");
+    expect(source).not.toMatch(/cf-ipcountry|DENIED_COUNTRIES/i);
+    for (const country of ["IN", "PK", "BD", "VN", "CN", "IL", "XX", "T1"]) {
+      const req = new Request("https://torahforthetable.com/", { headers: { accept: "text/html", "cf-ipcountry": country, "cf-connecting-ip": "198.51.100.7" } });
+      expect(checkCountryBlock(req)).toBeNull();
+    }
   });
 });

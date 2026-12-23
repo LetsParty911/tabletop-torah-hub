@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { blockedResponse, BLOCKED_CITIES } from "./geo-block.server";
+import { blockedResponse, BLOCKED_CITIES, CITY_BLOCKING_ENABLED } from "./geo-block.server";
 
 describe("blocked-city page", () => {
   it("is a 403 location notice, not a maintenance message", async () => {
@@ -9,9 +9,11 @@ describe("blocked-city page", () => {
     expect(html).toContain("Not available from your location");
     expect(html).not.toMatch(/undergoing maintenance|Temporarily unavailable/i);
   });
-  it("keeps Irvington, Ashburn and Council Bluffs blocked", () => {
-    const labels = BLOCKED_CITIES.map((c) => c.label);
-    expect(labels).toEqual(expect.arrayContaining(["Irvington, NJ", "Ashburn, VA", "Council Bluffs, IA"]));
-    expect(BLOCKED_CITIES).toHaveLength(10);
+  it("keeps the retired reference list unchanged and switched off", () => {
+    expect(BLOCKED_CITIES.map((c) => c.label)).toEqual([
+      "Ashburn, VA", "Hackensack, NJ", "Cranford, NJ", "Council Bluffs, IA", "Bayonne, NJ", "Carnegie, OK",
+      "Blackburn, England", "The Dalles, OR", "Fulton, KY", "Langhorne, PA", "Flower Mound, TX",
+    ]);
+    expect(CITY_BLOCKING_ENABLED).toBe(false);
   });
 });

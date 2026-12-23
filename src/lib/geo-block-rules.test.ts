@@ -29,8 +29,15 @@ describe("Fulton, KY city rule", () => {
     expect(matchBlockedCity({ city: "Fulton", region: "New York", country: "US" })).toBeNull();
     expect(matchBlockedCity({ city: "Fulton", region: "Kentucky", country: "CA" })).toBeNull();
   });
-  it("keeps the existing ten rules", () => {
-    expect(BLOCKED_CITIES.length).toBe(12);
+  it("has exactly the eleven retired reference rules, each a complete exact match", () => {
+    expect(BLOCKED_CITIES).toHaveLength(11);
+    for (const rule of BLOCKED_CITIES) {
+      expect(rule.city).toBe(rule.city.trim().toLowerCase());
+      expect(rule.regions.length).toBeGreaterThan(0);
+      expect(rule.country).toMatch(/^[a-z]{2}$/);
+      expect(matchBlockedCity({ city: rule.city, region: rule.regions[0] ?? "", country: rule.country })?.label).toBe(rule.label);
+    }
+    expect(new Set(BLOCKED_CITIES.map((rule) => rule.label)).size).toBe(11);
   });
 });
 

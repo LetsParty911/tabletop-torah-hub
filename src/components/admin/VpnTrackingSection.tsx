@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { adminVpnTracking, adminRetryVpnNotifications, adminTestVpnPushover } from "@/lib/vpn-tracking.functions";
 import { adminGetVpnMode, adminSetVpnMode } from "@/lib/vpn-mode.functions";
+import { VPN_ADMIN_MODES, type VpnAdminMode } from "@/lib/vpn-admin-modes";
 import VpnSecurityPanel, { type VpnSecurity } from "./VpnSecurityPanel";
 import { formatUaSummary, parseUserAgent } from "@/lib/ua-parse";
 import { EVIDENCE_LABEL, type ReaderEvidence } from "@/lib/vpn-reader-evidence";
@@ -22,7 +23,7 @@ export default function VpnTrackingSection({accessToken}:{accessToken:string|nul
  const [days,setDays]=useState(7),[page,setPage]=useState(0),[verdict,setVerdict]=useState("all"),[ip,setIp]=useState("");
  const [rows,setRows]=useState<VpnRow[]>([]),[summary,setSummary]=useState<Summary>({}),[count,setCount]=useState(0);
  const [loading,setLoading]=useState(false),[error,setError]=useState<string|null>(null);
- const [mode,setMode]=useState<"off"|"monitor"|"block"|null>(null),[modeBusy,setModeBusy]=useState(false),[modeError,setModeError]=useState<string|null>(null);
+ const [mode,setMode]=useState<VpnAdminMode|null>(null),[modeBusy,setModeBusy]=useState(false),[modeError,setModeError]=useState<string|null>(null);
  const [revision,setRevision]=useState(0);
  const [security,setSecurity]=useState<Security|null>(null),[alertMsg,setAlertMsg]=useState<string|null>(null);
  const retry=useServerFn(adminRetryVpnNotifications),testPush=useServerFn(adminTestVpnPushover);
@@ -37,9 +38,9 @@ export default function VpnTrackingSection({accessToken}:{accessToken:string|nul
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[accessToken,days,page,verdict,ip,revision]);
  useEffect(()=>{if(!accessToken)return;adminGetVpnMode({data:{accessToken}}).then(r=>setMode(r.mode)).catch(e=>setModeError(String(e)));},[accessToken]);
- const changeMode=async(next:"off"|"monitor"|"block")=>{
+ const changeMode=async(next:VpnAdminMode)=>{
   if(!accessToken||mode===next)return;
-  if(!window.confirm(next==="block"?"Enable LIVE VPN/proxy/Tor blocking? This may deny legitimate visitors.":"Change VPN mode to "+next+"?"))return;
+  if(!window.confirm("Change VPN monitoring to "+next+"? Visitors are never blocked in either mode."))return;
   setModeBusy(true);setModeError(null);
   try{const r=await adminSetVpnMode({data:{accessToken,mode:next,confirm:"CHANGE_VPN_MODE"}});setMode(r.mode);}
   catch(e){setModeError(String(e));}
@@ -56,8 +57,8 @@ export default function VpnTrackingSection({accessToken}:{accessToken:string|nul
    <div className="flex gap-2"><button className="rounded border px-3 py-2 text-sm" onClick={()=>setRevision(x=>x+1)}>Refresh</button><button className="rounded border px-3 py-2 text-sm" disabled={!rows.length} onClick={exportCsv}>CSV (this page)</button></div>
   </div>
   <TrustedVpnBrowserControl accessToken={accessToken} />
-  <div className="rounded-lg border p-4 space-y-3"><h3 className="font-semibold">VPN protection mode: {mode??"Loading…"}</h3><p className="text-sm text-muted-foreground">Off disables checks; Monitor records classifications but allows visits; Block denies confidently identified VPN/proxy/Tor traffic. Changes may take up to 10 seconds to reach every server.</p>
-   <div className="flex flex-wrap gap-2">{(["off","monitor","block"] as const).map(x=><button key={x} type="button" disabled={modeBusy||!mode||mode===x} onClick={()=>changeMode(x)} className="rounded border px-3 py-2 text-sm disabled:opacity-50">{x==="off"?"Off":x==="monitor"?"Monitor":"Block"}</button>)}</div>{modeError&&<p className="text-sm text-destructive">{modeError}</p>}</div>
+  <div className="rounded-lg border p-4 space-y-3"><h3 className="font-semibold">VPN monitoring: {mode===null?"Loading…":mode==="off"?"Off":"Monitor"}</h3><p className="text-sm text-muted-foreground">Visitors are never blocked for using a VPN, proxy, Tor or a relay such as iCloud Private Relay. Off runs no checks; Monitor only records what was detected and always allows the visit. Changes may take up to 10 seconds to reach every server.</p>
+   <div className="flex flex-wrap gap-2">{VPN_ADMIN_MODES.map(x=><button key={x} type="button" disabled={modeBusy||!mode||mode===x} onClick={()=>changeMode(x)} className="rounded border px-3 py-2 text-sm disabled:opacity-50">{x==="off"?"Off":"Monitor"}</button>)}</div>{modeError&&<p className="text-sm text-destructive">{modeError}</p>}</div>
   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">{cards.map(([label,val])=><div className="rounded-md border p-3" key={String(label)}><div className="text-xs text-muted-foreground">{label}</div><div className="font-semibold text-xl">{num(val as number)}</div></div>)}</div>
    {security&&<VpnSecurityPanel security={security} message={alertMsg} onTest={()=>runAlert("test")} onRetry={()=>runAlert("retry")} />}
   <div className="flex flex-wrap gap-3 items-center">

@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Play, X } from "lucide-react";
 import videoAsset from "@/assets/tftt-introduction-90s.mp4.asset.json";
 import posterAsset from "@/assets/tftt-introduction-poster.jpg.asset.json";
-import { trackFp } from "@/lib/first-party-analytics";
+import { flushEvents, trackFp } from "@/lib/first-party-analytics";
 import {
-  INTRO_VIDEO_ID, accumulateWatched, claimOncePerSession, isGenuineCompletion, reachedMilestones,
+  INTRO_VIDEO_ID, accumulateWatched, claimOncePerSession, isGenuineCompletion, reachedMilestones, unreportedWatchSeconds,
   type IntroVideoAction,
 } from "@/lib/intro-video";
 
@@ -20,20 +20,52 @@ export function IntroVideoCta({ placement, className = "" }: { placement: Placem
   const reported = useRef(new Set<string>());
   const watched = useRef(0);
   const lastTime = useRef(0);
+  const reportedWatch = useRef(0);
+  const banner = useRef<HTMLElement>(null);
 
   const report = (action: IntroVideoAction) => {
     if (!claimOncePerSession(action, reported.current)) return;
     trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, action, placement } });
   };
 
+  // Seconds actually played since the last report. Sent when the player
+  // closes, ends or the page is hidden, so nothing is counted twice.
+  const reportWatchTime = () => {
+    const seconds = unreportedWatchSeconds(watched.current, reportedWatch.current);
+    if (!seconds) return;
+    reportedWatch.current = watched.current;
+    trackFp("intro_video", { metadata: { video: INTRO_VIDEO_ID, action: "watch_time", placement, watched_seconds: seconds } });
+  };
+
   const onOpenChange = (next: boolean) => {
-    if (next && !open) { watched.current = 0; lastTime.current = 0; report("click"); }
+    if (next && !open) { watched.current = 0; lastTime.current = 0; reportedWatch.current = 0; report("click"); }
+    if (!next && open) reportWatchTime();
     setOpen(next);
   };
 
+  // One impression per browser session, only once the banner is really on screen.
+  useEffect(() => {
+    const node = banner.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { report("impression"); observer.disconnect(); }
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onHide = () => { reportWatchTime(); flushEvents(); };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <section aria-label="Introduction video" className={`rounded-xl border border-accent/50 bg-primary px-3 py-2.5 text-primary-foreground sm:px-5 sm:py-3 ${className}`}>
+      <section ref={banner} aria-label="Introduction video" className={`rounded-xl border border-accent/50 bg-primary px-3 py-2.5 text-primary-foreground sm:px-5 sm:py-3 ${className}`}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="min-w-0 font-serif text-sm font-semibold leading-snug sm:text-base">
             New to Torah For The Table?
@@ -80,7 +112,7 @@ export function IntroVideoCta({ placement, className = "" }: { placement: Placem
                 lastTime.current = v.currentTime;
                 for (const action of reachedMilestones(watched.current, v.duration)) report(action);
               }}
-              onEnded={(e) => { if (isGenuineCompletion(watched.current, e.currentTarget.duration)) report("complete"); }}
+              onEnded={(e) => { if (isGenuineCompletion(watched.current, e.currentTarget.duration)) report("complete"); reportWatchTime(); }}
             >
               <source src={videoAsset.url} type="video/mp4" />
             </video>
