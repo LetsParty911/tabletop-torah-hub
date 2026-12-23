@@ -38,6 +38,6 @@
 - Active originals show NEW on exactly their first three published editions (originalLaunchBadge in buildResources). Why: one consistent launch rule instead of hand-set badges.
 - Originals readership review lives in src/lib/originals-readership.ts on the report's human-qualified rows; series are matched by title/aliases for reporting only. Why: events carry PDF ids and titles, not series ids.
 - Resolve download attribution against batched global action/session evidence before slicing reports; earliest evidence owns the reporting instant, matching the external view, while raw rows and qualification stay unchanged. Why: midnight, delayed redirects and retries cannot double-count across periods.
-- Share-image engines ship as packaged .wasm modules via bundledWasmModules in vite.config.ts (dev downloads them); single-file packaging gets null and the route serves the generic image. Why: the host refuses to compile engine bytes at request time, and top-level await or a missing engine must never stop the site.
-- Internal/test origin (owner device, confirmed QA, builder QA by exact network name, preview) is decided at report time in human-sessions.ts/traffic-confidence.ts. Why: raw rows stay untouched and no country or device rule is ever used.
+- Share-image .wasm engines are packaged by bundledWasmModules (vite.config.ts); single-file builds get null and serve the generic image. Why: the host cannot compile engine bytes at request time.
+- Internal/test origins are decided at report time in human-sessions.ts by exact evidence. Why: raw rows stay untouched.
 - Required PDF CI suites must emit verified JSON results with no missing, empty or skipped suites. Why: filename filters cannot silently narrow an allowlist again.
