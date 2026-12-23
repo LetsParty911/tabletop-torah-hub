@@ -7,6 +7,11 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
   public: {
     Tables: {
       blocked_visits: {
@@ -27,6 +32,7 @@ export type Database = {
           region: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           block_reason: string
@@ -79,6 +85,7 @@ export type Database = {
           utm_medium: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Insert: {
           country?: string | null
           created_at?: string
@@ -122,6 +129,7 @@ export type Database = {
           provider: string | null
           region: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -146,7 +154,7 @@ export type Database = {
       }
       hidden_gem_editions: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           parsha_key: string
           question: string
           reading_date: string
@@ -156,8 +164,9 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
-          content: Json
+          content: NonNullable<Json>
           parsha_key: string
           question: string
           reading_date: string
@@ -168,7 +177,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          content?: Json
+          content?: NonNullable<Json>
           parsha_key?: string
           question?: string
           reading_date?: string
@@ -194,6 +203,7 @@ export type Database = {
           visitor_id: string
           watched_seconds: number | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -236,6 +246,7 @@ export type Database = {
           visitor_key: string | null
           visitor_key_source: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           classification?: string
@@ -274,6 +285,7 @@ export type Database = {
           route: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day: string
           outcome: string
@@ -301,6 +313,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           id?: number
@@ -330,6 +343,7 @@ export type Database = {
           request_path: string | null
           verdict: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -507,4 +521,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-
