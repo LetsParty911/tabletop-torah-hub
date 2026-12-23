@@ -1,5 +1,6 @@
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
+import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -874,6 +875,7 @@ function Index() {
             )}
           </div>
         </section>
+        <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
           <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2.5 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">

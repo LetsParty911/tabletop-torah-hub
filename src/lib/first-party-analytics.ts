@@ -43,6 +43,7 @@ export type FpEventName =
   | "my_table_add"
   | "my_table_remove"
   | "my_table_open"
+  | "intro_video"
   | "error";
 
 export type PublicationContext = {

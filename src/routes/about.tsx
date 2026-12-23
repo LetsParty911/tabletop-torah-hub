@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteLogoStacked } from "@/components/SiteLogo";
 import { TFTT_ORIGINAL_EDITION_SERIES } from "@/lib/tftt-originals";
@@ -72,6 +73,8 @@ function AboutPage() {
                 A weekly collection for the Shabbos table.
               </p>
             </div>
+
+            <IntroVideoCta placement="about" className="mx-auto mt-6 max-w-2xl text-left" />
 
             <div className="mt-8 space-y-5 font-serif text-base sm:text-lg text-foreground leading-relaxed max-w-2xl mx-auto">
               <p>
