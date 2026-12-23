@@ -2,7 +2,7 @@ import { K_REDIRECT_TARGET } from "./k-redirect";
 
 const SITE = "https://torahforthetable.com";
 export const LEGACY_SENDER_TARGET =
-  SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787";
+  SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=sender-legacy";
 
 // Permanent campaign labels; redirects stay temporary so destinations can be updated.
 const BEIT_SHEMESH_SOURCES = new Map<string, string>([
@@ -37,10 +37,18 @@ export function getLegacyPublicRedirect(
   // The URL parser percent-encodes the word joiner (U+2060) and replacement
   // character (U+FFFD) seen after /k in shared links. Match only these suffixes.
   if (
-    path === "/k" || path === "/k*" || path === "/k%2a" ||
+    path === "/k" || path === "/k%c3%a2" || path === "/k*" || path === "/k%2a" ||
     path === "/k%e2%81%a0" || path === "/k%ef%bf%bd" || path === "/k%e2%81%a0%ef%bf%bd"
   ) {
     return { status: 302, location: K_REDIRECT_TARGET };
+  }
+  // Fixed issue links keep forwarded newsletters attributed to the original week.
+  if (path === "/sn-vayigash-5787" || path === "/k-vayigash-5787") {
+    const channel = path.startsWith("/sn-") ? "sender.net&utm_medium=email" : "ourkehilla&utm_medium=referral";
+    return { status: 302, location: SITE + "/?utm_source=" + channel + "&utm_campaign=vayigash-5787" };
+  }
+  if (path === "/selection/the-illustrated-parsha-mikeitz-5787") {
+    return { status: 302, location: SITE + "/view/f5037cf3-a24a-47f6-9cee-6c999f15c066" };
   }
   if (path === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
@@ -61,7 +69,7 @@ export function getLegacyPublicRedirect(
   }
 
   // One canonical search interface; no alternate results or arbitrary destinations.
-  if (path === "/search") {
+  if (path === "/search" || path === "/browse") {
     const target = new URL("/archive", SITE);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
     if (q) target.searchParams.set("q", q);

@@ -32,8 +32,23 @@ function downloadCsv(data: ReportData) {
 export default function CountedPdfOpens({ data, showRanking = true }: { data: ReportData; showRanking?: boolean }) {
   const m = data.report.metrics;
   const access = data.report.pdfAccess;
+  const tools = m.readerTools;
   return (
     <section className="space-y-4">
+      {tools && <div className="rounded-md border border-border p-3 space-y-3">
+        <h3 className="font-serif text-lg font-semibold">My Favorites and My Shabbos Table</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Fig label="Favorite saves" value={tools.saves} note={`${tools.savers} visitor IDs · ${tools.removes} removals`} />
+          <Fig label="Favorites filter opened" value={tools.views} />
+          <Fig label="Table opens" value={m.myTableOpens} />
+          <Fig label="Table additions" value={m.myTableAdds} />
+          <Fig label="Preparation starts" value={tools.start} note={`${tools.failed} failed`} />
+          <Fig label="Combined PDFs created" value={tools.ready} note={`${tools.creators} visitor IDs`} />
+          <Fig label="Open print copy clicks" value={tools.open} />
+          <Fig label="Save PDF clicks" value={tools.save} />
+        </div>
+        <p className="text-xs text-muted-foreground">Combined PDF tracking begins with this release. Earlier periods lack these events. Clicks cannot confirm a file save or a printed copy.</p>
+      </div>}
       {showRanking && <PublicationPdfActivity {...data.report.publicationActivity} windowStart={data.windowStart} windowEnd={data.windowEnd} />}
       <div>
         <h3 className="font-serif text-lg font-semibold text-primary">Counted PDF attempted opens</h3>
@@ -51,6 +66,7 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
         <h4 className="text-sm font-semibold">PDF activity — separate measures</h4>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Fig label="Open PDF clicks" value={access.byKind.open_pdf_click} note="Deliberate clicks" />
+          {access.routeAudit && <Fig label="Clicks matched to redirects" value={access.routeAudit.matched} note="Same tracked request" />}
           <Fig label="Explicit download requests" value={access.byKind.download} note="Download button actions" />
           <Fig label="Standalone download redirects" value={access.byKind.download_served} note="No matching recorded click; included once" />
           <Fig label="Open PDF redirects issued" value={m.pdfRedirectsIssued} note="Server validation, not a saved file" />

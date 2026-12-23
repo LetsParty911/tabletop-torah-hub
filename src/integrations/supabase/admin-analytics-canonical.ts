@@ -23,6 +23,7 @@ import {
 import { aggregatePublications } from "@/lib/publication-funnel";
 import { weeklyReaderLoyalty } from "@/lib/weekly-reader-loyalty";
 import { sevenWeekAudience } from "@/lib/seven-week-audience";
+import { readerToolsReport } from "@/lib/reader-tools-report";
 import { isOpenPdfClick, openPdfClicksForReport, shapeOpenPdfClickDetails } from "@/lib/open-pdf-clicks";
 import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
@@ -687,6 +688,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       pdfRouteTracked: pdfRouteResults.length,
       chooserSelections: keptRows.filter((row) => row.event_name === "chooser_select").length,
       recommendationClicks: keptRows.filter((row) => row.event_name === "recommendation_click").length,
+      readerTools: readerToolsReport(keptRows),
       myTableAdds: keptRows.filter((row) => row.event_name === "my_table_add").length,
       myTableOpens: keptRows.filter((row) => row.event_name === "my_table_open").length,
     },
