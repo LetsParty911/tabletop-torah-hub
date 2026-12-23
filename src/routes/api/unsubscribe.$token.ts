@@ -26,14 +26,10 @@ export const Route = createFileRoute("/api/unsubscribe/$token")({
         }
 
         const admin = getSupabaseAdmin();
-        const { error } = await admin
-          .from("subscribers")
-          .update({
-            active: false,
-            unsubscribed_at: new Date().toISOString(),
-          })
-          .eq("unsubscribe_token", token)
-          .eq("active", true);
+        const { markUnsubscribed } = await import("@/lib/unsubscribe.server");
+        const { error } = await markUnsubscribed(
+          admin.from("subscribers") as never, "unsubscribe_token", token, { onlyActive: true },
+        );
 
         if (error) {
           console.error("one-click unsubscribe error", error);

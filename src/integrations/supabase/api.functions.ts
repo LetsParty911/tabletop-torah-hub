@@ -1037,10 +1037,10 @@ export const subscribeEmail = createServerFn({ method: "POST" })
       .from("subscribers").select("id, active").eq("email", email).maybeSingle();
     if (prior && !prior.active) {
       console.log(`${tag} previously unsubscribed; not reactivated`);
-      return {
-        ok: false as const,
-        error: "This address previously unsubscribed. Please contact us to resubscribe.",
-      };
+      // Same answer as an address already on the list: the form must not
+      // reveal anyone's mailing-list choice. Nothing is re-subscribed.
+      const { publicSubscribeSuccess } = await import("@/lib/subscribe-response");
+      return publicSubscribeSuccess("previously_unsubscribed");
     }
 
     // 1) Sender.net is the source of truth for the mailing list and owns the
@@ -1104,12 +1104,8 @@ export const subscribeEmail = createServerFn({ method: "POST" })
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]);
     }
-    return {
-      ok: true as const,
-      error: null,
-      welcomeEmailSent: false as const,
-      alreadySubscribed: sender.alreadySubscribed,
-    };
+    const { publicSubscribeSuccess } = await import("@/lib/subscribe-response");
+    return publicSubscribeSuccess(sender.alreadySubscribed ? "already_subscribed" : "new");
   });
 
 
@@ -2625,10 +2621,8 @@ export const confirmUnsubscribe = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) return { ok: false, alreadyInactive: false, error: "Link is invalid." };
     if (!row.active) return { ok: true, alreadyInactive: true, error: null };
-    const { error } = await admin
-      .from("subscribers")
-      .update({ active: false, unsubscribed_at: new Date().toISOString() })
-      .eq("id", row.id);
+    const { markUnsubscribed } = await import("@/lib/unsubscribe.server");
+    const { error } = await markUnsubscribed(admin.from("subscribers") as never, "id", row.id);
     if (error) return { ok: false, alreadyInactive: false, error: "Could not unsubscribe. Please try again." };
     return { ok: true, alreadyInactive: false, error: null };
   });

@@ -248,9 +248,15 @@ export const Route = createFileRoute("/og/image.png")({
         // Edge cache keyed on the full query so each card renders at most once.
         const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
         const cacheKey = new Request(url.toString(), { method: "GET" });
+        // The edge cache is optional: where the hosting runtime does not offer
+        // it, reading it throws. That must never fail the share image.
         if (cache) {
-          const hit = await cache.match(cacheKey);
-          if (hit) return hit;
+          try {
+            const hit = await cache.match(cacheKey);
+            if (hit) return hit;
+          } catch {
+            /* render without the cache */
+          }
         }
 
         try {
@@ -279,7 +285,13 @@ export const Route = createFileRoute("/og/image.png")({
               "Cache-Control": "public, max-age=86400, immutable",
             },
           });
-          if (cache) await cache.put(cacheKey, response.clone());
+          if (cache) {
+            try {
+              await cache.put(cacheKey, response.clone());
+            } catch {
+              /* a finished image is still returned when it cannot be cached */
+            }
+          }
           return response;
         } catch (e) {
           console.error("OG image generation failed", e);

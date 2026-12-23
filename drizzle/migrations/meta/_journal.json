@@ -50,6 +50,13 @@
       "when": 1798031094748,
       "tag": "0006_create_intro_video_events",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798035490375,
+      "tag": "0007_hide_hidden_gem_editor_email",
+      "breakpoints": true
     }
   ]
 }

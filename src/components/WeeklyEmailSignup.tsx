@@ -119,7 +119,7 @@ export function WeeklyEmailSignup({
             aria-live="polite"
             className="rounded-lg border border-accent/50 bg-accent/10 px-3 py-2 text-center font-serif text-sm text-primary"
           >
-            Thank you for subscribing! Please check your inbox for a welcome email.
+            Thank you! Please check your inbox for a welcome email. If nothing arrives, please contact us.
           </p>
         ) : (
           <>
@@ -194,7 +194,7 @@ export function WeeklyEmailSignup({
             className="mt-5 mx-auto max-w-md rounded-2xl border-2 border-accent/60 bg-accent/10 px-5 py-4"
           >
             <p className="font-serif text-base sm:text-lg font-semibold text-primary">
-              Thank you for subscribing! Please check your inbox for a welcome email.
+              Thank you! Please check your inbox for a welcome email. If nothing arrives, please contact us.
             </p>
           </div>
         ) : (
