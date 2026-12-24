@@ -272,15 +272,20 @@ export default function OwnerSummary({
           <Stat label="My Table" value={m.myTableAdds} note={`${m.myTableOpens} opened the list`} />
           {adoption && (
             <>
+              {adoption.tableUse && <>
+                <Stat label="My Table visibility (sessions)" value={adoption.tableUse.exposedSessions} note="New visibility tracking only; historical exposure unknown" />
+                <Stat label="My Table additions (sessions)" value={adoption.tableUse.addSessions} note={`${adoption.tableUse.openSessions} sessions opened · ${adoption.tableUse.nonemptyOpenSessions} opened with selections`} />
+                <Stat label="Save or print options (sessions)" value={adoption.tableUse.pdfOptionsSessions} note="New collection link clicks, not downloads" />
+              </>}
               <Stat
-                label="Print copies prepared"
+                label="Print copy preparation attempts"
                 value={adoption.tablePdf.attempts}
                 note={`${adoption.tablePdf.ready} ready · ${adoption.tablePdf.failed} failed`}
               />
               <Stat
                 label="Print copies opened"
                 value={adoption.tablePdf.opened}
-                note={`${adoption.tablePdf.saved} saved · opening is not proof of printing`}
+                note={`${adoption.tablePdf.saved} save requests · not proof of saving or printing`}
               />
               <Stat
                 label="Favorites saved"

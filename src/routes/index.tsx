@@ -594,6 +594,7 @@ function Index() {
   // Section views are passive; they do not establish human engagement.
   const originalsRef = useHomepageSectionImpression<HTMLElement>("originals", hasOriginals);
   const weeklyHeadingRef = useHomepageSectionImpression<HTMLHeadingElement>("weekly_collection", resources.length > 0 && showCompleteCollection);
+  const myTableRef = useHomepageSectionImpression<HTMLDivElement>("my_shabbos_table", resources.length > 0);
   useEffect(() => {
     if (resources.length > 0) trackHomepageJourneyStart(hasOriginals);
   }, [resources.length > 0, hasOriginals]);
@@ -1039,7 +1040,7 @@ function Index() {
                     </a>
                   ))}
                   <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
-                  <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
+                  <div ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} /></div>
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
                       className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
@@ -1048,6 +1049,7 @@ function Index() {
                     </Button>
                   )}
                 </nav>
+                <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">Add your favorite publications to My Shabbos Table and prepare one PDF to print together.</p>
                 {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}

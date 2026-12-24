@@ -2,6 +2,7 @@ import { BookOpen, Download } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
+import { correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
 
 type DownloadToPrintButtonProps = {
   href: string;
@@ -38,15 +39,23 @@ export function recordPdfAction(
   // One action ID is shared by the client event (metadata.action_id) and the
   // server route (?a=) so download/download_served and open/pdf_route_result
   // correlate and deduplicate. Navigation still works if crypto is missing.
+  const destination = actionType === "download" && publicationId ? pdfActionHrefs(publicationId).download : openHref;
+  // A previous successful click may have left correlation parameters on this anchor.
+  // Restore the original destination even if tracking cannot run on this click.
+  event.currentTarget.href = destination;
   let action: string | null = null;
-  try { action = crypto.randomUUID(); } catch { action = null; }
   try {
-    if (!action) throw new Error("no action id");
-    const url = new URL(actionType === "download" && publicationId ? pdfActionHrefs(publicationId).download : openHref, window.location.origin);
-    url.searchParams.set("a", action);
-    url.searchParams.set("s", getSessionId());
-    url.searchParams.set("v", getVisitorId());
-    event.currentTarget.href = url.pathname + url.search;
+    const candidate = createPdfActionId(globalThis.crypto);
+    if (candidate) {
+      // Visitor initialization must precede session creation on a fresh browser.
+      const visitor = getVisitorId();
+      const session = getSessionId();
+      const href = correlatedPdfHref(destination, window.location.origin, candidate, visitor, session);
+      if (href) {
+        event.currentTarget.href = href;
+        action = candidate;
+      }
+    }
   } catch { /* The PDF must remain accessible without tracking. */ }
 
   try {
@@ -106,7 +115,8 @@ export function DownloadToPrintButton({
   };
 
   return (
-    <div className={["flex w-full items-center gap-2", showDownload && publicationId ? "flex-wrap" : "", className].join(" ")}>
+    <div className={["w-full", className].join(" ")}>
+    <div className={["flex w-full items-center gap-2", showDownload && publicationId ? "flex-wrap" : ""].join(" ")}>
       <a
         href={openHref}
         target="_blank"
@@ -136,6 +146,19 @@ export function DownloadToPrintButton({
           <p>Use Open PDF above. In the PDF viewer, tap Share, then choose Save to Files or Print. If you are using an in-app browser, try opening this page in Safari.</p>
         </details>
       )}
+    </div>
+    {!showDownload && publicationId && (
+      <a href={`/view/${encodeURIComponent(publicationId)}`} target="_blank" rel="noopener noreferrer"
+        onClick={() => trackFp("pdf_options_click", {
+          publication_id: publicationId, publication_title: title,
+          parsha: parsha ?? null, jewish_year: jewishYear ?? labelYear ?? null,
+          metadata: { entry_point: "collection_card" },
+        })}
+        aria-label={`Save or print options for ${title}`}
+        className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline underline-offset-2 focus-visible:outline-2">
+        Save or print options
+      </a>
+    )}
     </div>
   );
 }
