@@ -64,6 +64,13 @@
       "when": 1798064750929,
       "tag": "0008_create_pdf_direct_route_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798073257985,
+      "tag": "0009_intro_video_events_audit_columns",
+      "breakpoints": true
     }
   ]
 }

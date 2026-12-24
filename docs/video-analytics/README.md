@@ -31,7 +31,10 @@ Replaying after the end, or reopening the player, starts a new attempt with a ne
 
 Unlabelled historical records can be set aside at report time (`internal`, `automated_qa`) from exact evidence in the same session's visit record. They are never promoted to `public`, and no stored row is rewritten.
 
-## Pending database update (not applied)
-`pending_intro_video_events_audit.sql` adds `play_id`, `traffic_class` (default `unknown`) and `error_code`, and widens the allowed actions. Preview and the published site share one database, so it needs separate owner approval and must run **before** this code is published.
+## Database update (applied 2026-12-24)
+Applied to Lovable Cloud as `drizzle/migrations/0009_intro_video_events_audit_columns.sql` (byte-for-byte copy of `pending_intro_video_events_audit.sql`): adds `play_id`, `traffic_class` (default `unknown`) and `error_code`, widens the allowed actions, adds one index. No existing row was changed; all 89 earlier rows read `unknown` (Unknown / Legacy). Row security stays on with no policies (server only).
 
-Until then the code degrades safely: the report reads the existing columns, and the site stores only the rows the table can hold (public/unknown rows with the original actions, without their label, which therefore read back as Unknown / Legacy). Owner, preview and test rows are dropped rather than stored unlabelled.
+The code still degrades safely if the columns are ever missing: it reads the original columns and stores only what the table can hold.
+
+## Rollback
+See `rollback.md`. A backup of the 89 pre-change rows is in Project Files (`backups/intro_video_events_before_2026-12-24.csv`).

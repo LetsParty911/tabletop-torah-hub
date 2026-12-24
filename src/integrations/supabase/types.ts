@@ -194,11 +194,14 @@ export type Database = {
           action: string
           created_at: string
           device_type: string
+          error_code: string | null
           event_id: string
           id: string
           occurred_at: string
           placement: string
+          play_id: string | null
           session_id: string
+          traffic_class: string
           video: string
           visitor_id: string
           watched_seconds: number | null
@@ -208,11 +211,14 @@ export type Database = {
           action: string
           created_at?: string
           device_type?: string
+          error_code?: string | null
           event_id: string
           id?: string
           occurred_at: string
           placement?: string
+          play_id?: string | null
           session_id: string
+          traffic_class?: string
           video: string
           visitor_id: string
           watched_seconds?: number | null
@@ -221,11 +227,14 @@ export type Database = {
           action?: string
           created_at?: string
           device_type?: string
+          error_code?: string | null
           event_id?: string
           id?: string
           occurred_at?: string
           placement?: string
+          play_id?: string | null
           session_id?: string
+          traffic_class?: string
           video?: string
           visitor_id?: string
           watched_seconds?: number | null

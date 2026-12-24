@@ -69,3 +69,20 @@ Saved owner requirements in the existing video project memory as well. No promot
 The pending SQL file is a proposal, not an applied migration. The preview and published app share a single Cloud database. Until the owner approves applying the additive schema, new owner/preview/test rows are deliberately not stored without labels, and new actions (errors/skipped-end) cannot be persisted. Existing-compatible public/unknown video rows can still be stored and read back as Unknown / Legacy. Full production readiness requires approved schema application, new-row storage verification before a separately approved publication. Publishing code alone is not enough.
 
 Authenticated Admin check (Dec 24): the report visibly separated 23 builder QA sessions (8 with starts), 2 internal sessions and 43 Unknown / Legacy sessions (2 with starts). Public remained zero because classification columns are deliberately not yet applied. Historical rows stayed untouched.
+
+## Addendum - schema applied and storage verified (2026-12-24 00:48 UTC, owner approved)
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Backup before change | PASS | 89 rows exported to Project Files `backups/intro_video_events_before_2026-12-24.csv` |
+| Additive update applied | PASS | `drizzle/migrations/0009_intro_video_events_audit_columns.sql`; 3 columns, 3 new checks, widened action check, 1 index |
+| Earlier rows untouched | PASS | 89 rows, fingerprint `06c30ebf...` identical before, after, and after clean-up; all read `unknown` |
+| Access unchanged | PASS | Row security on, 0 policies |
+| New-format storage via preview | PASS | 10 actions incl. `ended_skipped` and `error` (`network`) stored with attempt id, class `preview`; browser-supplied `traffic_class: public` ignored; `watched_seconds` 41.26 -> 41.3 |
+| Duplicate protection | PASS | Same batch posted twice -> one row per event id |
+| Storage via live site | PASS | 2 events through torahforthetable.com stored as `automated_qa` (sandbox network) with attempt id |
+| Older-format insert | PASS | Row without the new columns accepted, reads `unknown` |
+| Test clean-up | PASS | All 13 `qa-storage-test-*` rows removed; 0 remain; total back to 89 |
+| Live site unaffected | PASS | `/`, `/about`, `/originals`, `/archive`, share image all 200; maintenance off; Hidden Gems 5 editions; no server errors in the past hour |
+| Owner-labelled storage | NOT TESTED | Needs the owner's signed device marker; covered by the handler test only |
+
+**Unrequested release:** publish settings report the live site at commit `5f8d905c` (published 00:38:26 UTC, build `my0ttdbg` built 00:31:28 UTC), i.e. the video corrections went live before this approval and before the schema. No publish was run from this conversation. In the ~17 minutes before the schema update the live code used its safe fallback (no errors logged, no rows written in that window).

@@ -1,11 +1,14 @@
-## Introductory video audit — preview only
+## Introductory video audit
 - [x] Correct impressions, playback attempts, actual starts, duration, milestones, seeking and error tracking
 - [x] Isolate owner video activity from canonical events and visitor alerts; classify uncertain/history as Unknown / Legacy
 - [x] Extend existing Admin video report and keep both stores deduplicated
 - [x] Rehearse additive schema on isolated PostgreSQL; production database untouched
 - [x] Finish final regression checks and record evidence
-- [ ] Apply Cloud schema and verify stored new rows — waits for separate owner production approval
+- [x] Apply Cloud schema and verify stored new rows (owner approved 2026-12-24)
 - [ ] Publish — waits for explicit owner approval; unrelated work remains separate
+
+- [x] 2026-12-24: backup, additive schema applied (0009), controlled storage tests, test rows removed, rollback documented (docs/video-analytics/rollback.md)
+- [ ] Owner to confirm who/what published commit 5f8d905c at 00:38 UTC (third release not run from chat)
 
 ## 2026-12-23 follow-up release candidate (preview only, no publish)
 - [x] Share images: engines packaged with the build; production-style runtime returns the same custom cards as preview, generic fallback kept
