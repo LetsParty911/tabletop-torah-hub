@@ -32,6 +32,7 @@ function downloadCsv(data: ReportData) {
 export default function CountedPdfOpens({ data, showRanking = true }: { data: ReportData; showRanking?: boolean }) {
   const m = data.report.metrics;
   const access = data.report.pdfAccess;
+  const byDevice = (access as { byDevice?: typeof access.byDevice }).byDevice ?? [];
   return (
     <section className="space-y-4">
       {showRanking && <PublicationPdfActivity {...data.report.publicationActivity} windowStart={data.windowStart} windowEnd={data.windowEnd} />}
@@ -68,6 +69,25 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
           Completed file saves, native PDF-viewer downloads and printing cannot be verified by website events.
           {" "}Shared action IDs pair client and server records; do not add redirects to requests.
         </p>
+        {byDevice.length > 0 && (
+          <div>
+            <h4 className="text-sm font-semibold">PDFs reached by device (visits)</h4>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Phones usually open a PDF straight from the Open PDF button, which shows as a redirect rather than a viewer load. Read “Reached a PDF” to compare devices fairly: it counts each visit once, whether it was sent to a PDF, loaded the viewer, or both.
+            </p>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-xs">
+                <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Device</th><th className="pr-2">Visits</th><th className="pr-2">Attempted open</th><th className="pr-2">Sent to a PDF (redirect)</th><th className="pr-2">Viewer loaded</th><th>Reached a PDF</th></tr></thead>
+                <tbody className="divide-y divide-border">
+                  {byDevice.map((d) => (
+                    <tr key={d.device}><td className="py-1 pr-2 capitalize">{d.device}</td><td className="pr-2">{d.sessions}</td><td className="pr-2">{formatCountRate(d.attemptedOpen, d.sessions)}</td><td className="pr-2">{formatCountRate(d.sentToPdf, d.sessions)}</td><td className="pr-2">{formatCountRate(d.viewerLoaded, d.sessions)}</td><td className="font-semibold">{formatCountRate(d.reachedPdf, d.sessions)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">A redirect is the server sending the reader on to the file; it does not prove the file was read or printed.</p>
+          </div>
+        )}
         {(access.possibleLegacyOverlapRedirects > 0 || access.legacyDownloadRequestsWithoutActionId > 0) && (
           <p className="text-xs text-muted-foreground">
             Historical measurement warning: {access.legacyDownloadRequestsWithoutActionId} explicit download requests lack an action ID; {access.possibleLegacyOverlapRedirects} nearby server redirects with possible overlap are excluded from the headline, not treated as proven matches.

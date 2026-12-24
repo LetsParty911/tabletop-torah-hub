@@ -828,7 +828,7 @@ function Index() {
                       : "Browse This Week's Printables"}
                 </Button>
                 <p className="mt-1.5 text-sm font-medium text-foreground">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Free to read and print. No account required.</p>
+                <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1">Free to read and print. No account required.</p>
                 {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="mt-2 flex flex-wrap justify-center gap-1.5">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
@@ -840,7 +840,7 @@ function Index() {
               </div>
             )}
             {!isCurrentYomKippur && (
-              <p className="mx-auto mt-1 max-w-xl text-sm font-medium leading-snug text-primary sm:text-base">
+              <p className="mx-auto mt-1 hidden max-w-xl text-sm font-medium leading-snug text-primary sm:block sm:text-base">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
               </p>
             )}
@@ -877,15 +877,15 @@ function Index() {
         </section>
         <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
-          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2.5 sm:px-4 sm:py-3">
-            <h2 id="start-here-heading" className="text-center font-serif text-lg font-bold text-primary sm:text-xl">
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
+            <h2 id="start-here-heading" className="text-center font-serif text-base font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
-            <p className="mt-1 text-center text-xs text-muted-foreground sm:text-sm">
+            <p className="mt-1 hidden text-center text-xs text-muted-foreground sm:block sm:text-sm">
               Handpicked from {availableEditionLabel}. Open a PDF or browse the collection below.
             </p>
             {featuredPick && (
-              <article aria-label="This week's one-page pick" className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-2 text-left">
+              <article aria-label="This week's one-page pick" className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-1.5 text-left sm:mt-2 sm:py-2">
                 <div className="min-w-0 flex-1 basis-32">
                   <p className="font-sans text-[11px] font-bold uppercase tracking-wide text-accent-readable">This week’s one-page pick</p>
                   <h3 className="mt-0.5 break-words font-serif text-base font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
@@ -911,7 +911,7 @@ function Index() {
               </article>
             )}
             {remainingStarterSelections.length > 0 && (
-              <ul aria-label="More easy places to start" className={`mt-2 grid gap-1.5 ${remainingStarterSelections.length >= 4 ? "min-[360px]:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "min-[360px]:grid-cols-2 sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "min-[360px]:grid-cols-2" : "mx-auto max-w-md"}`}>
+              <ul aria-label="More easy places to start" className={`mt-1.5 grid gap-1.5 sm:mt-2 ${remainingStarterSelections.length >= 4 ? "min-[360px]:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "min-[360px]:grid-cols-2 sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "min-[360px]:grid-cols-2" : "mx-auto max-w-md"}`}>
                 {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
                   const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
                   const href = pdfActionHrefs(resource.id).open;
@@ -931,7 +931,7 @@ function Index() {
                           parsha: resource.parsha_key ?? displayedParshaKey,
                           jewishYear: resource.jewish_year ?? null,
                         })}
-                        className="flex h-full min-h-11 min-w-0 items-center gap-2 rounded-md border border-accent/30 bg-background px-2.5 py-2 text-primary transition-colors hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="flex h-full min-h-11 min-w-0 items-center gap-2 rounded-md border border-accent/30 bg-background px-2.5 py-1.5 text-primary transition-colors sm:py-2 hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable sm:flex" aria-hidden="true">
                           <Icon className="h-5 w-5" />
@@ -958,7 +958,7 @@ function Index() {
         )}
 
         <section aria-label="More ways to use this collection" className="text-center px-2">
-            <div className="mt-2">
+            <div className="sm:mt-2">
               <a
                 href="#homepage-weekly-reminders"
                 className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -966,11 +966,11 @@ function Index() {
                 <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
                 Get Weekly Reminders
               </a>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Never miss a new weekly collection.</p>
+              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:text-sm">Never miss a new weekly collection.</p>
             </div>
             {resources.length > 0 && (
               <div>
-                <nav aria-label="Explore this collection" className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5">
+                <nav aria-label="Explore this collection" className="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-1.5 sm:mt-3">
                   {!isCurrentYomKippur && [
                     { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
                     { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
@@ -994,7 +994,7 @@ function Index() {
                     </Button>
                   )}
                 </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-sm text-muted-foreground">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
+                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
         </section>
@@ -1087,7 +1087,7 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. These quick choices start a new filter.</p>
+                  <p className="mt-2 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. These quick choices start a new filter.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1326,7 +1326,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 break-words text-base leading-relaxed text-muted-foreground sm:mt-2">{summary}</p>
+                              <p className="mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground sm:mt-2 sm:line-clamp-none">{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1385,6 +1385,12 @@ function Index() {
 
           </div>
         </section>
+        )}
+
+        {!isCurrentYomKippur && (
+          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary sm:hidden">
+            Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
+          </p>
         )}
 
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
