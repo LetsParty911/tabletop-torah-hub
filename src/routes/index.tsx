@@ -508,6 +508,7 @@ function Index() {
   const [lengthFilter, setLengthFilter] = useState<WeeklyLengthFilter>("All");
   const [contentTypeFilter, setContentTypeFilter] = useState<string>("All");
   const [publicationFilter, setPublicationFilter] = useState<string>("All");
+  const [collectionFiltersOpen, setCollectionFiltersOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllResources, setShowAllResources] = useState(false);
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
@@ -801,8 +802,9 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <AnnouncementBanner initialBanner={Route.useLoaderData().announcement} />
-      <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-4 md:px-8 md:py-5 space-y-3 sm:space-y-4 md:space-y-5">
-        <section className="border-b border-accent/30">
+      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-3 py-3 sm:block sm:space-y-4 sm:px-4 sm:py-4 md:space-y-5 md:px-8 md:py-5">
+        <div className="flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
+        <section className="order-1 border-b border-accent/30 sm:order-none">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
@@ -820,7 +822,7 @@ function Index() {
             </h1>
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
-                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold">
+                <Button onClick={browseAllSelections} className="hidden h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold sm:inline-flex">
                   {isFallback
                     ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
@@ -829,7 +831,7 @@ function Index() {
                 </Button>
                 <p className="mt-1.5 text-sm font-medium text-foreground">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1">Free to read and print. No account required.</p>
-                {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="mt-2 flex flex-wrap justify-center gap-1.5">
+                {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="mt-2 hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
                       clearFilters(); setAudienceFilter(choice); setShowAllResources(true); setCollectionScrollRequest(n => n + 1);
@@ -875,6 +877,7 @@ function Index() {
             )}
           </div>
         </section>
+        <div className="order-3 flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
         <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
           <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
@@ -980,7 +983,7 @@ function Index() {
                       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                       event.preventDefault();
                       jumpToSection(item.id);
-                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
+                    }} className="hidden min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 sm:inline-flex">
                       {item.label}
                     </a>
                   ))}
@@ -1034,9 +1037,10 @@ function Index() {
           <ReadyMadeSelections key={reminderWeekKey} resources={sortedResources} parsha={displayedParshaKey}
             edition={availableEditionLabel} table={table} />
         )}
+        </div>
 
         {(resources.length === 0 || showCompleteCollection) && (
-        <section id="this-weeks-collection" tabIndex={-1} className="scroll-mt-24">
+        <section id="this-weeks-collection" tabIndex={-1} className="order-2 scroll-mt-24 sm:order-none">
           <div className="px-1 sm:px-2">
             <h2 ref={weeklyHeadingRef} className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-primary text-center">
               {isFallback
@@ -1062,7 +1066,23 @@ function Index() {
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
-                  <h3 className="mb-2 text-center font-serif text-lg font-bold text-primary">What would you like for your Shabbos table?</h3>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:hidden">
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      aria-expanded={collectionFiltersOpen}
+                      aria-controls="weekly-quick-filters"
+                      onClick={() => setCollectionFiltersOpen(open => !open)}
+                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 rounded-md px-2 text-left text-xs font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{collectionFiltersOpen ? "Hide filters" : "Filter publications"}</span>
+                      {activeFilterCount > 0 && <span className="shrink-0 tabular-nums">({activeFilterCount} active)</span>}
+                    </Button>
+                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
+                  </div>
+                  <div id="weekly-quick-filters" className={`${collectionFiltersOpen ? "block" : "hidden"} sm:block`}>
+                  <h3 className="mb-2 mt-2 text-center font-serif text-lg font-bold text-primary sm:mt-0">What would you like for your Shabbos table?</h3>
                   <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
                     {([["All", "Children", "Families"], ["Adults"]] as const).map((row, rowIndex) => {
@@ -1269,6 +1289,7 @@ function Index() {
                       </div>
                     )}
                   </div>
+                  </div>
                 </div>
 
                   </>
@@ -1386,6 +1407,7 @@ function Index() {
           </div>
         </section>
         )}
+        </div>
 
         {!isCurrentYomKippur && (
           <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary sm:hidden">
