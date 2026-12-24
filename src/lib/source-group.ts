@@ -26,6 +26,14 @@ export function normalizeSourceGroup(input: SourceGroupInput): string {
   if (/(^|\W)(email|newsletter|mail)(\W|$)/.test(" " + med + " ") || /email|newsletter|sender|resend|mailchimp/.test(src))
     return "Email";
   if (/^mail\.|webmail|outlook|mail\.google/.test(host)) return "Email";
+  // Exact domain boundaries avoid classifying lookalike referral domains.
+  const matchesHost = (domain: string) => host === domain || host.endsWith("." + domain);
+  const aiHosts = ["chatgpt.com", "chat.openai.com", "claude.ai", "perplexity.ai", "gemini.google.com", "copilot.microsoft.com", "grok.com", "chat.deepseek.com", "chat.mistral.ai"];
+  const aiSources = ["chatgpt", "chatgpt.com", "claude", "claude.ai", "perplexity", "perplexity.ai", "gemini", "copilot", "grok", "deepseek", "mistral"];
+  if (aiHosts.some(matchesHost) || aiSources.includes(src.trim())) return "AI Assistants";
+  const searchHosts = ["bing.com", "duckduckgo.com", "search.yahoo.com", "ecosia.org", "search.brave.com", "startpage.com"];
+  const searchSources = ["bing", "duckduckgo", "yahoo", "ecosia", "brave search", "startpage"];
+  if (searchHosts.some(matchesHost) || searchSources.includes(src.trim())) return "Other Search Engines";
   if (/(^|\.)google\./.test(host) || src === "google") return "Google";
   if (!host && !hasCampaign) return "Direct";
   if (hasCampaign) return "Other Campaign";
