@@ -138,6 +138,9 @@ beforeEach(() => {
   state.location = { href: "/", hash: "", state: {} };
   window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
   window.localStorage.removeItem("tftt.weekly-preferences.v1");
+  // My Shabbos Table keeps every week, so both storage records must be reset.
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+  window.localStorage.removeItem("tftt.shabbos-table.v2");
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
   vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({

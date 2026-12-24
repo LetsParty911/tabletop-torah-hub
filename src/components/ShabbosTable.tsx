@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Link2, MessageCircle, Plus, Printer, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { SITE_URL } from "@/lib/site-url";
@@ -6,12 +6,27 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { buildSharedTableUrl, moveTableItem, packetPageRanges, pageSummary, parseSharedTableParam, prepareTable, resolveSharedTable, sharedTableWhatsAppHref, TABLE_SHARE_PARAM, type TableIssue } from "@/lib/shabbos-table";
 import { trackFp } from "@/lib/first-party-analytics";
 import { tablePdfFailureReason, type MyTablePdfAction } from "@/lib/feature-adoption";
+import { getPdfById } from "@/integrations/supabase/api.functions";
+import { formatReadingLabel, PARSHIYOS, YOM_TOV_KEYS } from "@/lib/parshiyos";
+import {
+  earlierLists, readTable, reorderVisible, TABLE_KEY_V1, TABLE_KEY_V2, writeTableList,
+  type SavedItem, type SavedList,
+} from "@/lib/shabbos-table-store";
 
-const storageKey = "tftt.shabbos-table.v1";
+// Each call reaches for localStorage itself: some browsers throw on mere access.
+const deviceStorage = {
+  getItem: (key: string) => window.localStorage.getItem(key),
+  setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+  removeItem: (key: string) => window.localStorage.removeItem(key),
+};
 
-export function useShabbosTable(week: string, issues: TableIssue[]) {
-  const [saved, setSaved] = useState<{ week: string; ids: string[] }>({ week: "", ids: [] });
+type TableOpenPlacement = "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" | "menu" | "menu_link";
+
+export function useShabbosTable(week: string, issues: TableIssue[], label = "") {
+  const [saved, setSaved] = useState<{ week: string; lists: SavedList[] }>({ week: "", lists: [] });
   const [persistent, setPersistent] = useState(true);
+  const [damaged, setDamaged] = useState(false);
+  const [undoable, setUndoable] = useState<{ items: SavedItem[]; reason: "cleared" | "replaced" } | null>(null);
   const [open, setOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -21,57 +36,90 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   useEffect(() => {
     try { setSharedParam(new URLSearchParams(window.location.search).get(TABLE_SHARE_PARAM)); } catch { /* no shared list */ }
   }, []);
+  const load = useCallback(() => {
+    const snapshot = readTable(deviceStorage);
+    setPersistent(snapshot.status !== "unavailable");
+    if (snapshot.status === "damaged") setDamaged(true);
+    setSaved({ week, lists: snapshot.lists });
+  }, [week]);
   useEffect(() => {
     setOpen(false);
     setReviewDismissed(false);
-    try {
-      const data = JSON.parse(localStorage.getItem(storageKey) || "null");
-      if (data?.week === week && Array.isArray(data.ids)) {
-        setSaved({ week, ids: Array.from(new Set<string>(data.ids.filter((id: unknown) => typeof id === "string"))) });
-        return;
-      }
-    } catch { setPersistent(false); }
-    setSaved({ week, ids: [] });
-  }, [week]);
+    setUndoable(null);
+    load();
+  }, [load]);
+  // Keep two open tabs from overwriting one another.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === TABLE_KEY_V1 || event.key === TABLE_KEY_V2) load();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [load]);
 
   const byId = new Map(issues.map(r => [r.id, r]));
-  const items = (saved.week === week ? saved.ids : []).flatMap(id => byId.get(id) ?? []);
+  const listed = (lists: SavedList[]) => lists.find(list => list.week === week)?.items ?? [];
+  const stored = saved.week === week ? listed(saved.lists) : [];
+  const items = stored.flatMap(item => byId.get(item.id) ?? []);
   const ids = items.map(r => r.id);
-  function save(next: string[]) {
-    const value = { week, ids: next };
-    setSaved(value);
-    try {
-      if (next.length) localStorage.setItem(storageKey, JSON.stringify(value));
-      else localStorage.removeItem(storageKey);
-      setPersistent(true);
-    } catch { setPersistent(false); }
+  // Saved but not on screen: kept, and shown so the reader can decide.
+  const unavailable = stored.filter(item => !byId.has(item.id));
+
+  const describe = (item: SavedItem): SavedItem => {
+    const issue = byId.get(item.id);
+    return issue ? { id: item.id, title: issue.title, pages: issue.page_count } : item;
+  };
+  /** The freshest copy of this collection's list, including other tabs' changes. */
+  function current(): SavedItem[] {
+    const snapshot = readTable(deviceStorage);
+    return snapshot.status === "unavailable" || !persistent ? stored : listed(snapshot.lists);
   }
+  function write(targetWeek: string, targetLabel: string, next: SavedItem[], updatedAt: number) {
+    const list: SavedList = { week: targetWeek, label: targetLabel, updatedAt, items: next };
+    const ok = writeTableList(deviceStorage, list);
+    setPersistent(ok);
+    setSaved(previous => ({
+      week,
+      lists: ok ? readTable(deviceStorage).lists
+        : [...previous.lists.filter(entry => entry.week !== targetWeek), ...(next.length ? [list] : [])],
+    }));
+  }
+  const save = (next: SavedItem[]) => write(week, label, next.map(describe), Date.now());
+
   function toggle(id: string) {
-    const removing = ids.includes(id);
+    const base = current();
+    const removing = base.some(item => item.id === id);
     if (!removing) setReviewDismissed(false);
-    save(removing ? ids.filter(i => i !== id) : [...ids, id]);
+    setUndoable(null);
+    save(removing ? base.filter(item => item.id !== id) : [...base, { id }]);
     trackFp(removing ? "my_table_remove" : "my_table_add", { metadata: { feature: "shabbos_table", issue_id: id } });
   }
-  function openTable(nextOpen: boolean, placement: "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" | "menu" = "collection_nav", count = ids.length) {
+  function openTable(nextOpen: boolean, placement: TableOpenPlacement = "collection_nav", count = ids.length) {
     if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
     else if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count: ids.length } });
     setOpen(nextOpen);
   }
   function addSelection(selection: TableIssue[]) {
-    const next = [...new Set([...ids, ...selection.map(item => item.id)])];
-    if (next.length !== ids.length) {
+    const base = current();
+    const have = new Set(base.map(item => item.id));
+    const added = [...new Set(selection.map(item => item.id))].filter(id => !have.has(id));
+    if (added.length) {
       setReviewDismissed(false);
-      save(next);
-      for (const id of next.filter(id => !ids.includes(id))) {
+      setUndoable(null);
+      save([...base, ...added.map(id => ({ id }))]);
+      for (const id of added) {
         trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "ready_made_selection" } });
       }
     }
-    openTable(true, "ready_made_selection", next.length);
+    openTable(true, "ready_made_selection", ids.length + added.filter(id => byId.has(id)).length);
   }
   function move(index: number, direction: -1 | 1) {
-    const next = moveTableItem(ids, index, direction);
+    const base = current();
+    const visible = base.filter(item => byId.has(item.id)).map(item => item.id);
+    const next = reorderVisible(base, visible, index, direction);
     const title = items[index]?.title;
-    if (!title || next.join() === ids.join()) return;
+    if (!title || next.map(item => item.id).join() === base.map(item => item.id).join()) return;
+    setUndoable(null);
     save(next);
     setAnnouncement(`${title} moved to position ${index + direction + 1} of ${ids.length}.`);
     trackFp("my_table_reorder", { metadata: { feature: "shabbos_table", direction: direction < 0 ? "up" : "down", count: ids.length } });
@@ -81,20 +129,51 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     ? sharedList : null;
   function applyShared() {
     if (!sharedList?.items.length) return;
-    const next = sharedList.items.map(item => item.id);
+    const base = current();
+    const have = new Set(base.map(item => item.id));
+    const next = sharedList.items.map(item => ({ id: item.id }));
+    setUndoable(base.length ? { items: base, reason: "replaced" } : null);
     save(next);
     setSharedDismissed(true);
     setReviewDismissed(false);
-    for (const id of next.filter(id => !ids.includes(id))) {
+    for (const { id } of next.filter(item => !have.has(item.id))) {
       trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "shared_link" } });
     }
     openTable(true, "shared_link", next.length);
   }
   function clear() {
+    const base = current();
+    if (!base.length) return;
+    setUndoable({ items: base, reason: "cleared" });
     save([]);
-    if (ids.length) trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: ids.length, action: "clear" } });
+    trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: base.length, action: "clear" } });
   }
-  return { ready: saved.week === week, items, ids, addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
+  function undo() {
+    if (!undoable) return;
+    save(undoable.items);
+    setUndoable(null);
+  }
+  // Opened from a link: wait until this collection's list has been read.
+  const [openRequested, setOpenRequested] = useState(false);
+  useEffect(() => {
+    if (!openRequested || saved.week !== week) return;
+    setOpenRequested(false);
+    openTable(true, "menu_link");
+    // openTable is recreated on every render; only the request and the loaded week matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequested, saved.week, week]);
+  const requestOpen = useCallback(() => setOpenRequested(true), []);
+  function removeEarlier(list: SavedList, id: string) {
+    const fresh = readTable(deviceStorage).lists.find(entry => entry.week === list.week) ?? list;
+    write(list.week, list.label, fresh.items.filter(item => item.id !== id), list.updatedAt);
+    trackFp("my_table_remove", { metadata: { feature: "shabbos_table", issue_id: id, source: "earlier_week" } });
+  }
+  return {
+    ready: saved.week === week, items, ids, unavailable, earlier: saved.week === week ? earlierLists(saved.lists, week) : [],
+    addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true),
+    clear, undo, undoable: undoable?.reason ?? null, removeEarlier, damaged,
+    open, setOpen: openTable, requestOpen, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true),
+  };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
@@ -112,7 +191,7 @@ export function TableChoice({ table, id, title, className = "" }: { table: Table
   );
 }
 
-function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string }) {
+function PrintCopy({ items, edition, source }: { items: TableIssue[]; edition: string; source?: "earlier_week" }) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState<{ url: string; pages: number } | null>(null);
@@ -121,7 +200,7 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
   // One id per preparation ties its attempt, outcome, open and save together.
   const attempt = useRef("");
   const track = (action: MyTablePdfAction, extra: Record<string, unknown> = {}) =>
-    trackFp("my_table_pdf", { metadata: { feature: "shabbos_table", action, attempt_id: attempt.current, count: items.length, ...extra } });
+    trackFp("my_table_pdf", { metadata: { feature: "shabbos_table", action, attempt_id: attempt.current, count: items.length, ...(source ? { source } : {}), ...extra } });
   useEffect(() => () => {
     task.current?.abort();
     if (url.current) URL.revokeObjectURL(url.current);
@@ -197,7 +276,7 @@ function ShareTable({ items, edition }: { items: TableIssue[]; edition: string }
   return (
     <div>
       <p className="text-sm font-semibold text-primary">Share this list</p>
-      <div className="mt-1 flex gap-2">
+      <div className="mt-1 flex flex-wrap gap-2">
         <a className={outline} target="_blank" rel="noopener noreferrer"
           href={sharedTableWhatsAppHref(edition, items, buildSharedTableUrl(SITE_URL, ids, "whatsapp"))}
           onClick={() => trackFp("share_click", { metadata: { placement: "my_shabbos_table", share_method: "whatsapp", count } })}>
@@ -207,6 +286,75 @@ function ShareTable({ items, edition }: { items: TableIssue[]; edition: string }
       </div>
       <p role="status" className="mt-1 min-h-4 text-xs text-muted-foreground">{status}</p>
     </div>
+  );
+}
+
+/** "vayigash-5787" → "Parshas Vayigash 5787", for lists saved before a label was kept. */
+function weekName(week: string) {
+  const match = /^(.*?)-(5\d{3})$/.exec(week);
+  const name = match ? match[1]! : week.replace(/-\d{4}-\d{2}-\d{2}$/, "");
+  // Week keys are stored in lower case; use the site's own spelling of the reading.
+  const known = [...PARSHIYOS, ...YOM_TOV_KEYS].find(key => key.toLowerCase() === name.toLowerCase());
+  return `${known ? formatReadingLabel(known) : "An earlier collection"}${match ? ` ${match[2]}` : ""}`;
+}
+
+function EarlierTable({ table, list }: { table: Table; list: SavedList }) {
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<Record<string, { title: string; pages: number | null }>>({});
+  const missing = list.items.filter(item => !item.title).map(item => item.id).join();
+  // Lists saved by the earlier format hold ids only: look the titles up once.
+  useEffect(() => {
+    if (!open || !missing) return;
+    let cancelled = false;
+    void Promise.all(missing.split(",").map(async id => {
+      try {
+        const { pdf } = await getPdfById({ data: { id } });
+        return pdf ? ([id, { title: pdf.title, pages: pdf.page_count }] as const) : null;
+      } catch { return null; }
+    })).then(rows => {
+      if (!cancelled) setFound(Object.fromEntries(rows.flatMap(row => (row ? [row] : []))));
+    });
+    return () => { cancelled = true; };
+  }, [open, missing]);
+  const items: TableIssue[] = list.items.map((item, index) => ({
+    id: item.id,
+    title: item.title ?? found[item.id]?.title ?? `Saved publication ${index + 1}`,
+    page_count: item.pages ?? found[item.id]?.pages ?? null,
+  }));
+  const name = list.label || weekName(list.week);
+  return (
+    <li className="py-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-primary">
+        <span className="min-w-0 break-words">{name}</span>
+        <span className="shrink-0 text-xs font-normal text-muted-foreground">{items.length} saved · {open ? "Hide" : "Show"}</span>
+      </button>
+      {open && (
+        <div className="space-y-2 pb-1">
+          <ol className="space-y-1">
+            {items.map(item => (
+              <li key={item.id} className="flex items-center gap-2">
+                <a className="min-w-0 flex-1 break-words text-sm text-primary underline underline-offset-2" href={`/view/${item.id}`} target="_blank" rel="noopener noreferrer">{item.title}</a>
+                <button type="button" aria-label={`Remove ${item.title} from ${name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => table.removeEarlier(list, item.id)}><X aria-hidden="true" className="h-4 w-4" /></button>
+              </li>
+            ))}
+          </ol>
+          <PrintCopy key={items.map(item => item.id).join()} items={items} edition={name} source="earlier_week" />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function EarlierTables({ table }: { table: Table }) {
+  if (!table.earlier.length) return null;
+  return (
+    <details className="rounded-lg border border-accent/40 px-3">
+      <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-primary">Earlier weeks ({table.earlier.length})</summary>
+      <ul className="max-h-[40dvh] divide-y overflow-y-auto">
+        {table.earlier.map(list => <EarlierTable key={list.week} table={table} list={list} />)}
+      </ul>
+    </details>
   );
 }
 
@@ -256,14 +404,15 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent/50 bg-card px-3 text-sm font-semibold text-primary">
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
           <Printer className="h-4 w-4" aria-hidden="true" />My Shabbos Table{count > 0 && ` (${count})`}
           {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
         </button>
       </DialogTrigger>
-      <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] gap-3 overflow-y-auto rounded-xl p-5 text-left">
+      <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl p-5 text-left">
         <DialogTitle className="pr-7 font-serif text-2xl text-primary">My Shabbos Table</DialogTitle>
         <DialogDescription>{edition} · {count ? summary : "Choose what to print together."}</DialogDescription>
+        {table.damaged && <p role="status" className="text-sm">Part of your saved list couldn’t be read. A copy of it was kept on this device.</p>}
         {!count ? <p>Tap “Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
           <>
             <p className="text-sm text-muted-foreground">Your packet prints in this order. Use the arrows to rearrange it.</p>
@@ -275,7 +424,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
                     <a className="break-words font-semibold text-primary underline underline-offset-2" href={`/view/${item.id}`} target="_blank" rel="noopener noreferrer">{item.title}</a>
                     <p className="text-xs text-muted-foreground">{pageSummary([item])}{ranges[index] ? ` · packet ${ranges[index]}` : ""}</p>
                   </div>
-                  <div className="col-span-2 flex justify-end sm:col-span-1">
+                  <div className="col-span-2 flex flex-wrap justify-end sm:col-span-1">
                     <button type="button" aria-label={`Move ${item.title} up`} aria-disabled={index === 0} className={arrow} onClick={() => table.move(index, -1)}><ArrowUp aria-hidden="true" className="h-4 w-4" /></button>
                     <button type="button" aria-label={`Move ${item.title} down`} aria-disabled={index === count - 1} className={arrow} onClick={() => table.move(index, 1)}><ArrowDown aria-hidden="true" className="h-4 w-4" /></button>
                     <button type="button" aria-label={`Remove ${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => table.toggle(item.id)}><X aria-hidden="true" className="h-4 w-4" /></button>
@@ -284,14 +433,34 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
               ))}
             </ol>
             <p aria-live="polite" className="sr-only">{table.announcement}</p>
-            <p className="text-sm text-muted-foreground">{table.persistent ? "This list is saved on this device for this collection." : "Storage is unavailable. This list lasts until you leave the page."} Your print copy is prepared on this device.</p>
+            <p className="text-sm text-muted-foreground">{table.persistent ? "This list is saved on this device. Earlier weeks are kept below." : "Storage is unavailable. This list lasts until you leave the page."} Your print copy is prepared on this device.</p>
             {open && <PrintCopy key={JSON.stringify(ids)} items={items} edition={edition} />}
             <ShareTable items={items} edition={edition} />
           </>
         )}
+        {table.unavailable.length > 0 && (
+          <div className="rounded-lg border border-accent/40 px-3 py-2 text-sm">
+            <p>{table.unavailable.length} saved {table.unavailable.length === 1 ? "publication is" : "publications are"} not available right now. {table.unavailable.length === 1 ? "It stays" : "They stay"} in your list and {table.unavailable.length === 1 ? "is" : "are"} left out of the print copy.</p>
+            <ul>
+              {table.unavailable.map(item => (
+                <li key={item.id} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 break-words">{item.title ?? "Saved publication"}</span>
+                  <button type="button" aria-label={`Remove ${item.title ?? "unavailable publication"}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => table.toggle(item.id)}><X aria-hidden="true" className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {table.undoable && (
+          <p role="status" className="flex items-center justify-between gap-2 text-sm">
+            <span>{table.undoable === "cleared" ? "Your table was cleared." : "Your list was replaced."}</span>
+            <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={table.undo}>Undo</button>
+          </p>
+        )}
+        <EarlierTables table={table} />
         <div className="flex items-center justify-between gap-3 text-sm">
           <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setOpen(false)}>Continue browsing</button>
-          {count > 0 && <button type="button" className="min-h-11 text-muted-foreground underline" onClick={table.clear}>Clear my table</button>}
+          {(count > 0 || table.unavailable.length > 0) && <button type="button" className="min-h-11 text-muted-foreground underline" onClick={table.clear}>Clear my table</button>}
         </div>
       </DialogContent>
     </Dialog>

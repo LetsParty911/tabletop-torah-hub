@@ -5,6 +5,7 @@ import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
+import { FAVORITES_HASH, TABLE_HASH } from "@/lib/shabbos-table-store";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySearch, parseWeeklyPreferences, tokenizeSearchText, WEEKLY_PREFERENCES_STORAGE_KEY, WEEKLY_SEARCH_MAX_LENGTH, type WeeklyPreferences } from "@/lib/weekly-discovery";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
@@ -623,6 +624,7 @@ function Index() {
   const table = useShabbosTable(
     reminderWeekKey ?? `${displayedParshaKey}-${readingDate}`,
     sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),
+    availableEditionLabel,
   );
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
@@ -817,6 +819,21 @@ function Index() {
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   };
+  // Menu links to the saved list or Favorites; the marker is dropped so the same link works again.
+  useEffect(() => {
+    const target = collectionHash.replace(/^#/, "");
+    if (target === TABLE_HASH) table.requestOpen();
+    else if (target === FAVORITES_HASH) {
+      clearFilters();
+      setFavoritesOnly(true);
+      trackFp("filter_change", { metadata: { filter: "favorites", value: true } });
+      setShowAllResources(true);
+      setCollectionScrollRequest(n => n + 1);
+    } else return;
+    void router.navigate({ to: "/", search: true, hash: "", replace: true, resetScroll: false });
+    // Runs once per hash change; the helpers it calls are recreated on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collectionHash]);
   useEffect(() => {
     if (!isWeeklyCollectionHash(collectionHash)) return;
     const restored = restoreHomepageFilters(homeReturn, reminderWeekKey);
