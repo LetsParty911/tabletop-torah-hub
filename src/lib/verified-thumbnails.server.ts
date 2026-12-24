@@ -12,8 +12,10 @@ export type ThumbnailInventory = {
   originalVersions: ReadonlyMap<string, string>;
 };
 let cached: { value: ThumbnailInventory; expiresAt: number } | null = null;
+let generation = 0;
 
 export function clearVerifiedThumbnailCache(): void {
+  generation++;
   cached = null;
 }
 
@@ -21,6 +23,7 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   // Each request reads for itself: an in-progress read is never shared across
   // requests, because the runtime cannot settle another request's promise.
+  const startedGeneration = generation;
   {
     let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
     let ttl = FAILURE_TTL_MS;
@@ -52,7 +55,12 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
     } catch {
       // Missing inventory is not fatal: use the original thumbnail URLs.
     } finally {
-      cached = { value: result, expiresAt: Date.now() + ttl };
+      // Cache only a successful listing, or a short unavailable sentinel when
+      // no fresh success exists. An admin invalidation wins over old I/O.
+      if (startedGeneration === generation &&
+          (result.originalIds !== null || !cached || cached.expiresAt <= Date.now())) {
+        cached = { value: result, expiresAt: Date.now() + ttl };
+      }
     }
     return result;
   }

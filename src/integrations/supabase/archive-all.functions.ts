@@ -15,6 +15,8 @@ import { safePublicationDescription } from "@/lib/publication-description";
 import { publicationFilterName } from "@/lib/publication-filter";
 import { readThumbnailInventory } from "@/lib/verified-thumbnails.server";
 import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
+import { CatalogueFailure, failureKind, retryRead, optionalRead } from "@/lib/weekly-reliability";
+import { weeklyDiagnostic } from "@/lib/weekly-diagnostics.server";
 
 export type ArchivePdfAll = {
   id: string;
@@ -91,24 +93,32 @@ export const listArchiveAll = createServerFn({ method: "GET" })
     // Independent reads run together (previously three sequential round trips).
     // The thumbnail inventory is one shared, briefly cached batch per isolate.
     // Query builders are lazy thenables: Promise.resolve starts the request now.
-    const pubsPromise = Promise.resolve(admin.from("publications").select("id, name, publisher, sort_order"));
-    const thumbsPromise = readThumbnailInventory(admin);
+    const pubsPromise = optionalRead(Promise.resolve(admin.from("publications").select("id, name, publisher, sort_order")), { data: null }, 3000);
+    const thumbsPromise = optionalRead(readThumbnailInventory(admin), null, 3000);
 
-    const { data: rows, error } = await admin
-      .from("pdfs")
-      .select(
-        "id, title, subtitle, parsha_key, jewish_year, created_at, description, audience, format_type, content_type, page_count, badge, publication, publication_id",
-      )
-      .eq("published", true)
-      .order("jewish_year", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("listArchiveAll pdfs error", error);
-      // A catalogue failure is not an empty search. Let the existing retry
-      // screen handle it rather than recording false zero-result analytics.
-      throw new Error("Archive catalogue unavailable");
-    }
+    // PostgREST caps returned rows. Preserve all historical editions and
+    // filter/count only a complete read; retry a fresh paginated query.
+    const rows = await retryRead(async signal => {
+      const all: any[] = [];
+      for (let from = 0; from < 50_000; from += 1000) {
+        let query = admin.from("pdfs")
+          .select(
+            "id, title, subtitle, parsha_key, jewish_year, created_at, description, audience, format_type, content_type, page_count, badge, publication, publication_id",
+          )
+          .eq("published", true)
+          .order("jewish_year", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true });
+        if (typeof query.retry === "function") query = query.retry(false);
+        const result = await query.abortSignal(signal).range(from, from + 999);
+        if (result.error) throw new CatalogueFailure(failureKind(result.error, result.status));
+        if (!Array.isArray(result.data)) throw new CatalogueFailure("permanent");
+        all.push(...result.data);
+        if (result.data.length < 1000) return all;
+      }
+      throw new CatalogueFailure("permanent");
+    }, (event, kind, attempt) => weeklyDiagnostic(event, "archive_catalogue", kind, attempt),
+    { attempts: 2, timeoutMs: 3000, budgetMs: 6500 });
 
     const { data: pubs } = await pubsPromise;
 

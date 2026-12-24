@@ -122,6 +122,7 @@ async function fetchHebcalShabbatPayload(url: string): Promise<HebcalShabbat> {
   // Cloudflare's edge cache for this exact request URL.
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(3500),
     cf: { cacheTtl: CACHE_MS / 1000, cacheEverything: true },
   } as CfFetchInit);
   if (!res.ok) throw new Error(`Hebcal responded ${res.status}`);

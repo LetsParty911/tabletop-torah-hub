@@ -1,3 +1,4 @@
+import { optionalRead, failureKind } from "@/lib/weekly-reliability";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
@@ -187,14 +188,11 @@ type LoaderData = {
 };
 
 async function loadCurrentWeek(): Promise<LoaderData> {
-  const announcementPromise = getAnnouncementBanner().catch(() => ({ enabled: false, text: null, linkUrl: null, linkLabel: null }));
-  const subscriberCountPromise = getActiveSubscriberCount().catch((e) => {
-    console.error("Failed to load subscriber count", e);
-    return { count: 0 };
-  });
+  const announcementPromise = optionalRead(getAnnouncementBanner(), { enabled: false, text: null, linkUrl: null, linkLabel: null });
+  const subscriberCountPromise = optionalRead(getActiveSubscriberCount(), { count: 0 });
 
   // Start independent public reads together; keep all values fresh per request.
-  const progressPromise = getThursdayProgress().catch(() => null);
+  const progressPromise = optionalRead(getThursdayProgress(), null);
   const [o, resolved] = await Promise.all([
     getParshaOverride().catch(() => null),
     resolveHebcalParsha(),
@@ -212,7 +210,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     label = resolved.label;
   }
 
-  const hiddenGemPromise = getCurrentHiddenGem({ data: { parshaKey, readingDate } }).catch(() => null);
+  const hiddenGemPromise = optionalRead(getCurrentHiddenGem({ data: { parshaKey, readingDate } }), null);
   // Optional preview, never guess the following reading from a static list:
   // Yom Tov and combined readings can change the order. Run alongside the
   // catalogue request and omit the preview when the calendar is unavailable.
@@ -238,7 +236,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
       fallbackParshaLabel = formatReadingLabel(r.fallbackParshaKey);
     }
   } catch (e) {
-    console.error("Failed to load PDFs", e);
+    console.error("Weekly collection load failed", failureKind(e));
     throw new Error("Weekly collection temporarily unavailable");
   }
 
@@ -458,22 +456,29 @@ function Index() {
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
       } catch (error) {
-        console.error("Failed to refresh current collection", error);
+        console.error("Failed to refresh current collection", failureKind(error));
       }
     };
-    void refreshCurrentCollection();
-    // Recheck real publications/reading while the page remains open; no synthetic events.
+    // One in-flight refresh per mounted route; fresh SSR need not immediately
+    // repeat the catalogue request. Recheck on tab resume and periodic polling.
     let refreshing = false;
-    const interval = window.setInterval(async () => {
-      if (document.visibilityState !== "visible" || refreshing) return;
+    let lastAttempt = loaderData.renderedAt ?? 0;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || refreshing || Date.now() - lastAttempt < 30_000) return;
       refreshing = true;
+      lastAttempt = Date.now();
       try { await refreshCurrentCollection(); } finally { refreshing = false; }
-    }, 60_000);
+    };
+    void refresh();
+    const interval = window.setInterval(refresh, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [currentParshaKey, isFallback, fallbackParshaKey, router]);
+  }, [currentParshaKey, isFallback, fallbackParshaKey, router, loaderData.renderedAt]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
     setMissingPublications(loaderData.missingPublications ?? []);

@@ -62,3 +62,31 @@ it("distinguishes a failed inventory from a successful empty inventory", async (
   const admin = adminWithList(vi.fn(async () => ({ data: null, error: { message: "denied" } })));
   expect((await readThumbnailInventory(admin)).originalIds).toBeNull();
 });
+
+it("does not let a late failed listing poison a successful concurrent inventory", async () => {
+  const id = "d6fe8aa5-7d0f-474d-bf38-90ccd3f65ec9";
+  let release!: (value: any) => void;
+  const list = vi.fn().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
+    .mockResolvedValue({ data: [{ name: id + ".png" }], error: null });
+  const admin = adminWithList(list);
+  const failed = readThumbnailInventory(admin);
+  const success = await readThumbnailInventory(admin);
+  release({ data: null, error: {message: "request ended"} });
+  await failed;
+  expect(success.originalIds?.has(id)).toBe(true);
+  expect((await readThumbnailInventory(admin)).originalIds?.has(id)).toBe(true);
+  expect(list).toHaveBeenCalledTimes(2);
+});
+
+it("does not repopulate inventory from a request preceding admin invalidation", async () => {
+  let release!: (value: any) => void;
+  const list = vi.fn().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
+    .mockResolvedValue({ data: [], error: null });
+  const admin = adminWithList(list);
+  const previous = readThumbnailInventory(admin);
+  clearVerifiedThumbnailCache();
+  release({ data: [], error: null });
+  await previous;
+  await readThumbnailInventory(admin);
+  expect(list).toHaveBeenCalledTimes(2);
+});

@@ -627,6 +627,9 @@ it("polls actual publications and invalidates when the first current PDF goes li
   // Invoke the real polling callback without waiting a minute or faking
   // React's scheduler timers (which can hang asynchronous act()).
   const interval = vi.spyOn(window, "setInterval");
+  const clock = vi.spyOn(Date, "now");
+  const now = Date.now();
+  clock.mockReturnValue(now);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   try {
     setHomepage(true);
@@ -639,11 +642,13 @@ it("polls actual publications and invalidates when the first current PDF goes li
     expect(polls.length).toBeGreaterThan(0);
     vi.mocked(listHomepageWeek).mockClear();
     vi.mocked(listHomepageWeek).mockResolvedValueOnce({ resources: [example(1, "Lech-Lecha")], missingPublications: [], isFallback: false, fallbackParshaKey: null });
+    clock.mockReturnValue(now + 60_000);
     await act(async () => { for (const poll of polls) await poll(); });
     expect(listHomepageWeek).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   } finally {
     interval.mockRestore();
+    clock.mockRestore();
     visibility.mockRestore();
   }
 });

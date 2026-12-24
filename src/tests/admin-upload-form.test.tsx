@@ -3,6 +3,10 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import UploadPdfForm, { type UploadResult } from "@/components/admin/UploadPdfForm";
+import { pdfSizeReview } from "@/lib/pdf-size-review";
+import { PdfSizeReview } from "@/components/admin/PdfSizeReview";
+import PdfListSection from "@/components/admin/PdfListSection";
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: vi.fn() } } }));
 
 // Focused tests for the two-action upload form: Upload & Publish (default
 // submit) vs Save as Draft, busy/double-submit handling, and the persistent
@@ -155,4 +159,57 @@ describe("individual poetry upload titles", () => {
     fireEvent.change(title, { target: { value: "The Wells" } });
     expect(props.onTitleChange).toHaveBeenCalledWith("The Wells");
   });
+});
+
+describe("PDF size advisory", () => {
+  it("has no warning below 3 MB or with no selected file", () => {
+    expect(pdfSizeReview(undefined)).toBeNull();
+    expect(pdfSizeReview(2_999_999)).toBeNull();
+    const { rerender } = render(<PdfSizeReview bytes={1_000_000} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<PdfSizeReview bytes={15_924_941} />);
+    expect(screen.getByRole("status").textContent).toContain("Very large PDF: 15.9 MB");
+    rerender(<PdfSizeReview bytes={null} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  it("warns before upload without blocking publication or draft", () => {
+    const props = renderForm({ selectedFileBytes: 3_000_000, title: "Outside Torah Publication" });
+    expect(screen.getByRole("status").textContent).toContain("Large PDF: 3.0 MB");
+    expect((screen.getByRole("button", { name: "Upload & Publish" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Save as Draft" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.submit(document.querySelector("form")!);
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+  });
+  it("labels the severe threshold exactly", () => {
+    expect(pdfSizeReview(9_999_999)?.severity).toBe("review");
+    expect(pdfSizeReview(10_000_000)?.severity).toBe("high");
+  });
+});
+
+it("shows advisory warnings in the actual replacement editor without blocking Save", () => {
+  const noop = vi.fn();
+  const replacement = new File(["local fixture"], "replacement.pdf", { type: "application/pdf" });
+  Object.defineProperty(replacement, "size", {value: 15_924_941});
+  const props: React.ComponentProps<typeof PdfListSection> = {
+    pdfs: [{id:"fixture",title:"Sample PDF",parsha_key:"Vayeira",subtitle:null,file_path:"fixture.pdf",published:true,jewish_year:5787,created_at:"2026-10-30",summary_quick:null,content_type:null}],
+    showAllPdfs:true,onToggleShowAllPdfs:noop,yearFilter:"all",onYearFilterChange:noop,
+    checklistParshaComparableKey:null,jewishYear:5787,toParshaComparableKey:v=>v,descBulk:{status:"idle"},onGenerateAllDescriptions:noop,
+    editingPdfId:"fixture",onStartEditPdf:noop,onCancelEditPdf:noop,onToggle:noop,generatingSummaryId:null,onGenerateSummary:noop,onDelete:noop,
+    replaceFile:replacement,onReplaceFileInputChange:noop,replacing:false,onReplacePdf:vi.fn(),
+    recompressingId:null,recompressResult:null,onRecompressPdf:noop,
+    editMetaTitle:"Sample PDF",onEditMetaTitleChange:noop,editMetaSubtitle:"",onEditMetaSubtitleChange:noop,
+    editMetaDescription:"",onEditMetaDescriptionChange:noop,editMetaAudience:"",onEditMetaAudienceChange:noop,
+    editMetaFeaturedSlot:"",onEditMetaFeaturedSlotChange:noop,editMetaContentType:"",onEditMetaContentTypeChange:noop,
+    editMetaFormatType:"",onEditMetaFormatTypeChange:noop,editMetaPageCount:"",onEditMetaPageCountChange:noop,
+    editMetaBadge:"",onEditMetaBadgeChange:noop,savingMeta:false,onSaveMeta:noop,
+  };
+  const { rerender } = render(<PdfListSection {...props}/>);
+  expect(screen.getByRole("status").textContent).toContain("Very large PDF: 15.9 MB");
+  fireEvent.click(screen.getByRole("button", {name:"Save replacement"}));
+  expect(props.onReplacePdf).toHaveBeenCalledWith("fixture");
+  rerender(<PdfListSection {...props} replacing={true}/>);
+  expect((screen.getByRole("button", {name:"Saving…"}) as HTMLButtonElement).disabled).toBe(true);
+  rerender(<PdfListSection {...props} replaceFile={null}/>);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect((screen.getByRole("button", {name:"Save replacement"}) as HTMLButtonElement).disabled).toBe(true);
 });

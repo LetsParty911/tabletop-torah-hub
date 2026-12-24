@@ -15,10 +15,11 @@ import { standardizeCopy } from "@/lib/standardize-copy";
 import { pdfDisplayTitle } from "@/lib/pdf-display-title";
 import { purgePdfEdgeCache, warmPdfEdgeCache } from "@/lib/pdf-edge-cache";
 import { checkRateLimit } from "@/lib/rate-limit.server";
-import { isSupabaseQuotaRestricted } from "@/lib/supabase-quota";
 import { isOverrideCurrent, validateParshaOverride } from "@/lib/parsha-override";
 import { bindCompletedProgressEta, currentYearRows } from "@/lib/collection-status";
 import { missingWeeklySources } from "@/lib/publication-identity";
+import { CatalogueFailure, failureKind, retryRead, optionalRead, retryPublicQuery } from "@/lib/weekly-reliability";
+import { weeklyDiagnostic } from "@/lib/weekly-diagnostics.server";
 
 // Recompresses safe embedded JPEGs (grayscale/RGB, never CMYK) via MozJPEG.
 // Small PDFs and files without actual image savings remain byte-identical. See
@@ -180,20 +181,18 @@ async function readActiveParshaOverride(
   admin: ReturnType<typeof getSupabaseAdmin>,
   shabbosDate: string | null,
 ): Promise<string | null> {
-  try {
-    const { data } = await admin
-      .from("settings")
-      .select("parsha_override, updated_at")
-      .eq("id", 1)
-      .maybeSingle();
-    const override = (data?.parsha_override as string | null) ?? null;
-    const updatedAt = (data?.updated_at as string | null) ?? null;
-    if (!override) return null;
-    if (!isOverrideCurrent(updatedAt, shabbosDate)) return null;
-    return override;
-  } catch {
-    return null;
-  }
+  const { data, error } = await admin
+    .from("settings")
+    .select("parsha_override, updated_at")
+    .eq("id", 1)
+    .abortSignal(AbortSignal.timeout(3500))
+    .maybeSingle();
+  if (error) throw new CatalogueFailure(failureKind(error));
+  const override = (data?.parsha_override as string | null) ?? null;
+  const updatedAt = (data?.updated_at as string | null) ?? null;
+  if (!override) return null;
+  if (!isOverrideCurrent(updatedAt, shabbosDate)) return null;
+  return override;
 }
 
 // Resolve the currently-featured parsha (key + Hebrew year) the same way the
@@ -202,6 +201,7 @@ async function readActiveParshaOverride(
 async function resolveCurrentFeatured(): Promise<{
   comparableKey: string | null;
   jewishYear: number | null;
+  readingVerified: boolean;
 }> {
   let parshaKey: string | null = null;
   let jewishYear: number | null = null;
@@ -216,9 +216,7 @@ async function resolveCurrentFeatured(): Promise<{
 
     // Derive Hebrew year from an hdate on the relevant Shabbos when possible.
     const items = data.items;
-    const hdate =
-      items.find((i) => i.hdate && i.date.slice(0, 10) === shabbosDate)?.hdate ??
-      items.find((i) => i.hdate)?.hdate;
+    const hdate = items.find((i) => i.hdate && i.date.slice(0, 10) === shabbosDate)?.hdate;
     if (hdate) {
       const m = hdate.match(/(\d{4,5})\s*$/);
       if (m) jewishYear = Number(m[1]);
@@ -228,27 +226,31 @@ async function resolveCurrentFeatured(): Promise<{
 
   }
 
+  let readingVerified = Boolean(shabbosDate && parshaKey);
   // Override only wins if it was set during this Hebcal week.
   try {
     const admin = getSupabaseAdmin();
     const activeOverride = await readActiveParshaOverride(admin, shabbosDate);
     if (activeOverride) parshaKey = activeOverride;
   } catch {
-    // ignore
+    readingVerified = false;
   }
 
-  // Fallback Hebrew year: Gregorian + 3760, bump after Sept 15
+  // Calendar-based year, not an approximate Gregorian cutoff. Never guess
+  // if neither the reading date nor the runtime Hebrew calendar is available.
   if (!jewishYear) {
-    const d = new Date();
-    const month = d.getUTCMonth() + 1;
-    const day = d.getUTCDate();
-    jewishYear =
-      d.getUTCFullYear() + 3760 + (month > 9 || (month === 9 && day >= 15) ? 1 : 0);
+    try {
+      const date = shabbosDate ? new Date(shabbosDate + "T12:00:00Z") : new Date();
+      const year = new Intl.DateTimeFormat("en-US-u-ca-hebrew", { timeZone: "America/New_York", year: "numeric" })
+        .formatToParts(date).find(part => part.type === "year")?.value;
+      if (year && /^\d{4}$/.test(year)) jewishYear = Number(year);
+    } catch { /* unknown year: do not treat a past edition as current */ }
   }
 
   return {
     comparableKey: parshaKey ? toParshaComparableKey(parshaKey) : null,
     jewishYear,
+    readingVerified,
   };
 }
 
@@ -277,7 +279,7 @@ type PdfResource = {
 };
 
 // PostgREST caps each response; paginate to preserve the full historical index.
-async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, cols: string, ids?: readonly string[]) {
+async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, cols: string, ids?: readonly string[], table = "pdfs", signal?: AbortSignal) {
   const PAGE = 1000;
   const out: any[] = [];
   // Keep URL size bounded for the second-stage detail read.
@@ -286,13 +288,19 @@ async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, co
   );
   for (const batch of batches) {
     for (let from = 0; from < 50_000; from += PAGE) {
-      let query = admin.from("pdfs").select(cols).eq("published", true);
+      let query = admin.from(table).select(cols).eq("published", true);
       if (batch) query = query.in("id", [...batch]);
-      const res = await query.order("created_at", { ascending: false })
-        .order("id", { ascending: true }).range(from, from + PAGE - 1);
-      if (res.error) return { data: null, error: res.error };
-      out.push(...((res.data as any[]) ?? []));
-      if (!res.data || res.data.length < PAGE) break;
+      query = query.order("created_at", { ascending: false }).order("id", { ascending: true });
+      // The SDK may retry GETs itself. Disable nested retries where the
+      // installed version supports it; our bounded retry policy owns attempts.
+      if (typeof query.retry === "function") query = query.retry(false);
+      if (signal) query = query.abortSignal(signal);
+      const res = await query.range(from, from + PAGE - 1);
+      if (res.error) throw new CatalogueFailure(failureKind(res.error, res.status));
+      if (!Array.isArray(res.data)) throw new CatalogueFailure("permanent");
+      out.push(...res.data as any[]);
+      if (res.data.length < PAGE) break;
+      if (from + PAGE >= 50_000) throw new CatalogueFailure("permanent");
     }
   }
   return { data: out, error: null };
@@ -312,26 +320,34 @@ const INDEX_PUBLISHED_SELECTIONS = [
   "id, title, publication_id, parsha_key, jewish_year, created_at",
 ];
 
-// Never share an in-progress read between requests: on the hosting runtime a
-// promise can only settle in the request that created it, so a visitor waiting
-// on another visitor's read would fail. Only the failure backoff is shared.
+// Workers cannot await a Promise created in another request's I/O context, so
+// each request owns its reads and retries. Only the time of a recent failure is
+// shared, so an outage or a quota block is not hammered by every page load.
 let publishedRowsCache: { until: number } | null = null;
 
 async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, selections: readonly string[], ids?: readonly string[]): Promise<any[]> {
-  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new Error("Published catalogue temporarily unavailable");
-  for (const columns of selections) {
-    const { data, error } = await selectAllPublished(admin, columns, ids);
-    if (!error) {
-      publishedRowsCache = null;
-      return data ?? [];
+  const key = selections === INDEX_PUBLISHED_SELECTIONS ? "index" : ids ? "details" : "full";
+  if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new CatalogueFailure("cooldown");
+  const read = retryRead<any[]>(async signal => {
+    for (const columns of selections) {
+      try {
+        return (await selectAllPublished(admin, columns, ids, "pdfs", signal)).data ?? [];
+      } catch (error) {
+        // Only an actual missing column permits a legacy projection.
+        if (failureKind(error) !== "schema") throw error;
+      }
     }
-    if (isSupabaseQuotaRestricted(error)) {
-      publishedRowsCache = { until: Date.now() + 15_000 };
-      throw new Error("Published catalogue temporarily unavailable");
-    }
+    throw new CatalogueFailure("schema");
+  }, (event, kind, attempt) => weeklyDiagnostic(event, key, kind, attempt),
+  { attempts: 3, timeoutMs: 2500, budgetMs: 6500 });
+  try {
+    const rows = await read;
+    publishedRowsCache = null;
+    return rows;
+  } catch (error) {
+    publishedRowsCache = { until: Date.now() + (failureKind(error) === "quota" ? 15_000 : 10_000) };
+    throw error;
   }
-  publishedRowsCache = { until: Date.now() + 10_000 };
-  throw new Error("Published catalogue temporarily unavailable");
 }
 
 async function fetchAllPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, indexOnly = false): Promise<any[]> {
@@ -366,7 +382,7 @@ async function buildResources(
   const originalIds = new Set(TFTT_ORIGINAL_EDITION_SERIES.map((s) => s.id));
   const launchEditions = allPublishedRows.filter((r) => r.publication_id && originalIds.has(r.publication_id));
   const [inventory, orderMap, canonical] = await Promise.all([
-    readThumbnailInventory(admin),
+    optionalRead(readThumbnailInventory(admin), { originalIds: null, smallPaths: new Map<string, string>(), originalVersions: new Map<string, string>() }),
     getTitleSortOrderMap(admin),
     getCanonicalByPdfId(admin, rows),
   ]);
@@ -514,6 +530,13 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
       liveComparable = Array.from(new Set([...liveComparable, ...sukkosSeasonKeys]));
     }
     const current = await resolveCurrentFeatured();
+    // A disagreement between the two calendar lookups is recorded only. Failing
+    // the whole homepage for it would hide a collection that can be shown.
+    if (current.readingVerified && current.comparableKey && liveComparable.length && !liveComparable.includes(current.comparableKey)) {
+      weeklyDiagnostic("mismatch", "reading-identity");
+    }
+    // No snapshot migration is assumed or performed. If the live read cannot
+    // recover within its budget, fail closed rather than exposing stale rows.
     let allRows = await fetchAllPublishedRows(admin, true);
     let displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
     let details = await fetchDisplayedDetails(admin, displayed.rows);
@@ -521,7 +544,7 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
       allRows = await fetchAllPublishedRows(admin, true);
       displayed = await resolveDisplayedCollection(admin, liveComparable, current.jewishYear, allRows);
       details = await fetchDisplayedDetails(admin, displayed.rows);
-      if (details === null) throw new Error("Published catalogue changed during refresh");
+      if (details === null) throw new CatalogueFailure("transient");
     }
     // Use only active recurring checklist entries and current-year published rows.
     // Hide expectations on query failures rather than making false promises.
@@ -543,7 +566,7 @@ export const listHomepageWeek = createServerFn({ method: "GET" })
     })();
     const [resources, missingPublications] = await Promise.all([
       buildResources(admin, details, allRows),
-      missingPromise,
+      optionalRead(missingPromise, [] as string[]),
     ]);
     return {
       resources,
@@ -852,18 +875,18 @@ export const getPdfById = createServerFn({ method: "GET" })
     let row: PdfRow | null = null;
     let resolved = false;
     for (const select of selects) {
-      const res = await admin
-        .from("pdfs")
-        .select(select)
-        .eq("id", data.id)
-        .maybeSingle();
-      if (!res.error) {
-        row = (res.data ?? null) as PdfRow | null;
+      try {
+        row = await retryPublicQuery<PdfRow>(
+          () => admin.from("pdfs").select(select).eq("id", data.id).eq("published", true).maybeSingle(),
+          (event, kind, attempt) => weeklyDiagnostic(event, "reader_catalogue", kind, attempt),
+          { attempts: 2, timeoutMs: 3000, budgetMs: 6500 },
+        );
         resolved = true;
         break;
+      } catch (error) {
+        // Only a confirmed missing-column error may advance the legacy ladder.
+        if (failureKind(error) !== "schema") break;
       }
-      // A quota restriction is not a missing-column error: all fallbacks fail.
-      if (isSupabaseQuotaRestricted(res.error)) break;
     }
     if (!resolved) {
       // A failed lookup says nothing about whether this edition exists.
