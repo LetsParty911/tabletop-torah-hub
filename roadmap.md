@@ -1,3 +1,12 @@
+## Introductory video audit — preview only
+- [x] Correct impressions, playback attempts, actual starts, duration, milestones, seeking and error tracking
+- [x] Isolate owner video activity from canonical events and visitor alerts; classify uncertain/history as Unknown / Legacy
+- [x] Extend existing Admin video report and keep both stores deduplicated
+- [x] Rehearse additive schema on isolated PostgreSQL; production database untouched
+- [x] Finish final regression checks and record evidence
+- [ ] Apply Cloud schema and verify stored new rows — waits for separate owner production approval
+- [ ] Publish — waits for explicit owner approval; unrelated work remains separate
+
 ## 2026-12-23 follow-up release candidate (preview only, no publish)
 - [x] Share images: engines packaged with the build; production-style runtime returns the same custom cards as preview, generic fallback kept
 - [x] Fresh quick and deep security scans of the live release: no findings

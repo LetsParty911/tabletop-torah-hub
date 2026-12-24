@@ -8,7 +8,7 @@ const dayString = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pa
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return dayString(d); };
 const num = (n: number) => n.toLocaleString();
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
-const duration = (s: number | null) => (s === null ? "—" : s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}s` : `${Math.round(s)}s`);
+const duration = (s: number | null) => { if (s === null) return "—"; const seconds = Math.round(s); return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`; };
 
 type Result = {
   report: VideoEngagementReport; truncated: boolean; earlierRecords: number;

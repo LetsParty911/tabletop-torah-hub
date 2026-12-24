@@ -12,9 +12,9 @@
 | `click` | Player opened (one playback attempt id, `play_id`). Not playback |
 | `start` | Browser reported the video really playing (`playing` event); once per attempt |
 | `progress_25/50/75` | That share of the video's distinct seconds actually played |
-| `complete` | Video ended and at least 95% of its distinct seconds were played (watched 100%) |
+| `complete` | Video ended and at least 99.5% of its distinct seconds were played (watched 100%) |
 | `ended_skipped` | Video ended but was not watched through (reached by seeking) |
-| `watch_time` | Seconds played since the last report. Paused, buffering and skipped time add nothing; each second is reported once however many flushes fire (pause, hidden tab, page leaving, close, end) |
+| `watch_time` | Actual viewing seconds since the last report (adjusted for playback speed). Paused, buffering and skipped time add nothing; each second is reported once however many flushes fire (pause, hidden tab, page leaving, close, end) |
 | `error` | Playback failed; coarse category only (`aborted`, `network`, `decode`, `src_not_supported`, `unknown`) |
 
 Replaying after the end, or reopening the player, starts a new attempt with a new `play_id`.

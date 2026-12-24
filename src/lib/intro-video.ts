@@ -22,7 +22,7 @@ export const INTRO_VIDEO_PLACEMENTS = ["homepage", "about"] as const;
 /** Upper bound for one reported stretch of playback, in seconds. */
 export const INTRO_VIDEO_MAX_WATCH_SECONDS = 600;
 /** Share of the video that must really have played for a finish to count. */
-export const INTRO_VIDEO_COMPLETION_SHARE = 0.95;
+export const INTRO_VIDEO_COMPLETION_SHARE = 0.995;
 
 export const INTRO_VIDEO_TRAFFIC_CLASSES = ["public", "owner", "internal", "automated_qa", "preview", "unknown"] as const;
 export type IntroVideoTrafficClass = (typeof INTRO_VIDEO_TRAFFIC_CLASSES)[number];
@@ -162,9 +162,12 @@ export function createPlaybackTracker(emit: (signal: IntroVideoSignal) => void, 
       if (idle || seeking || ended) { lastTime = currentTime; return; }
       // A faster playback speed moves further between two ticks; a jump beyond
       // that is a skip and adds nothing.
-      const maxStep = 2 * Math.min(4, Math.max(1, Number.isFinite(playbackRate) ? playbackRate : 1));
+      const speed = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+      const maxStep = 2 * Math.max(1, speed);
       markCovered(covered, lastTime, currentTime, maxStep);
-      watched = accumulateWatched(watched, lastTime, currentTime, maxStep);
+      // Duration is actual viewing time, not media-position seconds: at double
+      // speed two seconds of the video take one second to watch.
+      watched += accumulateWatched(0, lastTime, currentTime, maxStep) / speed;
       lastTime = currentTime;
       for (const action of reachedMilestones(covered.size, durationSeconds)) once(action);
     },

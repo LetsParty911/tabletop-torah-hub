@@ -37,7 +37,8 @@ describe("introduction video tracking rules", () => {
   it("does not call a skipped-to-the-end video complete", () => {
     expect(isGenuineCompletion(5, 90)).toBe(false);
     expect(isGenuineCompletion(80, 90)).toBe(false);
-    expect(isGenuineCompletion(86, 90)).toBe(true);
+    expect(isGenuineCompletion(86, 90)).toBe(false);
+    expect(isGenuineCompletion(90, 90)).toBe(true);
   });
 
   it("marks each second of the video once, however often it is replayed", () => {
@@ -137,7 +138,7 @@ describe("introduction video tracking rules", () => {
     for (let t = 3; t <= 30; t += 3) h.tracker.tick(t, DURATION, false, 2); // slow ticks at double speed
     h.tracker.tick(40, DURATION, false, 2);                                  // a 10-second jump
     h.tracker.flush();
-    expect(h.watched()).toBe(30);
+    expect(h.watched()).toBe(15); // 30 media seconds at 2x is 15 actual seconds
   });
 
   it("reports a playback error once, as a coarse category", () => {
