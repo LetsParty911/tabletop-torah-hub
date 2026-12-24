@@ -23,6 +23,7 @@ export type HomepageReturn = {
   publication: string;
   guide: ChooserKey | null;
   favorites: boolean;
+  search?: string;
 };
 
 /** Only restore entry-specific filters for the same available edition. */
@@ -32,7 +33,8 @@ export function restoreHomepageFilters(value: HomepageReturn | undefined, weekKe
     !WEEKLY_LENGTH_OPTIONS.some(option => option.key === value.length) ||
     typeof value.contentType !== "string" || typeof value.publication !== "string" ||
     (value.guide !== null && !["quick", "kids", "family", "story", "deeper"].includes(value.guide)) ||
-    typeof value.favorites !== "boolean") return undefined;
+    typeof value.favorites !== "boolean" ||
+    (value.search !== undefined && (typeof value.search !== "string" || value.search.length > 120))) return undefined;
   return value;
 }
 

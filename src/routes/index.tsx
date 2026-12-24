@@ -2,6 +2,8 @@ import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } fro
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { WeeklyCollectionTools } from "@/components/WeeklyCollectionTools";
+import { matchesWeeklySearch, parseWeeklyView, WEEKLY_VIEW_KEY, type WeeklyView } from "@/lib/weekly-collection-search";
 import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
@@ -504,6 +506,16 @@ function Index() {
     setPostShabbos(showingLastShabbos && resources.length > 0 && isPostShabbosWindow());
   }, [isFallback, resources.length, readingDate]);
 
+  const [weeklySearch, setWeeklySearch] = useState("");
+  const [weeklyView, setWeeklyView] = useState<WeeklyView>("cards");
+  useEffect(() => {
+    try { setWeeklyView(parseWeeklyView(window.localStorage.getItem(WEEKLY_VIEW_KEY))); } catch { /* view remains usable for this visit */ }
+  }, []);
+  const chooseWeeklyView = (view: WeeklyView) => {
+    setWeeklyView(view);
+    try { window.localStorage.setItem(WEEKLY_VIEW_KEY, view); } catch { /* optional storage */ }
+  };
+  const compact = weeklyView === "list";
   const [audienceFilter, setAudienceFilter] = useState<"All" | "Children" | "Families" | "Adults">("All");
   const [lengthFilter, setLengthFilter] = useState<WeeklyLengthFilter>("All");
   const [contentTypeFilter, setContentTypeFilter] = useState<string>("All");
@@ -570,9 +582,10 @@ function Index() {
   const reminderWeekKey = displayedParshaKey && typeof sortedResources[0]?.jewish_year === "number"
     ? `${displayedParshaKey.toLowerCase()}-${sortedResources[0].jewish_year}`
     : null;
+  useEffect(() => { setWeeklySearch(""); }, [reminderWeekKey]);
   const readerOrigin = (resourceId: string): ReaderListOrigin | undefined => reminderWeekKey ? {
     kind: "home", resourceId, home: { weekKey: reminderWeekKey, audience: audienceFilter, length: lengthFilter,
-      contentType: contentTypeFilter, publication: publicationFilter, guide: selectedChooser, favorites: favoritesOnly },
+      contentType: contentTypeFilter, publication: publicationFilter, guide: selectedChooser, favorites: favoritesOnly, search: weeklySearch },
   } : undefined;
   // Show all this week's publications by default; Browse All is a shortcut, not a gate.
   const showCompleteCollection = resources.length > 0 || isWeeklyCollectionHash(collectionHash) || showAllResources || isCurrentYomKippur;
@@ -613,6 +626,7 @@ function Index() {
   const table = useShabbosTable(
     reminderWeekKey ?? `${displayedParshaKey}-${readingDate}`,
     sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),
+    locationHref,
   );
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
@@ -637,8 +651,13 @@ function Index() {
     value === "All" || weeklyPublicationName(r) === value;
   const publicationOptions = Array.from(new Set(sortedResources.map(weeklyPublicationName).filter((v): v is string => Boolean(v)))).sort((a,b)=>a.localeCompare(b));
 
-  const lengthScoped = sortedResources.filter((r) => matchesAudience(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r));
-  const contentTypeScoped = sortedResources.filter((r) => matchesAudience(r) && matchesLength(r) && matchesPublication(r) && matchesFavorite(r));
+  const matchesSearch = (r: Resource) => matchesWeeklySearch(weeklySearch, [
+    displayTitle(r), r.title, r.publisher, r.subtitle, r.description, homepageCardDescription(r),
+    weeklyPublicationName(r), r.publication, r.publication_name, r.parsha_key, displayedLabel,
+    resourceContentType(r), r.primary_category, r.audience, ...(r.tags ?? []),
+  ]);
+  const lengthScoped = sortedResources.filter((r) => matchesAudience(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r) && matchesSearch(r));
+  const contentTypeScoped = sortedResources.filter((r) => matchesAudience(r) && matchesLength(r) && matchesPublication(r) && matchesFavorite(r) && matchesSearch(r));
 
   const contentTypeOptions = Array.from(
     new Set(sortedResources.map((r) => resourceContentType(r)).filter((v): v is string => !!v)),
@@ -647,7 +666,7 @@ function Index() {
   const activeGuide = selectedChooser;
   const guidedResources = selectedChooser ? pickRecommendations(sortedResources, selectedChooser) : sortedResources;
   const filteredResources = guidedResources.filter(
-    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r),
+    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r) && matchesSearch(r),
   );
 
   const lengthHasChoice = WEEKLY_LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
@@ -688,7 +707,7 @@ function Index() {
     publicationFilter,
   ]);
 
-  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All") + Number(selectedChooser !== null) + Number(favoritesOnly);
+  const activeFilterCount = Number(audienceFilter !== "All") + Number(lengthFilter !== "All") + Number(contentTypeFilter !== "All") + Number(publicationFilter !== "All") + Number(selectedChooser !== null) + Number(favoritesOnly) + Number(Boolean(weeklySearch.trim()));
 
   const pageCountLabel = (r: Resource) => {
     if (typeof r.page_count !== "number") return null;
@@ -737,13 +756,17 @@ function Index() {
       />
     );
   };
-  const clearFilters = () => {
+  const resetFacets = () => {
     setFavoritesOnly(false);
     setSelectedChooser(null);
     setAudienceFilter("All");
     setLengthFilter("All");
     setContentTypeFilter("All");
     setPublicationFilter("All");
+  };
+  const clearFilters = () => {
+    setWeeklySearch("");
+    resetFacets();
   };
 
   const jumpToSection = (id: string) => {
@@ -781,6 +804,7 @@ function Index() {
       setPublicationFilter(restored.publication);
       setSelectedChooser(restored.guide);
       setFavoritesOnly(restored.favorites);
+      setWeeklySearch(restored.search ?? "");
     } else clearFilters();
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
@@ -971,7 +995,7 @@ function Index() {
               </a>
               <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:text-sm">Never miss a new weekly collection.</p>
             </div>
-            {resources.length > 0 && (
+            {(resources.length > 0 || table.incomingLink) && (
               <div>
                 <nav aria-label="Explore this collection" className="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-1.5 sm:mt-3">
                   {!isCurrentYomKippur && [
@@ -983,7 +1007,7 @@ function Index() {
                       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                       event.preventDefault();
                       jumpToSection(item.id);
-                    }} className="hidden min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 sm:inline-flex">
+                    }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">
                       {item.label}
                     </a>
                   ))}
@@ -1063,6 +1087,8 @@ function Index() {
               </p>
             ) : showCompleteCollection ? (
               <>
+                <WeeklyCollectionTools query={weeklySearch} setQuery={setWeeklySearch} view={weeklyView} setView={chooseWeeklyView}
+                  count={filteredResources.length} total={sortedResources.length} />
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
@@ -1080,7 +1106,7 @@ function Index() {
                       {activeFilterCount > 0 && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 tabular-nums">{activeFilterCount} active</span>}
                       <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${collectionFiltersOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                     </Button>
-                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
                   </div>
                   <div id="weekly-quick-filters" className={`${collectionFiltersOpen ? "block" : "hidden"} sm:block`}>
                   <h3 className="mb-2 mt-2 text-center font-serif text-lg font-bold text-primary sm:mt-0">What would you like for your Shabbos table?</h3>
@@ -1094,10 +1120,11 @@ function Index() {
                           {available.map((choice) => {
                             const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
                             const label = audienceLabel(choice);
-                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice) && matchesSearch(r)).length;
                             return (
                               <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
-                                clearFilters();
+                                if (choice === "All") clearFilters();
+                                else resetFacets();
                                 const next = active ? "All" : choice;
                                 setAudienceFilter(next);
                                 trackFp("filter_change", { metadata: { filter: "audience", value: next } });
@@ -1108,7 +1135,7 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. These quick choices start a new filter.</p>
+                  <p className="mt-2 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. These quick choices start a new filter while keeping your search. All clears everything.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1116,43 +1143,44 @@ function Index() {
                         className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}
                         onClick={() => {
                           const active = contentTypeFilter === "Brief Insights";
-                          clearFilters();
+                          resetFacets();
                           const next = active ? "All" : "Brief Insights";
                           setContentTypeFilter(next);
                           trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
                         }}>
                         {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
-                        Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
+                        Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights") && matchesSearch(r)).length})</span>
                       </Button>
                     )}
                     {shortReadingCount > 0 && (
                       <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
-                        title={`${shortReadingCount} selections with exactly one or two pages`}
+                        title={`${sortedResources.filter(r => isOneOrTwoPages(r.page_count) && matchesSearch(r)).length} selections with exactly one or two pages`}
                         className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(lengthFilter === "one-two")}`}
                         onClick={() => {
                           const active = lengthFilter === "one-two";
-                          clearFilters();
+                          resetFacets();
                           const next = active ? "All" : "one-two";
                           setLengthFilter(next);
                           trackFp("filter_change", { metadata: { filter: "length", value: next } });
                         }}>
                         {lengthFilter === "one-two" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
-                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({shortReadingCount})</span>
+                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({sortedResources.filter(r => isOneOrTwoPages(r.page_count) && matchesSearch(r)).length})</span>
                       </Button>
                     )}
                     {CHOOSERS.filter(c => c.key === "quick" || c.key === "story").map(({ key, label, blurb }) => {
-                      const recommendations = pickRecommendations(sortedResources, key);
-                      if (!recommendations.length) return null;
+                      const allRecommendations = pickRecommendations(sortedResources, key);
+                      const recommendations = allRecommendations.filter(matchesSearch);
+                      if (!allRecommendations.length) return null;
                       const active = activeGuide === key;
                       if (key === "quick" && !active && contentTypeOptions.includes("Brief Insights")) {
-                        const brief = sortedResources.filter(r => matchesContentType(r, "Brief Insights"));
+                        const brief = sortedResources.filter(r => matchesContentType(r, "Brief Insights") && matchesSearch(r));
                         if (brief.length === recommendations.length && recommendations.every(r => brief.includes(r))) return null;
                       }
                       return (
                         <Button key={key} type="button" variant="ghost" aria-label={`Guide: ${label}`} aria-pressed={active}
                           title={blurb} className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(active)}`}
                           onClick={() => {
-                            clearFilters();
+                            resetFacets();
                             if (active) return;
                             setSelectedChooser(key);
                             trackFp("chooser_select", { metadata: { chooser: key, label } });
@@ -1175,7 +1203,7 @@ function Index() {
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {filtersOpen ? "Fewer filters" : "More filters"}
                     </Button>
-                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
                     {(
                       <Button
                         variant="ghost"
@@ -1296,7 +1324,7 @@ function Index() {
                   </>
                 )}
 
-                <div id="weekly-publication-list" className="mt-3 scroll-mt-24 grid grid-cols-1 gap-2 duo:grid-cols-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+                <div id="weekly-publication-list" className={`mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 ${compact ? "" : "duo:grid-cols-2 sm:grid-cols-2 sm:gap-4"}`}>
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
@@ -1308,20 +1336,20 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm duo:p-2 sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm duo:p-2 sm:p-4 ${compact ? "sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(260px,42%)] sm:items-center sm:gap-x-4 sm:gap-y-1 sm:p-3" : ""}${!compact && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
                       publisher={r.publisher ?? null}
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
                     >
-                      <div className="flex flex-1 items-start gap-2.5 duo:flex-col duo:items-center duo:gap-1.5 sm:gap-3">
-                        {originalCover(r, true) ?? (
+                      <div className={`flex flex-1 items-start gap-2.5 sm:gap-3 ${compact ? "sm:row-span-2" : "duo:flex-col duo:items-center duo:gap-1.5"}`}>
+                        {!compact && (originalCover(r, true) ?? (
                           <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${WEEKLY_COVER_FRAME}`}>
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
-                        )}
-                        <div className="min-w-0 flex-1 duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs">
+                        ))}
+                        <div className={`min-w-0 flex-1 ${compact ? "[&_li]:px-2 [&_li]:py-0.5 [&_li]:text-xs" : "duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs"}`}>
                           {(() => {
                             const badges = weeklyCardBadges(isTfttOriginal(r), r.badge);
                             return badges.length > 0 ? (
@@ -1335,7 +1363,7 @@ function Index() {
                             ) : null;
                           })()}
                           <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary duo:text-[15px] sm:text-xl">
-                            <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
+                            <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                               {displayTitle(r)}
                             </Link>
                           </h4>
@@ -1345,7 +1373,7 @@ function Index() {
                             format={resourceContentType(r)}
                             length={pageCountLabel(r)}
                           />
-                          {(() => {
+                          {!compact && (() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
                               <p className="mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:text-[13px] duo:leading-snug sm:mt-2 sm:line-clamp-none">{summary}</p>
@@ -1354,7 +1382,7 @@ function Index() {
                         </div>
                       </div>
 
-                      <div className="mt-auto flex items-center gap-2 pt-2 duo:flex-wrap duo:gap-1.5 sm:pt-4">
+                      <div className={`mt-auto flex items-center gap-2 pt-2 ${compact ? "flex-wrap sm:mt-0 sm:pt-0" : "duo:flex-wrap duo:gap-1.5 sm:pt-4"}`}>
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}
@@ -1364,7 +1392,7 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className="min-w-0 flex-1 duo:basis-full"
+                          className={compact ? "min-w-0 flex-1 basis-40" : "min-w-0 flex-1 duo:basis-full"}
                         />
                         {validFavoriteSeriesId(r.publication_id) && (
                           <Button type="button" variant="outline" size="icon" aria-pressed={isFavorite(r)}
@@ -1380,10 +1408,10 @@ function Index() {
                           title={r.title}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           variant="menu"
-                          className="duo:flex-1"
+                          className={compact ? "" : "duo:flex-1"}
                         />
                       </div>
-                      <div className="duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight">
+                      <div className={compact ? "sm:[&>button]:mt-0" : "duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight"}>
                         <TableChoice table={table} id={r.id} title={displayTitle(r)} />
                       </div>
                     </PublicationCardTracker>
@@ -1401,7 +1429,8 @@ function Index() {
                       ? "Your saved series do not have editions in this collection yet. Check back as new selections are added, or choose All."
                       : audienceFilter !== "All" && activeFilterCount === 1
                       ? `No selections for ${audienceLabel(audienceFilter)} in this collection yet — choose another audience or All.`
-                      : "No Divrei Torah match this combination of filters — try clearing one."}
+                      : "No Divrei Torah match your search and filters — try clearing one."}
+                    {weeklySearch && <button type="button" onClick={() => setWeeklySearch("")} className="mx-auto mt-2 block min-h-11 font-semibold text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Clear search</button>}
                   </p>
                 )}
               </>

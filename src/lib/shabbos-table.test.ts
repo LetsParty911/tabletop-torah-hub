@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { prepareTable } from "./shabbos-table";
+import { moveTableIssue } from "./shabbos-table-selection";
 
 const items = [{ id: "first", title: "First", page_count: 2 }, { id: "second", title: "Second", page_count: 1 }];
 async function makePdf(widths: number[]) {
@@ -23,6 +24,15 @@ describe("Shabbos Table print copy", () => {
     expect(output.getPages().map(page => page.getWidth())).toEqual([300, 400, 500]);
     expect(output.getTitle()).toBe("My Shabbos Table — Vayigash");
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual(["/view/first/pdf", "/view/second/pdf"]);
+  });
+  it("prepares the genuine PDF pages in the reordered list sequence", async () => {
+    const ordered = moveTableIssue(items.map(item => item.id), "second", -1).map(id => items.find(item => item.id === id)!);
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response((await makePdf([500])).buffer)).mockResolvedValueOnce(new Response((await makePdf([300, 400])).buffer));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await prepareTable(ordered, "Vayechi", new AbortController().signal, vi.fn());
+    const pdf = await PDFDocument.load(await result.blob.arrayBuffer());
+    expect(pdf.getPages().map(page => page.getWidth())).toEqual([500, 300, 400]);
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual(["/view/second/pdf", "/view/first/pdf"]);
   });
   it("does not return a partial print copy if the next document fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response((await makePdf([300, 400])).buffer)).mockResolvedValueOnce(new Response("", { status: 404 })));

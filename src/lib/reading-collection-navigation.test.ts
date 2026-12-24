@@ -55,3 +55,10 @@ describe("distinct collection starter links", () => {
   expect(restoreHomepageFilters(home, "vayigash-5787")).toEqual(home);
   expect(restoreHomepageFilters(home, "vayechi-5787")).toBeUndefined();
 });
+
+it("restores bounded weekly search text alongside entry-specific filters", () => {
+  const home = { weekKey: "vayechi-5787", audience: "All", length: "All", contentType: "All", publication: "All", guide: null, favorites: false, search: "Ramban blessings" } as const;
+  expect(restoreHomepageFilters(home, home.weekKey)).toEqual(home);
+  expect(restoreHomepageFilters(home, "shemos-5787")).toBeUndefined();
+  expect(restoreHomepageFilters({ ...home, search: "x".repeat(121) }, home.weekKey)).toBeUndefined();
+});

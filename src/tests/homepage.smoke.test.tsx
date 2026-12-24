@@ -136,6 +136,8 @@ const Homepage = (Route as any).component as React.ComponentType;
 beforeEach(() => {
   state.location = { href: "/", hash: "", state: {} };
   window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
+  window.localStorage.removeItem("tftt.weekly-view.v1");
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
   vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
@@ -905,4 +907,45 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   fireEvent.click(within(audience).getByRole("button", { name: "Browse Children selections" }));
   expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
   expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
+});
+
+describe("weekly collection search and compact list", () => {
+  it("filters local metadata, retains a single card per result and switches layout without losing the query", () => {
+    setHomepage(false);
+    state.loader.resources = [
+      { ...example(1, "Lech-Lecha"), title: "Ramban Pearls", publisher: "Rabbi Cohen", tags: ["brachos"] },
+      { ...example(2, "Lech-Lecha"), title: "Table Stories", publisher: "Rabbi Levy" },
+      { ...example(3, "Lech-Lecha"), title: "Questions", publisher: "Rabbi Cohen" },
+    ];
+    render(<Homepage />);
+    const list = document.getElementById("weekly-publication-list")!;
+    expect(within(list).getAllByRole("article")).toHaveLength(3);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search this collection" }), { target: { value: "cohen BRACHOS" } });
+    expect(within(list).getAllByRole("article")).toHaveLength(1);
+    const target = within(list).getByRole("article");
+    expect(within(target).getByText("Ramban Pearls")).toBeTruthy();
+    // Quick audience filters keep the local search; clearing All remains explicit.
+    fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: /Children|Kids/i }));
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("cohen BRACHOS");
+    expect(within(list).getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: /Children|Kids/i }));
+    fireEvent.click(screen.getByRole("button", { name: "List", exact: true }));
+    expect(window.localStorage.getItem("tftt.weekly-view.v1")).toBe("list");
+    expect(screen.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(list).getAllByRole("article")).toHaveLength(1);
+    expect(within(target).getByRole("link", { name: "Open PDF" }).getAttribute("href")).toBe("/view/example-1/pdf");
+    expect(within(target).getByRole("button", { name: "My Shabbos Table: Ramban Pearls" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search", exact: true }));
+    expect(within(list).getAllByRole("article")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "Audio books" }).getAttribute("href")).toBe("/parsha-audio-book");
+  });
+  it("shows a useful empty result and allows recovery", () => {
+    setHomepage(false);
+    render(<Homepage />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search this collection" }), { target: { value: "no-such-publication" } });
+    expect(screen.getByText(/No Divrei Torah match your search and filters/)).toBeTruthy();
+    expect(document.querySelectorAll("#weekly-publication-list article")).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear search", exact: true })[0]);
+    expect(document.querySelectorAll("#weekly-publication-list article")).toHaveLength(4);
+  });
 });
