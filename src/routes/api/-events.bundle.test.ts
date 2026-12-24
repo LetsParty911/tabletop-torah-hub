@@ -58,4 +58,25 @@ describe('bundle ingestion persistence contract with isolated storage', () => {
     expect(mocks.persisted.size).toBe(3);
     expect(mocks.persisted.get('table-open')).toMatchObject({ event_name: 'my_table_pdf', publication_id: null, metadata: { action: 'open', attempt_id: 'attempt-1' } });
   });
+  it('accepts packet reordering and layout changes once each', async () => {
+    mocks.persisted.clear();
+    mocks.upsert.mockImplementation(async (rows: Record<string, unknown>[]) => {
+      for (const row of rows) if (!mocks.persisted.has(String(row['event_id']))) mocks.persisted.set(String(row['event_id']), row);
+      return { error: null };
+    });
+    const handler = mocks.handler;
+    if (!handler) throw new Error('Missing POST handler');
+    const base = { visitor_id: 'qualified-browser', session_id: 'existing-session', path: '/' };
+    const events = [
+      { ...base, event_id: 'reorder-1', event_name: 'my_table_reorder', metadata: { feature: 'shabbos_table', direction: 'up', count: 3 } },
+      { ...base, event_id: 'view-1', event_name: 'view_mode_change', metadata: { view: 'list', placement: 'homepage_weekly' } },
+      { ...base, event_id: 'unknown-1', event_name: 'made_up_event', metadata: {} },
+    ];
+    for (let retry = 0; retry < 2; retry++) {
+      const response = await handler({ request: new Request('https://example.test/api/events', { method: 'POST', body: JSON.stringify({ events }) }) });
+      expect(response.status).toBe(204);
+    }
+    expect([...mocks.persisted.keys()].sort()).toEqual(['reorder-1', 'view-1']);
+    expect(mocks.persisted.get('reorder-1')).toMatchObject({ event_name: 'my_table_reorder', publication_id: null, metadata: { direction: 'up' } });
+  });
 });

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, Printer, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Link2, MessageCircle, Plus, Printer, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { SITE_URL } from "@/lib/site-url";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { pageSummary, prepareTable, type TableIssue } from "@/lib/shabbos-table";
+import { buildSharedTableUrl, moveTableItem, packetPageRanges, pageSummary, parseSharedTableParam, prepareTable, resolveSharedTable, sharedTableWhatsAppHref, TABLE_SHARE_PARAM, type TableIssue } from "@/lib/shabbos-table";
 import { trackFp } from "@/lib/first-party-analytics";
 import { tablePdfFailureReason, type MyTablePdfAction } from "@/lib/feature-adoption";
 
@@ -12,6 +14,13 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   const [persistent, setPersistent] = useState(true);
   const [open, setOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  // A list someone sent: read once from the address, never applied without a tap.
+  const [sharedParam, setSharedParam] = useState<string | null>(null);
+  const [sharedDismissed, setSharedDismissed] = useState(false);
+  useEffect(() => {
+    try { setSharedParam(new URLSearchParams(window.location.search).get(TABLE_SHARE_PARAM)); } catch { /* no shared list */ }
+  }, []);
   useEffect(() => {
     setOpen(false);
     setReviewDismissed(false);
@@ -58,11 +67,33 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     }
     openTable(true);
   }
+  function move(index: number, direction: -1 | 1) {
+    const next = moveTableItem(ids, index, direction);
+    const title = items[index]?.title;
+    if (!title || next.join() === ids.join()) return;
+    save(next);
+    setAnnouncement(`${title} moved to position ${index + direction + 1} of ${ids.length}.`);
+    trackFp("my_table_reorder", { metadata: { feature: "shabbos_table", direction: direction < 0 ? "up" : "down", count: ids.length } });
+  }
+  const sharedList = sharedParam === null ? null : resolveSharedTable(parseSharedTableParam(sharedParam), issues);
+  const shared = sharedList && !sharedDismissed && !(sharedList.items.length > 0 && sharedList.items.map(item => item.id).join() === ids.join())
+    ? sharedList : null;
+  function useShared() {
+    if (!sharedList?.items.length) return;
+    const next = sharedList.items.map(item => item.id);
+    save(next);
+    setSharedDismissed(true);
+    setReviewDismissed(false);
+    for (const id of next.filter(id => !ids.includes(id))) {
+      trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "shared_link" } });
+    }
+    openTable(true);
+  }
   function clear() {
     save([]);
     if (ids.length) trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: ids.length, action: "clear" } });
   }
-  return { items, ids, addSelection, toggle, clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
+  return { items, ids, addSelection, toggle, move, announcement, shared, useShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
@@ -131,10 +162,77 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
   );
 }
 
+function ShareTable({ items, edition }: { items: TableIssue[]; edition: string }) {
+  const [status, setStatus] = useState("");
+  const ids = items.map(item => item.id);
+  const count = ids.length;
+  const outline = "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-accent/50 px-3 text-sm font-semibold text-primary hover:bg-accent/10";
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(buildSharedTableUrl(SITE_URL, ids, "copy-link"));
+      setStatus("Link copied. Anyone who opens it sees this list in this order.");
+      trackFp("share_click", { metadata: { placement: "my_shabbos_table", share_method: "copy_link", count } });
+    } catch { setStatus("Couldn’t copy the link on this device. Try WhatsApp instead."); }
+  }
+  return (
+    <div>
+      <p className="text-sm font-semibold text-primary">Share this list</p>
+      <div className="mt-1 flex gap-2">
+        <a className={outline} target="_blank" rel="noopener noreferrer"
+          href={sharedTableWhatsAppHref(edition, items, buildSharedTableUrl(SITE_URL, ids, "whatsapp"))}
+          onClick={() => trackFp("share_click", { metadata: { placement: "my_shabbos_table", share_method: "whatsapp", count } })}>
+          <MessageCircle aria-hidden="true" className="h-4 w-4" />WhatsApp
+        </a>
+        <button type="button" className={outline} onClick={copy}><Link2 aria-hidden="true" className="h-4 w-4" />Copy link</button>
+      </div>
+      <p role="status" className="mt-1 min-h-4 text-xs text-muted-foreground">{status}</p>
+    </div>
+  );
+}
+
+/** Shown when the page was opened from a shared My Shabbos Table link. */
+export function SharedTableNotice({ table }: { table: Table }) {
+  const shared = table.shared;
+  if (!shared) return null;
+  const count = shared.items.length;
+  const quiet = "min-h-11 px-2 text-sm font-semibold text-primary underline underline-offset-2";
+  return (
+    <section aria-labelledby="shared-table-heading" className="mt-3 rounded-xl border border-accent bg-card px-3 py-3 text-sm sm:px-4">
+      <h3 id="shared-table-heading" className="font-serif text-lg font-bold text-primary">A Shabbos Table was shared with you</h3>
+      {count > 0 ? (
+        <>
+          <p className="mt-1 text-muted-foreground">
+            {count} {count === 1 ? "publication" : "publications"} · {pageSummary(shared.items)}, in the sender’s order.
+            {shared.unavailable > 0 && ` ${shared.unavailable} more ${shared.unavailable === 1 ? "is" : "are"} no longer in this collection and ${shared.unavailable === 1 ? "was" : "were"} left out.`}
+          </p>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-foreground">
+            {shared.items.map(item => <li key={item.id} className="break-words">{item.title}</li>)}
+          </ol>
+          {table.ids.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Using it replaces the {table.ids.length} {table.ids.length === 1 ? "selection" : "selections"} saved on this device.</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={table.useShared} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground"><Printer aria-hidden="true" className="h-4 w-4" />Use this list</button>
+            <button type="button" onClick={table.dismissShared} className={quiet}>Not now</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-muted-foreground">The publications in this link are not part of the collection shown here, so nothing was added. Choose from the selections below, or look for earlier editions.</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Link to="/archive" className={`inline-flex items-center ${quiet}`}>Search past editions</Link>
+            <button type="button" onClick={table.dismissShared} className={quiet}>Dismiss</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function ShabbosTable({ table, edition, showNew = false }: { table: Table; edition: string; showNew?: boolean }) {
   const { items, ids, open, setOpen } = table;
   const count = items.length;
   const summary = `${count} ${count === 1 ? "selection" : "selections"} · ${pageSummary(items)}`;
+  const ranges = packetPageRanges(items);
+  const arrow = "grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted aria-disabled:opacity-35 aria-disabled:hover:bg-transparent";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -148,20 +246,27 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
         <DialogDescription>{edition} · {count ? summary : "Choose what to print together."}</DialogDescription>
         {!count ? <p>Tap “Add to My Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
           <>
-            <ol className="max-h-[35dvh] divide-y overflow-y-auto border-y">
+            <p className="text-sm text-muted-foreground">Your packet prints in this order. Use the arrows to rearrange it.</p>
+            <ol aria-label="Packet order" className="max-h-[38dvh] divide-y overflow-y-auto border-y">
               {items.map((item, index) => (
-                <li key={item.id} className="flex items-center gap-2 py-2">
+                <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <span className="text-sm tabular-nums text-muted-foreground">{index + 1}.</span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0">
                     <a className="break-words font-semibold text-primary underline underline-offset-2" href={`/view/${item.id}`} target="_blank" rel="noopener noreferrer">{item.title}</a>
-                    <p className="text-xs text-muted-foreground">{pageSummary([item])}</p>
+                    <p className="text-xs text-muted-foreground">{pageSummary([item])}{ranges[index] ? ` · packet ${ranges[index]}` : ""}</p>
                   </div>
-                  <button type="button" aria-label={`Remove ${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => table.toggle(item.id)}><X aria-hidden="true" className="h-4 w-4" /></button>
+                  <div className="col-span-2 flex justify-end sm:col-span-1">
+                    <button type="button" aria-label={`Move ${item.title} up`} aria-disabled={index === 0} className={arrow} onClick={() => table.move(index, -1)}><ArrowUp aria-hidden="true" className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Move ${item.title} down`} aria-disabled={index === count - 1} className={arrow} onClick={() => table.move(index, 1)}><ArrowDown aria-hidden="true" className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Remove ${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => table.toggle(item.id)}><X aria-hidden="true" className="h-4 w-4" /></button>
+                  </div>
                 </li>
               ))}
             </ol>
+            <p aria-live="polite" className="sr-only">{table.announcement}</p>
             <p className="text-sm text-muted-foreground">{table.persistent ? "This list is saved on this device for this collection." : "Storage is unavailable. This list lasts until you leave the page."} Your print copy is prepared on this device.</p>
             {open && <PrintCopy key={JSON.stringify(ids)} items={items} edition={edition} />}
+            <ShareTable items={items} edition={edition} />
           </>
         )}
         <div className="flex items-center justify-between gap-3 text-sm">
