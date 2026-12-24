@@ -58,5 +58,10 @@
       "destination": "https://torahforthetable.com/:path*",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "internal-tftt-analytics-reliability-dec24": false
+    }
+  }
 }

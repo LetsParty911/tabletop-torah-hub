@@ -35,6 +35,7 @@ const ALLOWED_EVENTS = new Set([
   "filter_change",
   "search",
   "pdf_open",
+  "pdf_options_click",
   "pdf_preview_focus",
   "download",
   "print_click",

@@ -24,6 +24,7 @@ export type FpEventName =
   | "filter_change"
   | "search"
   | "pdf_open"
+  | "pdf_options_click"
   | "pdf_preview_focus"
   | "download"
   | "print_click"
@@ -536,6 +537,7 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "bundle_diagnostic",
   "print_click",
   "pdf_open",
+  "pdf_options_click",
   "signup",
   "error",
   "publication_click",

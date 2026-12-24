@@ -55,6 +55,7 @@ export type FeatureAdoptionRow = {
 type Count = { label: string; sessions: number };
 export type FeatureAdoption = {
   favorites: { saves: number; removes: number; viewOpens: number; sessions: number };
+  tableUse: { exposedSessions: number; addSessions: number; openSessions: number; nonemptyOpenSessions: number; pdfOptionsSessions: number };
   tablePdf: { attempts: number; ready: number; failed: number; opened: number; saved: number; sessions: number };
   linkTags: { refs: Count[]; clickIds: Count[]; terms: Count[]; ids: Count[] };
 };
@@ -75,6 +76,7 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
   const seen = new Set<string>();
   const favoriteSessions = new Set<string>();
   const tableSessions = new Set<string>();
+  const exposed = new Set<string>(), added = new Set<string>(), opened = new Set<string>(), nonempty = new Set<string>(), pdfOptions = new Set<string>();
   const steps: Record<MyTablePdfAction, Set<string>> = {
     prepare: new Set(), ready: new Set(), failed: new Set(), open: new Set(), save: new Set(),
   };
@@ -97,6 +99,15 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
     const meta = row.metadata ?? {};
     const session = text(row.session_id) ?? "";
 
+    if (session) {
+      if (row.event_name === "section_impression" && meta["section_id"] === "my_shabbos_table") exposed.add(session);
+      if (row.event_name === "my_table_add") added.add(session);
+      if (row.event_name === "pdf_options_click") pdfOptions.add(session);
+      if (row.event_name === "my_table_open") {
+        opened.add(session);
+        if (typeof meta["count"] === "number" && meta["count"] > 0) nonempty.add(session);
+      }
+    }
     if (row.event_name === "filter_change" && meta["filter"] === "favorites") {
       const action = meta["action"];
       if (action === "save_series") saves += 1;
@@ -106,7 +117,7 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
       if (session) favoriteSessions.add(session);
     } else if (row.event_name === MY_TABLE_PDF_EVENT) {
       const action = text(meta["action"]) as MyTablePdfAction | null;
-      if (!action || !(action in steps)) continue;
+      if (!action || !Object.prototype.hasOwnProperty.call(steps, action)) continue;
       // Rows without an attempt id still count, once each.
       steps[action].add(text(meta["attempt_id"]) ?? eventId ?? `${session}:${steps[action].size}`);
       if (session) tableSessions.add(session);
@@ -125,6 +136,7 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
 
   return {
     favorites: { saves, removes, viewOpens, sessions: favoriteSessions.size },
+    tableUse: { exposedSessions: exposed.size, addSessions: added.size, openSessions: opened.size, nonemptyOpenSessions: nonempty.size, pdfOptionsSessions: pdfOptions.size },
     tablePdf: {
       attempts: steps.prepare.size,
       ready: steps.ready.size,
