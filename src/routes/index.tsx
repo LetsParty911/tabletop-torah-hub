@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
-import { Bell, BookOpen, Check, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -1065,7 +1065,7 @@ function Index() {
               <>
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
-                <div id="filters" aria-label="Weekly collection filters" className="mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4">
+                <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:hidden">
                     <Button
                       variant="ghost"
@@ -1073,11 +1073,12 @@ function Index() {
                       aria-expanded={collectionFiltersOpen}
                       aria-controls="weekly-quick-filters"
                       onClick={() => setCollectionFiltersOpen(open => !open)}
-                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 rounded-md px-2 text-left text-xs font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{collectionFiltersOpen ? "Hide filters" : "Filter publications"}</span>
-                      {activeFilterCount > 0 && <span className="shrink-0 tabular-nums">({activeFilterCount} active)</span>}
+                      <span>Filter</span>
+                      {activeFilterCount > 0 && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 tabular-nums">{activeFilterCount} active</span>}
+                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${collectionFiltersOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                     </Button>
                     <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
                   </div>
@@ -1295,7 +1296,7 @@ function Index() {
                   </>
                 )}
 
-                <div id="weekly-publication-list" className="mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+                <div id="weekly-publication-list" className="mt-3 scroll-mt-24 grid grid-cols-1 gap-2 duo:grid-cols-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
@@ -1307,20 +1308,20 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm duo:p-2 sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
                       publisher={r.publisher ?? null}
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
                     >
-                      <div className="flex flex-1 items-start gap-2.5 sm:gap-3">
+                      <div className="flex flex-1 items-start gap-2.5 duo:flex-col duo:items-center duo:gap-1.5 sm:gap-3">
                         {originalCover(r, true) ?? (
                           <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${WEEKLY_COVER_FRAME}`}>
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
                         )}
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs">
                           {(() => {
                             const badges = weeklyCardBadges(isTfttOriginal(r), r.badge);
                             return badges.length > 0 ? (
@@ -1333,7 +1334,7 @@ function Index() {
                               </p>
                             ) : null;
                           })()}
-                          <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary sm:text-xl">
+                          <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary duo:text-[15px] sm:text-xl">
                             <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
@@ -1347,13 +1348,13 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className="mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground sm:mt-2 sm:line-clamp-none">{summary}</p>
+                              <p className="mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:text-[13px] duo:leading-snug sm:mt-2 sm:line-clamp-none">{summary}</p>
                             ) : null;
                           })()}
                         </div>
                       </div>
 
-                      <div className="mt-auto flex items-center gap-2 pt-2 sm:pt-4">
+                      <div className="mt-auto flex items-center gap-2 pt-2 duo:flex-wrap duo:gap-1.5 sm:pt-4">
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}
@@ -1363,7 +1364,7 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className="min-w-0 flex-1"
+                          className="min-w-0 flex-1 duo:basis-full"
                         />
                         {validFavoriteSeriesId(r.publication_id) && (
                           <Button type="button" variant="outline" size="icon" aria-pressed={isFavorite(r)}
@@ -1379,9 +1380,12 @@ function Index() {
                           title={r.title}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           variant="menu"
+                          className="duo:flex-1"
                         />
                       </div>
-                      <TableChoice table={table} id={r.id} title={displayTitle(r)} />
+                      <div className="duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight">
+                        <TableChoice table={table} id={r.id} title={displayTitle(r)} />
+                      </div>
                     </PublicationCardTracker>
                     ))}
                     </Fragment>

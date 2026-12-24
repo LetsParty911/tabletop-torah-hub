@@ -45,7 +45,7 @@ export function SiteFooter() {
           About
         </Link>
         <Link to="/contact" hash="visitor-feedback" className={linkClass}>
-          Contact / Say Hello
+          Say Hello
         </Link>
         <Link to="/privacy" className={linkClass}>
           Privacy
