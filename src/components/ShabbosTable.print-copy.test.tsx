@@ -13,7 +13,7 @@ import { ShabbosTable, type Table } from "@/components/ShabbosTable";
 const items = [{ id: "a", title: "Sheet A", page_count: 4 }];
 const table = {
   items, ids: ["a"], open: true, setOpen: () => {}, persistent: true, announcement: "",
-  move: () => {}, toggle: () => {}, clear: () => {},
+  move: () => {}, toggle: () => {}, clear: () => {}, unavailable: [], earlier: [], lists: [],
 } as unknown as Table;
 
 async function prepare(userAgent: string) {
