@@ -89,7 +89,7 @@ export function SharePublicationButton({
           <Button
             type="button"
             variant="ghost"
-            className={`min-h-11 min-w-11 shrink-0 rounded-full border border-accent/50 text-primary hover:bg-accent/10 ${className}`}
+            className={`min-h-11 min-w-11 shrink-0 rounded-full border border-accent/50 text-primary hover:bg-accent/10 hover:text-primary ${className}`}
             aria-label={`Share ${title}`}
             title="Share"
           >
@@ -115,7 +115,7 @@ export function SharePublicationButton({
         <Button variant="ghost"
           type="button"
           onClick={handleShare}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 transition-colors"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 hover:text-primary transition-colors"
           aria-label={`Share ${title} on WhatsApp`}
         >
           <Share2 className="h-4 w-4" />
@@ -124,7 +124,7 @@ export function SharePublicationButton({
         <Button variant="ghost"
           type="button"
           onClick={handleCopy}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 transition-colors"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 hover:text-primary transition-colors"
           aria-label={`Copy link to ${title}`}
         >
           {copied ? (

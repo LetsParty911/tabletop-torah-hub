@@ -7,8 +7,8 @@ export function publicFilterTone(active: boolean, variant: "pill" | "segmented" 
       : "bg-primary text-primary-foreground shadow-sm";
   }
   return variant === "pill"
-    ? "border-muted-foreground bg-background text-primary hover:border-primary hover:bg-accent/10"
-    : "text-primary hover:bg-accent/10";
+    ? "border-muted-foreground bg-background text-primary hover:border-primary hover:bg-accent/10 hover:text-primary"
+    : "text-primary hover:bg-accent/10 hover:text-primary";
 }
 
 /** Use the full-strength, theme-aware muted foreground for control outlines,

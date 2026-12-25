@@ -422,14 +422,14 @@ function SiteNav() {
       className="sticky top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
     >
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">
+        <div className="flex items-center justify-between gap-2 py-1.5 min-[430px]:gap-3 md:py-2.5">
           <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal className="max-sm:!w-[190px] max-[380px]:!w-[150px]" />
+            <SiteLogoHorizontal className="max-sm:!w-[120px] min-[360px]:max-sm:!w-[150px] min-[430px]:max-sm:!w-[190px]" />
           </Link>
 
           <InstallAppButton compact />
 
-          <div className="hidden items-center gap-5 md:flex">
+          <div className="hidden items-center gap-5 lg:flex">
             <Link
               to="/"
               hash="this-weeks-collection"
@@ -479,7 +479,7 @@ function SiteNav() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
             onClick={() => { setMobileOpen((open) => !open); if (mobileOpen) menuTrigger.current?.focus(); }}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 text-primary md:hidden"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 text-primary lg:hidden"
           >
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-background transition-colors hover:bg-accent/10">
               {mobileOpen ? (
@@ -488,11 +488,11 @@ function SiteNav() {
                 <Menu className="h-4 w-4" aria-hidden="true" />
               )}
             </span>
-            <span className="text-xs font-semibold">{mobileOpen ? "Close" : "Menu"}</span>
+            <span className="text-xs font-semibold max-[429px]:sr-only">{mobileOpen ? "Close" : "Menu"}</span>
           </Button>
         </div>
 
-        {searchOpen && <div className="hidden border-t border-accent/15 pt-3 md:block"><SearchForm /></div>}
+        {searchOpen && <div className="hidden border-t border-accent/15 pt-3 lg:block"><SearchForm /></div>}
 
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent
@@ -501,7 +501,7 @@ function SiteNav() {
             id="mobile-navigation"
             aria-label="Navigation menu"
             onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMobileOpen(false); }}
-            className="z-[70] flex h-[100dvh] w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-accent/30 bg-background px-3 pb-6 pt-12 shadow-xl md:hidden"
+            className="z-[70] flex h-[100dvh] w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-accent/30 bg-background px-3 pb-6 pt-12 shadow-xl lg:hidden"
           >
             <SheetTitle className="px-3 font-serif text-lg text-primary">Explore Torah For The Table</SheetTitle>
             <SheetDescription className="px-3 text-sm">Browse weekly Divrei Torah and past editions.</SheetDescription>

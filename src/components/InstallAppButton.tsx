@@ -48,7 +48,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
     <div
       className={
         compact
-          ? "relative ml-auto shrink-0 md:ml-0"
+          ? "relative ml-auto shrink-0 lg:ml-0"
           : "flex flex-col items-center gap-2 text-center"
       }
     >

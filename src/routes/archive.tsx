@@ -374,8 +374,6 @@ function ArchivePage() {
           </section>
         )}
 
-        <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
-
         {/* Filters belong to the library, not just the current result set. */}
         {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
@@ -819,6 +817,8 @@ function ArchivePage() {
             )}
           </nav>
         )}
+
+        <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
 
         <BackToTop collectionId="archive-results" />
         <SiteFooter />

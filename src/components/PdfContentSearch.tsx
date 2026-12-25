@@ -79,7 +79,7 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
         {status === "loading" && "Searching the approved publications…"}
         {status === "unsupported" && "This pilot supports English text only. Please use the archive search for Hebrew titles."}
         {status === "invalid" && "Enter between one and eight search terms (up to 200 characters)."}
-        {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the archive search below."}
+        {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the archive search above."}
         {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the currently searchable pilot editions.</> :
           <>{hits.length} {hits.length === 1 ? "publication" : "publications"} matching “{submittedQuery}”</>)}
       </div>
