@@ -98,7 +98,6 @@ describe("legacy public redirects", () => {
     }
     // Other pages are untouched by the suffix rule.
     expect(getLegacyPublicRedirect(origin + "/archive.")).toBeUndefined();
-    expect(getLegacyPublicRedirect(origin + "/sn.")).toBeUndefined();
   });
   it("sends a bare parsha name to its parsha page and nothing else", () => {
     expect(getLegacyPublicRedirect(origin + "/vayechi")).toEqual({ status: 302, location: origin + "/parsha/vayechi" });
@@ -279,5 +278,28 @@ describe("a reader link missing its ID", () => {
     for (const path of ["/view/" + id, "/view/" + id + "/pdf", "/view/" + id + "/download", "/viewer"]) {
       expect(getLegacyPublicRedirect(origin + path), path).toBeUndefined();
     }
+  });
+});
+
+describe("short links pasted with stray characters", () => {
+  const site = "https://torahforthetable.com";
+  it.each([
+    ["/k%E2%81%A0", "utm_source=ourkehilla"],
+    ["/k%C3%A2", "utm_source=ourkehilla"],
+    ["/k).", "utm_source=ourkehilla"],
+    ["/sn%E2%80%8F", "utm_source=sender.net&utm_medium=email&utm_campaign=newsletter"],
+  ])("%s still reaches its campaign", (path, labels) => {
+    const redirect = getLegacyPublicRedirect(site + path);
+    expect(redirect?.status).toBe(302);
+    expect(redirect?.location).toContain(labels);
+  });
+
+  it("sends the old /browse address to the archive", () => {
+    expect(getLegacyPublicRedirect(site + "/browse?utm_source=x&next=https://example.com"))
+      .toEqual({ status: 302, location: site + "/archive?utm_source=x" });
+  });
+
+  it("leaves other addresses alone", () => {
+    for (const path of ["/snx", "/kk", "/s", "/browser"]) expect(getLegacyPublicRedirect(site + path)).toBeUndefined();
   });
 });

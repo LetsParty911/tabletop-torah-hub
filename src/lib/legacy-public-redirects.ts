@@ -4,7 +4,7 @@ import { isYomTovReading, readingSlug } from "./reading-page";
 
 const SITE = "https://torahforthetable.com";
 export const LEGACY_SENDER_TARGET =
-  SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=toldos_5787";
+  SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=newsletter";
 
 // Permanent campaign labels; redirects stay temporary so destinations can be updated.
 const BEIT_SHEMESH_SOURCES = new Map<string, string>([
@@ -61,15 +61,13 @@ export function getLegacyPublicRedirect(
   const url = new URL(requestUrl);
   const path = url.pathname.replace(/\/$/, "").toLowerCase();
 
-  // The URL parser percent-encodes the word joiner (U+2060) and replacement
-  // character (U+FFFD) seen after /k in shared links. Match only these suffixes.
-  if (
-    path === "/k" || path === "/k*" || path === "/k%2a" ||
-    path === "/k%e2%81%a0" || path === "/k%ef%bf%bd" || path === "/k%e2%81%a0%ef%bf%bd"
-  ) {
+  // Pasted links often arrive with invisible or punctuation characters stuck on.
+  // "%c3%a2" is a mis-decoded word joiner seen after /k.
+  const shortPath = stripSharedLinkSuffix(path.replace(/(?:%c3%a2)+$/, ""));
+  if (shortPath === "/k") {
     return { status: 302, location: K_REDIRECT_TARGET };
   }
-  if (path === "/sn") {
+  if (shortPath === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
   }
   if (path === "/sn-miketz-5787") {
@@ -79,7 +77,7 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: SITE + "/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=miketz_zos_chanukah_5787" };
   }
 
-  const outreachSource = BEIT_SHEMESH_SOURCES.get(stripSharedLinkSuffix(path));
+  const outreachSource = BEIT_SHEMESH_SOURCES.get(shortPath);
   if (outreachSource) {
     return {
       status: 302,
@@ -95,6 +93,13 @@ export function getLegacyPublicRedirect(
     for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
       for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
     }
+    return { status: 302, location: target.toString() };
+  }
+
+  // An old address for the archive that readers still request.
+  if (path === "/browse") {
+    const target = new URL("/archive", SITE);
+    copyAttributionParams(url, target);
     return { status: 302, location: target.toString() };
   }
 
