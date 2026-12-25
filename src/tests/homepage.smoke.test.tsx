@@ -1003,3 +1003,20 @@ it("opens My Shabbos Table and My Favorites from the menu addresses", async () =
   expect(screen.getByText("Showing My Favorites only")).toBeTruthy();
   state.location = { href: "/", hash: "", state: {} };
 });
+
+it("starts phones with twelve publications and shows the rest on request or while searching", () => {
+  window.sessionStorage.clear();
+  setHomepage(false);
+  state.loader.resources = Array.from({ length: 15 }, (_, index) => example(index + 1, "Lech-Lecha"));
+  render(<Homepage />);
+  const list = document.getElementById("weekly-publication-list")!;
+  const hidden = () => Array.from(list.querySelectorAll("article")).filter(card => card.className.includes("max-sm:!hidden")).length;
+  expect(hidden()).toBe(3);
+  fireEvent.change(screen.getByRole("searchbox", { name: /Search this collection/ }), { target: { value: "a" } });
+  expect(hidden()).toBe(0);
+  fireEvent.change(screen.getByRole("searchbox", { name: /Search this collection/ }), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show more (3)" }));
+  expect(hidden()).toBe(0);
+  expect(screen.queryByRole("button", { name: /^Show more/ })).toBeNull();
+  window.sessionStorage.clear();
+});

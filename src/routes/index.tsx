@@ -102,6 +102,8 @@ type Resource = {
 };
 
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
+const PHONE_LIST_LIMIT = 12;
+const PHONE_LIST_EXPANDED_KEY = "tftt:weekly-list-expanded";
 const WEEKLY_COVER_FRAME = "h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]";
 // Smaller cover for the one-line-per-publication list layout.
 const LIST_COVER_FRAME = "h-[84px] w-[66px]";
@@ -549,6 +551,15 @@ function Index() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllResources, setShowAllResources] = useState(false);
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
+  // Phones start with a short list; the choice lasts for this tab so Back keeps the reader's place.
+  const [phoneListExpanded, setPhoneListExpanded] = useState(false);
+  useEffect(() => {
+    try { if (window.sessionStorage.getItem(PHONE_LIST_EXPANDED_KEY) === "1") setPhoneListExpanded(true); } catch { /* Optional. */ }
+  }, []);
+  const expandPhoneList = () => {
+    setPhoneListExpanded(true);
+    try { window.sessionStorage.setItem(PHONE_LIST_EXPANDED_KEY, "1"); } catch { /* Optional. */ }
+  };
   const [sectionScrollRequest, setSectionScrollRequest] = useState<{ id: string } | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -757,6 +768,11 @@ function Index() {
         { key: "seasonal", heading: seasonalTopics.length === 1 ? `Special ${seasonalTopics[0]} Selections` : "Special Yom Tov Selections", items: seasonalResources },
         { key: "additional", heading: "More Divrei Torah for Your Table", items: regularAdditional },
       ].filter((group) => group.items.length > 0);
+  // Hidden with CSS on phones only, and never while the reader is searching or filtering.
+  const listedIds = weeklyResourceGroups.flatMap((group) => group.items.map((r) => r.id));
+  const collapsedIds = new Set(
+    phoneListExpanded || searchText || activeFilterCount > 0 ? [] : listedIds.slice(PHONE_LIST_LIMIT),
+  );
   // Use each edition's own first-page preview, including previous-week fallback.
   const originalCover = (r: Resource, compactOnMobile = false) => {
     const cover = resolveListingCover(r.publication_id, r.thumb_url, r.small_thumb_url);
@@ -805,6 +821,7 @@ function Index() {
   }, []);
 
   const jumpToSection = (id: string) => {
+    expandPhoneList();
     clearFilters();
     setShowAllResources(true);
     setSectionScrollRequest({ id });
@@ -833,6 +850,7 @@ function Index() {
     if (!isWeeklyCollectionHash(collectionHash)) return;
     const restored = restoreHomepageFilters(homeReturn, reminderWeekKey);
     if (restored) {
+      expandPhoneList();
       setAudienceFilter(restored.audience);
       setLengthFilter(restored.length);
       setContentTypeFilter(restored.contentType);
@@ -1455,11 +1473,13 @@ function Index() {
                   </>
                 )}
 
+                <p className="mt-2 text-center text-sm text-muted-foreground">Tap “+ Shabbos Table” on your picks to print them together as one PDF.</p>
+
                 <div id="weekly-publication-list" data-view={preferences.view} className={`mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 ${listView ? "" : "duo:grid-cols-2 sm:grid-cols-2 sm:gap-4"}`}>
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
-                      <h3 tabIndex={-1} id={group.key === "seasonal" ? "weekly-seasonal-selections" : group.key === "originals" ? "weekly-original-publications" : "weekly-additional-publications"} className={`scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
+                      <h3 tabIndex={-1} id={group.key === "seasonal" ? "weekly-seasonal-selections" : group.key === "originals" ? "weekly-original-publications" : "weekly-additional-publications"} className={`${group.items.every((r) => collapsedIds.has(r.id)) ? "max-sm:!hidden " : ""}scroll-mt-24 col-span-full mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b pb-2 font-serif text-lg font-bold sm:text-xl ${group.key === "seasonal" ? "border-accent/60 text-accent-readable" : "border-accent/40 text-primary"}`}>
                         {group.heading}
                         <span aria-hidden="true" className="font-sans text-xs font-medium text-muted-foreground">{group.items.length} {group.items.length === 1 ? "selection" : "selections"}</span>
                       </h3>
@@ -1467,7 +1487,7 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-white p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm ${listView ? "sm:flex-row sm:items-center sm:gap-4 sm:px-4" : "duo:p-2 sm:p-4"}${!listView && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`${collapsedIds.has(r.id) ? "max-sm:!hidden " : ""}flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-white p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm ${listView ? "sm:flex-row sm:items-center sm:gap-4 sm:px-4" : "duo:p-2 sm:p-4"}${!listView && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
@@ -1556,6 +1576,12 @@ function Index() {
                   ))}
                 </div>
 
+                {collapsedIds.size > 0 && (
+                  <Button type="button" variant="outline" aria-controls="weekly-publication-list" onClick={expandPhoneList}
+                    className="mt-3 min-h-11 w-full rounded-full border-accent/60 text-sm font-semibold text-primary sm:hidden">
+                    Show more ({collapsedIds.size})
+                  </Button>
+                )}
                 <TableReview table={table} />
                 {filteredResources.length === 0 && searchText && (
                   <div role="status" className="mx-auto mt-8 max-w-md text-center text-muted-foreground">
