@@ -153,3 +153,113 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
     },
   };
 }
+
+export type ReaderAdoptionRow = FeatureAdoptionRow & { visitor_id?: string | null };
+
+export type ReaderAdoption = {
+  /** `…Users` are distinct browser IDs; the other figures are total actions. */
+  favorites: {
+    users: number; addUsers: number; removeUsers: number; viewUsers: number; engagedUsers: number;
+    adds: number; removes: number; viewOpens: number; engagements: number;
+  };
+  table: {
+    users: number; addUsers: number; openUsers: number; prepareUsers: number; successUsers: number;
+    additions: number; listOpens: number;
+    attempts: number; ready: number; failed: number; unfinished: number; opened: number; saved: number;
+    /** Print-copy rows that repeat a step already counted for the same attempt. */
+    repeatPdfEvents: number;
+    pagesGenerated: number;
+    collectionSizes: Array<{ size: number; attempts: number }>;
+    /** ready ÷ (ready + failed); null when nothing finished. */
+    successRate: number | null;
+  };
+};
+
+/**
+ * Who used My Favorites and My Shabbos Table, and how much. Print-copy steps
+ * are counted once per attempt id, so two "open" taps on one PDF are one
+ * opened PDF. Raw rows are never changed.
+ */
+export function summarizeReaderAdoption(rows: readonly ReaderAdoptionRow[]): ReaderAdoption {
+  const seen = new Set<string>();
+  const people = () => new Set<string>();
+  const fav = { users: people(), add: people(), remove: people(), view: people(), engaged: people() };
+  const table = { users: people(), add: people(), open: people(), prepare: people(), success: people() };
+  const steps: Record<MyTablePdfAction, Set<string>> = {
+    prepare: new Set(), ready: new Set(), failed: new Set(), open: new Set(), save: new Set(),
+  };
+  const sizeByAttempt = new Map<string, number>();
+  const pagesByAttempt = new Map<string, number>();
+  const engagements = new Set<string>();
+  let adds = 0, removes = 0, viewOpens = 0, additions = 0, listOpens = 0, pdfRows = 0, unkeyed = 0;
+
+  for (const row of rows) {
+    const eventId = text(row.event_id);
+    if (eventId) {
+      if (seen.has(eventId)) continue;
+      seen.add(eventId);
+    }
+    const meta = row.metadata ?? {};
+    const visitor = text(row.visitor_id);
+    const mark = (set: Set<string>) => { if (visitor) set.add(visitor); };
+
+    if (row.event_name === "filter_change" && meta["filter"] === "favorites") {
+      if (meta["action"] === "save_series") { adds += 1; mark(fav.add); }
+      else if (meta["action"] === "remove_series") { removes += 1; mark(fav.remove); }
+      else if (meta["value"] === true) { viewOpens += 1; mark(fav.view); }
+      else continue;
+      mark(fav.users);
+    } else if (
+      (row.event_name === "publication_click" || row.event_name === "download") &&
+      (meta["favorite_series"] === true || meta["favorites_view"] === true)
+    ) {
+      engagements.add(text(meta["action_id"]) ?? eventId ?? `row:${engagements.size}`);
+      mark(fav.engaged);
+      mark(fav.users);
+    } else if (row.event_name === "my_table_add") {
+      additions += 1; mark(table.add); mark(table.users);
+    } else if (row.event_name === "my_table_open") {
+      listOpens += 1; mark(table.open); mark(table.users);
+    } else if (row.event_name === "my_table_remove") {
+      mark(table.users);
+    } else if (row.event_name === MY_TABLE_PDF_EVENT) {
+      const action = text(meta["action"]) as MyTablePdfAction | null;
+      if (!action || !Object.prototype.hasOwnProperty.call(steps, action)) continue;
+      pdfRows += 1;
+      const attempt = text(meta["attempt_id"]) ?? eventId ?? `unkeyed:${(unkeyed += 1)}`;
+      steps[action].add(attempt);
+      mark(table.users);
+      if (action === "prepare") mark(table.prepare);
+      if (action === "ready") mark(table.success);
+      if (typeof meta["count"] === "number" && meta["count"] > 0) sizeByAttempt.set(attempt, meta["count"]);
+      if (action === "ready" && typeof meta["pages"] === "number" && meta["pages"] > 0) {
+        pagesByAttempt.set(attempt, meta["pages"]);
+      }
+    }
+  }
+
+  const sizes = new Map<number, number>();
+  for (const size of sizeByAttempt.values()) sizes.set(size, (sizes.get(size) ?? 0) + 1);
+  const finished = steps.ready.size + steps.failed.size;
+  const stepTotal = Object.values(steps).reduce((total, set) => total + set.size, 0);
+
+  return {
+    favorites: {
+      users: fav.users.size, addUsers: fav.add.size, removeUsers: fav.remove.size,
+      viewUsers: fav.view.size, engagedUsers: fav.engaged.size,
+      adds, removes, viewOpens, engagements: engagements.size,
+    },
+    table: {
+      users: table.users.size, addUsers: table.add.size, openUsers: table.open.size,
+      prepareUsers: table.prepare.size, successUsers: table.success.size,
+      additions, listOpens,
+      attempts: steps.prepare.size, ready: steps.ready.size, failed: steps.failed.size,
+      unfinished: [...steps.prepare].filter((id) => !steps.ready.has(id) && !steps.failed.has(id)).length,
+      opened: steps.open.size, saved: steps.save.size,
+      repeatPdfEvents: pdfRows - stepTotal,
+      pagesGenerated: [...pagesByAttempt.values()].reduce((total, pages) => total + pages, 0),
+      collectionSizes: [...sizes.entries()].sort((a, b) => a[0] - b[0]).map(([size, attempts]) => ({ size, attempts })),
+      successRate: finished ? steps.ready.size / finished : null,
+    },
+  };
+}

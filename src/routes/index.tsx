@@ -1423,6 +1423,8 @@ function Index() {
                       publication_series={r.publication ?? null}
                       publisher={r.publisher ?? null}
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
+                      favoriteSeries={isFavorite(r)}
+                      favoritesView={favoritesOnly}
                     >
                       <div className={`flex flex-1 items-start gap-2.5 sm:gap-3 ${listView ? "min-w-0 sm:items-center" : "duo:flex-col duo:items-center duo:gap-1.5"}`}>
                         {originalCover(r, true) ?? (

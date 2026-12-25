@@ -59,6 +59,13 @@ export function recordPdfAction(
     }
   } catch { /* The PDF must remain accessible without tracking. */ }
 
+  // Say whether this came from a saved series, read from the surrounding card.
+  const card = event.currentTarget.closest?.("[data-favorite-series],[data-favorites-view]");
+  const favorites = {
+    ...(card?.getAttribute("data-favorite-series") ? { favorite_series: true } : {}),
+    ...(card?.getAttribute("data-favorites-view") ? { favorites_view: true } : {}),
+  };
+
   try {
     trackFp(actionType === "download" ? "download" : "publication_click", {
       publication_id: publicationId ?? null,
@@ -68,8 +75,8 @@ export function recordPdfAction(
       parsha: parsha ?? null,
       jewish_year: jewishYear ?? null,
       metadata: action
-        ? { action: actionType, entry_point: entryPoint, action_id: action }
-        : { action: actionType, entry_point: entryPoint },
+        ? { action: actionType, entry_point: entryPoint, action_id: action, ...favorites }
+        : { action: actionType, entry_point: entryPoint, ...favorites },
     });
   } catch { /* Never block the PDF link. */ }
 }
