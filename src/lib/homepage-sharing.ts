@@ -39,7 +39,7 @@ export function summarizeHomepageSharing(
   for (const row of rows) {
     if (
       row.event_name === "share_click" &&
-      row.metadata?.["placement"] === "homepage_veahavta" &&
+      ["homepage_veahavta", "homepage_top"].includes(String(row.metadata?.["placement"])) &&
       row.metadata?.["share_method"] === "whatsapp"
     ) {
       buttonClicks += 1;
