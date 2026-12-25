@@ -1,16 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Pause, Play } from "lucide-react";
 import { useSongControls, useSongStatus } from "@/components/SongPlayer";
 import { FEATURED_SONG, formatSongTime } from "@/lib/featured-song";
+import { checkSongDownload, trackSong, useSongImpression } from "@/lib/song-analytics-client";
 
 export function FeaturedSongPlayer() {
   const { playing, time, duration, failed } = useSongStatus();
   const { toggle, seek, prepare } = useSongControls();
   useEffect(() => { prepare(); }, [prepare]);
+  const player = useRef<HTMLDivElement>(null);
+  useSongImpression(player, "song_page");
+  const lastDownloadClick = useRef(0);
+
+  // The download itself is left to the browser, exactly as before.
+  function recordDownload() {
+    // A double tap is one request.
+    if (Date.now() - lastDownloadClick.current < 2000) return;
+    lastDownloadClick.current = Date.now();
+    trackSong("song_download_click", { placement: "song_page" });
+    void checkSongDownload(FEATURED_SONG.audioUrl);
+  }
 
   return (
-    <div className="space-y-4">
+    <div ref={player} className="space-y-4">
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -47,6 +60,7 @@ export function FeaturedSongPlayer() {
       <a
         href={FEATURED_SONG.audioUrl}
         download={FEATURED_SONG.downloadName}
+        onClick={recordDownload}
         className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#c49a45] px-5 py-2 font-semibold text-[#f3d9a4] transition hover:bg-[#c49a45] hover:text-[#09213c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fdf9f3]"
       >
         <Download size={18} aria-hidden="true" /> Download the song, free
@@ -56,9 +70,13 @@ export function FeaturedSongPlayer() {
 }
 
 export function FeaturedSongBanner() {
+  const banner = useRef<HTMLAnchorElement>(null);
+  useSongImpression(banner, "homepage_banner");
   return (
     <Link
+      ref={banner}
       to="/parsha-in-song"
+      onClick={() => trackSong("song_select", { placement: "homepage_banner" })}
       className="order-1 mx-auto flex w-full max-w-2xl items-center gap-3 rounded-xl border border-[#c49a45] bg-[#09213c] p-2.5 text-left text-[#fdf9f3] shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c49a45] sm:order-none"
     >
       <img src={FEATURED_SONG.squareCoverUrl} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-lg border border-[#c49a45]/60 object-cover" />

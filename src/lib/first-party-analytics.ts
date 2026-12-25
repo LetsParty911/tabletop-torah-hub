@@ -49,6 +49,7 @@ export type FpEventName =
   | "my_table_reorder"
   | "view_mode_change"
   | "intro_video"
+  | import("./song-tracker").SongEventName
   | "error";
 
 export type PublicationContext = {
@@ -550,6 +551,22 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "noahide_footer_click",
   // The print copy opens in a new tab, which can suspend this page.
   "my_table_pdf",
+  // Song events are few, and a listener often locks the phone or leaves.
+  ...[
+    "song_impression",
+    "song_page_view",
+    "song_select",
+    "song_lyrics_open",
+    "song_play_click",
+    "song_play_start",
+    "song_pause",
+    "song_resume",
+    "song_listen",
+    "song_milestone",
+    "song_download_click",
+    "song_download_error",
+    "song_error",
+  ],
 ]);
 
 function send(events: WirePayload[]): void {

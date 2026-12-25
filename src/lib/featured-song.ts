@@ -3,6 +3,8 @@ import squareCoverUrl from "@/assets/songs/yesimcha-elokim-square.jpg";
 import wideCoverUrl from "@/assets/songs/yesimcha-elokim-wide.jpg";
 
 export const FEATURED_SONG = {
+  /** Names this song in listening reports. Give every new song its own: title, parsha and year. */
+  id: "yesimcha-elokim-vayechi-5787",
   title: "Yesimcha Elokim",
   parsha: "Parshas Vayechi",
   year: 5787,

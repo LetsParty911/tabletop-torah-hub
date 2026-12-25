@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Pause, Play, X } from "lucide-react";
 import { FEATURED_SONG, formatSongTime } from "@/lib/featured-song";
+import { newActionId } from "@/lib/first-party-analytics";
+import { trackSong } from "@/lib/song-analytics-client";
+import { createSongTracker } from "@/lib/song-tracker";
 
 type SongControls = {
   toggle: () => Promise<void>;
@@ -45,6 +48,13 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState<number>(FEATURED_SONG.durationSeconds);
   const [failed, setFailed] = useState(false);
+  // Listening is measured here, on the one audio element, so it covers the song
+  // page and the small bar on other pages alike.
+  const [tracker] = useState(() => createSongTracker(
+    trackSong,
+    newActionId,
+    () => audio.current?.duration || FEATURED_SONG.durationSeconds,
+  ));
 
   const controls = useMemo<SongControls>(() => ({
     async toggle() {
@@ -52,12 +62,17 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
       if (!element) return;
       if (!element.paused) { element.pause(); return; }
       setFailed(false);
+      tracker.playClick(window.location.pathname.replace(/\/$/, "") === "/parsha-in-song" ? "song_page" : "mini_bar");
       if (element.error) element.load();
       try {
         await element.play();
       } catch (error) {
         // Pausing while the song is still loading is not a failure.
-        if ((error as DOMException | undefined)?.name !== "AbortError") setFailed(true);
+        const name = (error as DOMException | undefined)?.name;
+        if (name !== "AbortError") {
+          setFailed(true);
+          tracker.error(name || "play_failed");
+        }
       }
     },
     seek(seconds) {
@@ -72,12 +87,17 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     },
     close() {
       const element = audio.current;
-      if (element) { element.pause(); element.currentTime = 0; }
+      if (element) {
+        // Read the position before rewinding, then end this play.
+        tracker.stop(element.currentTime);
+        element.pause();
+        element.currentTime = 0;
+      }
       setStarted(false);
       setTime(0);
     },
     isPlaying: () => !!audio.current && !audio.current.paused,
-  }), []);
+  }), [tracker]);
 
   const status = useMemo<SongStatus>(
     () => ({ playing, started, time, duration, failed }),
@@ -94,6 +114,17 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("play", pauseForOtherSound, true);
   }, []);
 
+  // Save the time heard when the page is put away or closed.
+  useEffect(() => {
+    const onHidden = () => { if (document.visibilityState === "hidden") tracker.save(); };
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", tracker.save);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", tracker.save);
+    };
+  }, [tracker]);
+
   return (
     <ControlsContext.Provider value={controls}>
       <StatusContext.Provider value={status}>
@@ -104,11 +135,28 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
           src={FEATURED_SONG.audioUrl}
           preload="none"
           onPlay={() => { setPlaying(true); setStarted(true); }}
-          onPause={() => setPlaying(false)}
-          onEnded={() => { setPlaying(false); setStarted(false); }}
-          onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+          onPlaying={(event) => tracker.playing(event.currentTarget.currentTime)}
+          onSeeking={() => tracker.seeking()}
+          onPause={(event) => {
+            setPlaying(false);
+            // Reaching the end also pauses; that is not the visitor pausing.
+            if (!event.currentTarget.ended) tracker.pause(event.currentTarget.currentTime);
+          }}
+          onEnded={(event) => {
+            setPlaying(false);
+            setStarted(false);
+            tracker.stop(event.currentTarget.currentTime);
+          }}
+          onTimeUpdate={(event) => {
+            setTime(event.currentTarget.currentTime);
+            tracker.time(event.currentTarget.currentTime);
+          }}
           onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-          onError={() => { setPlaying(false); setFailed(true); }}
+          onError={(event) => {
+            setPlaying(false);
+            setFailed(true);
+            tracker.error("media_" + (event.currentTarget.error?.code ?? "unknown"));
+          }}
         />
       </StatusContext.Provider>
     </ControlsContext.Provider>
@@ -138,7 +186,7 @@ export function SongMiniBar() {
             ? <Pause size={20} fill="currentColor" aria-hidden="true" />
             : <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
         </button>
-        <Link to="/parsha-in-song" className="flex min-h-11 min-w-0 flex-1 flex-col justify-center focus-visible:outline-2 focus-visible:outline-[#fdf9f3]">
+        <Link to="/parsha-in-song" onClick={() => trackSong("song_select", { placement: "mini_bar" })} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center focus-visible:outline-2 focus-visible:outline-[#fdf9f3]">
           <span className="block truncate font-serif text-base font-bold leading-tight">{FEATURED_SONG.title}</span>
           <span className="block truncate text-xs tabular-nums text-[#fdf9f3]/80">
             {failed ? "Could not play. Tap play to try again." : formatSongTime(time) + " of " + formatSongTime(duration)}

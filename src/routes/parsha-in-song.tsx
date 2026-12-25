@@ -1,9 +1,11 @@
+import { useEffect, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { FeaturedSongPlayer } from "@/components/FeaturedSong";
 import { SiteFooter } from "@/components/SiteFooter";
 import { FEATURED_SONG, FEATURED_SONG_LYRICS } from "@/lib/featured-song";
 import { SITE_URL } from "@/lib/site-url";
+import { trackSong } from "@/lib/song-analytics-client";
 
 const PAGE_TITLE = "Yesimcha Elokim — A Song for Parshas Vayechi | Torah For The Table";
 const PAGE_DESCRIPTION = "Listen to Yesimcha Elokim, a song for Parshas Vayechi from Torah For The Table. Free to play and download.";
@@ -31,6 +33,12 @@ export const Route = createFileRoute("/parsha-in-song")({
 });
 
 function ParshaInSongPage() {
+  const lyricsRecorded = useRef(false);
+  useEffect(() => {
+    // Waits one turn so the site has noted which page this is first.
+    const timer = setTimeout(() => trackSong("song_page_view"), 0);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-2xl space-y-5 px-3 py-4 sm:px-4 sm:py-8">
@@ -62,7 +70,14 @@ function ParshaInSongPage() {
           <p className="mt-1 text-xs uppercase tracking-widest text-accent-readable">Bereishis 48:20</p>
         </section>
 
-        <details className="group rounded-2xl border border-accent/35 bg-card px-4">
+        <details
+          className="group rounded-2xl border border-accent/35 bg-card px-4"
+          onToggle={(event) => {
+            if (!event.currentTarget.open || lyricsRecorded.current) return;
+            lyricsRecorded.current = true;
+            trackSong("song_lyrics_open");
+          }}
+        >
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between font-serif text-lg font-bold text-primary">
             Read the lyrics
             <ChevronDown size={20} aria-hidden="true" className="transition-transform group-open:rotate-180" />
