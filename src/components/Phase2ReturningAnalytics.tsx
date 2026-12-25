@@ -284,7 +284,7 @@ export default function Phase2ReturningAnalytics({ accessToken }: { accessToken:
               </p>
               <p>
                 <b className="text-foreground">Converted visitor:</b> an active visitor with at
-                least one recorded download action at any point in canonical history. This is a request, not a completed file transfer; neither transfers nor printing are measured.
+                least one recorded download action at any point in canonical history. This is a request, not a completed file transfer; neither transfers nor printing are measured. Download PDF is offered only on a publication’s own page, so most readers use Open PDF instead and are not counted here; see “PDF requests, redirects and loads” in the main report for Open PDF requests.
               </p>
               <p>
                 <b className="text-foreground">Lifetime timing:</b> calculated only when canonical

@@ -7,6 +7,8 @@ import { useState } from "react";
 import { BookOpen } from "lucide-react";
 import { listOriginalEditions } from "@/integrations/supabase/api.functions";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
+// All three original-edition entry points retain the draft's middle-click
+// tracking through these handlers, alongside the newer clean-link reset.
 import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import {

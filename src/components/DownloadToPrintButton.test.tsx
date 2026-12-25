@@ -48,6 +48,25 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(payload.metadata.action_id).not.toBe(track.mock.calls[0]![1].metadata.action_id);
   });
 
+  it("records a middle-button open in a new tab once, with the link's own action ID", () => {
+    renderReader();
+    const read = screen.getByRole("link", { name: /^Open PDF in a new tab/i }) as HTMLAnchorElement;
+    fireEvent(read, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(track).toHaveBeenCalledTimes(1);
+    const [name, payload] = track.mock.calls[0]!;
+    expect(name).toBe("publication_click");
+    expect(payload.metadata.action).toBe("open_pdf");
+    expect(payload.metadata.action_id).toBe(new URL(read.href, "https://x.test").searchParams.get("a"));
+  });
+
+  it("ignores a right-button press, which opens a menu and not the PDF", () => {
+    renderReader();
+    const read = screen.getByRole("link", { name: /^Open PDF in a new tab/i }) as HTMLAnchorElement;
+    fireEvent(read, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 2 }));
+    expect(track).not.toHaveBeenCalled();
+    expect(new URL(read.href, "https://x.test").searchParams.get("a")).toBeNull();
+  });
+
   it("keeps exactly two reader PDF actions and expandable native viewer instructions", () => {
     renderReader();
     const links = screen.getAllByRole("link");

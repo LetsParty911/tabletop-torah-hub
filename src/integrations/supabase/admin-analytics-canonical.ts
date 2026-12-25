@@ -1,5 +1,6 @@
 import { summarizeFeatureAdoption } from "@/lib/feature-adoption";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
+import { summarizePdfDeliveryStages } from "@/lib/pdf-delivery-stages";
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
 import { repairPublicationIdentity } from "@/lib/pdf-title-repair";
 import { summarizeBundleDownloads } from "@/lib/bundle-reporting";
@@ -739,6 +740,8 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       automaticPreviews: pdfAccess.automaticPreviews,
       routeAudit: reconcilePdfRoutes(pdfRouteResults, pdfAccess.countedActions),
       byDevice: summarizePdfReachByDevice(keptSessions, keptRows, pdfAccess.sessionsWithAccess),
+      // Requests, redirects, automatic loads and assembled print copies, kept apart.
+      stages: summarizePdfDeliveryStages(keptSessions, keptRows, returning),
       byKind: pdfAccess.byKind,
       possibleLegacyOverlapRedirects: pdfAccess.possibleLegacyOverlapRedirects,
       legacyDownloadRequestsWithoutActionId: pdfAccess.legacyDownloadRequestsWithoutActionId,

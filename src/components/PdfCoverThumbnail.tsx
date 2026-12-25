@@ -65,6 +65,8 @@ export function PdfCoverThumbnail({
   }
 
   const href = `/view/${pdfId}/pdf`;
+  // The shared handlers preserve middle-button thumbnail tracking and reset
+  // stale correlation before copying a link or opening its context menu.
   return (
     <a
       href={href}

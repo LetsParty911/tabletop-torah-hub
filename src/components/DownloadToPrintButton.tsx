@@ -135,6 +135,8 @@ export function DownloadToPrintButton({
     }, entryPoint);
   };
 
+  // pdfLinkHandlers retains the draft's middle-button tracking for both links,
+  // plus the newer clean-link reset; do not add a second onAuxClick handler.
   return (
     <div className={["w-full", className].join(" ")}>
     <div className={["flex w-full items-center gap-2", showDownload && publicationId ? "flex-wrap" : ""].join(" ")}>

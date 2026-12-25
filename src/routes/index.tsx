@@ -14,6 +14,8 @@ import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
+// Shared handlers retain the draft's middle-click tracking on both starter links
+// while also preserving the newer clean-link reset before native link actions.
 import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";

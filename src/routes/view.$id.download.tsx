@@ -100,7 +100,8 @@ async function recordDownloadServed(
         .from("analytics_events")
         .upsert([legacy], { onConflict: "event_id", ignoreDuplicates: true })).error;
     }
-    // A refused write is the one way a real redirect leaves no row behind.
+    // Preserve the draft's refused-write diagnostics for both the first write
+    // and the legacy-column retry; the newer failure variable covers both.
     if (failure) console.error("[view/download] download_served refused", failure.message);
   } catch (err) {
     console.error("[view/download] download_served failed", err);

@@ -39,6 +39,25 @@ describe("Counted PDF attempted opens wired into canonical reports", () => {
     // The historical/raw redirect remains available, even when not a new action.
     expect(buildAnalyticsReport(second, new Set()).metrics.downloadsServed).toBe(1);
   });
+  it("reports requests, redirects and automatic loads as separate stages without changing the headline", () => {
+    n = 0;
+    const rows = [
+      ev({ publication_id: "p", metadata: { action: "open_pdf", action_id: "c1" } }),
+      ev({ event_name: "pdf_route_result", publication_id: "p", metadata: { action_id: "c1", http_status: 302 } }),
+      ev({ event_name: "pdf_open", publication_id: "p", metadata: null }),
+      ev({ event_name: "download", publication_id: "p", metadata: { action_id: "d1" } }),
+      ev({ event_name: "download_served", publication_id: "p", metadata: { action_id: "d1" } }),
+    ];
+    const r = buildAnalyticsReport(rows, new Set(), win);
+    expect(r.pdfAccess.stages.totals).toMatchObject({
+      openRequests: 1, downloadRequests: 1, openRedirects: 1, downloadRedirects: 1,
+      requestsWithRedirect: 2, requestsWithoutRedirect: 0, redirectsWithoutRequest: 0, viewerLoads: 1,
+    });
+    expect(r.pdfAccess.stages.byDevice.map((d) => d.key)).toEqual(["mobile"]);
+    expect(r.pdfAccess.stages.bySource.map((d) => d.label)).toEqual(["WhatsApp"]);
+    // Two deliberate actions, exactly as before: the stages add nothing to the headline.
+    expect(r.metrics.countedPdfOpens).toBe(2);
+  });
   it("keeps a click, viewer load, paired request/redirect and route outcome separate", () => {
     n = 0;
     const rows = [
