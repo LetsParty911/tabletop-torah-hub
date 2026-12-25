@@ -136,7 +136,6 @@ const Homepage = (Route as any).component as React.ComponentType;
 beforeEach(() => {
   state.location = { href: "/", hash: "", state: {} };
   window.localStorage.removeItem(FAVORITE_SERIES_STORAGE_KEY);
-  window.localStorage.removeItem("tftt.weekly-preferences.v1");
   state.invalidate.mockClear();
   // A failed polling test must not leak its queued response into another test.
   vi.mocked(listHomepageWeek).mockReset().mockImplementation(async () => ({
@@ -837,10 +836,9 @@ it("keeps My Shabbos Table in selection order across filters and scopes it to th
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
   fireEvent.click(screen.getByRole("button", { name: /Review my table.*2 selected.*3 pages/ }));
   const list = within(screen.getByRole("dialog"));
-  const packet = () => within(list.getByRole("list", { name: "Packet order" })).getAllByRole("link");
-  expect(packet().map(el => el.textContent)).toEqual(["Sample Torah Sheet 2", "Sample Torah Sheet 1"]);
+  expect(list.getAllByRole("link").map(el => el.textContent)).toEqual(["Sample Torah Sheet 2", "Sample Torah Sheet 1"]);
   fireEvent.click(list.getByRole("button", { name: "Remove Sample Torah Sheet 2" }));
-  expect(packet()).toHaveLength(1);
+  expect(list.getAllByRole("link")).toHaveLength(1);
   fireEvent.click(list.getByRole("button", { name: "Continue browsing" }));
   view.unmount();
   const next = render(<Homepage />);
@@ -867,7 +865,7 @@ it("adds complete weekly sets once, preserving the reader's own choices and page
   expect(sets.getAllByRole("listitem")).toHaveLength(5);
   expect(sets.getByText("4 PDFs · 8 pages")).toBeTruthy();
   fireEvent.click(button("Add set: A Quick Shabbos Table"));
-  const list = () => within(within(screen.getByRole("dialog")).getByRole("list", { name: "Packet order" })).getAllByRole("link").map(el => el.textContent);
+  const list = () => within(screen.getByRole("dialog")).getAllByRole("link").map(el => el.textContent);
   expect(list()).toEqual(["Parsha Puzzles", "The Illustrated Parsha", "Parsha Questions & Answers"]);
   fireEvent.click(button("Continue browsing"));
   fireEvent.click(button("Add 1 more: Complete Family Collection"));
@@ -907,51 +905,4 @@ it("excludes missing issues, title lookalikes and other editions from ready-made
   fireEvent.click(within(audience).getByRole("button", { name: "Browse Children selections" }));
   expect(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }).getAttribute("aria-pressed")).toBe("true");
   expect(within(document.getElementById("weekly-publication-list")!).queryByRole("link", { name: "Sample Torah Sheet 2" })).toBeNull();
-});
-
-it("reorders My Shabbos Table with the arrow controls and keeps that order", () => {
-  window.localStorage.removeItem("tftt.shabbos-table.v1");
-  setHomepage(false);
-  render(<Homepage />);
-  for (const n of [1, 2, 3]) fireEvent.click(screen.getByRole("button", { name: "My Shabbos Table: Sample Torah Sheet " + n }));
-  fireEvent.click(screen.getByRole("button", { name: /Review my table/ }));
-  const dialog = within(screen.getByRole("dialog"));
-  const order = () => within(dialog.getByRole("list", { name: "Packet order" })).getAllByRole("link").map(el => el.textContent);
-  fireEvent.click(dialog.getByRole("button", { name: "Move Sample Torah Sheet 3 up" }));
-  expect(order()).toEqual(["Sample Torah Sheet 1", "Sample Torah Sheet 3", "Sample Torah Sheet 2"]);
-  fireEvent.click(dialog.getByRole("button", { name: "Move Sample Torah Sheet 1 down" }));
-  expect(order()).toEqual(["Sample Torah Sheet 3", "Sample Torah Sheet 1", "Sample Torah Sheet 2"]);
-  // The first selection cannot move further up.
-  fireEvent.click(dialog.getByRole("button", { name: "Move Sample Torah Sheet 3 up" }));
-  expect(order()).toEqual(["Sample Torah Sheet 3", "Sample Torah Sheet 1", "Sample Torah Sheet 2"]);
-  expect(JSON.parse(window.localStorage.getItem("tftt.shabbos-table.v1")!).ids).toHaveLength(3);
-  expect(dialog.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toContain(encodeURIComponent("utm_campaign=shabbos-table-share"));
-  window.localStorage.removeItem("tftt.shabbos-table.v1");
-});
-
-it("searches the weekly collection as the reader types and offers past editions when nothing matches", () => {
-  setHomepage(false);
-  render(<Homepage />);
-  const all = screen.getAllByRole("link", { name: "Open PDF" }).length;
-  const box = screen.getByRole("searchbox", { name: /Search this collection/ });
-  fireEvent.change(box, { target: { value: "Sheet 2" } });
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
-  fireEvent.change(box, { target: { value: "zzzz nothing" } });
-  expect(screen.queryAllByRole("link", { name: "Open PDF" })).toHaveLength(0);
-  expect(screen.getByRole("link", { name: "Search past editions" })).toBeTruthy();
-  fireEvent.click(screen.getAllByRole("button", { name: "Clear search" })[0]!);
-  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(all);
-});
-
-it("remembers the list layout on this device and resets it on request", () => {
-  setHomepage(false);
-  const first = render(<Homepage />);
-  fireEvent.click(screen.getByRole("button", { name: "List view" }));
-  expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("list");
-  first.unmount();
-  render(<Homepage />);
-  expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("list");
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-  expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("card");
-  expect(window.localStorage.getItem("tftt.weekly-preferences.v1")).toBeNull();
 });

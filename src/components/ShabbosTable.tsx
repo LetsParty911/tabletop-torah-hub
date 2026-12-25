@@ -78,7 +78,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   const sharedList = sharedParam === null ? null : resolveSharedTable(parseSharedTableParam(sharedParam), issues);
   const shared = sharedList && !sharedDismissed && !(sharedList.items.length > 0 && sharedList.items.map(item => item.id).join() === ids.join())
     ? sharedList : null;
-  function applyShared() {
+  function useShared() {
     if (!sharedList?.items.length) return;
     const next = sharedList.items.map(item => item.id);
     save(next);
@@ -93,7 +93,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     save([]);
     if (ids.length) trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: ids.length, action: "clear" } });
   }
-  return { items, ids, addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
+  return { items, ids, addSelection, toggle, move, announcement, shared, useShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
@@ -210,7 +210,7 @@ export function SharedTableNotice({ table }: { table: Table }) {
           </ol>
           {table.ids.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Using it replaces the {table.ids.length} {table.ids.length === 1 ? "selection" : "selections"} saved on this device.</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={table.applyShared} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground"><Printer aria-hidden="true" className="h-4 w-4" />Use this list</button>
+            <button type="button" onClick={table.useShared} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground"><Printer aria-hidden="true" className="h-4 w-4" />Use this list</button>
             <button type="button" onClick={table.dismissShared} className={quiet}>Not now</button>
           </div>
         </>
