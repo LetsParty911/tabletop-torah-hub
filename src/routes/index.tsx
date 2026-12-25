@@ -68,6 +68,7 @@ import {
 } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
 import { WeeklyEmailSignup } from "@/components/WeeklyEmailSignup";
+import { AddToCalendarButton } from "@/components/AddToCalendarButton";
 import { usePrewarmDownloads } from "@/hooks/use-prewarm-downloads";
 import { CHOOSERS, pickRecommendations, pickStartHereSelections, type ChooserKey } from "@/lib/table-chooser";
 import { pickWeeklyOnePage } from "@/lib/weekly-featured-pick";
@@ -1599,6 +1600,7 @@ function Index() {
             ctaLabel="Email reminders — available now"
             description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
           />
+          <AddToCalendarButton readingDate={readingDate} now={collectionCheckedAt} />
           <InstallAppButton />
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
             <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">

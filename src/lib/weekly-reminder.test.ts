@@ -7,6 +7,7 @@ import {
   nextWeeklyRelease,
   shouldShowWeeklyReminder,
   weeklyReminderCalendar,
+  weeklyReminderGoogleUrl,
 } from "./weekly-reminder";
 
 function memoryStorage() {
@@ -61,10 +62,20 @@ describe("weekly calendar reminder", () => {
   it("creates a standard standalone event without any subscription fields", () => {
     const calendar = weeklyReminderCalendar("2026-12-05", Date.parse("2026-12-04T15:00:00Z"));
     expect(calendar).toContain("BEGIN:VCALENDAR\r\nVERSION:2.0");
-    expect(calendar).toContain("DTSTART:20261211T010000Z");
-    expect(calendar).toContain("SUMMARY:New Divrei Torah from Torah For The Table");
+    expect(calendar).toContain("DTSTART;TZID=America/New_York:20261210T200000");
+    expect(calendar).toContain("RRULE:FREQ=WEEKLY;BYDAY=TH");
+    expect(calendar).toContain("SUMMARY:Print Divrei Torah for Shabbos");
     expect(calendar).not.toContain("email");
     expect(calendar?.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("offers the same weekly series to Google Calendar", () => {
+    const url = new URL(
+      weeklyReminderGoogleUrl("2026-12-05", Date.parse("2026-12-04T15:00:00Z"))!,
+    );
+    expect(url.searchParams.get("dates")).toBe("20261210T200000/20261210T201500");
+    expect(url.searchParams.get("recur")).toBe("RRULE:FREQ=WEEKLY;BYDAY=TH");
+    expect(url.searchParams.get("ctz")).toBe("America/New_York");
   });
 
   it("omits the calendar when no valid reading date is available", () => {

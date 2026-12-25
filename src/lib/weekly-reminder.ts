@@ -67,28 +67,76 @@ function icsTimestamp(date: Date): string {
     .replace(/\.\d{3}/, "");
 }
 
+const CALENDAR_TITLE = "Print Divrei Torah for Shabbos";
+const CALENDAR_DETAILS = "This week's Divrei Torah are ready: https://torahforthetable.com/";
+const CALENDAR_ZONE = "America/New_York";
+const WEEKLY_RULE = "FREQ=WEEKLY;BYDAY=TH";
+
+/** The Eastern calendar date (YYYYMMDD) of the next release. */
+function nextReleaseDay(readingDate: string | null, now: number): string | null {
+  const release = nextWeeklyRelease(readingDate, now);
+  if (!release) return null;
+  return release.toLocaleDateString("en-CA", { timeZone: CALENDAR_ZONE }).replace(/-/g, "");
+}
+
 /** A standalone calendar file; downloading it never submits the signup form. */
 export function weeklyReminderCalendar(readingDate: string | null, now: number): string | null {
-  const start = nextWeeklyRelease(readingDate, now);
-  if (!start) return null;
-  const end = new Date(start.getTime() + 30 * 60 * 1000);
-  const dateKey = start.toISOString().slice(0, 10);
+  const day = nextReleaseDay(readingDate, now);
+  if (!day) return null;
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Torah For The Table//Weekly Collection//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    "BEGIN:VTIMEZONE",
+    `TZID:${CALENDAR_ZONE}`,
+    "BEGIN:DAYLIGHT",
+    "DTSTART:20070311T020000",
+    "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU",
+    "TZOFFSETFROM:-0500",
+    "TZOFFSETTO:-0400",
+    "END:DAYLIGHT",
+    "BEGIN:STANDARD",
+    "DTSTART:20071104T020000",
+    "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU",
+    "TZOFFSETFROM:-0400",
+    "TZOFFSETTO:-0500",
+    "END:STANDARD",
+    "END:VTIMEZONE",
     "BEGIN:VEVENT",
-    `UID:weekly-collection-${dateKey}@torahforthetable.com`,
+    // A fixed UID lets calendar apps update the series instead of adding a second one.
+    "UID:weekly-collection@torahforthetable.com",
     `DTSTAMP:${icsTimestamp(new Date(now))}`,
-    `DTSTART:${icsTimestamp(start)}`,
-    `DTEND:${icsTimestamp(end)}`,
-    "SUMMARY:New Divrei Torah from Torah For The Table",
-    "DESCRIPTION:New Divrei Torah every Thursday. Full collection available by 8 PM ET.",
+    `DTSTART;TZID=${CALENDAR_ZONE}:${day}T200000`,
+    `DTEND;TZID=${CALENDAR_ZONE}:${day}T201500`,
+    `RRULE:${WEEKLY_RULE}`,
+    `SUMMARY:${CALENDAR_TITLE}`,
+    `DESCRIPTION:${CALENDAR_DETAILS}`,
     "URL:https://torahforthetable.com/",
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${CALENDAR_TITLE}`,
+    "TRIGGER:PT0M",
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
     "",
   ].join("\r\n");
+}
+
+/** Google Calendar's prefilled event page for the same weekly series. */
+export function weeklyReminderGoogleUrl(readingDate: string | null, now: number): string | null {
+  const day = nextReleaseDay(readingDate, now);
+  if (!day) return null;
+  const query = new URLSearchParams({
+    action: "TEMPLATE",
+    text: CALENDAR_TITLE,
+    details: CALENDAR_DETAILS,
+    dates: `${day}T200000/${day}T201500`,
+    ctz: CALENDAR_ZONE,
+    recur: `RRULE:${WEEKLY_RULE}`,
+  });
+  return `https://calendar.google.com/calendar/render?${query}`;
 }
