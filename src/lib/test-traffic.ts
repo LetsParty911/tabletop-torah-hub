@@ -19,6 +19,14 @@ export function isTestHost(host: string | null | undefined): boolean {
   );
 }
 
+// The Claude desktop app's built-in browser, used to check the live site by hand
+// or by an assistant. It runs the page like a reader, so only the User-Agent
+// gives it away. Crawlers ("ClaudeBot", "Claude-User") do not match; the
+// automation filter handles them.
+export function isTestBrowser(userAgent: string | null | undefined): boolean {
+  return /\bClaude\/\d/.test(userAgent ?? "");
+}
+
 const PUBLISHED_HOSTS = new Set([
   "torahforthetable.com",
   "www.torahforthetable.com",
@@ -42,6 +50,7 @@ function hostOfUrl(value: string | null): string {
  * or the request address can mark it as a test copy.
  */
 export function isTestSiteRequest(request: Request): boolean {
+  if (isTestBrowser(request.headers.get("user-agent"))) return true;
   const page =
     hostOfUrl(request.headers.get("origin")) || hostOfUrl(request.headers.get("referer"));
   if (PUBLISHED_HOSTS.has(page)) return false;

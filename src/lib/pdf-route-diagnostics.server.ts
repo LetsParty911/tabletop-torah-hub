@@ -1,4 +1,4 @@
-import { isTestHost, isTestSiteRequest } from "@/lib/test-traffic";
+import { isTestBrowser, isTestHost, isTestSiteRequest } from "@/lib/test-traffic";
 
 /**
  * Diagnostic only: records that the application issued a valid redirect (302)
@@ -201,6 +201,7 @@ export function directRequestClass(request: Request): DirectRequestClass | null 
   const host = url.hostname.toLowerCase();
   if (isTestHost(host)) return null;
   const h = request.headers;
+  if (isTestBrowser(h.get("user-agent"))) return null;
   const purpose = `${h.get("sec-purpose") ?? ""} ${h.get("purpose") ?? ""} ${h.get("x-purpose") ?? ""} ${h.get("x-moz") ?? ""}`.toLowerCase();
   if (/prefetch|prerender|preview/.test(purpose)) return null;
   const dest = h.get("sec-fetch-dest");
