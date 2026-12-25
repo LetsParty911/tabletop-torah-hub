@@ -328,7 +328,7 @@ function ArchivePage() {
         <section className="rounded-xl border border-accent/30 bg-card/40 px-4 py-3 sm:px-5 sm:py-5">
           <div className="text-center">
             <h1 className="font-serif text-[2rem] leading-[1.05] sm:text-5xl md:text-6xl font-bold tracking-tight text-primary">
-              Past Editions
+              Archive
             </h1>
             <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
               Divrei Torah from current and past weeks, organized by Jewish year and Parsha.

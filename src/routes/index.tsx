@@ -875,7 +875,6 @@ function Index() {
             </h1>
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
-                <div className="sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
                 <Button onClick={browseAllSelections} className="hidden h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold sm:inline-flex">
                   {isFallback
                     ? `Browse Latest Collection: ${availableEditionLabel}`
@@ -883,24 +882,20 @@ function Index() {
                       ? "Browse Yom Kippur Printables"
                       : "Browse This Week's Printables"}
                 </Button>
-                {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="hidden flex-wrap justify-center gap-1.5 sm:flex">
+                <p className="mt-1.5 text-sm font-medium text-foreground">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1">Free to read and print. No account required.</p>
+                {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="mt-2 hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
-                      clearFilters(); setAudienceFilter(choice); setCollectionFiltersOpen(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1);
+                      clearFilters(); setAudienceFilter(choice); setShowAllResources(true); setCollectionScrollRequest(n => n + 1);
                       trackFp("filter_change", { metadata: { filter: "audience", value: choice, placement: "hero" } });
                     }}>{audienceLabel(choice)}</Button>
                   ))}
                 </div>}
-                </div>
-                <p className="mt-1.5 text-sm font-medium text-foreground">
-                  <span className="block sm:inline">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</span>
-                  <span className="hidden sm:inline" aria-hidden="true"> · </span>
-                  <span className="mt-0.5 block font-normal text-muted-foreground sm:mt-0 sm:inline">Free to read and print. No account required.</span>
-                </p>
               </div>
             )}
             {!isCurrentYomKippur && (
-              <p className="mx-auto mt-1 hidden max-w-3xl text-sm font-medium leading-snug text-primary sm:block">
+              <p className="mx-auto mt-1 hidden max-w-xl text-sm font-medium leading-snug text-primary sm:block sm:text-base">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
               </p>
             )}
@@ -933,16 +928,13 @@ function Index() {
                 )}
               </p>
             )}
-            {resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
-              <a href="#start-here" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:hidden">Not sure where to start?</a>
-            )}
           </div>
         </section>
         {readingDate === FEATURED_SONG.readingDate && <FeaturedSongBanner />}
         <div className="order-3 flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
         <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
-          <section id="start-here" aria-labelledby="start-here-heading" className="scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
+          <section aria-labelledby="start-here-heading" className="rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-base font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
@@ -986,7 +978,7 @@ function Index() {
                         href={href}
                         target="_blank"
                         rel="nofollow noopener noreferrer"
-                        aria-label={`${isFallback && key === "gem" ? "Hidden Gem" : label} ${seriesTitle} — open PDF`}
+                        aria-label={`Open PDF: ${isFallback && key === "gem" ? "Hidden Gem" : label} — ${seriesTitle}`}
                         onClick={event => recordPdfAction(event, "open_pdf", href, {
                           publicationId: resource.id,
                           publicationName: displayPublicationName(resource),
@@ -1002,8 +994,8 @@ function Index() {
                           <Icon className="h-5 w-5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold leading-snug">{isFallback && key === "gem" ? "Hidden Gem" : label}</span>{" "}
-                          <span className="mt-0.5 block break-words text-[13px] leading-snug text-muted-foreground sm:text-xs">{seriesTitle}</span>
+                          <span className="block text-sm font-semibold leading-snug">{isFallback && key === "gem" ? "Hidden Gem" : label}</span>
+                          <span className="mt-0.5 block break-words text-xs leading-snug text-muted-foreground">{seriesTitle}</span>
                         </span>
                         <ChevronRight className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
                       </a>
@@ -1049,13 +1041,13 @@ function Index() {
                       {item.label}
                     </a>
                   ))}
-                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past editions</Link>
+                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past collections</Link>
                   <ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} />
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
                       className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
                       <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
-                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
+                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-accent-foreground">New</span>}
                     </Button>
                   )}
                 </nav>
@@ -1112,7 +1104,7 @@ function Index() {
                   : "Choose a Publication"}
             </h2>
             {(isFallback || !isCurrentYomKippur) && (
-              <p className={`mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground ${isFallback ? "" : "hidden sm:block"}`}>
+              <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground">
                 {isFallback
                   ? `These ${resources.length} selections are from ${displayedLabel}, not ${currentLabel}. This week's PDFs will appear once published. Choose a title to read or print an earlier edition.`
                   : "Open a PDF to read or print."}
@@ -1134,7 +1126,7 @@ function Index() {
                       aria-expanded={collectionFiltersOpen}
                       aria-controls="weekly-quick-filters"
                       onClick={() => setCollectionFiltersOpen(open => !open)}
-                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full sm:hidden border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>Filter</span>
@@ -1173,7 +1165,7 @@ function Index() {
                     ))}
                   </div>
                 </div>
-                <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) || !collectionFiltersOpen ? "" : "sm:hidden"}`}>
+                <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) ? "" : "sm:hidden"}`}>
                   <span className="min-w-0">
                     {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} match “{searchText}”. </span>}
                     {!isDefaultWeeklyPreferences(preferences) && (
@@ -1183,12 +1175,12 @@ function Index() {
                       </span>
                     )}
                   </span>
-                  <span role="status" className={`ml-auto tabular-nums ${collectionFiltersOpen ? "sm:hidden" : ""}`}>{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
+                  <span role="status" className="ml-auto tabular-nums sm:hidden">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
                 </p>
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
-                <div id="filters" role="group" aria-label="Weekly collection filters" className={`scroll-mt-24 ${collectionFiltersOpen ? "mt-3 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4" : ""}`}>
-                  <div id="weekly-quick-filters" className={collectionFiltersOpen ? "block" : "hidden"}>
+                <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:mt-0 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
+                  <div id="weekly-quick-filters" className={`${collectionFiltersOpen ? "block" : "hidden"} sm:block`}>
                   <h3 className="mb-2 mt-2 text-center font-serif text-lg font-bold text-primary sm:mt-0">What would you like for your Shabbos table?</h3>
                   <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
                   <div className="space-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0" role="group" aria-label="Quick filters">
@@ -1415,7 +1407,7 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-white p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm ${listView ? "sm:flex-row sm:items-center sm:gap-4 sm:px-4" : "duo:p-2 sm:p-4"}${!listView && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm ${listView ? "sm:flex-row sm:items-center sm:gap-4 sm:px-4" : "duo:p-2 sm:p-4"}${!listView && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
@@ -1428,17 +1420,15 @@ function Index() {
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
                         )}
-                        <div className={`min-w-0 flex-1 ${listView ? "max-sm:[&_ul]:mt-0.5 max-sm:[&_ul]:gap-x-1.5 max-sm:[&_ul]:gap-y-0 max-sm:[&_li]:border-0 max-sm:[&_li]:bg-transparent max-sm:[&_li]:p-0 max-sm:[&_li]:text-[13px] max-sm:[&_li]:font-normal max-sm:[&_li+li]:before:mr-1.5 max-sm:[&_li+li]:before:content-['·']" : "duo:w-full duo:flex-none duo:[&_ul]:mt-1 duo:[&_ul]:flex-col duo:[&_ul]:gap-0 duo:[&_li]:border-0 duo:[&_li]:bg-transparent duo:[&_li]:p-0 duo:[&_li]:text-[13px] duo:[&_li]:font-normal"}`}>
+                        <div className={`min-w-0 flex-1 ${listView ? "" : "duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs"}`}>
                           {(() => {
-                            // The group heading already says these are our originals.
-                            const badges = weeklyCardBadges(isTfttOriginal(r), r.badge)
-                              .filter((b) => !(group.key === "originals" && b.label === "TFTT Original"));
+                            const badges = weeklyCardBadges(isTfttOriginal(r), r.badge);
                             return badges.length > 0 ? (
                               <p className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                 {badges.map((b) => b.tone === "subtle" ? (
-                                  <span key={b.label} className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">{b.label}</span>
+                                  <span key={b.label} className="font-sans text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{b.label}</span>
                                 ) : (
-                                  <span key={b.label} className="inline-flex items-center rounded-full bg-gold-decorative px-2 py-0.5 font-sans text-xs font-bold uppercase leading-none tracking-wide text-primary">{b.label}</span>
+                                  <span key={b.label} className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 font-sans text-[11px] font-bold uppercase leading-none tracking-wide text-accent-foreground">{b.label}</span>
                                 ))}
                               </p>
                             ) : null;
@@ -1457,14 +1447,14 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:line-clamp-3 duo:text-sm duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
+                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:text-[13px] duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
                             ) : null;
                           })()}
                         </div>
                       </div>
 
-                      <div className={listView ? "mt-2 sm:mt-0 sm:w-72 sm:shrink-0 lg:w-[27rem]" : "mt-auto"}>
-                      <div className={`flex flex-wrap items-center gap-2 ${listView ? "max-sm:gap-1" : "pt-2 duo:gap-1 sm:pt-4"}`}>
+                      <div className={listView ? "mt-2 sm:mt-0 sm:w-72 sm:shrink-0" : "mt-auto"}>
+                      <div className={`flex items-center gap-2 ${listView ? "" : "pt-2 duo:flex-wrap duo:gap-1.5 sm:pt-4"}`}>
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}
@@ -1474,14 +1464,7 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className={`min-w-0 grow-[3] basis-[7.5rem] [&_a]:whitespace-nowrap ${listView ? "max-sm:basis-[6.25rem] max-sm:[&_a]:gap-1.5 max-sm:[&_a]:px-2" : "duo:basis-[calc(100%-3rem)] duo:[&_a]:gap-1.5 duo:[&_a]:px-2"}`}
-                        />
-                        <SharePublicationButton
-                          pdfId={r.id}
-                          title={r.title}
-                          parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
-                          variant="menu"
-                          className="w-11 px-0 [&>span]:sr-only"
+                          className={listView ? "min-w-0 flex-1" : "min-w-0 flex-1 duo:basis-full"}
                         />
                         {validFavoriteSeriesId(r.publication_id) && (
                           <Button type="button" variant="outline" size="icon" aria-pressed={isFavorite(r)}
@@ -1492,8 +1475,16 @@ function Index() {
                             <Heart className="h-4 w-4" fill={isFavorite(r) ? "currentColor" : "none"} aria-hidden="true" />
                           </Button>
                         )}
-                        <TableChoice table={table} id={r.id} title={displayTitle(r)}
-                          className={`grow whitespace-nowrap ${listView ? "max-sm:px-1.5 max-sm:text-xs max-sm:[&>svg]:h-3.5 max-sm:[&>svg]:w-3.5" : "duo:min-w-0 duo:basis-0 duo:px-1 duo:text-xs duo:[&>svg]:h-3.5 duo:[&>svg]:w-3.5"}`} />
+                        <SharePublicationButton
+                          pdfId={r.id}
+                          title={r.title}
+                          parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
+                          variant="menu"
+                          className={listView ? "" : "duo:flex-1"}
+                        />
+                      </div>
+                      <div className={listView ? "" : "duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight"}>
+                        <TableChoice table={table} id={r.id} title={displayTitle(r)} />
                       </div>
                       </div>
                     </PublicationCardTracker>
@@ -1629,7 +1620,7 @@ function Index() {
           </p>
           {(
             <div id="past-collections" className="mt-6 border-t border-accent/25 pt-5">
-              <h2 className="font-serif text-xl font-bold text-primary">Past Editions</h2>
+              <h2 className="font-serif text-xl font-bold text-primary">Past Collections</h2>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
                 The archive of past weeks' Divrei Torah, from every available year, is open anytime.
               </p>

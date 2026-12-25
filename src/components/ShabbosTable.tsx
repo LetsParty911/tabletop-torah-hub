@@ -97,16 +97,15 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
-export function TableChoice({ table, id, title, className = "" }: { table: Table; id: string; title: string; className?: string }) {
+export function TableChoice({ table, id, title }: { table: Table; id: string; title: string }) {
   const selected = table.ids.includes(id);
   const Icon = selected ? Check : Plus;
   return (
     <button type="button" aria-pressed={selected} aria-label={`My Shabbos Table: ${title}`}
-      title={selected ? "Remove from My Shabbos Table" : "Add to My Shabbos Table"}
       onClick={() => table.toggle(id)}
-      className={`flex min-h-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-semibold leading-tight ${selected ? "border-primary bg-primary text-primary-foreground" : "border-accent/45 bg-background text-primary hover:bg-accent/10"} ${className}`}>
-      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      Shabbos Table
+      className={`mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border px-2 text-sm font-semibold ${selected ? "border-primary bg-primary/10 text-primary" : "border-accent/40 text-primary hover:bg-accent/10"}`}>
+      <Icon aria-hidden="true" className="h-4 w-4" />
+      {selected ? "Added to My Shabbos Table" : "Add to My Shabbos Table"}
     </button>
   );
 }
@@ -239,13 +238,13 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
       <DialogTrigger asChild>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent/50 bg-card px-3 text-sm font-semibold text-primary">
           <Printer className="h-4 w-4" aria-hidden="true" />My Shabbos Table{count > 0 && ` (${count})`}
-          {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
+          {showNew && <span aria-hidden="true" className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-accent-foreground">New</span>}
         </button>
       </DialogTrigger>
       <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] gap-3 overflow-y-auto rounded-xl p-5 text-left">
         <DialogTitle className="pr-7 font-serif text-2xl text-primary">My Shabbos Table</DialogTitle>
         <DialogDescription>{edition} · {count ? summary : "Choose what to print together."}</DialogDescription>
-        {!count ? <p>Tap “Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
+        {!count ? <p>Tap “Add to My Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
           <>
             <p className="text-sm text-muted-foreground">Your packet prints in this order. Use the arrows to rearrange it.</p>
             <ol aria-label="Packet order" className="max-h-[38dvh] divide-y overflow-y-auto border-y">
