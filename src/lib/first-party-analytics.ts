@@ -49,6 +49,7 @@ export type FpEventName =
   | "my_table_reorder"
   | "view_mode_change"
   | "intro_video"
+  | "app_install"
   | import("./song-tracker").SongEventName
   | "error";
 
@@ -551,6 +552,8 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "noahide_footer_click",
   // The print copy opens in a new tab, which can suspend this page.
   "my_table_pdf",
+  // The install prompt can take over the screen right after the tap.
+  "app_install",
   // Song events are few, and a listener often locks the phone or leaves.
   ...[
     "song_impression",

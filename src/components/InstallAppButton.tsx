@@ -1,10 +1,24 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
+import { trackFp } from "@/lib/first-party-analytics";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
+
+// The button appears twice on the home page, so page-wide events are sent only once.
+const sentOnce = new Set<string>();
+
+function record(action: string, placement?: "header" | "signup") {
+  trackFp("app_install", { metadata: { action, ...(placement ? { placement } : {}) } });
+}
+
+function recordOnce(action: string) {
+  if (sentOnce.has(action)) return;
+  sentOnce.add(action);
+  record(action);
+}
 
 function installSteps() {
   const ua = navigator.userAgent;
@@ -19,6 +33,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
   const [help, setHelp] = useState<string | null>(null);
+  const placement = compact ? "header" : "signup";
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -26,6 +41,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
       setDeferred(e as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
+      recordOnce("installed");
       setDeferred(null);
       setHidden(true);
     };
@@ -36,6 +52,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
       window.matchMedia?.("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setHidden(standalone);
+    if (standalone) recordOnce("opened_from_app");
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
@@ -56,12 +73,18 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={async () => {
           if (!deferred) {
+            if (!help) {
+              record("button_click", placement);
+              record("instructions_shown", placement);
+            }
             setHelp((current) => (current ? null : installSteps()));
             return;
           }
+          record("button_click", placement);
           try {
             await deferred.prompt();
             const choice = await deferred.userChoice;
+            record(`prompt_${choice.outcome}`, placement);
             if (choice.outcome === "accepted") setHidden(true);
             setDeferred(null);
           } catch {

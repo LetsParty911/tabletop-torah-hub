@@ -61,6 +61,7 @@ const ALLOWED_EVENTS = new Set([
   "my_table_reorder",
   "view_mode_change",
   "intro_video",
+  "app_install",
   "error",
   "song_impression",
   "song_page_view",
