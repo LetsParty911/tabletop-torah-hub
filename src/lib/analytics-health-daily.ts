@@ -197,7 +197,11 @@ export function evaluateDailyHealth(
     detail: `Page-not-found views: ${notFound}${repeated.length ? ` (repeated: ${repeated.slice(0, 5).join(", ")})` : ""}; ${routeFailures} failed PDF requests.`,
   });
 
-  const scriptErrors = today.usable.filter((row) => row.event_name === "js_error");
+  const scriptErrors = today.usable.filter(
+    (row) =>
+      row.event_name === "error" &&
+      ["js_error", "chunk_load_failed"].includes(String(row.metadata?.["error_code"])),
+  );
   const affected = new Set(scriptErrors.map((row) => row.session_id)).size;
   checks.push({
     name: "Browser script errors",

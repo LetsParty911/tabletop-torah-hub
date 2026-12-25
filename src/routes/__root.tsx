@@ -19,10 +19,10 @@ import {
   startHumanSignalWatcher,
   startScrollDepthWatcher,
   startOutboundClickWatcher,
-  startScriptErrorWatcher,
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
+import { startScriptErrorWatcher } from "@/lib/script-errors";
 import { notFoundContext, notFoundPathKind } from "@/lib/not-found-context";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";

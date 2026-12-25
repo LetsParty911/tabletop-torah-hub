@@ -154,16 +154,28 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
   };
 }
 
-export type ReaderAdoptionRow = FeatureAdoptionRow & { visitor_id?: string | null };
+export type ReaderAdoptionRow = FeatureAdoptionRow & {
+  visitor_id?: string | null;
+  occurred_at?: string | null;
+};
+
+const newYorkDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
 
 export type ReaderAdoption = {
   /** `…Users` are distinct browser IDs; the other figures are total actions. */
   favorites: {
     users: number; addUsers: number; removeUsers: number; viewUsers: number; engagedUsers: number;
+    /** Readers who used the feature in two or more sessions / on two or more New York dates. */
+    repeatSessionUsers: number; repeatDayUsers: number;
     adds: number; removes: number; viewOpens: number; engagements: number;
   };
   table: {
     users: number; addUsers: number; openUsers: number; prepareUsers: number; successUsers: number;
+    repeatSessionUsers: number; repeatDayUsers: number;
+    listCloses: number;
+    failureReasons: Array<{ reason: string; attempts: number }>;
+    /** Median time to build a ready PDF; null for history recorded before timing existed. */
+    medianReadyMs: number | null;
     additions: number; listOpens: number;
     attempts: number; ready: number; failed: number; unfinished: number; opened: number; saved: number;
     /** Print-copy rows that repeat a step already counted for the same attempt. */
@@ -191,6 +203,12 @@ export function summarizeReaderAdoption(rows: readonly ReaderAdoptionRow[]): Rea
   const sizeByAttempt = new Map<string, number>();
   const pagesByAttempt = new Map<string, number>();
   const engagements = new Set<string>();
+  const reasonByAttempt = new Map<string, string>();
+  const durationByAttempt = new Map<string, number>();
+  type Use = Map<string, { sessions: Set<string>; days: Set<string> }>;
+  const favUse: Use = new Map();
+  const tableUse: Use = new Map();
+  let listCloses = 0;
   let adds = 0, removes = 0, viewOpens = 0, additions = 0, listOpens = 0, pdfRows = 0, unkeyed = 0;
 
   for (const row of rows) {
@@ -202,33 +220,48 @@ export function summarizeReaderAdoption(rows: readonly ReaderAdoptionRow[]): Rea
     const meta = row.metadata ?? {};
     const visitor = text(row.visitor_id);
     const mark = (set: Set<string>) => { if (visitor) set.add(visitor); };
+    const used = (use: Use) => {
+      if (!visitor) return;
+      const entry = use.get(visitor) ?? { sessions: new Set<string>(), days: new Set<string>() };
+      const session = text(row.session_id);
+      if (session) entry.sessions.add(session);
+      const at = Date.parse(row.occurred_at ?? "");
+      if (!Number.isNaN(at)) entry.days.add(newYorkDay.format(at));
+      use.set(visitor, entry);
+    };
 
     if (row.event_name === "filter_change" && meta["filter"] === "favorites") {
       if (meta["action"] === "save_series") { adds += 1; mark(fav.add); }
       else if (meta["action"] === "remove_series") { removes += 1; mark(fav.remove); }
       else if (meta["value"] === true) { viewOpens += 1; mark(fav.view); }
       else continue;
-      mark(fav.users);
+      mark(fav.users); used(favUse);
     } else if (
       (row.event_name === "publication_click" || row.event_name === "download") &&
       (meta["favorite_series"] === true || meta["favorites_view"] === true)
     ) {
       engagements.add(text(meta["action_id"]) ?? eventId ?? `row:${engagements.size}`);
       mark(fav.engaged);
-      mark(fav.users);
+      mark(fav.users); used(favUse);
     } else if (row.event_name === "my_table_add") {
-      additions += 1; mark(table.add); mark(table.users);
+      additions += 1; mark(table.add); mark(table.users); used(tableUse);
     } else if (row.event_name === "my_table_open") {
-      listOpens += 1; mark(table.open); mark(table.users);
-    } else if (row.event_name === "my_table_remove") {
-      mark(table.users);
+      listOpens += 1; mark(table.open); mark(table.users); used(tableUse);
+    } else if (row.event_name === "my_table_remove" || row.event_name === "my_table_reorder") {
+      mark(table.users); used(tableUse);
+    } else if (row.event_name === "my_table_close") {
+      listCloses += 1; mark(table.users); used(tableUse);
     } else if (row.event_name === MY_TABLE_PDF_EVENT) {
       const action = text(meta["action"]) as MyTablePdfAction | null;
       if (!action || !Object.prototype.hasOwnProperty.call(steps, action)) continue;
       pdfRows += 1;
       const attempt = text(meta["attempt_id"]) ?? eventId ?? `unkeyed:${(unkeyed += 1)}`;
       steps[action].add(attempt);
-      mark(table.users);
+      mark(table.users); used(tableUse);
+      if (action === "failed") reasonByAttempt.set(attempt, text(meta["reason"]) ?? "unknown");
+      if (action === "ready" && typeof meta["duration_ms"] === "number" && meta["duration_ms"] >= 0) {
+        durationByAttempt.set(attempt, meta["duration_ms"]);
+      }
       if (action === "prepare") mark(table.prepare);
       if (action === "ready") mark(table.success);
       if (typeof meta["count"] === "number" && meta["count"] > 0) sizeByAttempt.set(attempt, meta["count"]);
@@ -243,13 +276,26 @@ export function summarizeReaderAdoption(rows: readonly ReaderAdoptionRow[]): Rea
   const finished = steps.ready.size + steps.failed.size;
   const stepTotal = Object.values(steps).reduce((total, set) => total + set.size, 0);
 
+  const repeats = (use: Use, key: "sessions" | "days") =>
+    [...use.values()].filter((entry) => entry[key].size > 1).length;
+  const reasons = new Map<string, number>();
+  for (const reason of reasonByAttempt.values()) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  const durations = [...durationByAttempt.values()].sort((x, y) => x - y);
+  const middle = Math.floor(durations.length / 2);
+  const medianReadyMs = !durations.length ? null
+    : durations.length % 2 ? durations[middle]! : Math.round((durations[middle - 1]! + durations[middle]!) / 2);
+
   return {
     favorites: {
+      repeatSessionUsers: repeats(favUse, "sessions"), repeatDayUsers: repeats(favUse, "days"),
       users: fav.users.size, addUsers: fav.add.size, removeUsers: fav.remove.size,
       viewUsers: fav.view.size, engagedUsers: fav.engaged.size,
       adds, removes, viewOpens, engagements: engagements.size,
     },
     table: {
+      repeatSessionUsers: repeats(tableUse, "sessions"), repeatDayUsers: repeats(tableUse, "days"),
+      listCloses, medianReadyMs,
+      failureReasons: [...reasons.entries()].sort().map(([reason, attempts]) => ({ reason, attempts })),
       users: table.users.size, addUsers: table.add.size, openUsers: table.open.size,
       prepareUsers: table.prepare.size, successUsers: table.success.size,
       additions, listOpens,

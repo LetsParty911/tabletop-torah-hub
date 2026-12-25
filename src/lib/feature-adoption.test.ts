@@ -73,6 +73,7 @@ describe("readers versus actions for Favorites and My Shabbos Table", () => {
     ]);
     expect(favorites).toEqual({
       users: 2, addUsers: 2, removeUsers: 1, viewUsers: 1, engagedUsers: 1,
+      repeatSessionUsers: 0, repeatDayUsers: 0,
       adds: 3, removes: 1, viewOpens: 1, engagements: 2,
     });
   });

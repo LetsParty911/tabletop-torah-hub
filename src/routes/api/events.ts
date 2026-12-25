@@ -62,7 +62,6 @@ export const ALLOWED_EVENTS = new Set([
   "view_mode_change",
   "intro_video",
   "error",
-  "js_error",
   "my_table_close",
   "contact_submit",
   "contact_failure",
