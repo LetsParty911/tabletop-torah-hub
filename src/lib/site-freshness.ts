@@ -37,7 +37,10 @@ export function startSiteFreshness(refreshCatalogue: () => Promise<unknown> | un
     isCatalogRefreshPath(window.location.pathname) &&
     !document.activeElement?.closest("input, textarea, select, button, a, [contenteditable=true]") &&
     !document.querySelector('dialog[open], [role="dialog"][data-state="open"], [aria-modal="true"]') &&
-    window.getSelection()?.isCollapsed !== false;
+    window.getSelection()?.isCollapsed !== false &&
+    // Never cut off something the visitor is listening to or watching.
+    !Array.from(document.querySelectorAll<HTMLMediaElement>("audio, video"))
+      .some(media => !media.paused && !media.muted);
   async function check(refresh: boolean) {
     if (!safe() || busy || Date.now() - lastCheck < 1000) return;
     busy = true;

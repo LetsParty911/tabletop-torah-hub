@@ -44,7 +44,7 @@ export function VisitorFeedbackForm(){
  <label className="block text-sm">Name (optional)<input className={field} name="name" maxLength={120} autoComplete="name"/></label>
  <label className="block text-sm">Email (optional, if you'd like a response)<input className={field} name="email" type="email" maxLength={254} autoComplete="email"/></label>
  <div hidden aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
- <p className="text-xs text-muted-foreground">Your answers are private and used to improve Torah For The Table. Please do not include sensitive information, your street address or a child’s personal details. See our <a className="underline" href="/privacy">privacy policy</a>.</p>
+ <p className="text-xs text-muted-foreground">Your answers are private and used to improve Torah For The Table. Please do not include sensitive information, your street address or a child’s personal details. See our <a className="underline" href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
  <button disabled={busy} className="rounded-full bg-primary px-5 py-2 text-primary-foreground disabled:opacity-50" type="submit">{busy?"Sending…":"Send My Message"}</button>
  </form>}

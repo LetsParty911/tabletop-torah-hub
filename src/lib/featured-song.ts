@@ -34,3 +34,8 @@ export const FEATURED_SONG_LYRICS: ReadonlyArray<{ label: string; lines: Readonl
   {"label": "Outro", "lines": ["L'dor vador,", "Forevermore.", "The bracha lives,", "The bracha lives on."]},
   {"label": "", "lines": ["Becha yevarech Yisroel."]},
 ];
+
+export function formatSongTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
