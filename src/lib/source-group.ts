@@ -25,7 +25,8 @@ export function normalizeSourceGroup(input: SourceGroupInput): string {
   if (/whatsapp|wa\.me|chat\.whatsapp/.test(any)) return "WhatsApp";
   if (/(^|\W)(email|newsletter|mail)(\W|$)/.test(" " + med + " ") || /email|newsletter|sender|resend|mailchimp/.test(src))
     return "Email";
-  if (/^mail\.|webmail|outlook|mail\.google/.test(host)) return "Email";
+  // The Android Gmail app reports its package name, which contains "google.".
+  if (/^mail\.|webmail|outlook|mail\.google/.test(host) || host === "com.google.android.gm") return "Email";
   if (/(^|\.)google\./.test(host) || src === "google") return "Google";
   if (!host && !hasCampaign) return "Direct";
   if (hasCampaign) return "Other Campaign";

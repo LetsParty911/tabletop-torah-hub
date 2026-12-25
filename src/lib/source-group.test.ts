@@ -27,3 +27,15 @@ describe("shul poster source attribution", () => {
     expect(classify(null, null)).toBe("Direct");
   });
 });
+
+describe("Gmail app referrers", () => {
+  it("counts the Android Gmail app as Email, not Google", () => {
+    expect(classify("ourkehilla", "referral", "com.google.android.gm")).toBe("Email");
+    expect(classify(null, null, "com.google.android.gm")).toBe("Email");
+  });
+
+  it("leaves Google search and the Google app as Google", () => {
+    expect(classify(null, null, "www.google.com")).toBe("Google");
+    expect(classify(null, null, "com.google.android.googlequicksearchbox")).toBe("Google");
+  });
+});
