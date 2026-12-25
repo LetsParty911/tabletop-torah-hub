@@ -1,5 +1,6 @@
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
-import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
+import { ReadyMadeSelections, readyMadeGroups, requestReadyMade } from "@/components/ReadyMadeSelections";
+import { MY_FAVORITES_ANCHOR, MY_TABLE_ANCHOR, SAVED_REQUEST } from "@/lib/weekly-navigation";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
@@ -841,6 +842,23 @@ function Index() {
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   }, [locationHref, homeReturn, reminderWeekKey]);
+  const openSaved = (target: string) => {
+    if (target === MY_TABLE_ANCHOR) table.setOpen(true);
+    if (target === MY_FAVORITES_ANCHOR) {
+      clearFilters();
+      setFavoritesOnly(true);
+      setShowAllResources(true);
+      setCollectionScrollRequest((n) => n + 1);
+    }
+  };
+  useEffect(() => {
+    openSaved(collectionHash.replace(/^#/, ""));
+  }, [collectionHash]);
+  useEffect(() => {
+    const onRequest = (event: Event) => openSaved((event as CustomEvent<string>).detail);
+    document.addEventListener(SAVED_REQUEST, onRequest);
+    return () => document.removeEventListener(SAVED_REQUEST, onRequest);
+  }, []);
   useEffect(() => {
     document.addEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
@@ -849,6 +867,7 @@ function Index() {
     if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
   }, [collectionScrollRequest, showCompleteCollection]);
 
+  const hasReadyMade = !isCurrentYomKippur && readyMadeGroups(sortedResources, displayedParshaKey).length > 0;
   const releaseAt = weeklyReleaseAt(readingDate);
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showWeeklyStatus = !isFallback && !postShabbos && !isYomTovCollection && !isPastReading(readingDate);
@@ -936,7 +955,10 @@ function Index() {
                 )}
               </p>
             )}
-            {resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
+            {hasReadyMade && (
+              <button type="button" onClick={requestReadyMade} className="mt-1 inline-flex min-h-11 items-center rounded-full border border-accent/60 bg-card px-4 text-sm font-semibold text-primary sm:hidden">Short on time? Choose a ready-made set</button>
+            )}
+            {!hasReadyMade && resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
               <a href="#start-here" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:hidden">Not sure where to start?</a>
             )}
           </div>
@@ -1129,7 +1151,7 @@ function Index() {
             ) : showCompleteCollection ? (
               <>
                 <SharedTableNotice table={table} />
-                <div className="mt-3 flex items-center gap-2 sm:mt-4">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:mt-4 sm:flex-nowrap">
                   {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                     <Button
                       variant="ghost"
@@ -1145,7 +1167,7 @@ function Index() {
                       <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${collectionFiltersOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                     </Button>
                   )}
-                  <div className="relative min-w-0 flex-1">
+                  <div className="relative order-first min-w-0 basis-full sm:order-none sm:basis-0 sm:flex-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <input
                       id="weekly-live-search"
@@ -1179,9 +1201,9 @@ function Index() {
                 <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) || !collectionFiltersOpen ? "" : "sm:hidden"}`}>
                   <span className="min-w-0">
                     {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} match “{searchText}”. </span>}
-                    {!isDefaultWeeklyPreferences(preferences) && (
+                    {(listView || (preferences.audience !== "All" && preferences.audience === audienceFilter)) && (
                       <span>
-                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
+                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" && preferences.audience === audienceFilter ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
                         <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline underline-offset-2">Reset</button>
                       </span>
                     )}
@@ -1203,10 +1225,10 @@ function Index() {
                           {available.map((choice) => {
                             const active = choice === "All" ? activeFilterCount === 0 : audienceFilter === choice;
                             const label = audienceLabel(choice);
-                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice)).length;
+                            const count = choice === "All" ? sortedResources.length : sortedResources.filter((r) => matchesAudience(r, choice) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r)).length;
                             return (
-                              <Button variant="ghost" key={choice} type="button" aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
-                                clearFilters();
+                              <Button variant="ghost" key={choice} type="button" disabled={!active && count === 0} aria-pressed={active} aria-label={label ?? undefined} aria-description={`${count} ${count === 1 ? "selection" : "selections"} when this quick filter is chosen`} title={`${count} ${count === 1 ? "selection" : "selections"}`} onClick={() => {
+                                if (choice === "All") clearFilters(); else setSelectedChooser(null);
                                 const next = active ? "All" : choice;
                                 setAudienceFilter(next);
                                 savePreferences({ ...preferences, audience: next });
@@ -1218,36 +1240,36 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. These quick choices start a new filter.</p>
+                  <p className="mt-2 hidden text-xs leading-relaxed text-foreground sm:block">Some selections suit more than one audience. Choices combine; tap All to start over.</p>
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
-                      <Button type="button" variant="ghost" aria-label="Brief Insights" aria-pressed={contentTypeFilter === "Brief Insights"}
+                      <Button type="button" variant="ghost" aria-label="Brief Insights" disabled={contentTypeFilter !== "Brief Insights" && !contentTypeScoped.some((r) => matchesContentType(r, "Brief Insights"))} aria-pressed={contentTypeFilter === "Brief Insights"}
                         className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(contentTypeFilter === "Brief Insights")}`}
                         onClick={() => {
                           const active = contentTypeFilter === "Brief Insights";
-                          clearFilters();
+                          setSelectedChooser(null);
                           const next = active ? "All" : "Brief Insights";
                           setContentTypeFilter(next);
                           trackFp("filter_change", { metadata: { filter: "content_type", value: next } });
                         }}>
                         {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
-                        Brief Insights <span aria-hidden="true" className="tabular-nums">({sortedResources.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
+                        Brief Insights <span aria-hidden="true" className="tabular-nums">({contentTypeScoped.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
                       </Button>
                     )}
                     {shortReadingCount > 0 && (
-                      <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
+                      <Button type="button" variant="ghost" aria-label="One or Two Pages" disabled={lengthFilter !== "one-two" && !lengthScoped.some((r) => isOneOrTwoPages(r.page_count))} aria-pressed={lengthFilter === "one-two"}
                         title={`${shortReadingCount} selections with exactly one or two pages`}
                         className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(lengthFilter === "one-two")}`}
                         onClick={() => {
                           const active = lengthFilter === "one-two";
-                          clearFilters();
+                          setSelectedChooser(null);
                           const next = active ? "All" : "one-two";
                           setLengthFilter(next);
                           trackFp("filter_change", { metadata: { filter: "length", value: next } });
                         }}>
                         {lengthFilter === "one-two" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
-                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({shortReadingCount})</span>
+                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({lengthScoped.filter((r) => isOneOrTwoPages(r.page_count)).length})</span>
                       </Button>
                     )}
                     {CHOOSERS.filter(c => c.key === "quick" || c.key === "story").map(({ key, label, blurb }) => {
@@ -1695,7 +1717,7 @@ function Index() {
         </section>
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
-        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} suppressed={collectionFiltersOpen} />
         <div className="text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables. <Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</div>
         <SiteFooter />
       </div>

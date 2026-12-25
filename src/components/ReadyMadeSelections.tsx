@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, BookOpen } from "lucide-react";
 import { promotionSeriesById } from "@/lib/originals-promotion";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
@@ -19,15 +19,12 @@ type Issue = TableIssue & {
   jewish_year?: number | null;
 };
 
-export function ReadyMadeSelections({ resources, parsha, edition, table }: {
-  resources: Issue[];
-  parsha: string | null | undefined;
-  edition: string;
-  table: Table;
-}) {
-  const [expanded, setExpanded] = useState(false);
+const READY_MADE_REQUEST = "tftt:ready-made";
+export const requestReadyMade = () => document.dispatchEvent(new Event(READY_MADE_REQUEST));
+
+export function readyMadeGroups(resources: Issue[], parsha: string | null | undefined) {
   const year = resources[0]?.jewish_year;
-  if (!parsha || !year) return null;
+  if (!parsha || !year) return [];
   const reading = toParshaComparableKey(parsha);
   const available = new Map<string, Issue>();
   for (const issue of resources) {
@@ -35,14 +32,33 @@ export function ReadyMadeSelections({ resources, parsha, edition, table }: {
     const key = promotionSeriesById(issue.publication_id)?.key;
     if (key && !available.has(key)) available.set(key, issue);
   }
-  const groups = selections.flatMap(({ name, keys }) => {
+  return selections.flatMap(({ name, keys }) => {
     const items = keys.flatMap(key => available.get(key) ?? []);
     return new Set(items.map(item => item.id)).size === keys.length ? [{ name, items }] : [];
   });
+}
+
+export function ReadyMadeSelections({ resources, parsha, edition, table }: {
+  resources: Issue[];
+  parsha: string | null | undefined;
+  edition: string;
+  table: Table;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const open = () => {
+      setExpanded(true);
+      section.current?.scrollIntoView?.({ block: "start" });
+    };
+    document.addEventListener(READY_MADE_REQUEST, open);
+    return () => document.removeEventListener(READY_MADE_REQUEST, open);
+  }, []);
+  const groups = readyMadeGroups(resources, parsha);
   if (!groups.length) return null;
 
   return (
-    <section aria-label="Ready-made Shabbos selections" className="rounded-xl border border-accent/50 bg-card text-left">
+    <section ref={section} aria-label="Ready-made Shabbos selections" className="scroll-mt-24 rounded-xl border border-accent/50 bg-card text-left">
       <h2>
         <button type="button" aria-expanded={expanded} aria-controls="ready-made-choices"
           className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-primary hover:bg-accent/10"

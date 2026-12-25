@@ -366,8 +366,8 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(within(secondRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Deeper Learning"]);
     fireEvent.click(quick.getByRole("button", { name: "Children" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
-    fireEvent.click(reading.getByRole("button", { name: "Brief Insights" }));
-    expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
+    // No Children piece is a Brief Insight, so the combination is not offered.
+    expect((reading.getByRole("button", { name: "Brief Insights" }) as HTMLButtonElement).disabled || reading.getByRole("button", { name: "Brief Insights" }).textContent?.includes("(0)")).toBe(true);
     fireEvent.click(quick.getByRole("button", { name: "All" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
     expect(within(filters).getByRole("button", { name: "More filters" })).toBeTruthy();
@@ -681,7 +681,11 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
   expect(screen.getByText("Filter by audience — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
   expect(within(guide).queryByRole("button", { name: "Guide: Quick Vort" })).toBeNull();
+  fireEvent.click(within(quick).getByRole("button", { name: "All" }));
+  fireEvent.click(within(quick).getByRole("button", { name: "Families" }));
   fireEvent.click(within(guide).getByRole("button", { name: "Brief Insights" }));
+  // Audience and content choices combine instead of replacing each other.
+  expect(within(quick).getByRole("button", { name: "Families" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(within(quick).getByRole("button", { name: "All" }));
@@ -954,4 +958,16 @@ it("remembers the list layout on this device and resets it on request", () => {
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("card");
   expect(window.localStorage.getItem("tftt.weekly-preferences.v1")).toBeNull();
+});
+
+it("opens My Favorites and My Shabbos Table from their menu addresses", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => ({ ...example(n, "Lech-Lecha"), publication_id: ORIGINAL_PROMOTION_SERIES[n - 1].publicationId }));
+  state.location = { href: "/#my-favorites", hash: "my-favorites", state: {} };
+  render(<Homepage />);
+  expect(screen.getByRole("button", { name: /My Favorites/ }).getAttribute("aria-pressed")).toBe("true");
+  cleanup();
+  state.location = { href: "/#my-shabbos-table", hash: "my-shabbos-table", state: {} };
+  render(<Homepage />);
+  expect(screen.getByRole("dialog", { name: "My Shabbos Table" })).toBeTruthy();
 });
