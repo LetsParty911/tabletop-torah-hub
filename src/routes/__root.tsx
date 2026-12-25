@@ -4,6 +4,7 @@ import { Menu, Search, X, ChevronDown } from "lucide-react";
 import { SongMiniBar, SongPlayerProvider, useSongControls } from "@/components/SongPlayer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HeaderSearchToggle } from "@/components/HeaderSearchToggle";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -421,8 +422,10 @@ function SiteNav() {
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">
           <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal className="max-sm:!w-[190px]" />
+            <SiteLogoHorizontal className="max-sm:!w-[190px] max-[380px]:!w-[150px]" />
           </Link>
+
+          <InstallAppButton compact />
 
           <div className="hidden items-center gap-5 md:flex">
             <Link
