@@ -366,6 +366,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(within(secondRow).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Deeper Learning"]);
     fireEvent.click(quick.getByRole("button", { name: "Children" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
+    fireEvent.click(quick.getByRole("button", { name: "All" }));
     fireEvent.click(reading.getByRole("button", { name: "Brief Insights" }));
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
     fireEvent.click(quick.getByRole("button", { name: "All" }));
@@ -681,6 +682,9 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
   expect(screen.getByText("Filter by audience — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
   expect(within(guide).queryByRole("button", { name: "Guide: Quick Vort" })).toBeNull();
+  // No Children selection is a Brief Insight here, so that choice is unavailable.
+  expect((within(guide).getByRole("button", { name: "Brief Insights" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(within(quick).getByRole("button", { name: "All" }));
   fireEvent.click(within(guide).getByRole("button", { name: "Brief Insights" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
@@ -740,6 +744,23 @@ it("filters exactly one- or two-page issues and restores the complete list", () 
   expect(medium.textContent).toContain("(2)");
   fireEvent.click(medium);
   expect(screen.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"))).toEqual(["/view/example-3/pdf", "/view/example-4/pdf"]);
+});
+
+it("combines an audience with a reading length instead of replacing it", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => example(n, "Lech-Lecha"));
+  state.loader.resources[1] = { ...state.loader.resources[1], audience: "Adults" };
+  render(<Homepage />);
+  const quick = within(screen.getByRole("group", { name: "Quick filters" }));
+  const children = quick.getByRole("button", { name: "Children" });
+  const short = screen.getByRole("button", { name: "One or Two Pages" });
+  fireEvent.click(children);
+  fireEvent.click(short);
+  expect(children.getAttribute("aria-pressed")).toBe("true");
+  expect(short.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("link", { name: "Open PDF" }).map(a => a.getAttribute("href"))).toEqual(["/view/example-1/pdf"]);
+  fireEvent.click(children);
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
 });
 
 it("stores explicit favorite series locally and finds their next edition", () => {
