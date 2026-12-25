@@ -1,4 +1,5 @@
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
+import { collectionDisplayTitle } from "@/lib/collection-title";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -615,24 +616,7 @@ function Index() {
     counts.set(resource.title, (counts.get(resource.title) ?? 0) + 1);
     return counts;
   }, new Map<string, number>());
-  const holidayQualifier = (r: Resource) => {
-    if (!isSukkosSeason || (duplicateTitleCounts.get(r.title) ?? 0) < 2) return null;
-    const key = (r.parsha_key ?? "").toLowerCase();
-    if (key === "sukkos") return "Sukkos";
-    if (key === "shemini atzeres" || key === "simchas torah") return "Shmini Atzeres & Simchas Torah";
-    return r.parsha_key;
-  };
-  const displayTitle = (r: Resource) => {
-    const series = promotionSeriesById(r.publication_id);
-    const base = series?.key === "ramban"
-      ? r.title.replace(/^Parsha Pearls(?:\s+(?:from|on)\s+the\s+Ramban)?\b/i, series.title)
-      : series?.key === "qa"
-        ? r.title.replace(/^Parsha Challenge/i, series.title)
-        : isHaazinuWeek && r.title === "Parsha Questions & Answers" ? haazinuQaTitle : r.title;
-    const qualifier = holidayQualifier(r);
-    const heading = homepageDisplayHeading(renameLegacySeriesText(base), r.publisher).title;
-    return qualifier ? `${heading} — ${qualifier}` : heading;
-  };
+  const displayTitle = (r: Resource) => collectionDisplayTitle(r, resources, normalizedCollectionKey);
   const table = useShabbosTable(
     reminderWeekKey ?? `${displayedParshaKey}-${readingDate}`,
     sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),

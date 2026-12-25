@@ -1,4 +1,5 @@
 import { standardizeCopy } from "@/lib/standardize-copy";
+import { PageShabbosTable } from "@/components/PageShabbosTable";
 import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { viewDescription } from "@/lib/view-description";
 import { publicationShareImages, publicationShareImageMeta } from "@/lib/publication-share-image";
@@ -394,6 +395,7 @@ function ViewPdf() {
             variant="inline"
           />
         </div>
+        <PageShabbosTable key={pdf.id} pdfId={pdf.id} />
 
         <div className="mt-6">
           {canEmbed ? (

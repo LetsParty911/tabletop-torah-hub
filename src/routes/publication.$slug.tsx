@@ -8,6 +8,7 @@ import { leadWithPublicationTitle } from "@/lib/publication-description";
 import { publicationShareImages, publicationShareImageMeta } from "@/lib/publication-share-image";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
+import { PageShabbosTable } from "@/components/PageShabbosTable";
 import { SiteFooter } from "@/components/SiteFooter";
 import { fitPageTitle } from "@/lib/page-title";
 import { tfttOriginalSeriesById } from "@/lib/tftt-originals";
@@ -247,6 +248,7 @@ function PublicationPage() {
             <div className="mt-2">
               <EditionCard edition={latest} prominent />
             </div>
+            <PageShabbosTable key={latest.id} pdfId={latest.id} />
           </section>
         )}
 

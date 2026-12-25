@@ -94,7 +94,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     save([]);
     if (ids.length) trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: ids.length, action: "clear" } });
   }
-  return { items, ids, addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
+  return { ready: saved.week === week, items, ids, addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true), clear, open, setOpen: openTable, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true) };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
