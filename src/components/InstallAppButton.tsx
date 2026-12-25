@@ -75,7 +75,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
         }
       >
         <Download className={compact ? "h-4 w-4" : "h-4 w-4 text-[#D4AF37]"} aria-hidden="true" />
-        {compact ? "Install App" : "Add to Home Screen"}
+        {compact ? <>Install<span className="max-sm:sr-only"> App</span></> : "Add to Home Screen"}
       </button>
       {help && (
         <p
