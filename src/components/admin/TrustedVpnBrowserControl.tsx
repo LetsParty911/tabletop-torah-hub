@@ -33,7 +33,7 @@ export default function TrustedVpnBrowserControl({ accessToken }: { accessToken:
   return <div className="border-b pb-5 space-y-3">
     <h3 className="font-semibold">Trusted VPN browser</h3>
     <p className="text-sm text-muted-foreground">Applies only to this browser profile for 90 days. A different browser or cleared cookies requires enrollment again.</p>
-    <p className="text-sm text-muted-foreground">Skips only VPN/proxy/Tor checks. Does not mark analytics internal or bypass geo/city/IP restrictions, maintenance, Shabbos/holiday closure, or PDF authorization.</p>
+    <p className="text-sm text-muted-foreground">Skips only VPN/proxy/Tor checks. Does not mark analytics internal or bypass geo/city/IP restrictions, maintenance, or PDF authorization.</p>
     <p role="status" className="text-sm">{state ? state.trusted ? `Enabled for this browser until ${new Date(state.expiresAt ?? 0).toLocaleDateString()}` : "Not enabled for this browser" : error ? "Status unavailable" : "Checking this browser…"}</p>
     {state?.available === false && <p className="text-sm text-destructive">Signing secret unavailable; enrollment is disabled.</p>}
     <div className="flex flex-wrap gap-2">
