@@ -249,6 +249,8 @@ function ViewPdf() {
       publication_series: publication?.name ?? pdf.publication ?? null,
       publisher: publication?.publisher ?? pdf.publisher ?? null,
       parsha: pdf.parsha_key ?? null,
+      jewish_year: pdf.jewish_year ?? null,
+      metadata: { viewer_kind: "embedded_iframe", evidence: "iframe_load" },
     });
   };
 

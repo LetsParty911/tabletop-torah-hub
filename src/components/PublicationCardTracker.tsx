@@ -4,6 +4,10 @@ import { trackFp, type PublicationContext } from "@/lib/first-party-analytics";
 
 type Props = PublicationContext & {
   className?: string;
+  /** The reader saved this series to My Favorites (measurement only). */
+  favoriteSeries?: boolean;
+  /** The list is currently narrowed to My Favorites (measurement only). */
+  favoritesView?: boolean;
   children: ReactNode;
 };
 
@@ -14,13 +18,15 @@ type Props = PublicationContext & {
  * as publication clicks. Presentation is unchanged — it renders the same
  * <article> element the card used before.
  */
-export function PublicationCardTracker({ className, children, ...pub }: Props) {
+export function PublicationCardTracker({ className, children, favoriteSeries, favoritesView, ...pub }: Props) {
   const ref = usePublicationImpression<HTMLElement>(pub);
 
   return (
     <article
       ref={ref}
       className={className}
+      data-favorite-series={favoriteSeries ? "true" : undefined}
+      data-favorites-view={favoritesView ? "true" : undefined}
       onClickCapture={(event) => {
         if (!pub.publication_id) return;
         const target = event.target;

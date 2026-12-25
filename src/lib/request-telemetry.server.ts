@@ -136,7 +136,8 @@ export function getRequestTelemetry(request: Request): RequestTelemetry {
  */
 const BOT_UA = new RegExp(
   [
-    "bot",
+    // "(?<!cu)" keeps CUBOT-brand Android phones from reading as bots.
+    "(?<!cu)bot",
     "crawler",
     "spider",
     "crawling",
@@ -161,7 +162,9 @@ const BOT_UA = new RegExp(
     "uptime",
     "preview",
     "facebookexternalhit",
-    "whatsapp",
+    // Only the link-preview fetcher, whose User-Agent STARTS with "WhatsApp/".
+    // A browser-shaped UA that merely mentions WhatsApp is a reader.
+    "^\\s*whatsapp/",
     "telegrambot",
     "slackbot",
     "discordbot",

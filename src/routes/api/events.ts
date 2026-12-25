@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isShulPosterSource } from "@/lib/source-group";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import {
   classifyIntroVideoTraffic, isIntroVideoSchemaBehind, toIntroVideoRow, toLegacyIntroVideoRows, type IntroVideoRow,
 } from "@/lib/intro-video";
@@ -35,6 +36,7 @@ const ALLOWED_EVENTS = new Set([
   "filter_change",
   "search",
   "pdf_open",
+  "pdf_options_click",
   "pdf_preview_focus",
   "download",
   "print_click",
@@ -111,11 +113,13 @@ export const Route = createFileRoute("/api/events")({
           // mark their own traffic internal.
           const { isInternalRequest } = await import("@/lib/internal-marker.server");
           const isInternal = await isInternalRequest(request);
+          // Branch previews and local builds share the production database.
+          const isTestSite = isTestSiteRequest(request);
           // The owner's marked browser is excluded at ingest, including from
           // raw events and visitor-alert triggers. Never trust a payload flag.
           // Only its introduction-video activity is kept, in the video table
           // alone and labelled "owner", so it can never reach reader reports.
-          if (isInternal && !incoming.some((raw) => (raw as { event_name?: unknown } | null)?.event_name === "intro_video")) {
+          if ((isInternal || isTestSite) && !incoming.some((raw) => (raw as { event_name?: unknown } | null)?.event_name === "intro_video")) {
             return new Response(null, { status: 204 });
           }
 
@@ -171,8 +175,8 @@ export const Route = createFileRoute("/api/events")({
               if (videoRow) videoRows.push(videoRow);
               continue;
             }
-            // Nothing else from the owner's marked browser is ever stored.
-            if (isInternal) continue;
+            // Nothing else from the owner's browser or a test copy is ever stored.
+            if (isInternal || isTestSite) continue;
 
             const jy = Number(e["jewish_year"]);
 

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readCorrelation, recordDirectDownloadRedirect, recordDownloadRouteFailure, resolveWaitUntil, runInBackground } from "@/lib/pdf-route-diagnostics.server";
 import { buildDownloadServedRow, type DownloadCatalogRow } from "@/lib/download-served";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { buildDownloadFilename } from "@/lib/download-filename";
@@ -41,7 +42,8 @@ async function recordDownloadServed(
 ): Promise<void> {
   try {
     const correlation = readCorrelation(request);
-    if (!correlation) return; // Only correlate genuine, tagged download actions.
+    // Only correlate genuine, tagged download actions from the real site.
+    if (!correlation || isTestSiteRequest(request)) return;
     const { sid: sessionId, vid: visitorId } = correlation;
 
     const { isAutomatedAgent } = await import("@/lib/request-telemetry.server");
@@ -91,12 +93,15 @@ async function recordDownloadServed(
     const { error } = await admin
       .from("analytics_events")
       .upsert([row], { onConflict: "event_id", ignoreDuplicates: true });
-    if (error && error.message.includes("is_internal")) {
+    let failure = error;
+    if (failure?.message.includes("is_internal")) {
       const { is_internal: _drop, ...legacy } = row;
-      await admin
+      failure = (await admin
         .from("analytics_events")
-        .upsert([legacy], { onConflict: "event_id", ignoreDuplicates: true });
+        .upsert([legacy], { onConflict: "event_id", ignoreDuplicates: true })).error;
     }
+    // A refused write is the one way a real redirect leaves no row behind.
+    if (failure) console.error("[view/download] download_served refused", failure.message);
   } catch (err) {
     console.error("[view/download] download_served failed", err);
   }

@@ -3,6 +3,7 @@ import type { AnalyticsReportRange } from "@/integrations/supabase/admin-analyti
 import { adminAnalyticsReport } from "@/integrations/supabase/admin-analytics-canonical";
 import type { adminAnalyticsReport as AdminAnalyticsReportFn } from "@/integrations/supabase/admin-analytics-canonical";
 type ReportData = Awaited<ReturnType<typeof AdminAnalyticsReportFn>>;
+import EngagementReportPanel from "./EngagementReportPanel";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -28,5 +29,6 @@ export default function WeeklyOperationsReport({ accessToken, range, report }: {
         <tbody className="divide-y divide-border">{days.map((d) => <tr key={d.bucket} className={d.wd === 4 || d.wd === 5 ? "bg-accent/15 font-medium" : ""}><td className="py-1">{WEEKDAY[d.wd]} {d.bucket.slice(5, 10)}</td><td>{d.visitors}</td><td>{d.sessions}</td><td>{d.pageviews}</td><td>{d.pdfOpens}</td></tr>)}</tbody></table></div>
     </section>
     <div className="border-t border-border pt-4 text-sm text-muted-foreground">Selected period: {report.rangeLabel}. Switch to Overview for detailed metrics for that period.</div>
+    <EngagementReportPanel accessToken={accessToken} />
   </div>;
 }

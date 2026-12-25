@@ -98,6 +98,13 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: target.toString() };
   }
 
+  // A reader link cut off before its ID. There is no edition to guess.
+  if (path === "/view") {
+    const target = new URL("/archive", SITE);
+    copyAttributionParams(url, target);
+    return { status: 302, location: target.toString() };
+  }
+
   if (BARE_PARSHA_SLUGS.has(path.slice(1))) {
     const target = new URL("/parsha/" + path.slice(1), SITE);
     copyAttributionParams(url, target);

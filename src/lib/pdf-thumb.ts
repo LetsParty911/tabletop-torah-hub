@@ -21,7 +21,9 @@ export async function renderFirstPageThumbBase64(file: File): Promise<string | n
     if (!ctx) return null;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+    // "print" draws without waiting for screen frames. The default waits for them,
+    // so a cover stalled (and could be lost) when the admin left this tab mid-upload.
+    await page.render({ canvasContext: ctx, viewport, canvas, intent: "print" }).promise;
 
     const dataUrl = canvas.toDataURL("image/png");
     const comma = dataUrl.indexOf(",");

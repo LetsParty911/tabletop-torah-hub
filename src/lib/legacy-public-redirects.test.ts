@@ -263,3 +263,21 @@ describe("Mikeitz permanent URL aliases", () => {
     expect(getLegacyPublicRedirect(origin + "/parsha/unknown")).toBeUndefined();
   });
 });
+
+describe("a reader link missing its ID", () => {
+  it("goes to the archive and keeps only campaign labels", () => {
+    for (const path of ["/view", "/view/"]) {
+      expect(getLegacyPublicRedirect(origin + path + "?utm_source=whatsapp&next=https://example.com")).toEqual({
+        status: 302, location: origin + "/archive?utm_source=whatsapp",
+      });
+    }
+    expect(getLegacyPublicRedirect(origin + "/view", "POST")).toBeUndefined();
+  });
+
+  it("leaves real reader pages and their PDF routes alone", () => {
+    const id = "32a4de33-4e3e-49fe-b658-1db8410ae827";
+    for (const path of ["/view/" + id, "/view/" + id + "/pdf", "/view/" + id + "/download", "/viewer"]) {
+      expect(getLegacyPublicRedirect(origin + path), path).toBeUndefined();
+    }
+  });
+});

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import { isAutomatedAgent } from "@/lib/request-telemetry.server";
 
 export const Route = createFileRoute("/api/track-search")({
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/api/track-search")({
 
           // Match the canonical event ingest: do not persist obvious automation
           // or traffic from a device explicitly marked internal by the admin.
-          if (isAutomatedAgent(request.headers.get("user-agent") ?? "")) {
+          if (isAutomatedAgent(request.headers.get("user-agent") ?? "") || isTestSiteRequest(request)) {
             return new Response(null, { status: 204 });
           }
           const { isInternalRequest } = await import("@/lib/internal-marker.server");

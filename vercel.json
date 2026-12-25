@@ -58,5 +58,11 @@
       "destination": "https://torahforthetable.com/:path*",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "claude/pdf-analytics-remediation-dec24": false,
+      "claude/pdf-print-discovery-prototype": false
+    }
+  }
 }

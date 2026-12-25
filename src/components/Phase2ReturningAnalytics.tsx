@@ -198,7 +198,7 @@ export default function Phase2ReturningAnalytics({ accessToken }: { accessToken:
                     <div className="font-semibold text-primary">{r.title}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {r.returningVisitors} returning visitors · {r.repeatVisitors} repeat visitors
-                      · {r.accesses} access pairs · {r.downloads} download request pairs
+                      · {r.accesses} open or download request pairs · {r.downloads} download request pairs
                     </div>
                   </div>
                 ))
@@ -254,7 +254,7 @@ export default function Phase2ReturningAnalytics({ accessToken }: { accessToken:
                           {s.pages.length > 0 && (
                             <div className="mt-1 break-words">Pages: {s.pages.join(" → ")}</div>
                           )}
-                          {s.accessed.length > 0 && <div>Accessed: {s.accessed.join(", ")}</div>}
+                          {s.accessed.length > 0 && <div>Open or download requested: {s.accessed.join(", ")}</div>}
                           {s.downloaded.length > 0 && (
                             <div>Download requested: {s.downloaded.join(", ")}</div>
                           )}

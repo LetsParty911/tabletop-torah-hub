@@ -1,6 +1,7 @@
-import { Outlet, Link, createRootRoute, HeadContent, Scripts, useRouter, useRouterState } from "@tanstack/react-router";
+import { Outlet, Link, createRootRoute, HeadContent, Scripts, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Menu, Search, X, ChevronDown } from "lucide-react";
+import { SongMiniBar, SongPlayerProvider, useSongControls } from "@/components/SongPlayer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HeaderSearchToggle } from "@/components/HeaderSearchToggle";
 
@@ -20,6 +21,7 @@ import {
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
+import { notFoundContext } from "@/lib/not-found-context";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
 import { VisitorWelcome } from "@/components/VisitorWelcome";
@@ -148,7 +150,15 @@ function AuthRedirectHandler() {
 function NotFoundComponent() {
   useEffect(() => {
     if (typeof document === "undefined") return;
-    trackFp("error", { metadata: { error_code: "not_found", status: 404 } });
+    trackFp("error", {
+      metadata: {
+        error_code: "not_found",
+        status: 404,
+        // document.referrer describes the page load; in-app navigation keeps
+        // the address the reader arrived from.
+        ...notFoundContext(window.location.pathname, document.referrer, window.location.origin),
+      },
+    });
     const previousTitle = document.title;
     document.title = "Page Not Found — Torah For The Table";
     let tag = document.querySelector('meta[name="robots"][data-notfound="1"]') as HTMLMetaElement | null;
@@ -325,6 +335,8 @@ function SiteNav() {
     pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/admin-analytics";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const song = useSongControls();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -335,6 +347,16 @@ function SiteNav() {
   }, [mobileOpen]);
 
   if (isAdmin) return null;
+
+  // A normal form submit loads a fresh page, which would cut off a playing song.
+  const searchWithoutReload = (event: React.FormEvent<HTMLFormElement>) => {
+    if (!song.isPlaying()) return;
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get("q") ?? "");
+    setMobileOpen(false);
+    setSearchOpen(false);
+    void navigate({ to: "/archive", search: { q } });
+  };
 
   const linkCls =
     "font-serif whitespace-nowrap text-base text-primary/80 hover:text-primary hover:underline transition-colors duration-150";
@@ -348,6 +370,7 @@ function SiteNav() {
       action="/archive"
       method="get"
       role="search"
+      onSubmit={searchWithoutReload}
       className={mobile ? "flex gap-2 px-3 pb-2" : "mx-auto flex max-w-xl gap-2 px-1 pb-3"}
     >
       <label htmlFor={mobile ? "site-search-mobile" : "site-search-desktop"} className="sr-only">
@@ -485,6 +508,7 @@ function SiteNav() {
           </SheetContent>
         </Sheet>
       </nav>
+      <SongMiniBar />
     </header>
   );
 }
@@ -493,7 +517,7 @@ function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const publicPage = !isAdminPath(pathname);
   return (
-    <>
+    <SongPlayerProvider>
       <AuthRedirectHandler />
       <GoogleAnalytics />
       <PageViewTracker />
@@ -503,6 +527,6 @@ function RootComponent() {
       <SiteNav />
       {publicPage ? <main id="main-content" tabIndex={-1}><Outlet /></main> : <Outlet />}
       {publicPage && <VisitorWelcome />}
-    </>
+    </SongPlayerProvider>
   );
 }
