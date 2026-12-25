@@ -1340,7 +1340,7 @@ function Index() {
 
 
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
-                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts in More filters show matching PDF selections with your other filters. Choosing All here clears that filter only. Length counts exclude PDFs with an unknown page count; guides are recommendations, not length categories.</p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts reflect your other filters. PDFs with an unknown page count are not counted by length.</p>
                     {lengthHasChoice && (
                       <div>
                         <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By length</span>
@@ -1489,7 +1489,7 @@ function Index() {
                           })()}
                           <h4 className={`min-w-0 break-words font-serif text-base font-bold leading-snug text-primary ${listView ? "sm:text-lg" : "duo:text-[15px] sm:text-xl"}`}>
                             <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
-                              {displayTitle(r)}
+                              <span className="line-clamp-3">{displayTitle(r)}</span>
                             </Link>
                           </h4>
                           {!isTfttOriginal(r) && homepageDisplayHeading(r.title, r.publisher).publisher && <p className="mt-0.5 text-xs sm:text-sm font-normal text-muted-foreground">By {homepageDisplayHeading(r.title, r.publisher).publisher}</p>}
