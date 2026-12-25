@@ -148,18 +148,6 @@ export function DownloadToPrintButton({
         </details>
       )}
     </div>
-    {!showDownload && publicationId && (
-      <a href={`/view/${encodeURIComponent(publicationId)}`} target="_blank" rel="noopener noreferrer"
-        onClick={() => trackFp("pdf_options_click", {
-          publication_id: publicationId, publication_title: title,
-          parsha: parsha ?? null, jewish_year: jewishYear ?? labelYear ?? null,
-          metadata: { entry_point: "collection_card" },
-        })}
-        aria-label={`Save or print options for ${title}`}
-        className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline underline-offset-2 focus-visible:outline-2">
-        Save or print options
-      </a>
-    )}
     </div>
   );
 }

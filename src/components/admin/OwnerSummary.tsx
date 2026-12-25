@@ -275,7 +275,6 @@ export default function OwnerSummary({
               {adoption.tableUse && <>
                 <Stat label="My Table visibility (sessions)" value={adoption.tableUse.exposedSessions} note="New visibility tracking only; historical exposure unknown" />
                 <Stat label="My Table additions (sessions)" value={adoption.tableUse.addSessions} note={`${adoption.tableUse.openSessions} sessions opened · ${adoption.tableUse.nonemptyOpenSessions} opened with selections`} />
-                <Stat label="Save or print options (sessions)" value={adoption.tableUse.pdfOptionsSessions} note="New collection link clicks, not downloads" />
               </>}
               <Stat
                 label="Print copy preparation attempts"

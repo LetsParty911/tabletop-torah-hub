@@ -1061,7 +1061,6 @@ function Index() {
                     </Button>
                   )}
                 </nav>
-                <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">Add your favorite publications to My Shabbos Table and prepare one PDF to print together.</p>
                 {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
               </div>
             )}
