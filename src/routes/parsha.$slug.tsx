@@ -158,9 +158,11 @@ function PermanentParshaPage() {
           <h2 className="font-serif text-2xl font-bold text-primary">
             Printable Divrei Torah for {page.label}
           </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          {page.resources.length > 0 && (
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
             Choose a title for details, or open the PDF directly.
           </p>
+          )}
 
           {page.resources.length > 0 ? (
             <div className="mt-5 grid gap-4 sm:grid-cols-2">

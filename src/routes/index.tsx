@@ -11,7 +11,7 @@ import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySe
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
-import { MessageCircle, Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { MessageCircle, Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, Sparkles, SlidersHorizontal, X } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -947,11 +947,6 @@ function Index() {
                 </p>
               </div>
             )}
-            {!isCurrentYomKippur && (
-              <p className="mx-auto mt-1 hidden max-w-3xl text-sm font-medium leading-snug text-primary sm:block">
-                Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
-              </p>
-            )}
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
@@ -1040,7 +1035,7 @@ function Index() {
             {remainingStarterSelections.length > 0 && (
               <ul aria-label="More easy places to start" className={`mt-1.5 grid gap-1.5 sm:mt-2 ${remainingStarterSelections.length >= 4 ? "min-[360px]:grid-cols-2 lg:grid-cols-4" : remainingStarterSelections.length === 3 ? "min-[360px]:grid-cols-2 sm:grid-cols-3" : remainingStarterSelections.length === 2 ? "min-[360px]:grid-cols-2" : "mx-auto max-w-md"}`}>
                 {remainingStarterSelections.map(({ key, label, seriesTitle, resource }) => {
-                  const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : Lightbulb;
+                  const Icon = key === "story" ? BookOpen : key === "favorite" ? MessagesSquare : key === "gem" ? Sparkles : Lightbulb;
                   const href = pdfActionHrefs(resource.id).open;
                   return (
                     <li key={key} className="min-w-0">
@@ -1322,10 +1317,9 @@ function Index() {
                       {filtersOpen ? "Fewer filters" : "More filters"}
                     </Button>
                     <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
-                    {(
+                    {activeFilterCount > 0 && (
                       <Button
                         variant="ghost"
-                        disabled={activeFilterCount === 0}
                         type="button"
                         onClick={() => { clearFilters(); if (preferences.audience !== "All") savePreferences({ ...preferences, audience: "All" }); }}
                         className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-primary underline underline-offset-2 hover:bg-accent/10 hover:text-accent-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -1337,7 +1331,6 @@ function Index() {
 
 
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
-                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts reflect your other filters. PDFs with an unknown page count are not counted by length.</p>
                     {lengthHasChoice && (
                       <div>
                         <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By length</span>
@@ -1500,7 +1493,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:line-clamp-3 duo:text-sm duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
+                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-2" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:line-clamp-3 duo:text-sm duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
                             ) : null;
                           })()}
                         </div>

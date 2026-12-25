@@ -180,7 +180,7 @@ export const listArchiveAll = createServerFn({ method: "GET" })
 
     const archiveTotal = all.length;
     const yearOptions = Array.from(new Set(all.map((r) => r.year))).sort((a, b) => b - a);
-    const allParshiyos = Array.from(new Set(all.map((r) => r.parshaKey))).sort();
+    const allParshiyos = Array.from(new Set(all.map((r) => r.parshaKey))).sort((a, b) => readingChronoIndex(a) - readingChronoIndex(b) || a.localeCompare(b));
     const typeOptions = Array.from(
       new Set(all.map((r) => resourceType(r)).filter((v): v is string => !!v)),
     ).sort((a, b) => a.localeCompare(b));

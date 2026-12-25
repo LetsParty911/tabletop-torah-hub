@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { GematriaMotif } from "@/components/HiddenGem";
-import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, homepageHiddenGem } from "@/lib/hidden-gems";
+import { formatGemDate, HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, homepageHiddenGem } from "@/lib/hidden-gems";
 
 import { listHiddenGems } from "@/lib/hidden-gems.functions";
 
@@ -48,7 +48,7 @@ function HiddenGemsArchive() {
         <p className="mt-2 text-sm font-medium text-primary">{`${hiddenGemEditions.length} ${hiddenGemEditions.length === 1 ? "selection" : "selections"} in this collection`}</p>
         {hiddenGemEditions.map((gem) => (
           <article key={gem.slug} className="mt-8 rounded-lg border border-accent/30 bg-card/50 p-5 sm:p-6">
-            <p className="text-sm text-accent-readable">{gem.subseries} · {gem.parshaLabel} · {gem.readingDate}{current?.slug === gem.slug ? " · This week" : ""}</p>
+            <p className="text-sm text-accent-readable">{gem.subseries} · {gem.parshaLabel} · {formatGemDate(gem.readingDate)}{current?.slug === gem.slug ? " · This week" : ""}</p>
             <h2 className="mt-2 font-serif text-2xl font-bold text-primary">{gem.title}</h2>
             <p className="mt-3 text-sm text-foreground">{gem.opening}</p>
             <GematriaMotif gem={gem} compact />

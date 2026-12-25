@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Copy, Share2 } from "lucide-react";
+import { Copy, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { homepageCopyUrl, homepageWhatsAppHref } from "@/lib/homepage-share-links";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -28,7 +28,7 @@ export function HomepageShare({ onWhatsApp }: { onWhatsApp: () => void }) {
       <p className="mt-2 text-sm font-semibold text-accent-readable">Help make another Shabbos table better!</p>
       <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">Share Torah For The Table with family and friends. Fresh selections every Thursday.</p>
       <div className="mx-auto mt-4 flex max-w-lg flex-col justify-center gap-3 sm:flex-row">
-        <Button asChild className="min-h-11"><a href={homepageWhatsAppHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}><Share2 aria-hidden="true" />Share on WhatsApp</a></Button>
+        <Button asChild className="min-h-11"><a href={homepageWhatsAppHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}><MessageCircle aria-hidden="true" />Share on WhatsApp</a></Button>
         <Button variant="outline" className="min-h-11" onClick={copyLink} disabled={status === "copying"}><Copy aria-hidden="true" />{status === "copying" ? "Copying…" : "Copy Website Link"}</Button>
       </div>
       <p role="status" aria-live="polite" className="mt-2 min-h-6 text-sm text-accent-readable">{status === "copied" ? "Link copied!" : status === "failed" ? "Couldn’t copy automatically. Select the link below and copy it." : ""}</p>

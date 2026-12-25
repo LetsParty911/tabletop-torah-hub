@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { GematriaMotif } from "./HiddenGem";
-import { HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, type DatedHiddenGem } from "@/lib/hidden-gems";
+import { formatGemDate, HIDDEN_GEMS_NAME, HIDDEN_GEMS_TAGLINE, type DatedHiddenGem } from "@/lib/hidden-gems";
 export function GemEditorialArticle({ gem }: { gem: DatedHiddenGem }) {
  return (
         <article className="hidden-gem-print">
@@ -9,7 +9,7 @@ export function GemEditorialArticle({ gem }: { gem: DatedHiddenGem }) {
             <p className="mt-1 text-xs text-muted-foreground">{HIDDEN_GEMS_TAGLINE}</p>
             <p className="mt-4 text-sm text-accent-readable">{gem.subseries}</p>
             <h1 className="mt-2 font-serif text-3xl font-bold leading-tight text-primary sm:text-4xl">{gem.title}</h1>
-            <p className="mt-3 text-sm text-muted-foreground">{gem.subheading} · {gem.readingDate}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{gem.subheading} · {formatGemDate(gem.readingDate)}</p>
           </header>
           <div className="gem-body mt-5 space-y-4 text-base leading-relaxed text-foreground">
             <p>{gem.opening}</p>

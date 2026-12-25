@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { Share2, Link2, Check } from "lucide-react";
+import { Share2, Link2, Check, MessageCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { trackEvent } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -99,7 +99,7 @@ export function SharePublicationButton({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem onSelect={handleShare} className="min-h-11 cursor-pointer">
-            <Share2 className="h-4 w-4" aria-hidden="true" /> Share on WhatsApp
+            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Share on WhatsApp
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { void handleCopy(); }} className="min-h-11 cursor-pointer">
             <Link2 className="h-4 w-4" aria-hidden="true" /> Copy link
@@ -118,7 +118,7 @@ export function SharePublicationButton({
           className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 hover:text-primary transition-colors"
           aria-label={`Share ${title} on WhatsApp`}
         >
-          <Share2 className="h-4 w-4" />
+          <MessageCircle className="h-4 w-4" />
           Share on WhatsApp
         </Button>
         <Button variant="ghost"

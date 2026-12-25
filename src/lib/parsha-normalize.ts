@@ -52,7 +52,7 @@ export function toParshaComparableKey(value: string): string {
  * only; publication titles and the preferred visible spelling are untouched.
  */
 function normalizeSearchSpelling(text: string): string {
-  return text.toLowerCase().replace(/\bvayera\b/g, "vayeira").replace(/\bvayeitzei\b/g, "vayetzei").replace(/\b(?:miketz|mikketz|mikeitz|mikaitz|mikez)\b/g, "mikeitz");
+  return text.toLowerCase().replace(/\bvayera\b/g, "vayeira").replace(/\bvayeitzei\b/g, "vayetzei").replace(/\b(?:miketz|mikketz|mikeitz|mikaitz|mikez)\b/g, "mikeitz").replace(/\b(?:vayechy|vayehi)\b/g, "vayechi").replace(/\b(?:chanuka|chanukkah|hanukah|hanukkah)\b/g, "chanukah");
 }
 
 export function matchesParshaSearch(

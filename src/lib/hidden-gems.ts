@@ -58,3 +58,11 @@ export function homepageHiddenGem(context: HomepageGemContext, now: Date, editio
 export function datedHiddenGem(edition: HiddenGemEdition): DatedHiddenGem {
   return { ...edition.content, readingDate: edition.readingDate, question: edition.question };
 }
+
+/** "2026-12-05" -> "December 5, 2026"; anything else is returned unchanged. */
+export function formatGemDate(value: string): string {
+  const date = new Date(`${value}T12:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(date.getTime())
+    ? date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : value;
+}

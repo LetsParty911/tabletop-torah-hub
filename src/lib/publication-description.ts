@@ -20,7 +20,8 @@ function stripFileArtifact(rest: string): string {
  */
 export function safePublicationDescription(title: string | null | undefined, copy: string | null | undefined): string | null {
   if (!copy?.trim()) return null;
-  const normalized = cleanUploadedTitlePrefix(copy.trim());
+  // Drop an internal "Audience: …" label left at the end of some descriptions.
+  const normalized = cleanUploadedTitlePrefix(copy.trim()).replace(/\s*\bAudience:\s*(?:Children|Families|Adults|Deeper Learning)\.?\s*$/i, "");
   const article = title ? cleanUploadedDisplayTitle(title) : "";
   if (article.startsWith("Shmoozing During the Rabbi’s Speech") &&
       /Yaakov[’']s unwavering belief in Yosef/i.test(normalized) &&

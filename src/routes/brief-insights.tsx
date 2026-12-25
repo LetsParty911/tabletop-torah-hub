@@ -321,7 +321,7 @@ function ShortVortsPage() {
         </header>
 
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published printable Brief Insights</Link></div>
-        {sections.length > 1 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+        {sections.length > 2 && <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <label
             htmlFor="parsha-jump"
             className="text-xs font-medium uppercase tracking-wide text-muted-foreground"

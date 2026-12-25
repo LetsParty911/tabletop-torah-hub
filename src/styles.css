@@ -5,7 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 /* Phones wide enough for the compact two-column weekly publication grid. */
-@custom-variant duo (@media (min-width: 390px) and (max-width: 639.98px));
+@custom-variant duo (@media (min-width: 430px) and (max-width: 639.98px));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
