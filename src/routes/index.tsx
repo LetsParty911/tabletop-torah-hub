@@ -905,19 +905,6 @@ function Index() {
                 </p>
               </div>
             )}
-            <a
-              href={homepageTopWhatsAppHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
-                trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
-              }}
-              className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#075E54] px-4 text-sm font-semibold text-white hover:bg-[#064a42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Share with your group on WhatsApp
-            </a>
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 hidden max-w-3xl text-sm font-medium leading-snug text-primary sm:block">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
@@ -948,13 +935,28 @@ function Index() {
                 {beforeRelease ? (
                   <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
                 ) : (
-                  <>Updated throughout the week. Additional selections will appear as they become available.</>
+                  <span className={expectedPublicationCount > 0 ? "hidden sm:inline" : undefined}>Updated throughout the week. Additional selections will appear as they become available.</span>
                 )}
               </p>
             )}
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2">
+            <a
+              href={homepageTopWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
+                trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
+              }}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#075E54] px-4 text-sm font-semibold text-white hover:bg-[#064a42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Share<span className="hidden sm:inline"> with your group</span> on WhatsApp</span>
+            </a>
             {resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
               <a href="#start-here" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:hidden">Not sure where to start?</a>
             )}
+            </div>
           </div>
         </section>
         {readingDate === FEATURED_SONG.readingDate && <FeaturedSongBanner />}
