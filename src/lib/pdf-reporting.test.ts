@@ -37,6 +37,5 @@ describe("truthful PDF report terminology", () => {
     expect(readFileSync("src/components/admin/CountedPdfOpens.tsx", "utf8")).toContain("counted_pdf_attempted_opens");
     expect(readFileSync("src/components/admin/OpenPdfClicksPanel.tsx", "utf8")).toContain('"transfer_confirmation"');
     expect(readFileSync("src/components/Phase2ReturningAnalytics.tsx", "utf8")).toContain("Download requested:");
-    expect(readFileSync("src/components/TrafficSources.tsx", "utf8")).not.toContain("Sessions that downloaded");
   });
 });

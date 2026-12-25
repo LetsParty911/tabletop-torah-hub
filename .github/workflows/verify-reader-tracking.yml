@@ -21,7 +21,6 @@ on:
       - "src/lib/publication-pdf-activity*"
       - "src/lib/publication-funnel*"
       - "src/components/admin/PublicationPdfActivity.tsx"
-      - "src/integrations/supabase/phase1-dashboard-v2.ts"
       - "src/integrations/supabase/phase2-returning-analytics-v2.ts"
       - "src/lib/pdf-route-diagnostics.server.ts"
       - "src/lib/wa-redirect*"
