@@ -1,5 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
-import { getLegacyPublicRedirect } from "@/lib/legacy-public-redirects";
+import { getLegacyPublicRedirect, recoveredLinkKind } from "@/lib/legacy-public-redirects";
+import { recoveryCookie } from "@/lib/link-recovery";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
@@ -152,16 +153,14 @@ const maintenanceTraffic = createMiddleware().server(async ({ next, request }) =
 const legacyPublicLinks = createMiddleware().server(async ({ next, request }) => {
   const redirect = getLegacyPublicRedirect(request.url, request.method);
   if (!redirect) return next();
-  return {
-    response: new Response(null, {
-      status: redirect.status,
-      headers: {
-        Location: redirect.location,
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex",
-      },
-    }),
-  } as never;
+  const headers = new Headers({
+    Location: redirect.location,
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex",
+  });
+  const recovered = recoveredLinkKind(request.url);
+  if (recovered) headers.set("Set-Cookie", recoveryCookie(recovered, new URL(request.url).protocol === "https:"));
+  return { response: new Response(null, { status: redirect.status, headers }) } as never;
 });
 
 // Sender.net email links redirect before rendering; only the tagged homepage

@@ -1,3 +1,4 @@
+import { takeRecoveryMarker } from "./link-recovery";
 import { normalizeSourceGroup } from "./source-group";
 import { linkTagMetadata } from "./feature-adoption";
 export { normalizeSourceGroup } from "./source-group";
@@ -767,7 +768,8 @@ export function trackRouteView(path: string): void {
   captureFirstTouch(path);
   ensureSessionStart(path, visitorId, sessionId);
 
-  trackFp("page_view");
+  const recovered = takeRecoveryMarker();
+  trackFp("page_view", recovered ? { metadata: { link_recovered: recovered } } : {});
 }
 
 /** Fires publication_impression at most once per publication per page view. */

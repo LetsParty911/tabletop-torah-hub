@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { getLegacyPublicRedirect, LEGACY_SENDER_TARGET } from "./legacy-public-redirects";
+import { describe, expect, it, vi } from "vitest";
+import { getLegacyPublicRedirect, recoveredLinkKind, LEGACY_SENDER_TARGET } from "./legacy-public-redirects";
 import { K_REDIRECT_TARGET } from "./k-redirect";
+import { recoveryCookie, takeRecoveryMarker } from "./link-recovery";
 import { getSenderNetRedirectTarget } from "./sender-net-redirects";
 import { captureEventAttribution, captureFirstTouch, getFirstTouch, getSessionId } from "./first-party-analytics";
 
@@ -312,6 +313,55 @@ describe("short links shared with punctuation", () => {
   it("does not treat other addresses as short links", () => {
     for (const path of ["/wax", "/start.", "/about.", "/sn-other.", "/view."]) {
       expect(getLegacyPublicRedirect(`https://torahforthetable.com${path}`)).toBeUndefined();
+    }
+  });
+});
+
+describe("addresses damaged by unseen characters", () => {
+  const origin = "https://torahforthetable.com";
+  const id = "7ac5f882-6cf4-42ad-bab8-41fb28a59352";
+
+  it.each(["/%E2%81%A0k", "/%E2%80%8Fk%E2%81%A0", "/k%C2%AD", "/k%E2%81%A0%EF%BF%BD"])("repairs %s", (path) => {
+    expect(getLegacyPublicRedirect(origin + path)).toEqual({ status: 302, location: K_REDIRECT_TARGET });
+    expect(recoveredLinkKind(origin + path)).toBe("short_link");
+  });
+  it.each([
+    ["/view/" + id + "%E2%81%A0%EF%BF%BD", "/view/" + id],
+    ["/view/" + id + "/pdf%E2%81%A0", "/view/" + id + "/pdf"],
+    ["/parsha/vayechi%EF%BF%BD", "/parsha/vayechi"],
+    ["/publication/parsha-puzzles%E2%80%8F", "/publication/parsha-puzzles"],
+    ["/archive%E2%81%A0", "/archive"],
+  ])("recovers the page %s, keeping only attribution", (path, clean) => {
+    expect(getLegacyPublicRedirect(origin + path + "?utm_source=sender.net&next=https://example.com"))
+      .toEqual({ status: 302, location: origin + clean + "?utm_source=sender.net" });
+    expect(recoveredLinkKind(origin + path)).toBe("page");
+    expect(getLegacyPublicRedirect(origin + path, "POST")).toBeUndefined();
+    // The repaired address is not redirected again.
+    expect(getLegacyPublicRedirect(origin + clean)).toBeUndefined();
+  });
+  it("repairs a damaged bare parsha name", () => {
+    expect(getLegacyPublicRedirect(origin + "/vayechi%E2%81%A0")).toEqual({ status: 302, location: origin + "/parsha/vayechi" });
+  });
+  it.each(["/admin%E2%81%A0", "/api%E2%81%A0/events", "//example.org%E2%81%A0", "/%2F%2Fexample.org%E2%81%A0", "/view/not-an-id%E2%81%A0", "/archive.", "/k%E2%81%A0more"])(
+    "does not redirect %s", (path) => {
+      expect(getLegacyPublicRedirect(origin + path)).toBeUndefined();
+    },
+  );
+  it("marks nothing for clean links", () => {
+    for (const path of ["/k", "/K/", "/", "/archive", "/view/" + id]) expect(recoveredLinkKind(origin + path), path).toBeUndefined();
+  });
+  it("carries only the kind of repair to the page, once", () => {
+    expect(recoveryCookie("page", true)).toBe("tftt_lr=page; Path=/; Max-Age=120; SameSite=Lax; Secure");
+    const jar = { value: "other=1; tftt_lr=short_link" };
+    vi.stubGlobal("document", {
+      get cookie() { return jar.value; },
+      set cookie(next: string) { if (next.startsWith("tftt_lr=;")) jar.value = "other=1"; },
+    });
+    try {
+      expect(takeRecoveryMarker()).toBe("short_link");
+      expect(takeRecoveryMarker()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

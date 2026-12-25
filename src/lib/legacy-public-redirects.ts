@@ -54,7 +54,22 @@ function copyAttributionParams(from: URL, to: URL): void {
 // direction marks in Hebrew chats) glue extra characters onto a pasted link.
 // The URL parser percent-encodes the invisible ones, so both forms are listed.
 const SHARED_LINK_SUFFIX =
-  /(?:[/*_~.,;:!?)\]>'"]|%(?:20|22|2a|5d|3e|60|c2%a0|e2%80%8[b-f]|e2%80%a[a-e]|e2%81%a0|e2%81%a[6-9]|ef%bb%bf|ef%bf%bd))+$/;
+  /(?:[/*_~.,;:!?)\]>'"]|%(?:20|22|2a|5d|3e|60|c2%a0))+$/;
+
+// Characters nobody can see (word joiner, zero-width and direction marks, soft
+// hyphen) and the replacement character never belong in these addresses,
+// wherever an email or chat tool happened to insert them.
+const UNSEEN_CHARACTERS =
+  /%(?:c2%ad|e2%80%8[b-f]|e2%80%a[a-e]|e2%81%a0|e2%81%a[6-9]|ef%bb%bf|ef%bf%bd)/g;
+
+// Pages worth recovering when unseen characters are all that damaged the
+// address. Each shape is same-site and cannot begin a protocol-relative URL.
+const RECOVERABLE_PAGE =
+  /^\/(?:view\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/(?:pdf|download))?|(?:parsha|publication)\/[a-z0-9-]+(?:\/\d{4})?|archive|publications|originals|about|contact)$/;
+
+function withoutUnseenCharacters(path: string): string {
+  return path.replace(UNSEEN_CHARACTERS, "").replace(/\/$/, "");
+}
 
 /** Removes only trailing junk from an already lower-cased path; never touches the middle. */
 export function stripSharedLinkSuffix(path: string): string {
@@ -67,7 +82,9 @@ export function getLegacyPublicRedirect(
 ): LegacyRedirect | undefined {
   if (method !== "GET" && method !== "HEAD") return undefined;
   const url = new URL(requestUrl);
-  const path = url.pathname.replace(/\/$/, "").toLowerCase();
+  const requested = url.pathname.replace(/\/$/, "").toLowerCase();
+  const path = withoutUnseenCharacters(requested);
+  const damaged = path !== requested;
 
   const cleaned = stripSharedLinkSuffix(path);
   if (cleaned === "/k") {
@@ -76,7 +93,7 @@ export function getLegacyPublicRedirect(
   if (cleaned === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
   }
-  if (cleaned !== path && SHORT_LINK_PATHS.has(cleaned)) {
+  if ((damaged || cleaned !== path) && SHORT_LINK_PATHS.has(cleaned)) {
     return { status: 302, location: SITE + cleaned };
   }
   if (path === "/sn-miketz-5787") {
@@ -132,7 +149,12 @@ export function getLegacyPublicRedirect(
         : ["/parsha/miketz", "/parsha/mikketz", "/parsha/mikaitz"].includes(path)
           ? "/parsha/mikeitz"
           : undefined;
-  if (!contentPath) return undefined;
+  if (!contentPath) {
+    if (!damaged || !RECOVERABLE_PAGE.test(path)) return undefined;
+    const target = new URL(path, SITE);
+    copyAttributionParams(url, target);
+    return { status: 302, location: target.toString() };
+  }
 
   // Preserve campaign attribution only; never accept a redirect destination
   // or other arbitrary query value from the incoming link.
@@ -141,4 +163,14 @@ export function getLegacyPublicRedirect(
     for (const value of url.searchParams.getAll(key)) target.searchParams.append(key, value);
   }
   return { status: 301, location: target.toString() };
+}
+
+/** Which kind of damaged address a redirect repaired, for counting; undefined for a clean one. */
+export function recoveredLinkKind(requestUrl: string): "short_link" | "page" | undefined {
+  const requested = new URL(requestUrl).pathname.replace(/\/$/, "").toLowerCase();
+  const cleaned = stripSharedLinkSuffix(withoutUnseenCharacters(requested));
+  if (cleaned === requested) return undefined;
+  const short = cleaned === "/k" || cleaned === "/sn" || /^\/(?:sn|k)-miketz-5787$/.test(cleaned)
+    || SHORT_LINK_PATHS.has(cleaned) || BEIT_SHEMESH_SOURCES.has(cleaned);
+  return short ? "short_link" : "page";
 }
