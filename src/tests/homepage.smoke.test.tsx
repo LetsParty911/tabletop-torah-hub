@@ -891,6 +891,7 @@ it("adds complete weekly sets once, preserving the reader's own choices and page
   const list = () => within(within(screen.getByRole("dialog")).getByRole("list", { name: "Packet order" })).getAllByRole("link").map(el => el.textContent);
   expect(list()).toEqual(["Parsha Puzzles", "The Illustrated Parsha", "Parsha Questions & Answers"]);
   fireEvent.click(button("Continue browsing"));
+  expect(screen.getAllByText(/^Still to add: /).length).toBeGreaterThan(0);
   fireEvent.click(button("Add 1 more: Complete Family Collection"));
   expect(list()).toHaveLength(4);
   fireEvent.click(button("Continue browsing"));

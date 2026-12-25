@@ -87,6 +87,7 @@ export function WeeklyEngagementReminder({
   return (
     <aside
       aria-label="Weekly Torah reminder"
+      data-weekly-reminder
       className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-lg rounded-xl border border-accent/45 bg-card p-3 text-left shadow-lg sm:left-auto sm:right-5 sm:mx-0 sm:max-w-md"
     >
       <div className="flex items-start gap-2">

@@ -60,7 +60,8 @@ export function ReadyMadeSelections({ resources, parsha, edition, table }: {
           <p className="pb-3 text-sm text-muted-foreground">Your own picks stay on My Shabbos Table. Each PDF appears once. Review the list before printing.</p>
           <ul className="divide-y border-t">
             {groups.map(({ name, items }) => {
-              const missing = items.filter(item => !table.ids.includes(item.id)).length;
+              const toAdd = items.filter(item => !table.ids.includes(item.id));
+              const missing = toAdd.length;
               const action = !missing ? "Review my table" : missing === items.length ? "Add set" : `Add ${missing} more`;
               return (
                 <li key={name} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-5">
@@ -68,6 +69,7 @@ export function ReadyMadeSelections({ resources, parsha, edition, table }: {
                     <h3 className="font-semibold text-primary">{name}</h3>
                     <p className="mt-0.5 text-sm leading-relaxed">{items.map(item => item.title).join(" · ")}</p>
                     <p className="mt-1 text-xs font-semibold text-muted-foreground">{items.length} PDFs · {pageSummary(items)}{!missing && " · Already added"}</p>
+                    {missing > 0 && missing < items.length && <p className="mt-1 text-xs text-muted-foreground">Still to add: {toAdd.map(item => item.title).join(" · ")}</p>}
                   </div>
                   <button type="button" aria-haspopup="dialog" aria-label={`${action}: ${name}`}
                     onClick={() => table.addSelection(items)}

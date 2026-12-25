@@ -301,7 +301,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
 export function TableReview({ table }: { table: Table }) {
   if (!table.items.length || table.reviewDismissed) return null;
   return (
-    <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-3">
+    <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-3 [body:has([data-weekly-reminder])_&]:hidden">
       <div className="pointer-events-auto flex max-w-full items-center rounded-2xl border border-accent bg-primary text-primary-foreground shadow-lg">
         <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true, "sticky_review")}
           className="flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-l-2xl px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">

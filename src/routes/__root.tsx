@@ -508,7 +508,7 @@ function SiteNav() {
               <Link to="/archive" className={mobileLinkCls}>Search Past Editions</Link>
               <Link to="/divrei-torah-parsha" className={mobileLinkCls}>Browse by Parsha</Link>
               <Link to="/divrei-torah-parsha" hash="yom-tov" className={mobileLinkCls}>Browse by Yom Tov</Link>
-              <Link to="/publications" className={mobileLinkCls}>Publications</Link>
+              <Link to="/publications" className={mobileLinkCls}>Browse by Publication</Link>
               <Link to="/brief-insights" className={mobileLinkCls}>Brief Insights</Link>
               <Link to="/originals" className={mobileLinkCls}>Our Originals</Link>
               <Link to="/hidden-gems" className={mobileLinkCls}>Hidden Gems</Link>

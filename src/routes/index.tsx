@@ -1194,12 +1194,18 @@ function Index() {
                     ))}
                   </div>
                 </div>
+                {favoritesOnly && (
+                  <p className="mt-2 flex flex-wrap items-center gap-x-3 px-1 text-sm font-semibold text-primary">
+                    <span>Showing My Favorites only</span>
+                    <button type="button" onClick={() => setFavoritesOnly(false)} className="min-h-11 underline underline-offset-2">Show all</button>
+                  </p>
+                )}
                 <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) || !collectionFiltersOpen ? "" : "sm:hidden"}`}>
                   <span className="min-w-0">
                     {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} match “{searchText}”. </span>}
                     {!isDefaultWeeklyPreferences(preferences) && (
                       <span>
-                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
+                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? `${audienceLabel(preferences.audience)}${preferences.audience === audienceFilter ? "" : " (not applied now)"}` : null].filter(Boolean).join(" · ")}.{" "}
                         <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline underline-offset-2">Reset</button>
                       </span>
                     )}
