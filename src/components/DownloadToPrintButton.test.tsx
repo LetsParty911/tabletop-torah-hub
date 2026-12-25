@@ -67,3 +67,22 @@ describe("reader PDF actions share one action ID with the server route", () => {
     expect(screen.queryByText(/Saving or printing on iPhone or iPad/i)).toBeNull();
   });
 });
+
+describe("engagement with a saved Favorites series is labelled, not counted twice", () => {
+  const button = <DownloadToPrintButton href={`/view/${ID}/pdf`} publicationId={ID} publicationTitle="Against All Odds" />;
+
+  it("adds the Favorites flags to the one existing click event", () => {
+    render(<div data-favorite-series="true" data-favorites-view="true">{button}</div>);
+    fireEvent.click(screen.getByRole("link", { name: /^Open PDF in a new tab/i }));
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls[0]![1].metadata).toMatchObject({ action: "open_pdf", favorite_series: true, favorites_view: true });
+  });
+
+  it("adds nothing for a card that is not a favorite", () => {
+    render(<div>{button}</div>);
+    fireEvent.click(screen.getByRole("link", { name: /^Open PDF in a new tab/i }));
+    const { metadata } = track.mock.calls[0]![1];
+    expect(metadata).not.toHaveProperty("favorite_series");
+    expect(metadata).not.toHaveProperty("favorites_view");
+  });
+});

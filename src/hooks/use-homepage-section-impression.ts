@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getSessionId, trackFp } from "@/lib/first-party-analytics";
 
-export type HomepageSectionId = "originals" | "weekly_collection";
+export type HomepageSectionId = "originals" | "weekly_collection" | "my_shabbos_table";
 const VISIBLE_RATIO = 0.5;
 const DWELL_MS = 1000;
 

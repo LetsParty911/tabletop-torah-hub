@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   esbuild: { jsx: "automatic" },
   test: { environment: "jsdom", include: [
-    "src/lib/length-filter.test.ts", "src/lib/weekly-discovery.test.ts", "src/lib/shabbos-table-sharing.test.ts", "src/lib/feature-adoption.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts", "src/components/admin/VideoEngagementSection.test.tsx",
+    "src/lib/length-filter.test.ts", "src/lib/weekly-discovery.test.ts", "src/lib/shabbos-table-sharing.test.ts", "src/lib/feature-adoption.test.ts", "src/lib/test-traffic.test.ts", "src/lib/not-found-context.test.ts", "src/lib/engagement-report.test.ts", "src/lib/analytics-health-daily.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts", "src/components/admin/VideoEngagementSection.test.tsx",
     "src/lib/geo-block-rules.test.ts", "src/lib/geo-block-page.test.ts",
       "src/lib/seasonal-homepage.test.ts", "src/lib/weekly-navigation.test.ts", "src/lib/reading-library.test.ts",
     "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts", "src/lib/human-sessions.test.ts", "src/components/admin/OwnerSummary.retention.test.tsx", "src/hooks/use-homepage-section-impression.test.ts",
@@ -43,6 +43,6 @@ export default defineConfig({
     "src/lib/pdf-middleware-timing.test.ts",
     "src/lib/visitor-feedback.test.ts", "src/lib/visitor-feedback-email.test.ts", "src/lib/weekly-featured-pick.test.ts", "src/lib/weekly-reminder.test.ts",
     "src/components/WeeklyEngagementReminder.test.tsx",
-    "src/lib/pdf-content-search.test.ts", "src/components/PdfContentSearch.test.tsx",
+    "src/lib/pdf-analytics-remediation.test.ts", "src/lib/pdf-content-search.test.ts", "src/components/PdfContentSearch.test.tsx",
   ] },
 });

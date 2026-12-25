@@ -237,10 +237,10 @@ export default function OwnerSummary({
             onClick={scrollToOpenPdfPublications}
           />
           <Stat
-            label="PDF viewer loads"
+            label="Automatic desktop viewer loads"
             value={m.pdfOpens}
             note="Embedded preview loaded (automatic)"
-            onClick={() => openDetail("pdfOpens", "PDF viewer loads", "Every embedded PDF-preview load in this period. Not a button click.")}
+            onClick={() => openDetail("pdfOpens", "Automatic desktop viewer loads", "Every embedded PDF-preview load in this period. Not a button click.")}
           />
           <Stat
             label="Download actions (historical)"
@@ -272,15 +272,19 @@ export default function OwnerSummary({
           <Stat label="My Table" value={m.myTableAdds} note={`${m.myTableOpens} opened the list`} />
           {adoption && (
             <>
+              {adoption.tableUse && <>
+                <Stat label="My Table visibility (sessions)" value={adoption.tableUse.exposedSessions} note="New visibility tracking only; historical exposure unknown" />
+                <Stat label="My Table additions (sessions)" value={adoption.tableUse.addSessions} note={`${adoption.tableUse.openSessions} sessions opened · ${adoption.tableUse.nonemptyOpenSessions} opened with selections`} />
+              </>}
               <Stat
-                label="Print copies prepared"
+                label="Print copy preparation attempts"
                 value={adoption.tablePdf.attempts}
                 note={`${adoption.tablePdf.ready} ready · ${adoption.tablePdf.failed} failed`}
               />
               <Stat
                 label="Print copies opened"
                 value={adoption.tablePdf.opened}
-                note={`${adoption.tablePdf.saved} saved · opening is not proof of printing`}
+                note={`${adoption.tablePdf.saved} save requests · not proof of saving or printing`}
               />
               <Stat
                 label="Favorites saved"
@@ -374,7 +378,7 @@ export default function OwnerSummary({
                 <p className="font-medium text-foreground">{publication.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {publication.impressions} shown → {publication.clicks} selected →{" "}
-                  {publication.pdfOpens} PDF viewer loads (automatic) · historical: {publication.downloadActions} download actions,{" "}
+                  {publication.pdfOpens} Automatic desktop viewer loads · historical: {publication.downloadActions} download actions,{" "}
                   {publication.downloadsServed} redirects issued (not confirmed downloads)
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">

@@ -2,7 +2,7 @@
 export const PDF_REPORTING = {
   attempted: "Counted PDF attempted opens",
   distinctClicked: "Distinct PDFs clicked",
-  viewerLoads: "PDF viewer loads",
+  viewerLoads: "Automatic desktop viewer loads",
   redirects: "PDF redirects issued (not confirmed downloads)",
   attemptedDefinition: "Every distinct human-qualified Open PDF click or historical download request, including correlated unpaired historical redirects. Retries and paired download/redirect records count once. Possible historical overlaps without shared IDs are excluded from the headline and remain available for audit. No per-visitor limit. These are attempted opens, not completed downloads or proof of reading.",
   clickedDefinition: "Distinct nonempty publication IDs among human-qualified tagged Open PDF clicks. Missing IDs are excluded; titles are never used to infer IDs. Attempted opens, not verified reading.",

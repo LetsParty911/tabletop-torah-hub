@@ -2,6 +2,8 @@ import { BookOpen, Download } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
+import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
+import { correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
 
 type DownloadToPrintButtonProps = {
   href: string;
@@ -38,16 +40,31 @@ export function recordPdfAction(
   // One action ID is shared by the client event (metadata.action_id) and the
   // server route (?a=) so download/download_served and open/pdf_route_result
   // correlate and deduplicate. Navigation still works if crypto is missing.
+  const destination = actionType === "download" && publicationId ? pdfActionHrefs(publicationId).download : openHref;
+  // A previous successful click may have left correlation parameters on this anchor.
+  // Restore the original destination even if tracking cannot run on this click.
+  event.currentTarget.href = destination;
   let action: string | null = null;
-  try { action = crypto.randomUUID(); } catch { action = null; }
   try {
-    if (!action) throw new Error("no action id");
-    const url = new URL(actionType === "download" && publicationId ? pdfActionHrefs(publicationId).download : openHref, window.location.origin);
-    url.searchParams.set("a", action);
-    url.searchParams.set("s", getSessionId());
-    url.searchParams.set("v", getVisitorId());
-    event.currentTarget.href = url.pathname + url.search;
+    const candidate = createPdfActionId(globalThis.crypto);
+    if (candidate) {
+      // Visitor initialization must precede session creation on a fresh browser.
+      const visitor = getVisitorId();
+      const session = getSessionId();
+      const href = correlatedPdfHref(destination, window.location.origin, candidate, visitor, session);
+      if (href) {
+        event.currentTarget.href = href;
+        action = candidate;
+      }
+    }
   } catch { /* The PDF must remain accessible without tracking. */ }
+
+  // Say whether this came from a saved series, read from the surrounding card.
+  const card = event.currentTarget.closest?.("[data-favorite-series],[data-favorites-view]");
+  const favorites = {
+    ...(card?.getAttribute("data-favorite-series") ? { favorite_series: true } : {}),
+    ...(card?.getAttribute("data-favorites-view") ? { favorites_view: true } : {}),
+  };
 
   try {
     trackFp(actionType === "download" ? "download" : "publication_click", {
@@ -58,8 +75,8 @@ export function recordPdfAction(
       parsha: parsha ?? null,
       jewish_year: jewishYear ?? null,
       metadata: action
-        ? { action: actionType, entry_point: entryPoint, action_id: action }
-        : { action: actionType, entry_point: entryPoint },
+        ? { action: actionType, entry_point: entryPoint, action_id: action, ...favorites }
+        : { action: actionType, entry_point: entryPoint, ...favorites },
     });
   } catch { /* Never block the PDF link. */ }
 }
@@ -106,11 +123,12 @@ export function DownloadToPrintButton({
   };
 
   return (
-    <div className={["flex w-full items-center gap-2", showDownload && publicationId ? "flex-wrap" : "", className].join(" ")}>
+    <div className={["w-full", className].join(" ")}>
+    <div className={["flex w-full items-center gap-2", showDownload && publicationId ? "flex-wrap" : ""].join(" ")}>
       <a
         href={openHref}
         target="_blank"
-        onClick={(event) => { recordOpen(event, "open_pdf"); onClick?.(); }}
+        {...pdfLinkHandlers(openHref, (event) => { recordOpen(event, "open_pdf"); onClick?.(); })}
         rel="nofollow noopener noreferrer"
         aria-label={pdfActionLabel("open", title, parsha, jewishYear ?? labelYear)}
         className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -121,7 +139,7 @@ export function DownloadToPrintButton({
       {showDownload && publicationId && (
         <a
           href={pdfActionHrefs(publicationId).download}
-          onClick={(event) => recordOpen(event, "download")}
+          {...pdfLinkHandlers(pdfActionHrefs(publicationId).download, (event) => recordOpen(event, "download"))}
           aria-label={pdfActionLabel("download", title, parsha, jewishYear ?? labelYear)}
           title="Download PDF to save or print"
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-accent/50 bg-background px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-accent/10"
@@ -136,6 +154,7 @@ export function DownloadToPrintButton({
           <p>Use Open PDF above. In the PDF viewer, tap Share, then choose Save to Files or Print. If you are using an in-app browser, try opening this page in Safari.</p>
         </details>
       )}
+    </div>
     </div>
   );
 }

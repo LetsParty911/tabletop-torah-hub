@@ -52,8 +52,8 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     save(removing ? ids.filter(i => i !== id) : [...ids, id]);
     trackFp(removing ? "my_table_remove" : "my_table_add", { metadata: { feature: "shabbos_table", issue_id: id } });
   }
-  function openTable(nextOpen: boolean) {
-    if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count: ids.length } });
+  function openTable(nextOpen: boolean, placement: "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" = "collection_nav", count = ids.length) {
+    if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
     setOpen(nextOpen);
   }
   function addSelection(selection: TableIssue[]) {
@@ -65,7 +65,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
         trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "ready_made_selection" } });
       }
     }
-    openTable(true);
+    openTable(true, "ready_made_selection", next.length);
   }
   function move(index: number, direction: -1 | 1) {
     const next = moveTableItem(ids, index, direction);
@@ -87,7 +87,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     for (const id of next.filter(id => !ids.includes(id))) {
       trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "shared_link" } });
     }
-    openTable(true);
+    openTable(true, "shared_link", next.length);
   }
   function clear() {
     save([]);
@@ -284,7 +284,7 @@ export function TableReview({ table }: { table: Table }) {
   return (
     <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-3">
       <div className="pointer-events-auto flex max-w-full items-center rounded-2xl border border-accent bg-primary text-primary-foreground shadow-lg">
-        <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true)}
+        <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true, "sticky_review")}
           className="flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-l-2xl px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
           <span>Review my table</span>
           <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>

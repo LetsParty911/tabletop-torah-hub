@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import { getRequestTelemetry, isAutomatedAgent } from "@/lib/request-telemetry.server";
 
 // Legacy raw page_views ingest.
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/api/track-view")({
 
           // Drop obvious automated traffic before anything is persisted,
           // exactly as /api/events does.
-          if (isAutomatedAgent(telemetry.userAgent)) {
+          if (isAutomatedAgent(telemetry.userAgent) || isTestSiteRequest(request)) {
             return new Response(null, { status: 204 });
           }
 

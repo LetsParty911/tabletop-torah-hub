@@ -4,6 +4,11 @@ import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { classifySessions } from "@/lib/human-sessions";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
 
+export function isPdfRequest(name: string | null, metadata: unknown): boolean {
+  if (name === "download") return true;
+  return name === "publication_click" && (metadata as { action?: unknown } | null)?.action === "open_pdf";
+}
+
 async function requireAdmin(accessToken: string) {
   const { createClient } = await import("@supabase/supabase-js");
   const url = process.env.SUPABASE_URL;
@@ -252,7 +257,9 @@ function buildVisitors(rows: Row[], since: string): Visitor[] {
     const publication = publicationOf(row);
     if (publication) {
       if (name === "publication_click") session.clicks.set(publication.id, publication);
-      if (name === "pdf_open" || name === "download") {
+      // Deliberate requests only. pdf_open is an automatic desktop iframe load
+      // and never fires for phones or for the Open PDF button.
+      if (isPdfRequest(name, row.metadata)) {
         session.accesses.set(publication.id, publication);
       }
       if (name === "download") {

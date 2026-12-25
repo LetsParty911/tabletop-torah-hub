@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkTagMetadata, summarizeFeatureAdoption, tablePdfFailureReason } from "./feature-adoption";
+import { linkTagMetadata, summarizeFeatureAdoption, summarizeReaderAdoption, tablePdfFailureReason } from "./feature-adoption";
 
 describe("extra link tags on a visit record", () => {
   it("keeps ref, utm_term and utm_id values but only the kind of an advertising click id", () => {
@@ -53,5 +53,45 @@ describe("print copy failure reason", () => {
   it("never carries the error text", () => {
     expect(tablePdfFailureReason(new Error("Couldn’t prepare “Some Title”. Try again"))).toBe("publication_unavailable");
     expect(tablePdfFailureReason(new Error("boom"))).toBe("assembly_failed");
+  });
+});
+
+describe("readers versus actions for Favorites and My Shabbos Table", () => {
+  const row = (id: string, event_name: string, visitor_id: string, metadata: Record<string, unknown>) =>
+    ({ event_id: id, event_name, visitor_id, session_id: `s-${visitor_id}`, metadata });
+
+  it("separates distinct readers from total actions and counts later engagement", () => {
+    const { favorites } = summarizeReaderAdoption([
+      row("1", "filter_change", "a", { filter: "favorites", action: "save_series" }),
+      row("2", "filter_change", "a", { filter: "favorites", action: "save_series" }),
+      row("3", "filter_change", "b", { filter: "favorites", action: "save_series" }),
+      row("4", "filter_change", "a", { filter: "favorites", action: "remove_series" }),
+      row("5", "filter_change", "a", { filter: "favorites", value: true }),
+      row("6", "publication_click", "a", { action: "open_pdf", action_id: "x", favorite_series: true }),
+      row("7", "download", "a", { action_id: "y", favorites_view: true }),
+      row("8", "publication_click", "c", { action: "open_pdf", action_id: "z" }),
+    ]);
+    expect(favorites).toEqual({
+      users: 2, addUsers: 2, removeUsers: 1, viewUsers: 1, engagedUsers: 1,
+      adds: 3, removes: 1, viewOpens: 1, engagements: 2,
+    });
+  });
+
+  it("counts one PDF once when the same attempt is opened twice", () => {
+    const pdf = (id: string, visitor: string, action: string, attempt: string, extra = {}) =>
+      row(id, "my_table_pdf", visitor, { action, attempt_id: attempt, count: 2, ...extra });
+    const { table } = summarizeReaderAdoption([
+      pdf("1", "a", "prepare", "t1"), pdf("2", "a", "ready", "t1", { pages: 4 }),
+      pdf("3", "a", "open", "t1", { pages: 4 }), pdf("4", "a", "open", "t1", { pages: 4 }),
+      pdf("5", "b", "prepare", "t2"), pdf("6", "b", "failed", "t2"),
+      pdf("7", "c", "prepare", "t3"),
+      row("8", "my_table_add", "d", { issue_id: "p" }),
+    ]);
+    expect(table).toMatchObject({
+      users: 4, addUsers: 1, prepareUsers: 3, successUsers: 1,
+      attempts: 3, ready: 1, failed: 1, unfinished: 1, opened: 1, saved: 0,
+      repeatPdfEvents: 1, pagesGenerated: 4, successRate: 0.5,
+      collectionSizes: [{ size: 2, attempts: 3 }],
+    });
   });
 });
