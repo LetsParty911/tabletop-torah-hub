@@ -220,6 +220,7 @@ function ArchivePage() {
     safePage,
     archiveTotal,
   } = Route.useLoaderData();
+  const availableHolidays = ["Rosh Hashanah", "Yom Kippur"].filter((holiday) => allParshiyos.includes(holiday));
   const committedSearch = Route.useSearch();
   // While new results load, the router still serves the previous match's
   // search. Controls follow the requested URL so a reader's choice stays
@@ -414,15 +415,15 @@ function ArchivePage() {
                 </div>
               )}
               <div id="archive-mobile-filter-options" className={`${mobileFiltersOpen ? "block" : "hidden"} sm:block`}>
+              {availableHolidays.length > 0 && (
               <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Yamim Noraim
                 </span>
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  {["Rosh Hashanah", "Yom Kippur"].map((holiday) => {
+                  {availableHolidays.map((holiday) => {
                     const active = parshaFilter === holiday;
-                    const available = allParshiyos.includes(holiday);
-                    return available ? (
+                    return (
                       <button
                         key={holiday}
                         type="button"
@@ -432,10 +433,11 @@ function ArchivePage() {
                       >
                         {holiday}
                       </button>
-                    ) : null;
+                    );
                   })}
                 </div>
               </div>
+              )}
 
               <div className="grid gap-3 sm:gap-4 sm:grid-cols-[1fr_1fr_2fr] items-end">
                 <label className="block text-left">

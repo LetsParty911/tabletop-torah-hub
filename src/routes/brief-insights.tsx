@@ -1,3 +1,4 @@
+import { safePublicationDescription } from "@/lib/publication-description";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronDown, FileText, Sparkles } from "lucide-react";
@@ -81,7 +82,7 @@ async function loadVortsWeek(): Promise<LoaderData> {
       publishedPdfs = currentBriefInsights(week).map(r => ({
         id: r.id,
         title: r.title,
-        description: r.description || r.summary_quick || r.subtitle || null,
+        description: safePublicationDescription(r.title, r.description || r.summary_quick || r.subtitle || null),
         publisher: r.publisher ?? null,
         parsha_key: r.parsha_key ?? null,
         publication_name: r.publication_name ?? r.publication ?? null,
