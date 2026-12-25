@@ -15,6 +15,7 @@ import { safePublicationDescription } from "@/lib/publication-description";
 import { publicationFilterName } from "@/lib/publication-filter";
 import { readThumbnailInventory } from "@/lib/verified-thumbnails.server";
 import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export type ArchivePdfAll = {
   id: string;
@@ -94,14 +95,16 @@ export const listArchiveAll = createServerFn({ method: "GET" })
     const pubsPromise = Promise.resolve(admin.from("publications").select("id, name, publisher, sort_order"));
     const thumbsPromise = readThumbnailInventory(admin);
 
-    const { data: rows, error } = await admin
+    const { data: rows, error } = await fetchAllRows<any>((from, to) => admin
       .from("pdfs")
       .select(
         "id, title, subtitle, parsha_key, jewish_year, created_at, description, audience, format_type, content_type, page_count, badge, publication, publication_id",
       )
       .eq("published", true)
       .order("jewish_year", { ascending: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to));
 
     if (error) {
       console.error("listArchiveAll pdfs error", error);

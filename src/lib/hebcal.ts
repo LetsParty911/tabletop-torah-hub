@@ -123,6 +123,8 @@ async function fetchHebcalShabbatPayload(url: string): Promise<HebcalShabbat> {
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
     cf: { cacheTtl: CACHE_MS / 1000, cacheEverything: true },
+    // A hung calendar request must not hold the homepage open.
+    signal: AbortSignal.timeout(6000),
   } as CfFetchInit);
   if (!res.ok) throw new Error(`Hebcal responded ${res.status}`);
   const json = await res.json();

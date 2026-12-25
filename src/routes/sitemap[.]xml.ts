@@ -5,6 +5,7 @@ import { readingPagePath, readingSlug, isYomTovReading } from "@/lib/reading-pag
 import { canonicalLibraryReading } from "@/lib/reading-library";
 import { latestSitemapDate } from "@/lib/sitemap-lastmod";
 import { evergreenParshaSlugs } from "@/lib/permanent-parsha-content";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const SITE_URL = "https://torahforthetable.com";
 
@@ -72,16 +73,20 @@ export const Route = createFileRoute("/sitemap.xml")({
             // Hub lastmod comes from its published editions, not sitemap generation time.
             // Older database versions may lack updated_at; retain the original lookup
             // as a final fallback so publication pages stay discoverable.
-            const linkedWithUpdates = await admin
+            const linkedEditions = <T,>(columns: string) => fetchAllRows<T>((from, to) => admin
               .from("pdfs")
-              .select("publication_id, created_at, updated_at")
+              .select(columns)
               .eq("published", true)
-              .not("publication_id", "is", null);
+              .not("publication_id", "is", null)
+              .order("id")
+              .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>);
+            type LinkedRow = { publication_id: string | null; created_at?: string | null; updated_at?: string | null };
+            const linkedWithUpdates = await linkedEditions<LinkedRow>("publication_id, created_at, updated_at");
             const linkedWithCreation = linkedWithUpdates.error
-              ? await admin.from("pdfs").select("publication_id, created_at").eq("published", true).not("publication_id", "is", null)
+              ? await linkedEditions<LinkedRow>("publication_id, created_at")
               : linkedWithUpdates;
             const linked = linkedWithCreation.error
-              ? await admin.from("pdfs").select("publication_id").eq("published", true).not("publication_id", "is", null)
+              ? await linkedEditions<LinkedRow>("publication_id")
               : linkedWithCreation;
             if (linked.error) throw linked.error;
             const publicationDates = new Map<string, string | null>();
@@ -113,32 +118,17 @@ export const Route = createFileRoute("/sitemap.xml")({
             week_of?: string | null;
             updated_at?: string | null;
           };
-          let rows: PdfRow[] = [];
-          const full = await admin
+          const publishedRows = (columns: string) => fetchAllRows<PdfRow>((from, to) => admin
             .from("pdfs")
-            .select("id, parsha_key, jewish_year, created_at, week_of, updated_at")
-            .eq("published", true);
-          if (full.error) {
-            const noUpdated = await admin
-              .from("pdfs")
-              .select("id, parsha_key, jewish_year, created_at, week_of")
-              .eq("published", true);
-            if (noUpdated.error) {
-              const base = await admin
-                .from("pdfs")
-                .select("id, parsha_key, jewish_year, created_at")
-                .eq("published", true);
-              if (base.error) {
-                throw base.error;
-              } else {
-                rows = (base.data ?? []) as unknown as PdfRow[];
-              }
-            } else {
-              rows = (noUpdated.data ?? []) as unknown as PdfRow[];
-            }
-          } else {
-            rows = (full.data ?? []) as unknown as PdfRow[];
-          }
+            .select(columns)
+            .eq("published", true)
+            .order("id")
+            .range(from, to) as unknown as PromiseLike<{ data: PdfRow[] | null; error: { message: string } | null }>);
+          let pdfRows = await publishedRows("id, parsha_key, jewish_year, created_at, week_of, updated_at");
+          if (pdfRows.error) pdfRows = await publishedRows("id, parsha_key, jewish_year, created_at, week_of");
+          if (pdfRows.error) pdfRows = await publishedRows("id, parsha_key, jewish_year, created_at");
+          if (pdfRows.error) throw pdfRows.error;
+          const rows = pdfRows.data ?? [];
 
           const collectionDates = new Map<string, string | null>();
           for (const row of rows) {
