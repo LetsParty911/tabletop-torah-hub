@@ -82,15 +82,21 @@ export async function optionalRead<T>(promise: Promise<T>, fallback: T, ms = 150
   }
 }
 
+/** The parts of a PostgREST query builder that a retried read touches. */
+type ReadQuery = PromiseLike<{ data?: unknown; error?: unknown; status?: number }> & {
+  retry?: (enabled: boolean) => ReadQuery;
+  abortSignal?: (signal: AbortSignal) => ReadQuery;
+};
+
 /** Read-only PostgREST lookup. Each attempt constructs a fresh query and
  * forwards cancellation. An API error is never a successful empty result. */
 export async function retryPublicQuery<T>(
-  build: () => any,
+  build: () => unknown,
   report: (event: "retry" | "failure" | "recovered", kind: FailureKind, attempt: number) => void,
   options: { timeoutMs?: number; attempts?: number; budgetMs?: number } = {},
 ): Promise<T | null> {
   return retryRead(async signal => {
-    let query = build();
+    let query = build() as ReadQuery;
     if (typeof query.retry === "function") query = query.retry(false);
     if (typeof query.abortSignal === "function") query = query.abortSignal(signal);
     const result = await query;

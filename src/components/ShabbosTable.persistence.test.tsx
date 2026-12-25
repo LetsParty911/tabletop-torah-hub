@@ -179,7 +179,8 @@ describe("My Shabbos Table persistence", () => {
   });
 });
 
-const changeInAnotherTab = (edit: (saved: any) => void) => {
+type StoredTable = { lists: Array<{ week: string; updatedAt: number; items: Array<{ id: string }> }> };
+const changeInAnotherTab = (edit: (saved: StoredTable) => void) => {
   const saved = JSON.parse(localStorage.getItem(TABLE_KEY_V2)!);
   edit(saved);
   localStorage.setItem(TABLE_KEY_V2, JSON.stringify(saved));

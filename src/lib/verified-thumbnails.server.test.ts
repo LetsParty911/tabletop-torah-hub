@@ -65,7 +65,7 @@ it("distinguishes a failed inventory from a successful empty inventory", async (
 
 it("does not let a late failed listing poison a successful concurrent inventory", async () => {
   const id = "d6fe8aa5-7d0f-474d-bf38-90ccd3f65ec9";
-  let release!: (value: any) => void;
+  let release!: (value: unknown) => void;
   const list = vi.fn().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
     .mockResolvedValue({ data: [{ name: id + ".png" }], error: null });
   const admin = adminWithList(list);
@@ -79,7 +79,7 @@ it("does not let a late failed listing poison a successful concurrent inventory"
 });
 
 it("does not repopulate inventory from a request preceding admin invalidation", async () => {
-  let release!: (value: any) => void;
+  let release!: (value: unknown) => void;
   const list = vi.fn().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
     .mockResolvedValue({ data: [], error: null });
   const admin = adminWithList(list);

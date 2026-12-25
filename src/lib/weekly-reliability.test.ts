@@ -42,13 +42,13 @@ describe("bounded catalogue recovery", () => {
 });
 
 describe("public archive and reader PostgREST queries", () => {
-  const query = (results: any[]) => {
+  const query = (results: unknown[]) => {
     const signals: AbortSignal[] = [];
     const sdkRetry = vi.fn();
     const build = vi.fn(() => ({
       retry(enabled: boolean) { sdkRetry(enabled); return this; },
       abortSignal(signal: AbortSignal) { signals.push(signal); return this; },
-      then(resolve: (value: any) => void) { resolve(results.shift()); },
+      then(resolve: (value: unknown) => void) { resolve(results.shift()); },
     }));
     return { build, signals, sdkRetry };
   };

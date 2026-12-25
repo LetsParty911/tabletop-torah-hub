@@ -298,7 +298,7 @@ async function selectAllPublished(admin: ReturnType<typeof getSupabaseAdmin>, co
       const res = await query.range(from, from + PAGE - 1);
       if (res.error) throw new CatalogueFailure(failureKind(res.error, res.status));
       if (!Array.isArray(res.data)) throw new CatalogueFailure("permanent");
-      out.push(...res.data as any[]);
+      out.push(...(res.data as unknown as typeof out));
       if (res.data.length < PAGE) break;
       if (from + PAGE >= 50_000) throw new CatalogueFailure("permanent");
     }
@@ -328,7 +328,7 @@ let publishedRowsCache: { until: number } | null = null;
 async function readPublishedRows(admin: ReturnType<typeof getSupabaseAdmin>, selections: readonly string[], ids?: readonly string[]): Promise<any[]> {
   const key = selections === INDEX_PUBLISHED_SELECTIONS ? "index" : ids ? "details" : "full";
   if (publishedRowsCache && publishedRowsCache.until > Date.now()) throw new CatalogueFailure("cooldown");
-  const read = retryRead<any[]>(async signal => {
+  const read = retryRead(async signal => {
     for (const columns of selections) {
       try {
         return (await selectAllPublished(admin, columns, ids, "pdfs", signal)).data ?? [];

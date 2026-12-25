@@ -99,7 +99,7 @@ export const listArchiveAll = createServerFn({ method: "GET" })
     // PostgREST caps returned rows. Preserve all historical editions and
     // filter/count only a complete read; retry a fresh paginated query.
     const rows = await retryRead(async signal => {
-      const all: any[] = [];
+      const all = [];
       for (let from = 0; from < 50_000; from += 1000) {
         let query = admin.from("pdfs")
           .select(
