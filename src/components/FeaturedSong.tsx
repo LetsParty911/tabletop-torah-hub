@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Pause, Play } from "lucide-react";
 import { FEATURED_SONG } from "@/lib/featured-song";
+import { newActionId, trackFp } from "@/lib/first-party-analytics";
+import { createSongTracker } from "@/lib/song-tracker";
 
 function formatTime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
@@ -15,11 +17,39 @@ export function FeaturedSongPlayer() {
   const [duration, setDuration] = useState<number>(FEATURED_SONG.durationSeconds);
   const [failed, setFailed] = useState(false);
 
+  const [tracker] = useState(() => createSongTracker(
+    (name, data) => trackFp(name, {
+      parsha: FEATURED_SONG.parsha,
+      jewish_year: FEATURED_SONG.year,
+      metadata: { song_id: FEATURED_SONG.id, ...data },
+    }),
+    newActionId,
+    () => audio.current?.duration || FEATURED_SONG.durationSeconds,
+  ));
+
+  // Keep the last seconds when the reader leaves or switches apps.
+  useEffect(() => {
+    window.addEventListener("pagehide", tracker.flush);
+    document.addEventListener("visibilitychange", tracker.flush);
+    return () => {
+      window.removeEventListener("pagehide", tracker.flush);
+      document.removeEventListener("visibilitychange", tracker.flush);
+      tracker.flush();
+    };
+  }, [tracker]);
+
   async function toggle() {
     const element = audio.current;
     if (!element) return;
     if (!element.paused) { element.pause(); return; }
-    try { await element.play(); setFailed(false); } catch { setFailed(true); }
+    tracker.click();
+    try {
+      await element.play();
+      setFailed(false);
+    } catch (cause) {
+      tracker.error(cause instanceof Error ? cause.name : "play_failed");
+      setFailed(true);
+    }
   }
 
   return (
@@ -29,11 +59,21 @@ export function FeaturedSongPlayer() {
         src={FEATURED_SONG.audioUrl}
         preload="metadata"
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+        onPlaying={(event) => tracker.playing(event.currentTarget.currentTime)}
+        onSeeking={() => tracker.interrupt()}
+        onSeeked={(event) => { if (!event.currentTarget.paused) tracker.playing(event.currentTarget.currentTime); }}
+        onWaiting={() => tracker.interrupt()}
+        onPause={() => { setPlaying(false); tracker.pause(); }}
+        onEnded={() => { setPlaying(false); tracker.ended(); }}
+        onTimeUpdate={(event) => {
+          setTime(event.currentTarget.currentTime);
+          tracker.time(event.currentTarget.currentTime);
+        }}
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onError={() => setFailed(true)}
+        onError={(event) => {
+          tracker.error("media_" + (event.currentTarget.error?.code ?? 0));
+          setFailed(true);
+        }}
       />
       <div className="flex items-center gap-4">
         <button
@@ -75,6 +115,7 @@ export function FeaturedSongPlayer() {
       <a
         href={FEATURED_SONG.audioUrl}
         download={FEATURED_SONG.downloadName}
+        onClick={() => tracker.downloadClick()}
         className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#c49a45] px-5 py-2 font-semibold text-[#f3d9a4] transition hover:bg-[#c49a45] hover:text-[#09213c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fdf9f3]"
       >
         <Download size={18} aria-hidden="true" /> Download the song, free

@@ -60,6 +60,13 @@ const ALLOWED_EVENTS = new Set([
   "view_mode_change",
   "intro_video",
   "error",
+  "song_play_click",
+  "song_play_start",
+  "song_qualified",
+  "song_milestone",
+  "song_listen",
+  "song_download_click",
+  "song_error",
 ]);
 
 function deviceTypeFrom(ua: string): string {
