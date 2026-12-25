@@ -5,6 +5,7 @@ import { isTestSiteRequest } from "@/lib/test-traffic";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { buildDownloadFilename } from "@/lib/download-filename";
+import { storedFileIsMissing } from "@/lib/pdf-object-check.server";
 
 // File-delivery endpoint must never be indexed.
 const NOINDEX = { "X-Robots-Tag": "noindex" } as const;
@@ -218,6 +219,12 @@ export const Route = createFileRoute("/view/$id/download")({
           };
 
           const deliveryUrl = publicDownloadUrl(admin, entry.path, entry.filename);
+
+          // A file that is gone must not be recorded as a download served.
+          if (await storedFileIsMissing(deliveryUrl)) {
+            await recordDownloadRouteFailure(request, id, 404, row);
+            return new Response("Not found", { status: 404, headers: { ...NOINDEX, "Server-Timing": routeTimings.join(", ") } });
+          }
 
           // A validated redirect must never wait for analytics queries or writes.
           // Cloudflare continues this task after the response is returned.

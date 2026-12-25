@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   failure: vi.fn(),
   direct: vi.fn(),
   waitUntil: vi.fn(),
+  missing: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
 vi.mock("@/integrations/supabase/ext.server", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
     storage: { from: () => ({ getPublicUrl: mocks.publicUrl }) },
   }),
 }));
+vi.mock("@/lib/pdf-object-check.server", () => ({ storedFileIsMissing: mocks.missing }));
 vi.mock("@/lib/maintenance.server", () => ({ maintenanceGate: mocks.gate }));
 vi.mock("@/lib/pdf-route-diagnostics.server", () => ({
   readCorrelation: mocks.tracking,
@@ -34,6 +36,7 @@ const request = () => get({ params: { id }, request: new Request("https://torahf
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.gate.mockResolvedValue(null);
+  mocks.missing.mockResolvedValue(false);
   mocks.lookup.mockResolvedValue({ data: row, error: null });
   mocks.publicUrl.mockImplementation((path: string) => ({ data: { publicUrl: "https://storage.example/pdfs/" + path } }));
   mocks.tracking.mockReturnValue(null);
@@ -63,6 +66,16 @@ describe("PDF download route", () => {
     expect((await pending).status).toBe(503);
     expect(mocks.publicUrl).not.toHaveBeenCalled();
     expect(mocks.tracking).not.toHaveBeenCalled();
+  });
+
+  it("records a failure, not a served download, when the stored file is gone", async () => {
+    mocks.missing.mockResolvedValue(true);
+    const res = await request();
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Location")).toBeNull();
+    expect(mocks.failure).toHaveBeenCalledExactlyOnceWith(expect.any(Request), id, 404, expect.objectContaining({ title: "Torah Wellsprings" }));
+    expect(mocks.direct).not.toHaveBeenCalled();
+    expect(mocks.waitUntil).not.toHaveBeenCalled();
   });
 
   it("fails closed if maintenance check throws", async () => {

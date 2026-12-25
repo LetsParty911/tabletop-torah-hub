@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ gate: vi.fn(), lookup: vi.fn(), publicUrl: vi.fn(), outcome: vi.fn(), select: vi.fn() }));
+const mocks = vi.hoisted(() => ({ gate: vi.fn(), lookup: vi.fn(), publicUrl: vi.fn(), outcome: vi.fn(), select: vi.fn(), missing: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
 vi.mock("@/integrations/supabase/ext.server", () => ({
   getSupabaseAdmin: () => ({
@@ -8,6 +8,7 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
     storage: { from: () => ({ getPublicUrl: mocks.publicUrl }) },
   }),
 }));
+vi.mock("@/lib/pdf-object-check.server", () => ({ storedFileIsMissing: mocks.missing }));
 vi.mock("@/lib/maintenance.server", () => ({ maintenanceGate: mocks.gate }));
 vi.mock("@/lib/pdf-route-diagnostics.server", () => ({ recordPdfRouteOutcome: mocks.outcome }));
 
@@ -20,6 +21,7 @@ const request = (query = "") => get({ params: { id }, request: new Request(`http
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.gate.mockResolvedValue(null);
+  mocks.missing.mockResolvedValue(false);
   mocks.lookup.mockResolvedValue({ data: row, error: null });
   mocks.publicUrl.mockImplementation((path: string) => ({ data: { publicUrl: "https://storage.example/pdfs/" + path } }));
   mocks.outcome.mockResolvedValue(undefined);
@@ -51,6 +53,15 @@ describe("PDF open route", () => {
     expect((await request()).status).toBe(404);
     expect(mocks.outcome).toHaveBeenLastCalledWith(expect.any(Request), id, 404, undefined, undefined, "pdf", { catalog: null });
     expect(mocks.publicUrl).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 instead of redirecting when the stored file is gone", async () => {
+    mocks.missing.mockResolvedValue(true);
+    const res = await request();
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Location")).toBeNull();
+    expect(mocks.outcome).toHaveBeenCalledExactlyOnceWith(expect.any(Request), id, 404, undefined, undefined, "pdf",
+      { catalog: expect.objectContaining({ title: "Against All Odds" }) });
   });
 
   it("keeps the maintenance closure ahead of delivery and records nothing", async () => {

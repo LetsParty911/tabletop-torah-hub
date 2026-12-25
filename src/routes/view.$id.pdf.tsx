@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { recordPdfRouteOutcome } from "@/lib/pdf-route-diagnostics.server";
+import { storedFileIsMissing } from "@/lib/pdf-object-check.server";
 
 const NOINDEX = { "X-Robots-Tag": "noindex" } as const;
 
@@ -70,6 +71,11 @@ export const Route = createFileRoute("/view/$id/pdf")({
           if (!data?.publicUrl) {
             await recordPdfRouteOutcome(request, id, 500, undefined, undefined, "pdf", { catalog: row });
             return new Response("Load failed", { status: 500, headers: NOINDEX });
+          }
+
+          if (await storedFileIsMissing(data.publicUrl)) {
+            await recordPdfRouteOutcome(request, id, 404, undefined, undefined, "pdf", { catalog: row });
+            return new Response("Not found", { status: 404, headers: NOINDEX });
           }
 
           if (adminBypass && request.headers.get("X-Admin-Link") === "1") {
