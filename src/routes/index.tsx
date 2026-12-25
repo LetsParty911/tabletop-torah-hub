@@ -753,7 +753,7 @@ function Index() {
         { key: "additional", heading: "More Divrei Torah for Your Table", items: regularAdditional },
       ].filter((group) => group.items.length > 0);
   // Use each edition's own first-page preview, including previous-week fallback.
-  const originalCover = (r: Resource, compactOnMobile = false, frame?: string) => {
+  const originalCover = (r: Resource, compactOnMobile = false) => {
     const cover = resolveListingCover(r.publication_id, r.thumb_url, r.small_thumb_url);
     const isMiKaamcha = r.publication_id === "bd544c49-a810-478d-bf5c-38b94a81bc31";
     const src = isMiKaamcha && cover.src ? "/publication-covers/mi-kaamcha-yisroel-logo-v1.webp" : cover.src;
@@ -762,7 +762,7 @@ function Index() {
       <StarterThumb
         key={src}
         compactOnMobile={compactOnMobile}
-        frame={frame}
+        frame={compactOnMobile && listView ? LIST_COVER_FRAME : undefined}
         eager={isTfttOriginal(r)}
         seriesCover={Boolean(cover.series)}
         smallSrc={isMiKaamcha ? null : cover.smallSrc}
@@ -1118,8 +1118,23 @@ function Index() {
             ) : showCompleteCollection ? (
               <>
                 <SharedTableNotice table={table} />
-                <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:mt-4">
-                  <div className="relative min-w-0">
+                <div className="mt-3 flex items-center gap-2 sm:mt-4">
+                  {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      aria-expanded={collectionFiltersOpen}
+                      aria-controls="weekly-quick-filters"
+                      onClick={() => setCollectionFiltersOpen(open => !open)}
+                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full sm:hidden border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Filter</span>
+                      {activeFilterCount > 0 && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 tabular-nums">{activeFilterCount} active</span>}
+                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${collectionFiltersOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                    </Button>
+                  )}
+                  <div className="relative min-w-0 flex-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <input
                       id="weekly-live-search"
@@ -1129,17 +1144,19 @@ function Index() {
                       maxLength={WEEKLY_SEARCH_MAX_LENGTH}
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
-                      placeholder="Search title, author, parsha, topic"
+                      placeholder="Search"
+                      title="Search by title, author, parsha or topic"
                       aria-label="Search this collection by title, author, parsha or topic"
-                      className={`h-11 w-full rounded-full border pl-9 pr-11 text-base sm:text-sm [&::-webkit-search-cancel-button]:appearance-none ${PUBLIC_FILTER_FIELD_TONE}`}
+                      className={`h-11 w-full rounded-full border pl-9 text-base sm:text-sm sm:placeholder:text-transparent [&::-webkit-search-cancel-button]:appearance-none ${searchQuery ? "pr-11" : "pr-3"} ${PUBLIC_FILTER_FIELD_TONE}`}
                     />
+                    {!searchQuery && <span aria-hidden="true" className="pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 truncate text-sm text-muted-foreground sm:block">Search by title, author, parsha or topic</span>}
                     {searchQuery && (
                       <button type="button" aria-label="Clear search" onClick={() => setSearchQuery("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-primary hover:bg-accent/10">
                         <X className="h-4 w-4" aria-hidden="true" />
                       </button>
                     )}
                   </div>
-                  <div role="group" aria-label="Publication layout" className="inline-flex rounded-full border border-accent/50 bg-background">
+                  <div role="group" aria-label="Publication layout" className="inline-flex shrink-0 rounded-full border border-accent/50 bg-background">
                     {([["card", "Card view", LayoutGrid], ["list", "List view", List]] as const).map(([view, label, Icon]) => (
                       <button key={view} type="button" aria-pressed={preferences.view === view} aria-label={label} title={label} onClick={() => chooseView(view)}
                         className={`grid h-11 w-11 place-items-center rounded-full ${preferences.view === view ? "bg-primary text-primary-foreground" : "text-primary hover:bg-accent/10"}`}>
@@ -1148,36 +1165,21 @@ function Index() {
                     ))}
                   </div>
                 </div>
-                {(searchText || !isDefaultWeeklyPreferences(preferences)) && (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground">
-                    {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} selections match “{searchText}”.</span>}
+                <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) ? "" : "sm:hidden"}`}>
+                  <span className="min-w-0">
+                    {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} match “{searchText}”. </span>}
                     {!isDefaultWeeklyPreferences(preferences) && (
                       <span>
                         Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
-                        <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Reset</button>
+                        <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline underline-offset-2">Reset</button>
                       </span>
                     )}
-                  </p>
-                )}
+                  </span>
+                  <span role="status" className="ml-auto tabular-nums sm:hidden">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
+                </p>
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
-                <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:hidden">
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-expanded={collectionFiltersOpen}
-                      aria-controls="weekly-quick-filters"
-                      onClick={() => setCollectionFiltersOpen(open => !open)}
-                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Filter</span>
-                      {activeFilterCount > 0 && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 tabular-nums">{activeFilterCount} active</span>}
-                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${collectionFiltersOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-                    </Button>
-                    <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{filteredResources.length} {filteredResources.length === 1 ? "selection" : "selections"}</span>
-                  </div>
+                <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:mt-0 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
                   <div id="weekly-quick-filters" className={`${collectionFiltersOpen ? "block" : "hidden"} sm:block`}>
                   <h3 className="mb-2 mt-2 text-center font-serif text-lg font-bold text-primary sm:mt-0">What would you like for your Shabbos table?</h3>
                   <p className="mb-1.5 text-xs font-semibold text-primary">Filter by audience{selectedChooser ? ` — ${CHOOSERS.find(c => c.key === selectedChooser)?.label}` : audienceFilter !== "All" ? ` — ${audienceLabel(audienceFilter)}` : ""}</p>
@@ -1413,7 +1415,7 @@ function Index() {
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
                     >
                       <div className={`flex flex-1 items-start gap-2.5 sm:gap-3 ${listView ? "min-w-0 sm:items-center" : "duo:flex-col duo:items-center duo:gap-1.5"}`}>
-                        {originalCover(r, true, listView ? LIST_COVER_FRAME : undefined) ?? (
+                        {originalCover(r, true) ?? (
                           <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${listView ? LIST_COVER_FRAME : WEEKLY_COVER_FRAME}`}>
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
