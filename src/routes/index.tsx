@@ -921,6 +921,7 @@ function Index() {
                     ? `${currentLabel} — This Week's Parsha`
                     : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
             </h1>
+            <AddToCalendarButton readingDate={readingDate} now={collectionCheckedAt} />
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
                 <div className="sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
@@ -1626,7 +1627,6 @@ function Index() {
             ctaLabel="Email reminders — available now"
             description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
           />
-          <AddToCalendarButton readingDate={readingDate} now={collectionCheckedAt} />
           <InstallAppButton />
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
             <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">

@@ -17,10 +17,10 @@ export function AddToCalendarButton({
   if (!calendar || !googleUrl) return null;
 
   return (
-    <details className="mt-3 text-center">
-      <summary className={`${CHOICE} cursor-pointer list-none gap-1.5`}>
+    <details className="mx-auto mt-2 max-w-md text-center">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Add to calendar
+        Add Thursday reminder to calendar
       </summary>
       <p className="mt-2 text-sm text-muted-foreground">
         A reminder every Thursday at 8 PM Eastern.
