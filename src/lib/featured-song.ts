@@ -1,4 +1,5 @@
-import audioUrl from "@/assets/songs/yesimcha-elokim-vayechi.mp3";
+// The song file was removed from the site.
+const audioUrl = "";
 import squareCoverUrl from "@/assets/songs/yesimcha-elokim-square.jpg";
 import wideCoverUrl from "@/assets/songs/yesimcha-elokim-wide.jpg";
 
