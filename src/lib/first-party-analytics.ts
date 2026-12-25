@@ -45,8 +45,6 @@ export type FpEventName =
   | "my_table_remove"
   | "my_table_open"
   | "my_table_pdf"
-  | "my_table_reorder"
-  | "view_mode_change"
   | "intro_video"
   | "error";
 

@@ -39,10 +39,6 @@ Admin routes are excluded on both client and ingest server. `/admin`, `/admin/*`
 | `publication_click`      | Publication card interaction                                                                            |
 | `filter_change`          | Audience/length/content filter change                                                                   |
 | `my_table_pdf`           | My Shabbos Table print copy step: `metadata.action` = prepare / ready / failed / open / save, one `attempt_id` per preparation; never a publication action or proof of printing |
-| `my_table_reorder`       | A selection moved up or down in My Shabbos Table: `metadata.direction` = up / down and `count`; no publication ids |
-| `view_mode_change`       | Homepage layout switched: `metadata.view` = card / list; only on an actual change |
-| `search` (homepage)      | Weekly-collection live search, `metadata.search_mode` = homepage_weekly, one record per settled, distinct query with `result_count` (0 = no results) |
-| `share_click` (table)    | My Shabbos Table list shared: `metadata.placement` = my_shabbos_table, `share_method` = whatsapp / copy_link (copy only on success), `count` |
 | `search`                 | Submitted search                                                                                        |
 | `pdf_open`               | Embedded publication PDF viewer successfully loaded; a mobile detail-page visit alone is not a PDF open |
 | `download`               | User-initiated download action/request; one event per click/action                                      |

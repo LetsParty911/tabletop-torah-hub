@@ -2,13 +2,12 @@ import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } fro
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySearch, parseWeeklyPreferences, tokenizeSearchText, WEEKLY_PREFERENCES_STORAGE_KEY, WEEKLY_SEARCH_MAX_LENGTH, type WeeklyPreferences } from "@/lib/weekly-discovery";
+import { ShabbosTable, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
-import { Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, Lightbulb, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -96,8 +95,6 @@ type Resource = {
 
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
 const WEEKLY_COVER_FRAME = "h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]";
-// Smaller cover for the one-line-per-publication list layout.
-const LIST_COVER_FRAME = "h-[84px] w-[66px]";
 
 // Stable homepage-only editorial priorities, based on recorded visitor/edition
 // engagement reviewed on 2026-12-10. Never change ownership, archive order or IDs.
@@ -117,8 +114,7 @@ function additionalPriority(r: Resource): number {
 }
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
-function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false, origin, frame }: {
-  frame?: string | undefined;
+function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false, origin }: {
   src: string;
   smallSrc?: string | null;
   alt: string;
@@ -130,7 +126,7 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
   origin?: ReaderListOrigin;
 }) {
   const [failed, setFailed] = useState(false);
-  const sizeClass = frame ?? (compactOnMobile ? WEEKLY_COVER_FRAME : "h-[140px] w-28");
+  const sizeClass = compactOnMobile ? WEEKLY_COVER_FRAME : "h-[140px] w-28";
   if (failed) {
     return (
       <div role="img" aria-label={`Cover unavailable for ${title}`} className={`flex shrink-0 items-center justify-center rounded-lg bg-accent/12 text-primary ${sizeClass}`}>
@@ -515,17 +511,6 @@ function Index() {
   const [contentTypeFilter, setContentTypeFilter] = useState<string>("All");
   const [publicationFilter, setPublicationFilter] = useState<string>("All");
   const [collectionFiltersOpen, setCollectionFiltersOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  // Layout and audience choices are kept in this browser only.
-  const [preferences, setPreferences] = useState<WeeklyPreferences>(DEFAULT_WEEKLY_PREFERENCES);
-  const listView = preferences.view === "list";
-  const savePreferences = (next: WeeklyPreferences) => {
-    setPreferences(next);
-    try {
-      if (isDefaultWeeklyPreferences(next)) window.localStorage.removeItem(WEEKLY_PREFERENCES_STORAGE_KEY);
-      else window.localStorage.setItem(WEEKLY_PREFERENCES_STORAGE_KEY, JSON.stringify(next));
-    } catch { /* the choice still applies for this visit */ }
-  };
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllResources, setShowAllResources] = useState(false);
   const [collectionScrollRequest, setCollectionScrollRequest] = useState(0);
@@ -650,12 +635,6 @@ function Index() {
   const matchesContentType = (r: Resource, value = contentTypeFilter) =>
     value === "All" || resourceContentType(r) === value;
   const weeklyPublicationName = (r: Resource) => weeklyPublicationFilterName({ ...r, title: displayTitle(r) });
-  const searchText = searchQuery.trim();
-  const matchesSearch = (r: Resource) => !searchText || matchesWeeklySearch([
-    displayTitle(r), r.title, r.subtitle, r.publisher, r.publication, r.publication_name, displayPublicationName(r),
-    r.parsha_key, displayedLabel, resourceContentType(r), r.primary_category, r.tags.join(" "), seasonalTopic(r),
-    r.audience, normalizeAudiences(r.audience, r.title, r.publication_id).join(" "), homepageCardDescription(r),
-  ], searchText);
   const matchesPublication = (r: Resource, value = publicationFilter) =>
     value === "All" || weeklyPublicationName(r) === value;
   const publicationOptions = Array.from(new Set(sortedResources.map(weeklyPublicationName).filter((v): v is string => Boolean(v)))).sort((a,b)=>a.localeCompare(b));
@@ -670,21 +649,8 @@ function Index() {
   const activeGuide = selectedChooser;
   const guidedResources = selectedChooser ? pickRecommendations(sortedResources, selectedChooser) : sortedResources;
   const filteredResources = guidedResources.filter(
-    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r) && matchesSearch(r),
+    (r) => matchesAudience(r) && matchesLength(r) && matchesContentType(r) && matchesPublication(r) && matchesFavorite(r),
   );
-  // One record per settled search, never one per keystroke or repeat.
-  const searchResultCount = filteredResources.length;
-  const lastTrackedSearch = useRef("");
-  useEffect(() => {
-    if (searchText.length < 2) return;
-    const timer = window.setTimeout(() => {
-      const key = tokenizeSearchText(searchText).join(" ");
-      if (!key || key === lastTrackedSearch.current) return;
-      lastTrackedSearch.current = key;
-      trackFp("search", { metadata: { query: searchText.slice(0, WEEKLY_SEARCH_MAX_LENGTH), result_count: searchResultCount, search_mode: "homepage_weekly" } });
-    }, 1200);
-    return () => window.clearTimeout(timer);
-  }, [searchText, searchResultCount]);
 
   const lengthHasChoice = WEEKLY_LENGTH_OPTIONS.filter((option) => option.key !== "All" &&
     sortedResources.some((r) => matchesWeeklyLength(r.page_count, option.key))).length > 1;
@@ -753,7 +719,7 @@ function Index() {
         { key: "additional", heading: "More Divrei Torah for Your Table", items: regularAdditional },
       ].filter((group) => group.items.length > 0);
   // Use each edition's own first-page preview, including previous-week fallback.
-  const originalCover = (r: Resource, compactOnMobile = false, frame?: string) => {
+  const originalCover = (r: Resource, compactOnMobile = false) => {
     const cover = resolveListingCover(r.publication_id, r.thumb_url, r.small_thumb_url);
     const isMiKaamcha = r.publication_id === "bd544c49-a810-478d-bf5c-38b94a81bc31";
     const src = isMiKaamcha && cover.src ? "/publication-covers/mi-kaamcha-yisroel-logo-v1.webp" : cover.src;
@@ -762,7 +728,6 @@ function Index() {
       <StarterThumb
         key={src}
         compactOnMobile={compactOnMobile}
-        frame={frame}
         eager={isTfttOriginal(r)}
         seriesCover={Boolean(cover.series)}
         smallSrc={isMiKaamcha ? null : cover.smallSrc}
@@ -782,22 +747,6 @@ function Index() {
     setContentTypeFilter("All");
     setPublicationFilter("All");
   };
-
-  const chooseView = (view: WeeklyPreferences["view"]) => {
-    if (view === preferences.view) return;
-    savePreferences({ ...preferences, view });
-    trackFp("view_mode_change", { metadata: { view, placement: "homepage_weekly" } });
-  };
-  const resetPreferences = () => {
-    savePreferences(DEFAULT_WEEKLY_PREFERENCES);
-    setAudienceFilter("All");
-  };
-  useEffect(() => {
-    let saved = DEFAULT_WEEKLY_PREFERENCES;
-    try { saved = parseWeeklyPreferences(window.localStorage.getItem(WEEKLY_PREFERENCES_STORAGE_KEY)); } catch { return; }
-    setPreferences(saved);
-    if (saved.audience !== "All" && !isWeeklyCollectionHash(window.location.hash)) setAudienceFilter(saved.audience);
-  }, []);
 
   const jumpToSection = (id: string) => {
     clearFilters();
@@ -1117,48 +1066,6 @@ function Index() {
               </p>
             ) : showCompleteCollection ? (
               <>
-                <SharedTableNotice table={table} />
-                <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:mt-4">
-                  <div className="relative min-w-0">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                    <input
-                      id="weekly-live-search"
-                      type="search"
-                      enterKeyHint="search"
-                      autoComplete="off"
-                      maxLength={WEEKLY_SEARCH_MAX_LENGTH}
-                      value={searchQuery}
-                      onChange={(event) => setSearchQuery(event.target.value)}
-                      placeholder="Search title, author, parsha, topic"
-                      aria-label="Search this collection by title, author, parsha or topic"
-                      className={`h-11 w-full rounded-full border pl-9 pr-11 text-base sm:text-sm [&::-webkit-search-cancel-button]:appearance-none ${PUBLIC_FILTER_FIELD_TONE}`}
-                    />
-                    {searchQuery && (
-                      <button type="button" aria-label="Clear search" onClick={() => setSearchQuery("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-primary hover:bg-accent/10">
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  <div role="group" aria-label="Publication layout" className="inline-flex rounded-full border border-accent/50 bg-background">
-                    {([["card", "Card view", LayoutGrid], ["list", "List view", List]] as const).map(([view, label, Icon]) => (
-                      <button key={view} type="button" aria-pressed={preferences.view === view} aria-label={label} title={label} onClick={() => chooseView(view)}
-                        className={`grid h-11 w-11 place-items-center rounded-full ${preferences.view === view ? "bg-primary text-primary-foreground" : "text-primary hover:bg-accent/10"}`}>
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {(searchText || !isDefaultWeeklyPreferences(preferences)) && (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground">
-                    {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} selections match “{searchText}”.</span>}
-                    {!isDefaultWeeklyPreferences(preferences) && (
-                      <span>
-                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
-                        <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Reset</button>
-                      </span>
-                    )}
-                  </p>
-                )}
                 {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                   <>
                 <div id="filters" aria-label="Weekly collection filters" className={`mt-3 scroll-mt-24 rounded-xl border border-accent/45 bg-card/60 px-3 py-3 sm:mt-4 sm:px-4 sm:py-4 ${collectionFiltersOpen ? "" : "max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:py-0"}`}>
@@ -1196,7 +1103,6 @@ function Index() {
                                 clearFilters();
                                 const next = active ? "All" : choice;
                                 setAudienceFilter(next);
-                                savePreferences({ ...preferences, audience: next });
                                 trackFp("filter_change", { metadata: { filter: "audience", value: next } });
                               }} className={`min-h-11 min-w-0 gap-1 whitespace-normal rounded-full border px-2 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${publicFilterTone(active)}`}>{active && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}{label} <span aria-hidden="true" className="tabular-nums">({count})</span></Button>
                             );
@@ -1278,7 +1184,7 @@ function Index() {
                         variant="ghost"
                         disabled={activeFilterCount === 0}
                         type="button"
-                        onClick={() => { clearFilters(); if (preferences.audience !== "All") savePreferences({ ...preferences, audience: "All" }); }}
+                        onClick={clearFilters}
                         className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-primary underline underline-offset-2 hover:text-accent-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         Clear filters
@@ -1393,7 +1299,7 @@ function Index() {
                   </>
                 )}
 
-                <div id="weekly-publication-list" data-view={preferences.view} className={`mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 ${listView ? "" : "duo:grid-cols-2 sm:grid-cols-2 sm:gap-4"}`}>
+                <div id="weekly-publication-list" className="mt-3 scroll-mt-24 grid grid-cols-1 gap-2 duo:grid-cols-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
                   {weeklyResourceGroups.map((group) => (
                     <Fragment key={group.key}>
                     {group.heading && (
@@ -1405,20 +1311,20 @@ function Index() {
                     {group.items.map((r, index) => (
                     <PublicationCardTracker
                       key={r.id}
-                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm ${listView ? "sm:flex-row sm:items-center sm:gap-4 sm:px-4" : "duo:p-2 sm:p-4"}${!listView && group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
+                      className={`flex h-full min-w-0 flex-col rounded-xl border border-accent/40 bg-card p-3 transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-accent/70 hover:shadow-sm duo:p-2 sm:p-4${group.key === "originals" && group.items.length % 2 === 1 && index === group.items.length - 1 ? " sm:col-span-2 sm:w-[calc(50%-0.5rem)] sm:justify-self-center" : ""}`}
                       publication_id={r.id}
                       publication_title={r.title}
                       publication_series={r.publication ?? null}
                       publisher={r.publisher ?? null}
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
                     >
-                      <div className={`flex flex-1 items-start gap-2.5 sm:gap-3 ${listView ? "min-w-0 sm:items-center" : "duo:flex-col duo:items-center duo:gap-1.5"}`}>
-                        {originalCover(r, true, listView ? LIST_COVER_FRAME : undefined) ?? (
-                          <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${listView ? LIST_COVER_FRAME : WEEKLY_COVER_FRAME}`}>
+                      <div className="flex flex-1 items-start gap-2.5 duo:flex-col duo:items-center duo:gap-1.5 sm:gap-3">
+                        {originalCover(r, true) ?? (
+                          <div aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-sm border border-accent/30 bg-accent/10 text-primary ${WEEKLY_COVER_FRAME}`}>
                             <FileText className="h-5 w-5" aria-hidden="true" />
                           </div>
                         )}
-                        <div className={`min-w-0 flex-1 ${listView ? "" : "duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs"}`}>
+                        <div className="min-w-0 flex-1 duo:w-full duo:flex-none duo:[&_li]:px-2 duo:[&_li]:py-0.5 duo:[&_li]:text-xs">
                           {(() => {
                             const badges = weeklyCardBadges(isTfttOriginal(r), r.badge);
                             return badges.length > 0 ? (
@@ -1431,7 +1337,7 @@ function Index() {
                               </p>
                             ) : null;
                           })()}
-                          <h4 className={`min-w-0 break-words font-serif text-base font-bold leading-snug text-primary ${listView ? "sm:text-lg" : "duo:text-[15px] sm:text-xl"}`}>
+                          <h4 className="min-w-0 break-words font-serif text-base font-bold leading-snug text-primary duo:text-[15px] sm:text-xl">
                             <Link to="/view/$id" params={{ id: r.id }} state={{ tfttReaderOrigin: readerOrigin(r.id) }} className="inline-flex min-h-11 items-center hover:text-accent hover:underline transition-colors duration-150">
                               {displayTitle(r)}
                             </Link>
@@ -1445,14 +1351,13 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:text-[13px] duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
+                              <p className="mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:text-[13px] duo:leading-snug sm:mt-2 sm:line-clamp-none">{summary}</p>
                             ) : null;
                           })()}
                         </div>
                       </div>
 
-                      <div className={listView ? "mt-2 sm:mt-0 sm:w-72 sm:shrink-0" : "mt-auto"}>
-                      <div className={`flex items-center gap-2 ${listView ? "" : "pt-2 duo:flex-wrap duo:gap-1.5 sm:pt-4"}`}>
+                      <div className="mt-auto flex items-center gap-2 pt-2 duo:flex-wrap duo:gap-1.5 sm:pt-4">
                         <DownloadAndPrintButtons
                           href={`/view/${r.id}/pdf`}
                           publicationId={r.id}
@@ -1462,7 +1367,7 @@ function Index() {
                           publicationSeries={r.publication}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           jewishYear={r.jewish_year ?? null}
-                          className={listView ? "min-w-0 flex-1" : "min-w-0 flex-1 duo:basis-full"}
+                          className="min-w-0 flex-1 duo:basis-full"
                         />
                         {validFavoriteSeriesId(r.publication_id) && (
                           <Button type="button" variant="outline" size="icon" aria-pressed={isFavorite(r)}
@@ -1478,12 +1383,11 @@ function Index() {
                           title={r.title}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           variant="menu"
-                          className={listView ? "" : "duo:flex-1"}
+                          className="duo:flex-1"
                         />
                       </div>
-                      <div className={listView ? "" : "duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight"}>
+                      <div className="duo:[&>button]:mt-1.5 duo:[&>button]:text-xs duo:[&>button]:leading-tight">
                         <TableChoice table={table} id={r.id} title={displayTitle(r)} />
-                      </div>
                       </div>
                     </PublicationCardTracker>
                     ))}
@@ -1492,16 +1396,7 @@ function Index() {
                 </div>
 
                 <TableReview table={table} />
-                {filteredResources.length === 0 && searchText && (
-                  <div role="status" className="mx-auto mt-8 max-w-md text-center text-muted-foreground">
-                    <p>Nothing in this collection matches “{searchText}”{activeFilterCount > 0 ? " with your current filters" : ""}.</p>
-                    <p className="mt-1 flex flex-wrap items-center justify-center gap-x-4">
-                      <button type="button" onClick={() => setSearchQuery("")} className="min-h-11 font-semibold text-primary underline underline-offset-2">Clear search</button>
-                      <Link to="/archive" search={{ q: searchText }} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Search past editions</Link>
-                    </p>
-                  </div>
-                )}
-                {filteredResources.length === 0 && !searchText && (
+                {filteredResources.length === 0 && (
                   <p className="mt-8 text-center text-muted-foreground max-w-md mx-auto">
                     {favoritesOnly && favoriteIds.length === 0
                       ? "No favorite series saved yet. Choose All, then tap a heart on a publication to save its series."
