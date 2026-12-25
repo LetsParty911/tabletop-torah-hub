@@ -80,6 +80,7 @@ No change to access gates, cookie verification or storage. No new identifiers or
 | 4 | Before/after dashboard screenshots | Open (needs admin sign-in) |
 | 5 | Confirm live host and storage settings | Open |
 | 6 | "Used Torah" includes automatic loads | Owner decision |
+| 7 | Terminology: only the misleading labels were changed; not every requested label was added or every admin screen and query reviewed | Open |
 
 ## Owner approval checklist
 - [ ] Reconciliation reviewed
