@@ -1,4 +1,5 @@
-import { BookOpen, Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, Download, Loader2 } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
@@ -32,6 +33,8 @@ type PdfActionContext = Pick<
 // A second tap on Download within a few seconds is the same request: it keeps
 // the first action ID, so it is counted once and still gets its server redirect.
 const REPEAT_TAP_MS = 3000;
+// Browsers do not report when a download starts, so the label clears on a timer.
+const STARTING_LABEL_MS = 2500;
 const recentDownloads = new WeakMap<HTMLAnchorElement, { publicationId: string; action: string; at: number }>();
 
 /** Shared analytics and server-route correlation for both Open PDF entry points. */
@@ -124,6 +127,15 @@ export function DownloadToPrintButton({
     : href.replace(/\/download(?:\?.*)?$/, "/pdf");
   const title = publicationTitle || publicationName || "PDF";
 
+  const [starting, setStarting] = useState(false);
+  const startingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(startingTimer.current), []);
+  const showStarting = () => {
+    setStarting(true);
+    clearTimeout(startingTimer.current);
+    startingTimer.current = setTimeout(() => setStarting(false), STARTING_LABEL_MS);
+  };
+
   const recordOpen = (
     event: React.MouseEvent<HTMLAnchorElement>,
     actionType: "open_pdf" | "download",
@@ -152,14 +164,23 @@ export function DownloadToPrintButton({
       {showDownload && publicationId && (
         <a
           href={pdfActionHrefs(publicationId).download}
-          {...pdfLinkHandlers(pdfActionHrefs(publicationId).download, (event) => recordOpen(event, "download"))}
+          {...pdfLinkHandlers(pdfActionHrefs(publicationId).download, (event) => {
+            recordOpen(event, "download");
+            // Middle-click also records, but leaves this tab as it is.
+            if (event.type === "click") showStarting();
+          })}
           aria-label={pdfActionLabel("download", title, parsha, jewishYear ?? labelYear)}
           title="Download PDF to save or print"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-accent/50 bg-background px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-accent/10"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-accent/50 bg-background px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-accent/10 active:scale-95 active:bg-accent/20"
         >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Download PDF</span>
+          {starting
+            ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+            : <Download className="h-4 w-4" aria-hidden="true" />}
+          <span>{starting ? "Starting download…" : "Download PDF"}</span>
         </a>
+      )}
+      {showDownload && publicationId && (
+        <span role="status" className="sr-only">{starting ? "Starting download…" : ""}</span>
       )}
       {showDownload && publicationId && (
         <details className="w-full rounded-lg border border-accent/30 bg-muted/30 px-3 py-2 text-sm leading-relaxed text-muted-foreground">

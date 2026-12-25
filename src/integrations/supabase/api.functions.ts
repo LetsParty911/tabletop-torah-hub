@@ -1537,7 +1537,8 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
     }
     const { error: upErr } = await admin.storage
       .from("pdfs")
-      .upload(path, buf, { contentType: "application/pdf", upsert: false });
+      // Each upload gets a new timestamped path, so browsers may keep it for a year.
+      .upload(path, buf, { contentType: "application/pdf", upsert: false, cacheControl: "31536000" });
     if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
     const { publicationForTitle } = await import("@/lib/badges");
     const autoPublication = publicationForTitle(data.title);
@@ -1784,7 +1785,8 @@ export const adminReplacePdfFile = createServerFn({ method: "POST" })
     assertPdfBytes(buf);
     const { error: upErr } = await admin.storage
       .from("pdfs")
-      .upload(path, buf, { contentType: "application/pdf", upsert: false });
+      // Each upload gets a new timestamped path, so browsers may keep it for a year.
+      .upload(path, buf, { contentType: "application/pdf", upsert: false, cacheControl: "31536000" });
     if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
     const { error: updErr } = await admin
       .from("pdfs")

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/first-party-analytics", () => ({
   trackFp: track,
@@ -124,5 +124,20 @@ describe("repeat taps on Download are one request", () => {
     fireEvent.click(open);
     fireEvent.click(open);
     expect(track).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Download PDF gives feedback on tap", () => {
+  const link = () => screen.getByRole("link", { name: /download/i });
+
+  it("shows Starting download, then returns to the normal label", () => {
+    vi.useFakeTimers();
+    try {
+      renderReader();
+      fireEvent.click(link());
+      expect(link().textContent).toContain("Starting download…");
+      act(() => { vi.advanceTimersByTime(2500); });
+      expect(link().textContent).toContain("Download PDF");
+    } finally { vi.useRealTimers(); }
   });
 });

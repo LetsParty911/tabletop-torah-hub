@@ -258,6 +258,8 @@ export const Route = createRootRoute({
       { rel: "stylesheet", href: appCss },
       // Warm only the PDF/thumbnail storage connection; never prefetch PDF bytes.
       { rel: "preconnect", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co", crossOrigin: "anonymous" },
+      // Download/Open PDF are navigations, which use a separate (non-CORS) connection.
+      { rel: "preconnect", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co" },
       { rel: "dns-prefetch", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co" },
       { rel: "icon", type: "image/x-icon", href: "/brand/f3-v2/favicon.ico" },
       { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/brand/f3-v2/favicon.svg" },
