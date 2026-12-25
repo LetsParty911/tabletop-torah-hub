@@ -29,6 +29,11 @@ type PdfActionContext = Pick<
   "publicationId" | "publicationName" | "publicationTitle" | "publicationSeries" | "publisher" | "parsha" | "jewishYear"
 >;
 
+// A second tap on Download within a few seconds is the same request: it keeps
+// the first action ID, so it is counted once and still gets its server redirect.
+const REPEAT_TAP_MS = 3000;
+const recentDownloads = new WeakMap<HTMLAnchorElement, { publicationId: string; action: string; at: number }>();
+
 /** Shared analytics and server-route correlation for both Open PDF entry points. */
 export function recordPdfAction(
   event: React.MouseEvent<HTMLAnchorElement>,
@@ -45,8 +50,13 @@ export function recordPdfAction(
   // Restore the original destination even if tracking cannot run on this click.
   event.currentTarget.href = destination;
   let action: string | null = null;
+  let repeat = false;
   try {
-    const candidate = createPdfActionId(globalThis.crypto);
+    const link = event.currentTarget;
+    const now = Date.now();
+    const recent = actionType === "download" ? recentDownloads.get(link) : undefined;
+    repeat = !!recent && recent.publicationId === publicationId && now - recent.at < REPEAT_TAP_MS;
+    const candidate = repeat ? recent!.action : createPdfActionId(globalThis.crypto);
     if (candidate) {
       // Visitor initialization must precede session creation on a fresh browser.
       const visitor = getVisitorId();
@@ -55,9 +65,12 @@ export function recordPdfAction(
       if (href) {
         event.currentTarget.href = href;
         action = candidate;
+        if (actionType === "download" && publicationId) recentDownloads.set(link, { publicationId, action: candidate, at: now });
       }
     }
   } catch { /* The PDF must remain accessible without tracking. */ }
+  // The link now carries the first tap's ID; that tap already sent the event.
+  if (repeat && action) return;
 
   // Say whether this came from a saved series, read from the surrounding card.
   const card = event.currentTarget.closest?.("[data-favorite-series],[data-favorites-view]");

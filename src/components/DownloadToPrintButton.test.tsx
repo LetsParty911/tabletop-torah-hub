@@ -86,3 +86,43 @@ describe("engagement with a saved Favorites series is labelled, not counted twic
     expect(metadata).not.toHaveProperty("favorites_view");
   });
 });
+
+describe("repeat taps on Download are one request", () => {
+  const download = () => screen.getByRole("link", { name: /download/i }) as HTMLAnchorElement;
+  const actionOf = (link: HTMLAnchorElement) => new URL(link.href, "https://x.test").searchParams.get("a");
+  const tap = () => { fireEvent.pointerDown(download()); fireEvent.click(download()); return actionOf(download()); };
+
+  it("reuses the first action ID and sends one event for three quick taps", () => {
+    vi.useFakeTimers();
+    try {
+      renderReader();
+      const first = tap();
+      vi.advanceTimersByTime(1000);
+      const second = tap();
+      vi.advanceTimersByTime(2000);
+      const third = tap();
+      expect(first).toBeTruthy();
+      expect([second, third]).toEqual([first, first]);
+      expect(track).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("counts a later tap as a new request", () => {
+    vi.useFakeTimers();
+    try {
+      renderReader();
+      const first = tap();
+      vi.advanceTimersByTime(3500);
+      expect(tap()).not.toBe(first);
+      expect(track).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("leaves Open PDF clicks alone", () => {
+    renderReader();
+    const open = screen.getByRole("link", { name: /^Open PDF in a new tab/i });
+    fireEvent.click(open);
+    fireEvent.click(open);
+    expect(track).toHaveBeenCalledTimes(2);
+  });
+});
