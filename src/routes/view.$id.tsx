@@ -36,7 +36,7 @@ function ReaderBack({ link, origin, className, children }: { link: ReaderBackLin
     event.preventDefault();
     window.history.back();
   };
-  if (origin?.kind === "home") return <Link to="/" hash="this-weeks-collection" state={{ tfttHomeReturn: origin.home }} className={className}>{children}</Link>;
+  if (origin?.kind === "home") return <Link to="/" hash="this-weeks-collection" state={{ tfttHomeReturn: { ...origin.home, resourceId: origin.resourceId } }} className={className}>{children}</Link>;
   if (origin?.kind === "archive") return <Link to="/archive" search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "parsha") return <Link to="/parsha/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;
   if (origin?.kind === "yom-tov") return <Link to="/yom-tov/$slug/$year" params={{ slug: origin.slug, year: origin.year }} search={origin.search} onClick={onClick} className={className}>{children}</Link>;

@@ -23,6 +23,8 @@ export type HomepageReturn = {
   publication: string;
   guide: ChooserKey | null;
   favorites: boolean;
+  /** The publication the reader opened, so returning lands on it again. */
+  resourceId?: string;
 };
 
 /** Only restore entry-specific filters for the same available edition. */

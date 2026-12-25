@@ -821,7 +821,9 @@ function Index() {
     target.focus({ preventScroll: true });
   }, [sectionScrollRequest, showCompleteCollection]);
 
+  const returnToResource = useRef<string | null>(null);
   const browseAllSelections = () => {
+    returnToResource.current = null;
     clearFilters();
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
@@ -829,6 +831,7 @@ function Index() {
   useEffect(() => {
     if (!isWeeklyCollectionHash(collectionHash)) return;
     const restored = restoreHomepageFilters(homeReturn, reminderWeekKey);
+    returnToResource.current = restored?.resourceId ?? null;
     if (restored) {
       setAudienceFilter(restored.audience);
       setLengthFilter(restored.length);
@@ -845,7 +848,9 @@ function Index() {
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
   }, []);
   useEffect(() => {
-    if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
+    if (collectionScrollRequest === 0 || !showCompleteCollection) return;
+    scrollToWeeklyCollection(returnToResource.current);
+    returnToResource.current = null;
   }, [collectionScrollRequest, showCompleteCollection]);
 
   const releaseAt = weeklyReleaseAt(readingDate);

@@ -24,6 +24,7 @@ export function PublicationCardTracker({ className, children, favoriteSeries, fa
   return (
     <article
       ref={ref}
+      data-resource-id={pub.publication_id ?? undefined}
       className={className}
       data-favorite-series={favoriteSeries ? "true" : undefined}
       data-favorites-view={favoritesView ? "true" : undefined}
