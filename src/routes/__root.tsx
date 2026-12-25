@@ -21,7 +21,7 @@ import {
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
-import { notFoundContext } from "@/lib/not-found-context";
+import { notFoundContext, notFoundPathKind } from "@/lib/not-found-context";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
 import { VisitorWelcome } from "@/components/VisitorWelcome";
@@ -148,6 +148,10 @@ function AuthRedirectHandler() {
 }
 
 function NotFoundComponent() {
+  // An address that is only an ID is usually a print copy made on the reader's
+  // phone: it was never a web page, so say so instead of "the link changed".
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const bareId = notFoundPathKind(pathname) === "bare_id";
   useEffect(() => {
     if (typeof document === "undefined") return;
     trackFp("error", {
@@ -180,9 +184,11 @@ function NotFoundComponent() {
     <div className="flex min-h-[65vh] items-center justify-center bg-background px-4 py-12">
       <div className="max-w-md text-center">
         <p className="text-sm font-medium uppercase tracking-widest text-muted-foreground">404</p>
-        <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Page not found</h1>
+        <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">{bareId ? "This file can’t be reopened" : "Page not found"}</h1>
         <p className="mt-3 text-base text-muted-foreground">
-          This link may have changed or the page may no longer be available. You can still find Divrei Torah using the archive or search below.
+          {bareId
+            ? "If you were opening a Shabbos Table print copy, it was made on your device and has no web address. Prepare it again from This Week, then save the PDF before printing."
+            : "This link may have changed or the page may no longer be available. You can still find Divrei Torah using the archive or search below."}
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
