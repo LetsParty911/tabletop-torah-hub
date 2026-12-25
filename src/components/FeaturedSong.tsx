@@ -89,13 +89,13 @@ export function FeaturedSongBanner() {
       ref={banner}
       to="/parsha-in-song"
       onClick={() => trackSong("song_select", { placement: "homepage_banner" })}
-      className="order-1 mx-auto flex w-full max-w-2xl items-center gap-3 rounded-xl border border-[#c49a45] bg-[#09213c] p-2.5 text-left text-[#fdf9f3] shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c49a45] sm:order-none"
+      className="order-1 mx-auto flex w-full max-w-2xl items-center gap-3 rounded-xl border border-[#c49a45] bg-[#09213c] p-1.5 text-left sm:p-2.5 text-[#fdf9f3] shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c49a45] sm:order-none"
     >
-      <img src={FEATURED_SONG.squareCoverUrl} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-lg border border-[#c49a45]/60 object-cover" />
+      <img src={FEATURED_SONG.squareCoverUrl} alt="" width={64} height={64} className="h-11 w-11 shrink-0 sm:h-16 sm:w-16 rounded-lg border border-[#c49a45]/60 object-cover" />
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-semibold uppercase tracking-widest text-[#e0bd72]">New song · {FEATURED_SONG.parsha}</span>
         <span className="block font-serif text-lg font-bold leading-tight">{FEATURED_SONG.title}</span>
-        <span className="block text-xs text-[#fdf9f3]/80">Listen or download free</span>
+        <span className="hidden text-xs text-[#fdf9f3]/80 sm:block">Listen or download free</span>
       </span>
       <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#c49a45] text-[#09213c]">
         <Play size={20} fill="currentColor" className="ml-0.5" />

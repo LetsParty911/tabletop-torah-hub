@@ -19,3 +19,10 @@ export function scrollToWeeklyCollection(): void {
   });
   target.focus({ preventScroll: true });
 }
+export const MY_TABLE_ANCHOR = "my-shabbos-table";
+export const MY_FAVORITES_ANCHOR = "my-favorites";
+export const SAVED_REQUEST = "tftt:saved";
+
+export function requestSaved(anchor: string): void {
+  document.dispatchEvent(new CustomEvent(SAVED_REQUEST, { detail: anchor }));
+}

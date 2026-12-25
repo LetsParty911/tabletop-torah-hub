@@ -976,3 +976,15 @@ it("remembers the list layout on this device and resets it on request", () => {
   expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("card");
   expect(window.localStorage.getItem("tftt.weekly-preferences.v1")).toBeNull();
 });
+
+it("opens My Favorites and My Shabbos Table from their menu addresses", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => ({ ...example(n, "Lech-Lecha"), publication_id: ORIGINAL_PROMOTION_SERIES[n - 1].publicationId }));
+  state.location = { href: "/#my-favorites", hash: "my-favorites", state: {} };
+  render(<Homepage />);
+  expect(screen.getByRole("button", { name: /My Favorites/ }).getAttribute("aria-pressed")).toBe("true");
+  cleanup();
+  state.location = { href: "/#my-shabbos-table", hash: "my-shabbos-table", state: {} };
+  render(<Homepage />);
+  expect(screen.getByRole("dialog", { name: "My Shabbos Table" })).toBeTruthy();
+});

@@ -1,5 +1,6 @@
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
-import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
+import { ReadyMadeSelections, readyMadeGroups, requestReadyMade } from "@/components/ReadyMadeSelections";
+import { MY_FAVORITES_ANCHOR, MY_TABLE_ANCHOR, SAVED_REQUEST } from "@/lib/weekly-navigation";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
@@ -844,6 +845,23 @@ function Index() {
     setShowAllResources(true);
     setCollectionScrollRequest((n) => n + 1);
   }, [locationHref, homeReturn, reminderWeekKey]);
+  const openSaved = (target: string) => {
+    if (target === MY_TABLE_ANCHOR) table.setOpen(true);
+    if (target === MY_FAVORITES_ANCHOR) {
+      clearFilters();
+      setFavoritesOnly(true);
+      setShowAllResources(true);
+      setCollectionScrollRequest((n) => n + 1);
+    }
+  };
+  useEffect(() => {
+    openSaved(collectionHash.replace(/^#/, ""));
+  }, [collectionHash]);
+  useEffect(() => {
+    const onRequest = (event: Event) => openSaved((event as CustomEvent<string>).detail);
+    document.addEventListener(SAVED_REQUEST, onRequest);
+    return () => document.removeEventListener(SAVED_REQUEST, onRequest);
+  }, []);
   useEffect(() => {
     document.addEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
     return () => document.removeEventListener(WEEKLY_COLLECTION_REQUEST, browseAllSelections);
@@ -852,6 +870,7 @@ function Index() {
     if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
   }, [collectionScrollRequest, showCompleteCollection]);
 
+  const hasReadyMade = !isCurrentYomKippur && readyMadeGroups(sortedResources, displayedParshaKey).length > 0;
   const releaseAt = weeklyReleaseAt(readingDate);
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";
   const showWeeklyStatus = !isFallback && !postShabbos && !isYomTovCollection && !isPastReading(readingDate);
@@ -952,7 +971,10 @@ function Index() {
                 )}
               </p>
             )}
-            {resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
+            {hasReadyMade && (
+              <button type="button" onClick={requestReadyMade} className="mt-1 inline-flex min-h-11 items-center rounded-full border border-accent/60 bg-card px-4 text-sm font-semibold text-primary sm:hidden">Short on time? Choose a ready-made set</button>
+            )}
+            {!hasReadyMade && resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
               <a href="#start-here" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:hidden">Not sure where to start?</a>
             )}
           </div>
@@ -1195,9 +1217,9 @@ function Index() {
                 <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) || !collectionFiltersOpen ? "" : "sm:hidden"}`}>
                   <span className="min-w-0">
                     {searchText && <span role="status">{filteredResources.length} of {sortedResources.length} match “{searchText}”. </span>}
-                    {!isDefaultWeeklyPreferences(preferences) && (
+                    {(listView || (preferences.audience !== "All" && preferences.audience === audienceFilter)) && (
                       <span>
-                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
+                        Saved on this device: {[listView ? "list view" : null, preferences.audience !== "All" && preferences.audience === audienceFilter ? audienceLabel(preferences.audience) : null].filter(Boolean).join(" · ")}.{" "}
                         <button type="button" onClick={resetPreferences} className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline underline-offset-2">Reset</button>
                       </span>
                     )}
@@ -1713,7 +1735,7 @@ function Index() {
         </section>
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
-        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} suppressed={collectionFiltersOpen} />
         <div className="text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables. <Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</div>
         <SiteFooter />
       </div>

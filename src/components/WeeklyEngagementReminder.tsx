@@ -25,10 +25,12 @@ export function WeeklyEngagementReminder({
   weekKey,
   readingDate,
   signupHref = "#weekly-email-signup",
+  suppressed = false,
 }: {
   weekKey: string | null;
   readingDate: string | null;
   signupHref?: string;
+  suppressed?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   const [calendarNow] = useState(() => Date.now());
@@ -82,7 +84,7 @@ export function WeeklyEngagementReminder({
     };
   }, [weekKey]);
 
-  if (!visible) return null;
+  if (!visible || suppressed) return null;
 
   return (
     <aside

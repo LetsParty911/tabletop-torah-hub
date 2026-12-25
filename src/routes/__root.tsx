@@ -8,7 +8,7 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { requestWeeklyCollection } from "@/lib/weekly-navigation";
+import { requestWeeklyCollection, requestSaved } from "@/lib/weekly-navigation";
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { registerPwa } from "@/pwa-register";
@@ -424,7 +424,7 @@ function SiteNav() {
       <nav aria-label="Primary" className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 py-1.5 md:py-2.5">
           <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal className="max-sm:!w-[190px] max-[380px]:!w-[150px]" />
+            <SiteLogoHorizontal className="max-sm:!w-[clamp(90px,calc(100vw-240px),190px)]" />
           </Link>
 
           <InstallAppButton compact />
@@ -505,6 +505,8 @@ function SiteNav() {
             <SearchForm mobile />
             <div className="grid gap-1">
               <Link to="/" hash="this-weeks-collection" onClick={() => { setMobileOpen(false); if (pathname === "/") requestWeeklyCollection(); }} className={mobileLinkCls}>This Week</Link>
+              <Link to="/" hash="my-shabbos-table" onClick={() => { setMobileOpen(false); if (pathname === "/") requestSaved("my-shabbos-table"); }} className={mobileLinkCls}>My Shabbos Table</Link>
+              <Link to="/" hash="my-favorites" onClick={() => { setMobileOpen(false); if (pathname === "/") requestSaved("my-favorites"); }} className={mobileLinkCls}>My Favorites</Link>
               <Link to="/archive" className={mobileLinkCls}>Search Past Editions</Link>
               <Link to="/divrei-torah-parsha" className={mobileLinkCls}>Browse by Parsha</Link>
               <Link to="/divrei-torah-parsha" hash="yom-tov" className={mobileLinkCls}>Browse by Yom Tov</Link>
