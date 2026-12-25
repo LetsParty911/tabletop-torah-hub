@@ -94,6 +94,7 @@ export function songMetrics(rows: Row[]) {
     reached100: reached(100),
     downloadClicks: downloads.length,
     repeatDownloads: downloads.length - perVisitorSong(downloads),
+    downloadsServed: named("song_download_served").length,
     downloadErrors: named("song_download_error").length,
     playErrors: named("song_error").length,
   };

@@ -5,6 +5,7 @@ import { VisitorFeedbackForm } from "@/components/VisitorFeedbackForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { submitContactMessage } from "@/integrations/supabase/api.functions";
 import { trackEvent } from "@/lib/analytics";
+import { trackFp } from "@/lib/first-party-analytics";
 
 const CONTACT_EMAIL = "hello@torahforthetable.com";
 
@@ -77,14 +78,18 @@ function ContactPage() {
         setEmail("");
         setMessage("");
         setTopic("General question");
+        // The topic only: never the name, address or message.
+        trackFp("contact_submit", { metadata: { topic } });
         trackEvent("contact_submit", {
           form_name: "contact_form",
         });
       } else {
         setStatus({ kind: "err", text: res.error ?? "Something went wrong." });
+        trackFp("contact_failure", { metadata: { failure_type: "service_response" } });
       }
     } catch {
       setStatus({ kind: "err", text: "Something went wrong. Please try again." });
+      trackFp("contact_failure", { metadata: { failure_type: "network_or_runtime" } });
     } finally {
       setSubmitting(false);
     }

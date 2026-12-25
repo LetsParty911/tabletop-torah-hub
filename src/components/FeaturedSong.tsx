@@ -4,6 +4,8 @@ import { Download, Pause, Play } from "lucide-react";
 import { useSongControls, useSongStatus } from "@/components/SongPlayer";
 import { FEATURED_SONG, formatSongTime } from "@/lib/featured-song";
 import { checkSongDownload, trackSong, useSongImpression } from "@/lib/song-analytics-client";
+import { getSessionId, getVisitorId } from "@/lib/first-party-analytics";
+import { createPdfActionId } from "@/lib/pdf-action-correlation";
 
 export function FeaturedSongPlayer() {
   const { playing, time, duration, failed } = useSongStatus();
@@ -13,10 +15,20 @@ export function FeaturedSongPlayer() {
   useSongImpression(player, "song_page");
   const lastDownloadClick = useRef(0);
 
-  // The download itself is left to the browser, exactly as before.
-  function recordDownload() {
+  // The browser still does the download; the link passes through a route that
+  // records the request reached the server. Without ids it goes straight to the file.
+  function recordDownload(event: React.MouseEvent<HTMLAnchorElement>) {
     // A double tap is one request.
     if (Date.now() - lastDownloadClick.current < 2000) return;
+    event.currentTarget.href = FEATURED_SONG.audioUrl;
+    try {
+      const action = createPdfActionId(globalThis.crypto);
+      const visitor = getVisitorId();
+      const session = getSessionId();
+      if (action && visitor && session) {
+        event.currentTarget.href = "/api/song-download?" + new URLSearchParams({ a: action, s: session, v: visitor });
+      }
+    } catch { /* the song stays downloadable without tracking */ }
     lastDownloadClick.current = Date.now();
     trackSong("song_download_click", { placement: "song_page" });
     void checkSongDownload(FEATURED_SONG.audioUrl);

@@ -112,6 +112,7 @@ export default function SongAnalyticsPanel({ accessToken }: { accessToken: strin
         ["Song banner or bar selected", totals.selections],
         ["Times the song was seen", totals.impressions],
         ["Download taps", totals.downloadClicks],
+        ["Download requests answered", totals.downloadsServed],
         ["Repeat downloads", totals.repeatDownloads],
         ["Download file errors", totals.downloadErrors],
         ["Playback errors", totals.playErrors],

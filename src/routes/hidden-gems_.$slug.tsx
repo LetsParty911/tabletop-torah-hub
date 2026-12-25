@@ -3,6 +3,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { HIDDEN_GEMS_TAGLINE } from "@/lib/hidden-gems";
+import { trackFp } from "@/lib/first-party-analytics";
 
 import { getHiddenGem } from "@/lib/hidden-gems.functions";
 import { GemEditorialArticle } from "@/components/GemEditorialArticle";
@@ -39,7 +40,7 @@ function HiddenGemReader() {
             <Button asChild variant="link" className="min-h-11 px-0">
               <Link to="/hidden-gems">All Hidden Gems</Link>
             </Button>
-            <Button onClick={() => window.print()} className="min-h-11"><Printer aria-hidden="true" /> Print</Button>
+            <Button onClick={() => { trackFp("print_click", { publication_title: gem.title, metadata: { placement: "hidden_gem", slug: gem.slug } }); window.print(); }} className="min-h-11"><Printer aria-hidden="true" /> Print</Button>
           </div>
         </div>
         <GemEditorialArticle gem={gem} />

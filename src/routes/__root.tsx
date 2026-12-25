@@ -19,6 +19,7 @@ import {
   startHumanSignalWatcher,
   startScrollDepthWatcher,
   startOutboundClickWatcher,
+  startScriptErrorWatcher,
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
@@ -328,6 +329,7 @@ function PageViewTracker() {
   useEffect(() => startHumanSignalWatcher(), []);
   useEffect(() => startScrollDepthWatcher(), []);
   useEffect(() => startOutboundClickWatcher(), []);
+  useEffect(() => startScriptErrorWatcher(), []);
 
   return null;
 }

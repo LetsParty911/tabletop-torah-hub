@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { isAutomatedAgent } from "@/lib/request-telemetry.server";
 import { isInternalRequest } from "@/lib/internal-marker.server";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 
 // Anonymous listening progress is advisory analytics, never an access credential.
 // The first-party cookie is the server-side identity source; a request body cannot
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/api/parsha-audio-book-engagement")({
       POST: async ({ request }) => {
         const reply = (body: unknown, status = 200) =>
           Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+        if (isTestSiteRequest(request)) return reply({ ignored: "test_site" });
         if (await isInternalRequest(request)) return reply({ ignored: "internal" });
         if (isAutomatedAgent(request.headers.get("user-agent") || "")) return reply({ ignored: "automated" });
         let body: Record<string, unknown>;

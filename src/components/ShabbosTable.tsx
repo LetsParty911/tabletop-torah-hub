@@ -54,6 +54,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
   }
   function openTable(nextOpen: boolean, placement: "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" = "collection_nav", count = ids.length) {
     if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
+    if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count } });
     setOpen(nextOpen);
   }
   function addSelection(selection: TableIssue[]) {
@@ -133,14 +134,16 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
     setProgress("Preparing your PDF…");
     attempt.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     track("prepare");
+    const startedAt = performance.now();
+    const took = () => ({ duration_ms: Math.round(performance.now() - startedAt) });
     try {
       const result = await prepareTable(items, edition, controller.signal, setProgress);
       if (controller.signal.aborted) return;
       url.current = URL.createObjectURL(result.blob);
       setReady({ url: url.current, pages: result.pages });
-      track("ready", { pages: result.pages });
+      track("ready", { pages: result.pages, ...took() });
     } catch (e) {
-      if (!controller.signal.aborted) track("failed", { reason: tablePdfFailureReason(e) });
+      if (!controller.signal.aborted) track("failed", { reason: tablePdfFailureReason(e), ...took() });
       if (!controller.signal.aborted) setError(e instanceof Error && e.message.startsWith("Couldn’t prepare") ? e.message : "Couldn’t create the print copy. Try fewer selections or open them individually.");
     } finally {
       task.current = null;

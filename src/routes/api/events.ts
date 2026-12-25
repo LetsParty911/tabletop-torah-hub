@@ -25,7 +25,7 @@ import {
 // Geo is limited to country + region + city + postal_code for this table.
 // None of these values are ever read from the JSON request body.
 
-const ALLOWED_EVENTS = new Set([
+export const ALLOWED_EVENTS = new Set([
   "session_start",
   "page_view",
   "homepage_journey_start",
@@ -62,6 +62,10 @@ const ALLOWED_EVENTS = new Set([
   "view_mode_change",
   "intro_video",
   "error",
+  "js_error",
+  "my_table_close",
+  "contact_submit",
+  "contact_failure",
   "song_impression",
   "song_page_view",
   "song_select",
@@ -90,6 +94,7 @@ export const Route = createFileRoute("/api/events")({
       POST: async ({ request }) => {
         try {
           if (!(await checkRateLimit(request, "events", "TRACKING_RATE_LIMITER"))) {
+            console.warn("[api/events] rate limited; batch not stored");
             return new Response(null, { status: 204 });
           }
 
@@ -163,8 +168,14 @@ export const Route = createFileRoute("/api/events")({
             const eventId = str("event_id", 100);
             const visitorId = str("visitor_id", 100);
             const sessionId = str("session_id", 100);
-            if (!eventName || !ALLOWED_EVENTS.has(eventName)) continue;
-            if (!eventId || !visitorId || !sessionId) continue;
+            if (!eventName || !ALLOWED_EVENTS.has(eventName)) {
+              console.warn("[api/events] unknown event not stored:", eventName ?? "(none)");
+              continue;
+            }
+            if (!eventId || !visitorId || !sessionId) {
+              console.warn("[api/events] event without ids not stored:", eventName);
+              continue;
+            }
 
             const rawPath = str("path", 400) ?? "/";
             const path = (rawPath.split("?")[0] ?? "/").slice(0, 300);

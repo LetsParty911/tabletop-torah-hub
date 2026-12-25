@@ -197,6 +197,14 @@ export function evaluateDailyHealth(
     detail: `Page-not-found views: ${notFound}${repeated.length ? ` (repeated: ${repeated.slice(0, 5).join(", ")})` : ""}; ${routeFailures} failed PDF requests.`,
   });
 
+  const scriptErrors = today.usable.filter((row) => row.event_name === "js_error");
+  const affected = new Set(scriptErrors.map((row) => row.session_id)).size;
+  checks.push({
+    name: "Browser script errors",
+    status: affected >= 5 ? "attention" : "ok",
+    detail: `${scriptErrors.length} script errors in ${affected} visits.`,
+  });
+
   const answered = new Set<string>();
   for (const row of today.usable) {
     if (row.event_name === "pdf_route_result" || row.event_name === "download_served") {

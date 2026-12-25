@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { isAutomatedAgent } from "@/lib/request-telemetry.server";
 import { isInternalRequest } from "@/lib/internal-marker.server";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import { AUDIO_BOOK_BUCKET, audioBookDownloadName, validAudioBookPath, validAudioBookCoverPath, type AudioBook } from "@/lib/parsha-audio-book";
 
 const json = (body: unknown, status = 200) =>
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/parsha-audio-book/$id")({
       // Count requests to listen or download, not completed listening or saved files.
       // Internal and automated requests are excluded from engagement reports.
       const isAutomated = isAutomatedAgent(request.headers.get("user-agent") || "");
-      if (kind !== "cover" && !isAutomated && !(await isInternalRequest(request))) {
+      if (kind !== "cover" && !isAutomated && !isTestSiteRequest(request) && !(await isInternalRequest(request))) {
         const { error: eventError } = await admin.from("parsha_audio_book_events")
           .insert({ book_id: id, event_type: kind, visitor_id: (() => {
             // Same first-party pseudonymous identifier as the site's visitor analytics.

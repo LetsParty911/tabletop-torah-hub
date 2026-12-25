@@ -49,6 +49,10 @@ export type FpEventName =
   | "my_table_reorder"
   | "view_mode_change"
   | "intro_video"
+  | "js_error"
+  | "my_table_close"
+  | "contact_submit"
+  | "contact_failure"
   | import("./song-tracker").SongEventName
   | "error";
 
@@ -541,6 +545,10 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "pdf_options_click",
   "signup",
   "error",
+  "js_error",
+  // The contact form is often the last thing done before leaving.
+  "contact_submit",
+  "contact_failure",
   "publication_click",
   "weekly_collection_cta_click",
   // Ensure share clicks are recorded even when WhatsApp opens immediately.
@@ -997,5 +1005,51 @@ export function startOutboundClickWatcher(): () => void {
   return () => {
     document.removeEventListener("click", onClick, { capture: true });
     document.removeEventListener("auxclick", onAuxClick, { capture: true });
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Script errors — what broke in a reader's browser
+// ---------------------------------------------------------------------------
+
+const MAX_SCRIPT_ERRORS = 5;
+
+/** Error text with addresses, emails, query strings and long ids removed. */
+export function cleanErrorText(value: unknown): string {
+  return String(value ?? "")
+    .replace(/\b(?:blob:)?https?:\/\/[^\s)'"]+/gi, "[url]")
+    .replace(/[^\s@'"]+@[^\s@'"]+\.[^\s@'"]+/g, "[email]")
+    .replace(/\?[^\s)'"]+/g, "")
+    .replace(/[A-Za-z0-9_-]{32,}/g, "[id]")
+    .slice(0, 160);
+}
+
+/** Records each distinct script error once per page load, at most five. */
+export function startScriptErrorWatcher(): () => void {
+  if (typeof window === "undefined") return () => {};
+  const seen = new Set<string>();
+
+  const record = (kind: "js_error" | "unhandled_rejection", reason: unknown, file = "", line = 0) => {
+    const name = (reason as Error | undefined)?.name ?? "";
+    const message = cleanErrorText((reason as Error | undefined)?.message ?? reason);
+    // A cancelled request or play, and errors inside other sites' scripts, say nothing.
+    if (name === "AbortError" || !message || message === "Script error.") return;
+    const key = kind + "|" + message;
+    if (seen.has(key) || seen.size >= MAX_SCRIPT_ERRORS) return;
+    seen.add(key);
+    let source = "";
+    try { source = file ? new URL(file, window.location.href).pathname.slice(0, 200) : ""; } catch { /* unreadable */ }
+    trackFp("js_error", {
+      metadata: { error_code: kind, error_name: name.slice(0, 60), message, source_file: source, line },
+    });
+  };
+
+  const onError = (event: ErrorEvent) => record("js_error", event.error ?? event.message, event.filename, event.lineno);
+  const onRejection = (event: PromiseRejectionEvent) => record("unhandled_rejection", event.reason);
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
   };
 }

@@ -54,6 +54,7 @@ import { Route as ApiParshaAudioBookUploadRouteImport } from './routes/api/parsh
 import { Route as ApiParshaSongUploadRouteImport } from './routes/api/parsha-song-upload'
 import { Route as ApiPrivacyRegionRouteImport } from './routes/api/privacy-region'
 import { Route as ApiSiteVersionRouteImport } from './routes/api/site-version'
+import { Route as ApiSongDownloadRouteImport } from './routes/api/song-download'
 import { Route as ApiTrackDownloadRouteImport } from './routes/api/track-download'
 import { Route as ApiTrackSearchRouteImport } from './routes/api/track-search'
 import { Route as ApiTrackViewRouteImport } from './routes/api/track-view'
@@ -303,6 +304,11 @@ const ApiSiteVersionRoute = ApiSiteVersionRouteImport.update({
   path: '/api/site-version',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSongDownloadRoute = ApiSongDownloadRouteImport.update({
+  id: '/api/song-download',
+  path: '/api/song-download',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTrackDownloadRoute = ApiTrackDownloadRouteImport.update({
   id: '/api/track-download',
   path: '/api/track-download',
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/api/parsha-song-upload': typeof ApiParshaSongUploadRoute
   '/api/privacy-region': typeof ApiPrivacyRegionRoute
   '/api/site-version': typeof ApiSiteVersionRoute
+  '/api/song-download': typeof ApiSongDownloadRoute
   '/api/track-download': typeof ApiTrackDownloadRoute
   '/api/track-search': typeof ApiTrackSearchRoute
   '/api/track-view': typeof ApiTrackViewRoute
@@ -523,6 +530,7 @@ export interface FileRoutesByTo {
   '/api/parsha-song-upload': typeof ApiParshaSongUploadRoute
   '/api/privacy-region': typeof ApiPrivacyRegionRoute
   '/api/site-version': typeof ApiSiteVersionRoute
+  '/api/song-download': typeof ApiSongDownloadRoute
   '/api/track-download': typeof ApiTrackDownloadRoute
   '/api/track-search': typeof ApiTrackSearchRoute
   '/api/track-view': typeof ApiTrackViewRoute
@@ -592,6 +600,7 @@ export interface FileRoutesById {
   '/api/parsha-song-upload': typeof ApiParshaSongUploadRoute
   '/api/privacy-region': typeof ApiPrivacyRegionRoute
   '/api/site-version': typeof ApiSiteVersionRoute
+  '/api/song-download': typeof ApiSongDownloadRoute
   '/api/track-download': typeof ApiTrackDownloadRoute
   '/api/track-search': typeof ApiTrackSearchRoute
   '/api/track-view': typeof ApiTrackViewRoute
@@ -662,6 +671,7 @@ export interface FileRouteTypes {
     | '/api/parsha-song-upload'
     | '/api/privacy-region'
     | '/api/site-version'
+    | '/api/song-download'
     | '/api/track-download'
     | '/api/track-search'
     | '/api/track-view'
@@ -730,6 +740,7 @@ export interface FileRouteTypes {
     | '/api/parsha-song-upload'
     | '/api/privacy-region'
     | '/api/site-version'
+    | '/api/song-download'
     | '/api/track-download'
     | '/api/track-search'
     | '/api/track-view'
@@ -798,6 +809,7 @@ export interface FileRouteTypes {
     | '/api/parsha-song-upload'
     | '/api/privacy-region'
     | '/api/site-version'
+    | '/api/song-download'
     | '/api/track-download'
     | '/api/track-search'
     | '/api/track-view'
@@ -867,6 +879,7 @@ export interface RootRouteChildren {
   ApiParshaSongUploadRoute: typeof ApiParshaSongUploadRoute
   ApiPrivacyRegionRoute: typeof ApiPrivacyRegionRoute
   ApiSiteVersionRoute: typeof ApiSiteVersionRoute
+  ApiSongDownloadRoute: typeof ApiSongDownloadRoute
   ApiTrackDownloadRoute: typeof ApiTrackDownloadRoute
   ApiTrackSearchRoute: typeof ApiTrackSearchRoute
   ApiTrackViewRoute: typeof ApiTrackViewRoute
@@ -1205,6 +1218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/song-download': {
+      id: '/api/song-download'
+      path: '/api/song-download'
+      fullPath: '/api/song-download'
+      preLoaderRoute: typeof ApiSongDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/track-download': {
       id: '/api/track-download'
       path: '/api/track-download'
@@ -1414,6 +1434,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiParshaSongUploadRoute: ApiParshaSongUploadRoute,
   ApiPrivacyRegionRoute: ApiPrivacyRegionRoute,
   ApiSiteVersionRoute: ApiSiteVersionRoute,
+  ApiSongDownloadRoute: ApiSongDownloadRoute,
   ApiTrackDownloadRoute: ApiTrackDownloadRoute,
   ApiTrackSearchRoute: ApiTrackSearchRoute,
   ApiTrackViewRoute: ApiTrackViewRoute,
