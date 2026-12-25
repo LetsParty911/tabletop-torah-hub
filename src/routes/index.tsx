@@ -22,6 +22,8 @@ import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
 import { HomepageShare } from "@/components/HomepageShare";
 
+import { FeaturedSongBanner } from "@/components/FeaturedSong";
+import { FEATURED_SONG } from "@/lib/featured-song";
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getCurrentHiddenGem } from "@/lib/hidden-gems.functions";
@@ -936,6 +938,7 @@ function Index() {
             )}
           </div>
         </section>
+        {readingDate === FEATURED_SONG.readingDate && <FeaturedSongBanner />}
         <div className="order-3 flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
         <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
