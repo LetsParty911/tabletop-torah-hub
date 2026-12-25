@@ -44,7 +44,11 @@ function ArchiveError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     console.error("Archive load error", error);
-    if (!isStaleBuildError(error)) return;
+    // An outdated page reloads itself below; only real load failures are counted.
+    if (!isStaleBuildError(error)) {
+      trackFp("error", { metadata: { kind: "archive_failed" } });
+      return;
+    }
     let storage: Storage | null = null;
     try { storage = window.sessionStorage; } catch { storage = null; }
     if (claimHardReload(window.location.href, storage)) window.location.reload();

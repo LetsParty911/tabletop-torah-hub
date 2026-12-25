@@ -278,8 +278,11 @@ async function loadCurrentWeek(): Promise<LoaderData> {
 export const Route = createFileRoute("/")({
   component: Index,
   loader: () => loadCurrentWeek(),
-  errorComponent: ({ error }) => {
+  errorComponent: function HomeLoadError({ error }) {
     console.error("Home load error", error);
+    useEffect(() => {
+      trackFp("error", { metadata: { kind: "weekly_collection_failed" } });
+    }, []);
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="parchment-frame max-w-md w-full">
@@ -419,6 +422,7 @@ function Index() {
   const [rawResources, setResources] = useState<Resource[]>(loaderData.resources ?? []);
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
+  const refreshFailureReported = useRef(false);
   const resources = useMemo(() => {
     const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
     return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
@@ -458,6 +462,11 @@ function Index() {
         setCollectionCheckedAt(Date.now());
       } catch (error) {
         console.error("Failed to refresh current collection", failureKind(error));
+        // Once per visit: the list on screen stays usable, so this is not repeated every minute.
+        if (!refreshFailureReported.current) {
+          refreshFailureReported.current = true;
+          trackFp("error", { metadata: { kind: "weekly_refresh_failed" } });
+        }
       }
     };
     // One in-flight refresh per mounted route; fresh SSR need not immediately

@@ -23,6 +23,14 @@ const BARE_PARSHA_SLUGS = new Set(
 
 type LegacyRedirect = { status: 301 | 302; location: string };
 
+// Short links served elsewhere (routes and the Sender.net middleware). A copy
+// with punctuation glued on is sent to the clean address, so that handler and
+// its click record run once, exactly as for an untouched link.
+const SHORT_LINK_PATHS = new Set([
+  "/wa", "/st", "/l", "/wap", "/wam", "/waz", "/s", "/j", "/r",
+  "/sn-family", "/sn-children", "/sn-deeper", "/sn-main", "/sn-footer",
+]);
+
 // Referral and campaign labels a shared parsha link may legitimately carry:
 // the campaign tags plus the click identifiers and "ref" label that social
 // networks, ad platforms and partner sites add. Nothing else is forwarded, so
@@ -61,16 +69,15 @@ export function getLegacyPublicRedirect(
   const url = new URL(requestUrl);
   const path = url.pathname.replace(/\/$/, "").toLowerCase();
 
-  // The URL parser percent-encodes the word joiner (U+2060) and replacement
-  // character (U+FFFD) seen after /k in shared links. Match only these suffixes.
-  if (
-    path === "/k" || path === "/k*" || path === "/k%2a" ||
-    path === "/k%e2%81%a0" || path === "/k%ef%bf%bd" || path === "/k%e2%81%a0%ef%bf%bd"
-  ) {
+  const cleaned = stripSharedLinkSuffix(path);
+  if (cleaned === "/k") {
     return { status: 302, location: K_REDIRECT_TARGET };
   }
-  if (path === "/sn") {
+  if (cleaned === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
+  }
+  if (cleaned !== path && SHORT_LINK_PATHS.has(cleaned)) {
+    return { status: 302, location: SITE + cleaned };
   }
   if (path === "/sn-miketz-5787") {
     return { status: 302, location: SITE + "/?utm_source=sender.net&utm_medium=email&utm_campaign=miketz_zos_chanukah_5787" };
@@ -79,7 +86,7 @@ export function getLegacyPublicRedirect(
     return { status: 302, location: SITE + "/?utm_source=ourkehilla&utm_medium=referral&utm_campaign=miketz_zos_chanukah_5787" };
   }
 
-  const outreachSource = BEIT_SHEMESH_SOURCES.get(stripSharedLinkSuffix(path));
+  const outreachSource = BEIT_SHEMESH_SOURCES.get(cleaned);
   if (outreachSource) {
     return {
       status: 302,

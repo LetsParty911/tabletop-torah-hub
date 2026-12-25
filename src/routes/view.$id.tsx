@@ -15,6 +15,7 @@ import { resolveHebcalParsha } from "@/lib/hebcal";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
 import { trackEvent } from "@/lib/analytics";
 import { trackFp } from "@/lib/first-party-analytics";
+import { frameShowsErrorPage } from "@/lib/pdf-preview-frame";
 import { audienceDisplay } from "@/lib/audience";
 import { formatTypeLabel } from "@/lib/format-labels";
 import { formatReadingLabel } from "@/lib/parshiyos";
@@ -228,7 +229,8 @@ function ViewPdf() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   // Related links reuse this page; reset per-PDF state so the next PDF's preview is shown.
-  useEffect(() => { setIframeLoaded(false); setThumbFailed(false); }, [pdf.id]);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  useEffect(() => { setIframeLoaded(false); setThumbFailed(false); setPreviewFailed(false); }, [pdf.id]);
   const canEmbed = mounted && !isMobile;
 
   usePrewarmDownloads([pdf.id]);
@@ -251,10 +253,20 @@ function ViewPdf() {
       publisher: publication?.publisher ?? pdf.publisher ?? null,
       parsha: pdf.parsha_key ?? null,
       jewish_year: pdf.jewish_year ?? null,
+      // The frame finished loading a redirect to the file. That is not proof
+      // that the pages rendered or were read.
       metadata: { viewer_kind: "embedded_iframe", evidence: "iframe_load" },
     });
   };
 
+  const trackPreviewFailure = () => {
+    trackFp("error", {
+      publication_id: pdf.id,
+      publication_title: pdf.title,
+      parsha: pdf.parsha_key ?? null,
+      metadata: { kind: "pdf_preview_failed", viewer_kind: "embedded_iframe" },
+    });
+  };
 
   const norm = (v: string | null | undefined) => (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   const chosenSummary = (pdf.summary_full?.trim() || pdf.summary_quick?.trim() || "") as string;
@@ -404,7 +416,16 @@ function ViewPdf() {
                 Preview
               </h2>
               <p className="mb-3 text-sm text-muted-foreground">Use the viewer’s zoom controls to adjust text size. To save a copy with a descriptive filename, use Download PDF above.</p>
-              {!iframeLoaded && (
+              {previewFailed && (
+                <div role="alert" className="rounded-md border border-destructive/40 bg-background px-3 py-3 text-sm text-primary">
+                  <p>The preview didn’t load. Try again, or use Download PDF above.</p>
+                  <button type="button" className="mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-2"
+                    onClick={() => { setPreviewFailed(false); setIframeLoaded(false); }}>
+                    Try the preview again
+                  </button>
+                </div>
+              )}
+              {!iframeLoaded && !previewFailed && (
                 <p role="status" className="mb-3 flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-sm text-primary">
                   <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" />
                   Loading PDF preview… You can also use Download PDF above.
@@ -412,7 +433,7 @@ function ViewPdf() {
               )}
               {/* Keyed per PDF: changing an existing iframe's src adds a hidden history
                   entry, so browser Back would only rewind the iframe and leave this page. */}
-              <iframe
+              {!previewFailed && <iframe
                 key={pdf.id}
                 src={viewerSrc}
                 title={`Embedded PDF viewer: ${pdf.title}`}
@@ -420,6 +441,11 @@ function ViewPdf() {
                 ref={iframeRef}
                 onLoad={() => {
                   setIframeLoaded(true);
+                  if (frameShowsErrorPage(iframeRef.current)) {
+                    setPreviewFailed(true);
+                    trackPreviewFailure();
+                    return;
+                  }
                   trackCanonicalPdfOpen();
                 }}
                 onFocus={() => {
@@ -432,7 +458,7 @@ function ViewPdf() {
                     parsha: pdf.parsha_key ?? null,
                   });
                 }}
-              />
+              />}
             </>
           ) : (
             <div className="rounded-lg border border-accent/40 bg-accent/10 p-6 text-center">

@@ -98,7 +98,7 @@ describe("legacy public redirects", () => {
     }
     // Other pages are untouched by the suffix rule.
     expect(getLegacyPublicRedirect(origin + "/archive.")).toBeUndefined();
-    expect(getLegacyPublicRedirect(origin + "/sn.")).toBeUndefined();
+    // /sn now gets the same cleanup as every other short link (see below).
   });
   it("sends a bare parsha name to its parsha page and nothing else", () => {
     expect(getLegacyPublicRedirect(origin + "/vayechi")).toEqual({ status: 302, location: origin + "/parsha/vayechi" });
@@ -278,6 +278,40 @@ describe("a reader link missing its ID", () => {
     const id = "32a4de33-4e3e-49fe-b658-1db8410ae827";
     for (const path of ["/view/" + id, "/view/" + id + "/pdf", "/view/" + id + "/download", "/viewer"]) {
       expect(getLegacyPublicRedirect(origin + path), path).toBeUndefined();
+    }
+  });
+});
+
+describe("short links shared with punctuation", () => {
+  const suffixes = ["*", ".", ",", "!", ")", "_", "%2A", "%E2%80%8F", "%E2%81%A0"];
+  const codes = ["wa", "st", "l", "wap", "wam", "waz", "s", "j", "r", "sn-family", "sn-footer"];
+
+  it.each(codes)("sends /%s with trailing junk to the clean short link", (code) => {
+    for (const suffix of suffixes) {
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com/${code}${suffix}`)).toEqual({
+        status: 302,
+        location: `https://torahforthetable.com/${code}`,
+      });
+    }
+  });
+
+  it("leaves the clean links to their own handlers, so nothing loops", () => {
+    for (const code of codes) {
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com/${code}`)).toBeUndefined();
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com/${code}/`)).toBeUndefined();
+    }
+  });
+
+  it("keeps the fixed targets for /k and /sn with the same junk", () => {
+    for (const suffix of ["", ".", "*", "%E2%81%A0"]) {
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com/k${suffix}`)?.location).toContain("utm_campaign=ourkehilla");
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com/sn${suffix}`)?.location).toContain("utm_campaign=toldos_5787");
+    }
+  });
+
+  it("does not treat other addresses as short links", () => {
+    for (const path of ["/wax", "/start.", "/about.", "/sn-other.", "/view."]) {
+      expect(getLegacyPublicRedirect(`https://torahforthetable.com${path}`)).toBeUndefined();
     }
   });
 });
