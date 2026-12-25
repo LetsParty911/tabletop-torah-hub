@@ -15,7 +15,7 @@ function installSteps() {
   return 'Open your browser menu and look for "Install" or "Add to Dock". If you don\'t see it, bookmark this page.';
 }
 
-export function InstallAppButton({ className }: { className?: string }) {
+export function InstallAppButton({ compact = false }: { compact?: boolean }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
   const [help, setHelp] = useState<string | null>(null);
@@ -45,7 +45,11 @@ export function InstallAppButton({ className }: { className?: string }) {
   if (hidden) return null;
 
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
+    <div
+      className={
+        compact ? "relative ml-auto shrink-0 md:ml-0" : "flex flex-col items-center gap-2 text-center"
+      }
+    >
       <button
         type="button"
         onClick={async () => {
