@@ -19,3 +19,18 @@ export function scrollToWeeklyCollection(): void {
   });
   target.focus({ preventScroll: true });
 }
+/** Menu entries for the homepage's saved features, reachable from any page. */
+export const MY_TABLE_ANCHOR = "my-shabbos-table";
+export const MY_FAVORITES_ANCHOR = "my-favorites";
+export const PERSONAL_VIEW_REQUEST = "tftt:personal-view";
+export type PersonalView = typeof MY_TABLE_ANCHOR | typeof MY_FAVORITES_ANCHOR;
+
+export function personalViewFromHash(hash: string): PersonalView | null {
+  const value = hash.replace(/^#/, "");
+  return value === MY_TABLE_ANCHOR || value === MY_FAVORITES_ANCHOR ? value : null;
+}
+
+/** For a repeat tap on the homepage, where the address may not change. */
+export function requestPersonalView(view: PersonalView): void {
+  document.dispatchEvent(new CustomEvent(PERSONAL_VIEW_REQUEST, { detail: view }));
+}

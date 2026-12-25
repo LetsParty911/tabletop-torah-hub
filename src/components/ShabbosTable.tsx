@@ -52,7 +52,7 @@ export function useShabbosTable(week: string, issues: TableIssue[]) {
     save(removing ? ids.filter(i => i !== id) : [...ids, id]);
     trackFp(removing ? "my_table_remove" : "my_table_add", { metadata: { feature: "shabbos_table", issue_id: id } });
   }
-  function openTable(nextOpen: boolean, placement: "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" = "collection_nav", count = ids.length) {
+  function openTable(nextOpen: boolean, placement: "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" | "menu" = "collection_nav", count = ids.length) {
     if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
     else if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count: ids.length } });
     setOpen(nextOpen);

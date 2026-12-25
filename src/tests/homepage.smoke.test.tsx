@@ -84,6 +84,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
+import { requestPersonalView } from "@/lib/weekly-navigation";
 import { listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
@@ -976,4 +977,21 @@ it("remembers the list layout on this device and resets it on request", () => {
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(document.getElementById("weekly-publication-list")!.dataset["view"]).toBe("card");
   expect(window.localStorage.getItem("tftt.weekly-preferences.v1")).toBeNull();
+});
+
+it("opens My Shabbos Table and My Favorites from the menu addresses", async () => {
+  window.localStorage.removeItem("tftt.shabbos-table.v1");
+  setHomepage(false);
+  state.location = { href: "/#my-shabbos-table", hash: "my-shabbos-table", state: {} };
+  render(<Homepage />);
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Continue browsing" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // A repeat tap leaves the address unchanged, so it arrives as a request.
+  act(() => requestPersonalView("my-shabbos-table"));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Continue browsing" }));
+  act(() => requestPersonalView("my-favorites"));
+  expect(screen.getByText("Showing My Favorites only")).toBeTruthy();
+  state.location = { href: "/", hash: "", state: {} };
 });

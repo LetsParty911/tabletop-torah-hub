@@ -45,7 +45,7 @@ import { weeklyPublicationFilterName } from "@/lib/publication-filter";
 import { Button } from "@/components/ui/button";
 import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { WEEKLY_LENGTH_OPTIONS, FAVORITE_SERIES_STORAGE_KEY, currentDiscussionQuestion, followingShabbosDate, isOneOrTwoPages, matchesWeeklyLength, parseFavoriteSeries, toggleFavoriteSeries, validFavoriteSeriesId, type WeeklyLengthFilter } from "@/lib/weekly-reader-tools";
-import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST } from "@/lib/weekly-navigation";
+import { isWeeklyCollectionHash, scrollToWeeklyCollection, WEEKLY_COLLECTION_REQUEST, MY_TABLE_ANCHOR, PERSONAL_VIEW_REQUEST, personalViewFromHash, type PersonalView } from "@/lib/weekly-navigation";
 import { publicFilterTone, PUBLIC_FILTER_FIELD_TONE } from "@/lib/public-filter-styles";
 import { PdfCoverThumbnail } from "@/components/PdfCoverThumbnail";
 import { trackHomepageJourneyStart, useHomepageSectionImpression } from "@/hooks/use-homepage-section-impression";
@@ -851,6 +851,31 @@ function Index() {
   useEffect(() => {
     if (collectionScrollRequest > 0 && showCompleteCollection) scrollToWeeklyCollection();
   }, [collectionScrollRequest, showCompleteCollection]);
+
+  // Menu links open the table or favorites once saved choices have loaded.
+  const [personalView, setPersonalView] = useState<PersonalView | null>(null);
+  useEffect(() => {
+    const view = personalViewFromHash(collectionHash);
+    if (view) setPersonalView(view);
+  }, [locationHref]);
+  useEffect(() => {
+    const onRequest = (event: Event) => setPersonalView((event as CustomEvent<PersonalView>).detail);
+    document.addEventListener(PERSONAL_VIEW_REQUEST, onRequest);
+    return () => document.removeEventListener(PERSONAL_VIEW_REQUEST, onRequest);
+  }, []);
+  useEffect(() => {
+    if (!personalView) return;
+    setPersonalView(null);
+    if (personalView === MY_TABLE_ANCHOR) {
+      table.setOpen(true, "menu");
+      return;
+    }
+    clearFilters();
+    setFavoritesOnly(true);
+    setShowAllResources(true);
+    setCollectionScrollRequest(n => n + 1);
+    trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "menu" } });
+  }, [personalView]);
 
   const releaseAt = weeklyReleaseAt(readingDate);
   const releaseDateLabel = releaseAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(releaseAt) : "Thursday";

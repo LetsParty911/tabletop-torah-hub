@@ -8,7 +8,7 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { requestWeeklyCollection } from "@/lib/weekly-navigation";
+import { requestWeeklyCollection, requestPersonalView, MY_TABLE_ANCHOR, MY_FAVORITES_ANCHOR } from "@/lib/weekly-navigation";
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { registerPwa } from "@/pwa-register";
@@ -443,6 +443,9 @@ function SiteNav() {
             <DropdownMenu>
               <DropdownMenuTrigger className={`${linkCls} ${exploreActive ? activeCls : ""} inline-flex items-center gap-1`}>Explore <ChevronDown className="h-4 w-4" aria-hidden="true" /></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
+                <DropdownMenuItem asChild><Link to="/" hash={MY_TABLE_ANCHOR} onClick={() => { if (pathname === "/") requestPersonalView(MY_TABLE_ANCHOR); }}>My Shabbos Table</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/" hash={MY_FAVORITES_ANCHOR} onClick={() => { if (pathname === "/") requestPersonalView(MY_FAVORITES_ANCHOR); }}>My Favorites</Link></DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha">Browse by Parsha</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/divrei-torah-parsha" hash="yom-tov">Browse by Yom Tov</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/publications">Browse by Publication</Link></DropdownMenuItem>
@@ -505,6 +508,8 @@ function SiteNav() {
             <SearchForm mobile />
             <div className="grid gap-1">
               <Link to="/" hash="this-weeks-collection" onClick={() => { setMobileOpen(false); if (pathname === "/") requestWeeklyCollection(); }} className={mobileLinkCls}>This Week</Link>
+              <Link to="/" hash={MY_TABLE_ANCHOR} onClick={() => { setMobileOpen(false); if (pathname === "/") requestPersonalView(MY_TABLE_ANCHOR); }} className={mobileLinkCls}>My Shabbos Table</Link>
+              <Link to="/" hash={MY_FAVORITES_ANCHOR} onClick={() => { setMobileOpen(false); if (pathname === "/") requestPersonalView(MY_FAVORITES_ANCHOR); }} className={mobileLinkCls}>My Favorites</Link>
               <Link to="/archive" className={mobileLinkCls}>Search Past Editions</Link>
               <Link to="/divrei-torah-parsha" className={mobileLinkCls}>Browse by Parsha</Link>
               <Link to="/divrei-torah-parsha" hash="yom-tov" className={mobileLinkCls}>Browse by Yom Tov</Link>
