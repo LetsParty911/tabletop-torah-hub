@@ -20,6 +20,7 @@ import {
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
+import { notFoundContext } from "@/lib/not-found-context";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
 import { VisitorWelcome } from "@/components/VisitorWelcome";
@@ -148,7 +149,15 @@ function AuthRedirectHandler() {
 function NotFoundComponent() {
   useEffect(() => {
     if (typeof document === "undefined") return;
-    trackFp("error", { metadata: { error_code: "not_found", status: 404 } });
+    trackFp("error", {
+      metadata: {
+        error_code: "not_found",
+        status: 404,
+        // document.referrer describes the page load; in-app navigation keeps
+        // the address the reader arrived from.
+        ...notFoundContext(window.location.pathname, document.referrer, window.location.origin),
+      },
+    });
     const previousTitle = document.title;
     document.title = "Page Not Found — Torah For The Table";
     let tag = document.querySelector('meta[name="robots"][data-notfound="1"]') as HTMLMetaElement | null;

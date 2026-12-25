@@ -1,3 +1,5 @@
+import { isTestHost, isTestSiteRequest } from "@/lib/test-traffic";
+
 /**
  * Diagnostic only: records that the application issued a valid redirect (302)
  * or returned a status error for /view/$id/pdf. It NEVER proves the CDN
@@ -145,7 +147,7 @@ export async function writePdfOutcome(
 ): Promise<boolean> {
   try {
     const c = readCorrelation(request);
-    if (!c) return false;
+    if (!c || isTestSiteRequest(request)) return false;
     if (deps.isAutomated(request.headers.get("user-agent") ?? "")) return false;
     const internal = await deps.isInternal(request).catch(() => false);
     if (internal) return false;
@@ -197,7 +199,7 @@ export function directRequestClass(request: Request): DirectRequestClass | null 
   try { url = new URL(request.url); } catch { return null; }
   if (url.searchParams.get("admin") === "1") return null;
   const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".lovableproject.com") || host.includes("preview--")) return null;
+  if (isTestHost(host)) return null;
   const h = request.headers;
   const purpose = `${h.get("sec-purpose") ?? ""} ${h.get("purpose") ?? ""} ${h.get("x-purpose") ?? ""} ${h.get("x-moz") ?? ""}`.toLowerCase();
   if (/prefetch|prerender|preview/.test(purpose)) return null;

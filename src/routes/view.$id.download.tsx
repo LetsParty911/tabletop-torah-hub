@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readCorrelation, recordDirectDownloadRedirect, recordDownloadRouteFailure, resolveWaitUntil, runInBackground } from "@/lib/pdf-route-diagnostics.server";
 import { buildDownloadServedRow, type DownloadCatalogRow } from "@/lib/download-served";
+import { isTestSiteRequest } from "@/lib/test-traffic";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { buildDownloadFilename } from "@/lib/download-filename";
@@ -41,7 +42,8 @@ async function recordDownloadServed(
 ): Promise<void> {
   try {
     const correlation = readCorrelation(request);
-    if (!correlation) return; // Only correlate genuine, tagged download actions.
+    // Only correlate genuine, tagged download actions from the real site.
+    if (!correlation || isTestSiteRequest(request)) return;
     const { sid: sessionId, vid: visitorId } = correlation;
 
     const { isAutomatedAgent } = await import("@/lib/request-telemetry.server");
