@@ -6,7 +6,7 @@ describe("truthful PDF report terminology", () => {
   it("distinguishes clicks, viewer loads, requests, redirects and print intent", () => {
     expect(pdfEventLabel("publication_click", { action: "open_pdf" })).toBe("Open PDF click (attempted open)");
     expect(pdfEventLabel("publication_click")).not.toBe("Open PDF click (attempted open)");
-    expect(pdfEventLabel("pdf_open")).toBe("PDF viewer loads");
+    expect(pdfEventLabel("pdf_open")).toBe("Automatic desktop viewer loads");
     expect(pdfEventLabel("download")).toBe("Download request/action");
     expect(pdfEventLabel("download_served")).toContain("not confirmed download");
     expect(pdfEventLabel("pdf_route_result", { http_status: 302 })).toBe("PDF redirect issued (not confirmed download)");
@@ -26,7 +26,7 @@ describe("truthful PDF report terminology", () => {
     for (const file of ["OwnerSummary", "AdminAnalyticsReport"]) {
       const source = readFileSync(`src/components/admin/${file}.tsx`, "utf8");
       expect(source).toContain('label="Distinct PDFs clicked"');
-      expect(source).toContain('label="PDF viewer loads"');
+      expect(source).toContain('label="Automatic desktop viewer loads"');
       expect(source).not.toContain('label="Unique PDFs opened"');
       expect(source).not.toContain('label="PDF viewer opens"');
       expect(source).toContain("PDF_REPORTING.usedTorahDefinition");

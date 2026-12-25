@@ -43,6 +43,6 @@ export default defineConfig({
     "src/lib/pdf-middleware-timing.test.ts",
     "src/lib/visitor-feedback.test.ts", "src/lib/visitor-feedback-email.test.ts", "src/lib/weekly-featured-pick.test.ts", "src/lib/weekly-reminder.test.ts",
     "src/components/WeeklyEngagementReminder.test.tsx",
-    "src/lib/pdf-content-search.test.ts", "src/components/PdfContentSearch.test.tsx",
+    "src/lib/pdf-analytics-remediation.test.ts", "src/lib/pdf-content-search.test.ts", "src/components/PdfContentSearch.test.tsx",
   ] },
 });

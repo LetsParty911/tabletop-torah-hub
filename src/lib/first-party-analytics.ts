@@ -578,12 +578,14 @@ function send(events: WirePayload[]): void {
   }
 }
 
-// One delayed, non-blocking retry for failed session_start writes. event_id is
-// unique server-side, so a retry can never double-count.
+// One delayed, non-blocking retry when the fetch fallback fails. A beacon gives
+// no response, so it cannot be retried. event_id is unique server-side, so a
+// retry can never double-count.
+const RETRYABLE: ReadonlySet<unknown> = new Set(["session_start", "publication_click", "download"]);
 const retried = new Set<string>();
 function scheduleRetry(events: WirePayload[]): void {
   const pending = events.filter(
-    (e) => e["event_name"] === "session_start" && !retried.has(String(e["event_id"])),
+    (e) => RETRYABLE.has(e["event_name"]) && !retried.has(String(e["event_id"])),
   );
   if (!pending.length) return;
   pending.forEach((e) => retried.add(String(e["event_id"])));

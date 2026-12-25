@@ -2,6 +2,7 @@ import { SmallPdfImage } from "@/components/SmallPdfImage";
 import { useState } from "react";
 import { FileText } from "lucide-react";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
+import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { resolveListingCover, type ListingCoverContext } from "@/lib/originals-promotion";
 
@@ -71,7 +72,7 @@ export function PdfCoverThumbnail({
       rel="nofollow noopener noreferrer"
       title={`Open PDF: ${title}`}
       aria-label={pdfActionLabel("open", title, parsha, jewishYear)}
-      onClick={(event) =>
+      {...pdfLinkHandlers(href, (event) =>
         recordPdfAction(
           event,
           "open_pdf",
@@ -86,8 +87,8 @@ export function PdfCoverThumbnail({
             jewishYear: jewishYear ?? null,
           },
           "thumbnail",
-        )
-      }
+        ),
+      )}
       className={`block ${dimensions} shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
     >
       <SmallPdfImage

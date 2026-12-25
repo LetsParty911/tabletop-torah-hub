@@ -2,6 +2,7 @@ import { BookOpen, Download } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
+import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
 
 type DownloadToPrintButtonProps = {
@@ -120,7 +121,7 @@ export function DownloadToPrintButton({
       <a
         href={openHref}
         target="_blank"
-        onClick={(event) => { recordOpen(event, "open_pdf"); onClick?.(); }}
+        {...pdfLinkHandlers(openHref, (event) => { recordOpen(event, "open_pdf"); onClick?.(); })}
         rel="nofollow noopener noreferrer"
         aria-label={pdfActionLabel("open", title, parsha, jewishYear ?? labelYear)}
         className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -131,7 +132,7 @@ export function DownloadToPrintButton({
       {showDownload && publicationId && (
         <a
           href={pdfActionHrefs(publicationId).download}
-          onClick={(event) => recordOpen(event, "download")}
+          {...pdfLinkHandlers(pdfActionHrefs(publicationId).download, (event) => recordOpen(event, "download"))}
           aria-label={pdfActionLabel("download", title, parsha, jewishYear ?? labelYear)}
           title="Download PDF to save or print"
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-accent/50 bg-background px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-accent/10"

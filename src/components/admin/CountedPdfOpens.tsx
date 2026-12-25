@@ -39,7 +39,7 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
       <div>
         <h3 className="font-serif text-lg font-semibold text-primary">Counted PDF attempted opens</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Deliberate Open PDF clicks plus historical download actions, from likely-human visitors only, with no per-visitor action limit across visits and PDFs. Attempted opens — not proof the file loaded or was read. PDF viewer loads (automatic) ({access.automaticPreviews}) are never counted.
+          Deliberate Open PDF clicks plus historical download actions, from likely-human visitors only, with no per-visitor action limit across visits and PDFs. Attempted opens — not proof the file loaded or was read. Automatic desktop viewer loads ({access.automaticPreviews}) are never counted.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -71,13 +71,13 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
         </p>
         {byDevice.length > 0 && (
           <div>
-            <h4 className="text-sm font-semibold">PDFs reached by device (visits)</h4>
+            <h4 className="text-sm font-semibold">PDF redirects and viewer loads by device (visits)</h4>
             <p className="mt-1 text-xs text-muted-foreground">
-              Phones usually open a PDF straight from the Open PDF button, which shows as a redirect rather than a viewer load. Read “Reached a PDF” to compare devices fairly: it counts each visit once, whether it was sent to a PDF, loaded the viewer, or both.
+              Phones usually open a PDF straight from the Open PDF button, which shows as a redirect rather than a viewer load. “Redirect or viewer load” counts each visit once, whether it was sent to a PDF, loaded the viewer, or both. Neither proves a PDF appeared or was read.
             </p>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[520px] text-left text-xs">
-                <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Device</th><th className="pr-2">Visits</th><th className="pr-2">Attempted open</th><th className="pr-2">Sent to a PDF (redirect)</th><th className="pr-2">Viewer loaded</th><th>Reached a PDF</th></tr></thead>
+                <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Device</th><th className="pr-2">Visits</th><th className="pr-2">Attempted open</th><th className="pr-2">Sent to a PDF (redirect)</th><th className="pr-2">Viewer loaded</th><th>Redirect or viewer load</th></tr></thead>
                 <tbody className="divide-y divide-border">
                   {byDevice.map((d) => (
                     <tr key={d.device}><td className="py-1 pr-2 capitalize">{d.device}</td><td className="pr-2">{d.sessions}</td><td className="pr-2">{formatCountRate(d.attemptedOpen, d.sessions)}</td><td className="pr-2">{formatCountRate(d.sentToPdf, d.sessions)}</td><td className="pr-2">{formatCountRate(d.viewerLoaded, d.sessions)}</td><td className="font-semibold">{formatCountRate(d.reachedPdf, d.sessions)}</td></tr>

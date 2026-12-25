@@ -14,6 +14,7 @@ import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
+import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";
 import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
@@ -961,7 +962,7 @@ function Index() {
                     target="_blank"
                     rel="nofollow noopener noreferrer"
                     aria-label={`Read this week’s pick: ${displayTitle(featuredPick)}`}
-                    onClick={event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
+                    {...pdfLinkHandlers(pdfActionHrefs(featuredPick.id).open, event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
                       publicationId: featuredPick.id,
                       publicationName: displayPublicationName(featuredPick),
                       publicationTitle: displayTitle(featuredPick),
@@ -969,7 +970,7 @@ function Index() {
                       publisher: featuredPick.publisher,
                       parsha: featuredPick.parsha_key ?? displayedParshaKey,
                       jewishYear: featuredPick.jewish_year ?? null,
-                    })}
+                    }))}
                     className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Read this week’s pick
@@ -988,7 +989,7 @@ function Index() {
                         target="_blank"
                         rel="nofollow noopener noreferrer"
                         aria-label={`${isFallback && key === "gem" ? "Hidden Gem" : label} ${seriesTitle} — open PDF`}
-                        onClick={event => recordPdfAction(event, "open_pdf", href, {
+                        {...pdfLinkHandlers(href, event => recordPdfAction(event, "open_pdf", href, {
                           publicationId: resource.id,
                           publicationName: displayPublicationName(resource),
                           publicationTitle: displayTitle(resource),
@@ -996,7 +997,7 @@ function Index() {
                           publisher: resource.publisher,
                           parsha: resource.parsha_key ?? displayedParshaKey,
                           jewishYear: resource.jewish_year ?? null,
-                        })}
+                        }))}
                         className="flex h-full min-h-11 min-w-0 items-center gap-2 rounded-md border border-accent/30 bg-background px-2.5 py-1.5 text-primary transition-colors sm:py-2 hover:border-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent-readable sm:flex" aria-hidden="true">

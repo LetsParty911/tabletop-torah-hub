@@ -7,6 +7,7 @@ import { useState } from "react";
 import { BookOpen } from "lucide-react";
 import { listOriginalEditions } from "@/integrations/supabase/api.functions";
 import { recordPdfAction } from "@/components/DownloadToPrintButton";
+import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import {
   type OriginalEditionCard,
@@ -84,7 +85,7 @@ function OriginalSeriesGrid({ groups, activeSeriesIds }: { groups: OriginalEditi
                       href={pdfActionHrefs(latest.id).open}
                       target="_blank"
                       rel="nofollow noopener noreferrer"
-                      onClick={(event) => trackOpen(event, latest, latestGroup, "button")}
+                      {...pdfLinkHandlers(pdfActionHrefs(latest.id).open, (event) => trackOpen(event, latest, latestGroup, "button"))}
                       className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-accent hover:text-accent-foreground"
                       aria-label={`Open latest PDF: ${series.title}, ${latestGroup.label}`}
                     >Open Latest PDF</a>
@@ -164,7 +165,7 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
       href={pdfActionHrefs(edition.id).open}
       target="_blank"
       rel="nofollow noopener noreferrer"
-      onClick={(event) => trackOpen(event, edition, group, "thumbnail")}
+      {...pdfLinkHandlers(pdfActionHrefs(edition.id).open, (event) => trackOpen(event, edition, group, "thumbnail"))}
       aria-label={`Open PDF in a new tab: ${seriesTitle}, ${group.label}`}
       className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
@@ -210,7 +211,7 @@ function EditionGroup({ group, historical = false }: { group: OriginalEditionGro
               href={pdfActionHrefs(edition.id).open}
               target="_blank"
               rel="nofollow noopener noreferrer"
-              onClick={(event) => trackOpen(event, edition, group, "button")}
+              {...pdfLinkHandlers(pdfActionHrefs(edition.id).open, (event) => trackOpen(event, edition, group, "button"))}
               aria-label={`Open PDF in a new tab: ${promotionSeriesById(edition.seriesId)?.title ?? edition.seriesTitle}, ${group.label}`}
               className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >

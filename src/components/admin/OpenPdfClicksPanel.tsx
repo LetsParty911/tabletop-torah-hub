@@ -35,7 +35,7 @@ export default function OpenPdfClicksPanel({ data }: { data: ReportData }) {
         <div>
           <h3 className="font-serif text-lg font-semibold text-primary">Open PDF clicks</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Deliberate taps on the public Open PDF button ({data.rangeLabel}). Separate from PDF viewer loads (automatic) and download actions.
+            Deliberate taps on the public Open PDF button ({data.rangeLabel}). Separate from Automatic desktop viewer loads and download actions.
             {" "}{s.total} from likely-human visits · {s.rawTotal} raw ({s.excluded} excluded from human headline, including uncertain, internal/test, automation, or unidentified visits) · {s.uniqueVisitors} visitors · {s.uniqueSessions} visits.
           </p>
           <p className="mt-2 text-sm">

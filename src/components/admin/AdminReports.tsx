@@ -29,7 +29,7 @@ function plainText(report: AnyReport): string {
     `People: ${m.people}`,
     `Used Torah: ${m.usedTorah}`,
     `Counted PDF attempted opens: ${m.countedPdfOpens} (human-qualified, no per-visitor cap; ${m.pdfAccessRaw} raw)`,
-    `PDF viewer loads (automatic, not counted): ${m.pdfOpens}`,
+    `Automatic desktop viewer loads (not counted): ${m.pdfOpens}`,
     `Historical download actions (audit, already inside counted attempted opens): ${m.downloads}`,
     `Returning readers: ${m.returningReaders}`,
     `Signups: ${m.signups}`,
@@ -95,7 +95,7 @@ function ReportBody({ report }: { report: AnyReport }) {
 
       {quiet ? (
         <p className="text-sm text-foreground">
-          This period was quiet: no qualified visitors, attempted PDF opens or PDF viewer loads.
+          This period was quiet: no qualified visitors, attempted PDF opens or Automatic desktop viewer loads.
         </p>
       ) : (
         <p className="font-serif text-lg leading-relaxed text-foreground">
@@ -116,7 +116,7 @@ function ReportBody({ report }: { report: AnyReport }) {
       />
 
       <p className="text-xs text-muted-foreground">
-        {m.pdfAccessRaw} raw PDF-access actions; {m.pdfAccessExcludedNonHuman} excluded by the human filter and {m.pdfAccessExcludedNoVisitorId} without a visitor ID. PDF viewer loads (automatic) ({m.pdfOpens}) and historical download actions ({m.downloads}) are shown for audit only.
+        {m.pdfAccessRaw} raw PDF-access actions; {m.pdfAccessExcludedNonHuman} excluded by the human filter and {m.pdfAccessExcludedNoVisitorId} without a visitor ID. Automatic desktop viewer loads ({m.pdfOpens}) and historical download actions ({m.downloads}) are shown for audit only.
       </p>
 
       {report.pdfAccessPublications.length > 0 && (
