@@ -545,10 +545,10 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   const links = within(region).getAllByRole("link");
   expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
     "Read this week’s pick: The Illustrated Parsha",
-    "Open PDF: Family Favorite — Parsha Questions & Answers",
-    "Open PDF: Solve Together — Parsha Puzzles",
-    "Open PDF: A Story to Share — Stories for the Shabbos Table",
-    "Open PDF: This Week's Hidden Gem — Insights from the Chizkuni",
+    "Family Favorite Parsha Questions & Answers — open PDF",
+    "Solve Together Parsha Puzzles — open PDF",
+    "A Story to Share Stories for the Shabbos Table — open PDF",
+    "This Week's Hidden Gem Insights from the Chizkuni — open PDF",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
     "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-8/pdf",

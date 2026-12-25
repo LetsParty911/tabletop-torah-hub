@@ -67,7 +67,7 @@ export function IntroVideoCta({ placement, className = "" }: { placement: Placem
             <span className="block font-sans text-xs font-normal text-primary-foreground/85 sm:text-sm">Watch Our 90-Second Introduction.</span>
           </p>
           <DialogPrimitive.Trigger asChild>
-            <button type="button" data-testid="intro-video-open" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-foreground hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <button type="button" data-testid="intro-video-open" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-gold-decorative px-4 text-sm font-semibold text-primary hover:bg-gold-decorative/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground">
               <Play className="h-4 w-4" aria-hidden="true" fill="currentColor" />
               <span>Watch<span className="sr-only"> our 90-second introduction</span></span>
             </button>
