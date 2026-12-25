@@ -23,7 +23,7 @@ export function AddToCalendarButton({
         Add Thursday reminder to calendar
       </summary>
       <p className="mt-2 text-sm text-muted-foreground">
-        A reminder every Thursday at 8 PM Eastern.
+        A reminder every Thursday at 9 AM Eastern.
       </p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={CHOICE}>

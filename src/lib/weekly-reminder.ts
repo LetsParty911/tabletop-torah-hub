@@ -68,7 +68,7 @@ function icsTimestamp(date: Date): string {
 }
 
 const CALENDAR_TITLE = "Print Divrei Torah for Shabbos";
-const CALENDAR_DETAILS = "This week's Divrei Torah are ready: https://torahforthetable.com/";
+const CALENDAR_DETAILS = "Check the website for this week's Divrei Torah: https://torahforthetable.com/";
 const CALENDAR_ZONE = "America/New_York";
 const WEEKLY_RULE = "FREQ=WEEKLY;BYDAY=TH";
 
@@ -108,8 +108,8 @@ export function weeklyReminderCalendar(readingDate: string | null, now: number):
     // A fixed UID lets calendar apps update the series instead of adding a second one.
     "UID:weekly-collection@torahforthetable.com",
     `DTSTAMP:${icsTimestamp(new Date(now))}`,
-    `DTSTART;TZID=${CALENDAR_ZONE}:${day}T200000`,
-    `DTEND;TZID=${CALENDAR_ZONE}:${day}T201500`,
+    `DTSTART;TZID=${CALENDAR_ZONE}:${day}T090000`,
+    `DTEND;TZID=${CALENDAR_ZONE}:${day}T091500`,
     `RRULE:${WEEKLY_RULE}`,
     `SUMMARY:${CALENDAR_TITLE}`,
     `DESCRIPTION:${CALENDAR_DETAILS}`,
@@ -134,7 +134,7 @@ export function weeklyReminderGoogleUrl(readingDate: string | null, now: number)
     action: "TEMPLATE",
     text: CALENDAR_TITLE,
     details: CALENDAR_DETAILS,
-    dates: `${day}T200000/${day}T201500`,
+    dates: `${day}T090000/${day}T091500`,
     ctz: CALENDAR_ZONE,
     recur: `RRULE:${WEEKLY_RULE}`,
   });

@@ -62,7 +62,7 @@ describe("weekly calendar reminder", () => {
   it("creates a standard standalone event without any subscription fields", () => {
     const calendar = weeklyReminderCalendar("2026-12-05", Date.parse("2026-12-04T15:00:00Z"));
     expect(calendar).toContain("BEGIN:VCALENDAR\r\nVERSION:2.0");
-    expect(calendar).toContain("DTSTART;TZID=America/New_York:20261210T200000");
+    expect(calendar).toContain("DTSTART;TZID=America/New_York:20261210T090000");
     expect(calendar).toContain("RRULE:FREQ=WEEKLY;BYDAY=TH");
     expect(calendar).toContain("SUMMARY:Print Divrei Torah for Shabbos");
     expect(calendar).not.toContain("email");
@@ -73,7 +73,7 @@ describe("weekly calendar reminder", () => {
     const url = new URL(
       weeklyReminderGoogleUrl("2026-12-05", Date.parse("2026-12-04T15:00:00Z"))!,
     );
-    expect(url.searchParams.get("dates")).toBe("20261210T200000/20261210T201500");
+    expect(url.searchParams.get("dates")).toBe("20261210T090000/20261210T091500");
     expect(url.searchParams.get("recur")).toBe("RRULE:FREQ=WEEKLY;BYDAY=TH");
     expect(url.searchParams.get("ctz")).toBe("America/New_York");
   });
