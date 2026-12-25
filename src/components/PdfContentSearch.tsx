@@ -58,13 +58,10 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
   return (
     <section className="rounded-xl border border-accent/30 bg-card/40 p-4 sm:p-5" aria-labelledby="pdf-content-search-heading">
       <h2 id="pdf-content-search-heading" className="font-serif text-lg font-semibold text-primary">Search inside our Divrei Torah</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Pilot: English text in approved Torah For The Table Originals for Miketz 5787. Search by topic, name, or a few words. All words must appear on the same page. This is separate from the full archive's title search and filters.</p>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {searchableCount === null
-          ? "Replaced or withdrawn editions may be temporarily excluded from content search."
-          : `${searchableCount} of ${CONTENT_SEARCH_MAX_RESULTS} pilot editions searchable at page load.`}
-        {searchableCount !== null && searchableCount < CONTENT_SEARCH_MAX_RESULTS && " Some editions are awaiting indexing or review. Published editions remain available through the archive."}
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">Search the English text of Torah For The Table Originals for Miketz 5787 by topic, name, or a few words. All words must appear on the same page. This is separate from the full archive's title search and filters.</p>
+      {searchableCount !== null && searchableCount < CONTENT_SEARCH_MAX_RESULTS && (
+        <p className="mt-2 text-sm text-muted-foreground">Not every edition can be searched yet. All of them are still available in the archive.</p>
+      )}
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={submit}>
         <label className="flex-1 text-sm font-medium text-primary">
           Search inside PDFs
@@ -76,11 +73,11 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
         </button>
       </form>
       <div aria-live="polite" aria-atomic="true" className="mt-2 text-sm text-muted-foreground">
-        {status === "loading" && "Searching the approved publications…"}
-        {status === "unsupported" && "This pilot supports English text only. Please use the archive search for Hebrew titles."}
+        {status === "loading" && "Searching…"}
+        {status === "unsupported" && "This search supports English text only. Please use the archive search for Hebrew titles."}
         {status === "invalid" && "Enter between one and eight search terms (up to 200 characters)."}
         {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the archive search below."}
-        {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the currently searchable pilot editions.</> :
+        {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the editions that can be searched right now.</> :
           <>{hits.length} {hits.length === 1 ? "publication" : "publications"} matching “{submittedQuery}”</>)}
       </div>
       {status === "ok" && hits.length > 0 && (
