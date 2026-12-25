@@ -34,6 +34,13 @@ export type FpEventName =
   | "signup_failure"
   | "heartbeat"
   | "human_signal"
+  | "song_play_click"
+  | "song_play_start"
+  | "song_qualified"
+  | "song_milestone"
+  | "song_listen"
+  | "song_download_click"
+  | "song_error"
   | "scroll_depth"
   | "outbound_click"
   | "noahide_footer_click"
@@ -540,6 +547,13 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "pdf_options_click",
   "signup",
   "error",
+  "song_play_click",
+  "song_play_start",
+  "song_qualified",
+  "song_milestone",
+  "song_listen",
+  "song_download_click",
+  "song_error",
   "publication_click",
   "weekly_collection_cta_click",
   // Ensure share clicks are recorded even when WhatsApp opens immediately.

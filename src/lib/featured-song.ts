@@ -3,6 +3,8 @@ import squareCoverUrl from "@/assets/songs/yesimcha-elokim-square.jpg";
 import wideCoverUrl from "@/assets/songs/yesimcha-elokim-wide.jpg";
 
 export const FEATURED_SONG = {
+  /** Stable analytics identifier; never change it once published. */
+  id: "yesimcha-elokim-vayechi-5787",
   title: "Yesimcha Elokim",
   parsha: "Parshas Vayechi",
   year: 5787,
