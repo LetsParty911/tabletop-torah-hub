@@ -34,7 +34,7 @@ async function loadCollection(): Promise<Collection | null> {
 }
 
 function Controls({ collection, pdfId }: { collection: Collection; pdfId: string }) {
-  const table = useShabbosTable(collection.week, collection.issues);
+  const table = useShabbosTable(collection.week, collection.issues, collection.edition);
   const issue = collection.issues.find(i => i.id === pdfId)!;
   // Never offer a tap before the saved list is read, or it would be replaced.
   if (!table.ready) return null;
