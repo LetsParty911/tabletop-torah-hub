@@ -148,13 +148,30 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
     }
   }
   const primary = "flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground";
-  return ready ? (
-    <div className="space-y-2 text-center">
-      <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => track("open", { pages: ready.pages })}><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
-      <p role="status" className="text-sm">Choose Print in the PDF viewer. On iPhone or iPad, tap Share, then Print.</p>
-      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={`My Shabbos Table - ${edition}.pdf`} onClick={() => track("save", { pages: ready.pages })}>Save PDF</a>
-    </div>
-  ) : (
+  if (ready) {
+    const pageLabel = `${ready.pages} ${ready.pages === 1 ? "page" : "pages"}`;
+    const filename = `My Shabbos Table - ${edition}.pdf`;
+    const quiet = "inline-flex min-h-11 items-center font-semibold text-primary underline";
+    const openCopy = () => track("open", { pages: ready.pages });
+    const saveCopy = () => track("save", { pages: ready.pages });
+    // The print copy exists only in this browser's memory. Android often cannot
+    // show it in a new tab (the reader lands on "page not found"), so Android
+    // saves the file first. Opening it stays available underneath.
+    return /Android/i.test(navigator.userAgent) ? (
+      <div className="space-y-2 text-center">
+        <a className={primary} href={ready.url} download={filename} onClick={saveCopy}><Printer aria-hidden="true" className="h-4 w-4" />Save PDF to print ({pageLabel})</a>
+        <p role="status" className="text-sm">Then open it from your Downloads and choose Print. If nothing saves, open torahforthetable.com in Chrome and prepare it there.</p>
+        <a className={quiet} href={ready.url} target="_blank" rel="noopener noreferrer" onClick={openCopy}>Open without saving</a>
+      </div>
+    ) : (
+      <div className="space-y-2 text-center">
+        <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer" onClick={openCopy}><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({pageLabel})</a>
+        <p role="status" className="text-sm">Choose Print in the PDF viewer. On iPhone or iPad, tap Share, then Print.</p>
+        <a className={quiet} href={ready.url} download={filename} onClick={saveCopy}>Save PDF</a>
+      </div>
+    );
+  }
+  return (
     <div className="space-y-2">
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       {progress && <p role="status" className="break-words text-sm">{progress}</p>}
