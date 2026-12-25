@@ -148,11 +148,20 @@ function PrintCopy({ items, edition }: { items: TableIssue[]; edition: string })
     }
   }
   const primary = "flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground";
-  return ready ? (
+  // Android cannot show an on-device PDF in a new tab: opening the temporary
+  // blob: address there can end on a "page not found". Save the file instead.
+  const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const fileName = `My Shabbos Table - ${edition}.pdf`;
+  return ready && android ? (
+    <div className="space-y-2 text-center">
+      <a className={primary} href={ready.url} download={fileName} onClick={() => track("save", { pages: ready.pages })}><Printer aria-hidden="true" className="h-4 w-4" />Download print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
+      <p role="status" className="text-sm">Open the PDF from your Downloads, then choose Print. If nothing downloads, tap Copy link below and open your list in Chrome.</p>
+    </div>
+  ) : ready ? (
     <div className="space-y-2 text-center">
       <a className={primary} href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => track("open", { pages: ready.pages })}><Printer aria-hidden="true" className="h-4 w-4" />Open print copy ({ready.pages} {ready.pages === 1 ? "page" : "pages"})</a>
       <p role="status" className="text-sm">Choose Print in the PDF viewer. On iPhone or iPad, tap Share, then Print.</p>
-      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={`My Shabbos Table - ${edition}.pdf`} onClick={() => track("save", { pages: ready.pages })}>Save PDF</a>
+      <a className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={ready.url} download={fileName} onClick={() => track("save", { pages: ready.pages })}>Save PDF</a>
     </div>
   ) : (
     <div className="space-y-2">

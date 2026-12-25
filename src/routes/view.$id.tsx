@@ -88,7 +88,11 @@ export const Route = createFileRoute("/view/$id")({
     return { pdf: r.pdf, isCurrentWeek, currentJewishYear, currentReadingDate: liveReadingDate, publicationContext, relatedParsha, originalHtml };
   },
   head: ({ loaderData, params }) => {
-    const title = loaderData?.pdf?.title ?? "View PDF";
+    // A missing publication must not advertise itself as a canonical page.
+    if (!loaderData?.pdf) {
+      return { meta: [{ title: "Resource Not Found | Torah For The Table" }, { name: "robots", content: "noindex" }] };
+    }
+    const title = loaderData.pdf.title ?? "View PDF";
     const subtitle = loaderData?.pdf?.subtitle;
 
     const rawParsha = (loaderData?.pdf?.parsha_key ?? "").trim();
