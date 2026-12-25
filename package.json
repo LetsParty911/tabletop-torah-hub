@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test:signup": "vitest run --config vitest.signup.config.ts"
+    "test:signup": "vitest run --config vitest.signup.config.ts",
+    "test": "vitest run --config vitest.all.config.ts && node --test scripts/analytics-reliability.test.mjs",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
