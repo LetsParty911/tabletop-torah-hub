@@ -10,6 +10,8 @@ import { countSukkahSignDownloads } from "@/lib/sukkah-sign-downloads";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
+import { evaluateDailyHealth } from "@/lib/analytics-health-daily";
+import { channelReport, comparisonWindows, firstSeenByVisitor, reconcilePdfActions, summarizeWindow } from "@/lib/engagement-report";
 import {
   CONFIDENCE_EXPLANATIONS,
   CONFIDENCE_LABELS,
@@ -52,6 +54,8 @@ import {
   hasComparableBaseline,
   newYorkDayWindow,
   addDaysToDayKey,
+  newYorkDayKey,
+  startOfNewYorkDay,
   previousCompletedDayKey,
   priorWeekDayKey,
   recentCompletedDayKeys,
@@ -2221,4 +2225,42 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
       };
     });
     return { weeks, generatedAt: new Date().toISOString(), note: "Browser IDs, not confirmed people. An ID is new only at its first recorded non-internal event. Qualified means at least one qualified session in its first publication week. Source is first observed touch. Thursday 6pm ET week boundary. Raw and excluded numbers remain visible for audit. Later-week returns are incomplete for the latest week." };
+  });
+
+// ---------------------------------------------------------------------------
+// Owner comparison, channel and daily tracking-health report (read-only)
+// ---------------------------------------------------------------------------
+
+/** New York Thursday/Friday/week comparisons plus yesterday's tracking check. */
+export const adminEngagementReport = createServerFn({ method: "POST" })
+  .inputValidator((input: { accessToken: string }) =>
+    z.object({ accessToken: z.string().min(10) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    await requireAnalyticsAdmin(data.accessToken);
+    const now = new Date();
+    const today = newYorkDayKey(now);
+    // Yesterday plus four earlier same weekdays for the health baseline.
+    const start = startOfNewYorkDay(addDaysToDayKey(today, -29));
+    const rows = await fetchEventsBetween(start, now.toISOString());
+    const windows = comparisonWindows(now);
+    const firstSeen = firstSeenByVisitor(rows);
+    // A browser already seen before the earliest compared window is returning
+    // in all of them; only the rest need a lookup in older history.
+    const earliest = Math.min(...windows.map((w) => Date.parse(w.previous.start)));
+    const unsettled = [...firstSeen].filter(([, at]) => at >= earliest).map(([id]) => id);
+    const history = { priorVisitors: await fetchPriorVisitors(unsettled, start), firstSeen };
+    const comparisons = windows.map((comparison) => ({
+      ...comparison,
+      currentSummary: summarizeWindow(rows, comparison.current, history),
+      previousSummary: summarizeWindow(rows, comparison.previous, history),
+    }));
+    const week = comparisons.find((c) => c.id === "week")!;
+    return {
+      generatedAt: now.toISOString(),
+      comparisons,
+      channels: channelReport(rows, week.current, history),
+      pdf: reconcilePdfActions(rows, week.current),
+      health: evaluateDailyHealth(rows, addDaysToDayKey(today, -1)),
+    };
   });
