@@ -61,7 +61,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "internal-tftt-analytics-reliability-dec24": false
+      "claude/pdf-analytics-remediation-dec24": false,
+      "claude/pdf-print-discovery-prototype": false
     }
   }
 }
