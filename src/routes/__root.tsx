@@ -22,6 +22,7 @@ import {
   trackFp,
   trackRouteView,
 } from "@/lib/first-party-analytics";
+import { startScriptErrorWatcher } from "@/lib/script-errors";
 import { notFoundContext, notFoundPathKind } from "@/lib/not-found-context";
 
 import { SiteLogoHorizontal } from "@/components/SiteLogo";
@@ -328,6 +329,7 @@ function PageViewTracker() {
   useEffect(() => startHumanSignalWatcher(), []);
   useEffect(() => startScrollDepthWatcher(), []);
   useEffect(() => startOutboundClickWatcher(), []);
+  useEffect(() => startScriptErrorWatcher(), []);
 
   return null;
 }

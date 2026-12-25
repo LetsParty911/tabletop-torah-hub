@@ -269,6 +269,19 @@ export default function EngagementReportPanel({ accessToken }: { accessToken: st
                 ? ""
                 : `, ${Math.round(week.adoption.table.successRate * 100)}% of finished attempts succeeded`}
               . Repeat taps counted once: {week.adoption.table.repeatPdfEvents}.
+              {week.adoption.table.medianReadyMs === null
+                ? ""
+                : ` Typical preparation time: ${(week.adoption.table.medianReadyMs / 1000).toFixed(1)} seconds.`}
+              {week.adoption.table.failureReasons.length
+                ? ` Failure types: ${week.adoption.table.failureReasons.map((f) => `${f.reason} (${f.attempts})`).join(", ")}.`
+                : ""}
+              {` Table closed ${week.adoption.table.listCloses} times.`}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Came back within these days: My Favorites {week.adoption.favorites.repeatSessionUsers}{" "}
+              readers in 2+ sessions ({week.adoption.favorites.repeatDayUsers} on 2+ dates); Shabbos
+              Table {week.adoption.table.repeatSessionUsers} in 2+ sessions (
+              {week.adoption.table.repeatDayUsers} on 2+ dates).
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Publications per print PDF:{" "}
