@@ -6,7 +6,7 @@ import { FEATURED_SONG, formatSongTime } from "@/lib/featured-song";
 
 export function FeaturedSongPlayer() {
   const { playing, time, duration, failed } = useSongStatus();
-  const { toggle, seek, prepare } = useSongControls();
+  const { toggle, seek, prepare, downloadClick } = useSongControls();
   useEffect(() => { prepare(); }, [prepare]);
 
   return (
@@ -47,6 +47,7 @@ export function FeaturedSongPlayer() {
       <a
         href={FEATURED_SONG.audioUrl}
         download={FEATURED_SONG.downloadName}
+        onClick={downloadClick}
         className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#c49a45] px-5 py-2 font-semibold text-[#f3d9a4] transition hover:bg-[#c49a45] hover:text-[#09213c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fdf9f3]"
       >
         <Download size={18} aria-hidden="true" /> Download the song, free

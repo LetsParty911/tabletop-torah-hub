@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Pause, Play, X } from "lucide-react";
 import { FEATURED_SONG, formatSongTime } from "@/lib/featured-song";
+import { newActionId, trackFp } from "@/lib/first-party-analytics";
+import { createSongTracker } from "@/lib/song-tracker";
 
 type SongControls = {
   toggle: () => Promise<void>;
@@ -9,6 +11,8 @@ type SongControls = {
   /** Fetch the song's length ahead of time, for the song's own page. */
   prepare: () => void;
   close: () => void;
+  /** Count a tap on the download link; the file itself is served directly. */
+  downloadClick: () => void;
   isPlaying: () => boolean;
 };
 
@@ -45,6 +49,27 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState<number>(FEATURED_SONG.durationSeconds);
   const [failed, setFailed] = useState(false);
+  // Lives with the audio element, so listening on other pages is counted too.
+  const [tracker] = useState(() => createSongTracker(
+    (name, data) => trackFp(name, {
+      parsha: FEATURED_SONG.parsha,
+      jewish_year: FEATURED_SONG.year,
+      metadata: { song_id: FEATURED_SONG.id, ...data },
+    }),
+    newActionId,
+    () => audio.current?.duration || FEATURED_SONG.durationSeconds,
+  ));
+
+  // Keep the last seconds when the reader leaves or switches apps.
+  useEffect(() => {
+    window.addEventListener("pagehide", tracker.flush);
+    document.addEventListener("visibilitychange", tracker.flush);
+    return () => {
+      window.removeEventListener("pagehide", tracker.flush);
+      document.removeEventListener("visibilitychange", tracker.flush);
+      tracker.flush();
+    };
+  }, [tracker]);
 
   const controls = useMemo<SongControls>(() => ({
     async toggle() {
@@ -52,12 +77,17 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
       if (!element) return;
       if (!element.paused) { element.pause(); return; }
       setFailed(false);
+      tracker.click();
       if (element.error) element.load();
       try {
         await element.play();
       } catch (error) {
         // Pausing while the song is still loading is not a failure.
-        if ((error as DOMException | undefined)?.name !== "AbortError") setFailed(true);
+        const reason = (error as DOMException | undefined)?.name;
+        if (reason !== "AbortError") {
+          tracker.error(reason ?? "play_failed");
+          setFailed(true);
+        }
       }
     },
     seek(seconds) {
@@ -73,11 +103,14 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
     close() {
       const element = audio.current;
       if (element) { element.pause(); element.currentTime = 0; }
+      // Closing the player finishes this listen; the next play is a new one.
+      tracker.ended();
       setStarted(false);
       setTime(0);
     },
+    downloadClick: () => tracker.downloadClick(),
     isPlaying: () => !!audio.current && !audio.current.paused,
-  }), []);
+  }), [tracker]);
 
   const status = useMemo<SongStatus>(
     () => ({ playing, started, time, duration, failed }),
@@ -104,11 +137,22 @@ export function SongPlayerProvider({ children }: { children: ReactNode }) {
           src={FEATURED_SONG.audioUrl}
           preload="none"
           onPlay={() => { setPlaying(true); setStarted(true); }}
-          onPause={() => setPlaying(false)}
-          onEnded={() => { setPlaying(false); setStarted(false); }}
-          onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+          onPlaying={(event) => tracker.playing(event.currentTarget.currentTime)}
+          onSeeking={() => tracker.interrupt()}
+          onSeeked={(event) => { if (!event.currentTarget.paused) tracker.playing(event.currentTarget.currentTime); }}
+          onWaiting={() => tracker.interrupt()}
+          onPause={() => { setPlaying(false); tracker.pause(); }}
+          onEnded={() => { setPlaying(false); setStarted(false); tracker.ended(); }}
+          onTimeUpdate={(event) => {
+            setTime(event.currentTarget.currentTime);
+            tracker.time(event.currentTarget.currentTime);
+          }}
           onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-          onError={() => { setPlaying(false); setFailed(true); }}
+          onError={(event) => {
+            tracker.error("media_" + (event.currentTarget.error?.code ?? 0));
+            setPlaying(false);
+            setFailed(true);
+          }}
         />
       </StatusContext.Provider>
     </ControlsContext.Provider>
