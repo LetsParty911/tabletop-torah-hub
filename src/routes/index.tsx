@@ -9,7 +9,7 @@ import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySe
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
-import { Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { MessageCircle, Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -23,6 +23,7 @@ import { trackFp } from "@/lib/first-party-analytics";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
 import { HomepageShare } from "@/components/HomepageShare";
+import { homepageTopWhatsAppHref } from "@/lib/homepage-share-links";
 
 import { FeaturedSongBanner } from "@/components/FeaturedSong";
 import { FEATURED_SONG } from "@/lib/featured-song";
@@ -921,6 +922,19 @@ function Index() {
                 </p>
               </div>
             )}
+            <a
+              href={homepageTopWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
+                trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
+              }}
+              className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#075E54] px-4 text-sm font-semibold text-white hover:bg-[#064a42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Share with your group on WhatsApp
+            </a>
             {!isCurrentYomKippur && (
               <p className="mx-auto mt-1 hidden max-w-3xl text-sm font-medium leading-snug text-primary sm:block">
                 Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
