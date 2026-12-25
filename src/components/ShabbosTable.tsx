@@ -9,8 +9,8 @@ import { tablePdfFailureReason, type MyTablePdfAction } from "@/lib/feature-adop
 import { getPdfById } from "@/integrations/supabase/api.functions";
 import { formatReadingLabel, PARSHIYOS, YOM_TOV_KEYS } from "@/lib/parshiyos";
 import {
-  earlierLists, readTable, reorderVisible, TABLE_KEY_V1, TABLE_KEY_V2, writeTableList,
-  type SavedItem, type SavedList,
+  earlierLists, readTable, reorderVisible, restoreReplaced, TABLE_KEY_V1, TABLE_KEY_V2, writeTableList,
+  type Replaced, type SavedItem, type SavedList,
 } from "@/lib/shabbos-table-store";
 
 // Each call reaches for localStorage itself: some browsers throw on mere access.
@@ -26,7 +26,11 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   const [saved, setSaved] = useState<{ week: string; lists: SavedList[] }>({ week: "", lists: [] });
   const [persistent, setPersistent] = useState(true);
   const [damaged, setDamaged] = useState(false);
-  const [undoable, setUndoable] = useState<{ items: SavedItem[]; reason: "cleared" | "replaced" } | null>(null);
+  // A cleared list can be brought back until the next change in this tab.
+  const [cleared, setCleared] = useState<{ items: SavedItem[]; replaced: Replaced | null } | null>(null);
+  // The list the browser would not store. It outlives reloads caused by other tabs.
+  const unsaved = useRef<SavedList | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -38,14 +42,18 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   }, []);
   const load = useCallback(() => {
     const snapshot = readTable(deviceStorage);
-    setPersistent(snapshot.status !== "unavailable");
+    const held = unsaved.current;
+    setPersistent(snapshot.status !== "unavailable" && held?.week !== week);
     if (snapshot.status === "damaged") setDamaged(true);
-    setSaved({ week, lists: snapshot.lists });
+    setSaved({
+      week,
+      lists: held ? [...snapshot.lists.filter(list => list.week !== held.week), ...(held.items.length ? [held] : [])] : snapshot.lists,
+    });
   }, [week]);
   useEffect(() => {
     setOpen(false);
     setReviewDismissed(false);
-    setUndoable(null);
+    setCleared(null);
     load();
   }, [load]);
   // Keep two open tabs from overwriting one another.
@@ -60,6 +68,7 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   const byId = new Map(issues.map(r => [r.id, r]));
   const listed = (lists: SavedList[]) => lists.find(list => list.week === week)?.items ?? [];
   const stored = saved.week === week ? listed(saved.lists) : [];
+  const replaced = (saved.week === week && saved.lists.find(list => list.week === week)?.replaced) || null;
   const items = stored.flatMap(item => byId.get(item.id) ?? []);
   const ids = items.map(r => r.id);
   // Saved but not on screen: kept, and shown so the reader can decide.
@@ -74,29 +83,35 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
     const snapshot = readTable(deviceStorage);
     return snapshot.status === "unavailable" || !persistent ? stored : listed(snapshot.lists);
   }
-  function write(targetWeek: string, targetLabel: string, next: SavedItem[], updatedAt: number) {
-    const list: SavedList = { week: targetWeek, label: targetLabel, updatedAt, items: next };
+  function write(targetWeek: string, targetLabel: string, next: SavedItem[], updatedAt: number, change?: Replaced | null) {
+    const list: SavedList = { week: targetWeek, label: targetLabel, updatedAt, items: next, ...(change === undefined ? {} : { replaced: change }) };
     const ok = writeTableList(deviceStorage, list);
+    const kept: SavedList = { ...list, replaced: change === undefined ? replaced : change };
+    unsaved.current = ok ? null : kept;
     setPersistent(ok);
     setSaved(previous => ({
       week,
       lists: ok ? readTable(deviceStorage).lists
-        : [...previous.lists.filter(entry => entry.week !== targetWeek), ...(next.length ? [list] : [])],
+        : [...previous.lists.filter(entry => entry.week !== targetWeek), ...(next.length ? [kept] : [])],
     }));
   }
-  const save = (next: SavedItem[]) => write(week, label, next.map(describe), Date.now());
+  const save = (next: SavedItem[], change?: Replaced | null) => write(week, label, next.map(describe), Date.now(), change);
 
   function toggle(id: string) {
     const base = current();
     const removing = base.some(item => item.id === id);
     if (!removing) setReviewDismissed(false);
-    setUndoable(null);
+    setCleared(null);
     save(removing ? base.filter(item => item.id !== id) : [...base, { id }]);
     trackFp(removing ? "my_table_remove" : "my_table_add", { metadata: { feature: "shabbos_table", issue_id: id } });
   }
   function openTable(nextOpen: boolean, placement: TableOpenPlacement = "collection_nav", count = ids.length) {
-    if (nextOpen && !open) trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
-    else if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count: ids.length } });
+    if (nextOpen && !open) {
+      // Closing returns to whatever opened the dialog, not always the toolbar button.
+      const active = typeof document === "undefined" ? null : document.activeElement;
+      returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      trackFp("my_table_open", { metadata: { feature: "shabbos_table", count, placement } });
+    } else if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count: ids.length } });
     setOpen(nextOpen);
   }
   function addSelection(selection: TableIssue[]) {
@@ -105,7 +120,7 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
     const added = [...new Set(selection.map(item => item.id))].filter(id => !have.has(id));
     if (added.length) {
       setReviewDismissed(false);
-      setUndoable(null);
+      setCleared(null);
       save([...base, ...added.map(id => ({ id }))]);
       for (const id of added) {
         trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "ready_made_selection" } });
@@ -116,10 +131,13 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   function move(index: number, direction: -1 | 1) {
     const base = current();
     const visible = base.filter(item => byId.has(item.id)).map(item => item.id);
-    const next = reorderVisible(base, visible, index, direction);
-    const title = items[index]?.title;
+    // Find the publication the reader tapped: another tab may have reordered since.
+    const target = items[index];
+    const at = target ? visible.indexOf(target.id) : -1;
+    const next = reorderVisible(base, visible, at, direction);
+    const title = target?.title;
     if (!title || next.map(item => item.id).join() === base.map(item => item.id).join()) return;
-    setUndoable(null);
+    setCleared(null);
     save(next);
     setAnnouncement(`${title} moved to position ${index + direction + 1} of ${ids.length}.`);
     trackFp("my_table_reorder", { metadata: { feature: "shabbos_table", direction: direction < 0 ? "up" : "down", count: ids.length } });
@@ -132,11 +150,17 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
     const base = current();
     const have = new Set(base.map(item => item.id));
     const next = sharedList.items.map(item => ({ id: item.id }));
-    setUndoable(base.length ? { items: base, reason: "replaced" } : null);
-    save(next);
+    const brought = next.filter(item => !have.has(item.id)).map(item => item.id);
+    // Keep the reader's own list on the device, so a reload cannot lose it. A second
+    // shared list keeps the first backup: that one is still the reader's own.
+    const backup = replaced
+      ? { items: replaced.items, by: [...new Set([...replaced.by, ...next.map(item => item.id)])] }
+      : base.length ? { items: base, by: next.map(item => item.id) } : null;
+    setCleared(null);
+    save(next, backup);
     setSharedDismissed(true);
     setReviewDismissed(false);
-    for (const { id } of next.filter(item => !have.has(item.id))) {
+    for (const id of brought) {
       trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "shared_link" } });
     }
     openTable(true, "shared_link", next.length);
@@ -144,14 +168,20 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   function clear() {
     const base = current();
     if (!base.length) return;
-    setUndoable({ items: base, reason: "cleared" });
-    save([]);
+    setCleared({ items: base, replaced });
+    save([], null);
     trackFp("my_table_remove", { metadata: { feature: "shabbos_table", count: base.length, action: "clear" } });
   }
   function undo() {
-    if (!undoable) return;
-    save(undoable.items);
-    setUndoable(null);
+    const base = current();
+    if (cleared) {
+      // Keep anything added since, for instance in another tab.
+      const have = new Set(cleared.items.map(item => item.id));
+      save([...cleared.items, ...base.filter(item => !have.has(item.id))], cleared.replaced);
+      setCleared(null);
+    } else if (replaced) {
+      save(restoreReplaced(base, replaced), null);
+    }
   }
   // Opened from a link: wait until this collection's list has been read.
   const [openRequested, setOpenRequested] = useState(false);
@@ -171,7 +201,8 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   return {
     ready: saved.week === week, items, ids, unavailable, earlier: saved.week === week ? earlierLists(saved.lists, week) : [],
     addSelection, toggle, move, announcement, shared, applyShared, dismissShared: () => setSharedDismissed(true),
-    clear, undo, undoable: undoable?.reason ?? null, removeEarlier, damaged,
+    sharedIds: sharedParam === null ? [] : parseSharedTableParam(sharedParam).ids,
+    clear, undo, undoable: cleared ? "cleared" as const : replaced ? "replaced" as const : null, removeEarlier, damaged, returnFocus,
     open, setOpen: openTable, requestOpen, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true),
   };
 }
@@ -298,15 +329,13 @@ function weekName(week: string) {
   return `${known ? formatReadingLabel(known) : "An earlier collection"}${match ? ` ${match[2]}` : ""}`;
 }
 
-function EarlierTable({ table, list }: { table: Table; list: SavedList }) {
-  const [open, setOpen] = useState(false);
+/** Titles for publications that are only known by id. `ids` is comma separated; "" looks up nothing. */
+function useTitles(ids: string) {
   const [found, setFound] = useState<Record<string, { title: string; pages: number | null }>>({});
-  const missing = list.items.filter(item => !item.title).map(item => item.id).join();
-  // Lists saved by the earlier format hold ids only: look the titles up once.
   useEffect(() => {
-    if (!open || !missing) return;
+    if (!ids) return;
     let cancelled = false;
-    void Promise.all(missing.split(",").map(async id => {
+    void Promise.all(ids.split(",").map(async id => {
       try {
         const { pdf } = await getPdfById({ data: { id } });
         return pdf ? ([id, { title: pdf.title, pages: pdf.page_count }] as const) : null;
@@ -315,7 +344,14 @@ function EarlierTable({ table, list }: { table: Table; list: SavedList }) {
       if (!cancelled) setFound(Object.fromEntries(rows.flatMap(row => (row ? [row] : []))));
     });
     return () => { cancelled = true; };
-  }, [open, missing]);
+  }, [ids]);
+  return found;
+}
+
+function EarlierTable({ table, list }: { table: Table; list: SavedList }) {
+  const [open, setOpen] = useState(false);
+  // Lists saved by the earlier format hold ids only: look the titles up once.
+  const found = useTitles(open ? list.items.filter(item => !item.title).map(item => item.id).join() : "");
   const items: TableIssue[] = list.items.map((item, index) => ({
     id: item.id,
     title: item.title ?? found[item.id]?.title ?? `Saved publication ${index + 1}`,
@@ -361,6 +397,9 @@ function EarlierTables({ table }: { table: Table }) {
 /** Shown when the page was opened from a shared My Shabbos Table link. */
 export function SharedTableNotice({ table }: { table: Table }) {
   const shared = table.shared;
+  // A list from another week: offer the publications themselves, so the link is not a dead end.
+  const elsewhere = shared && !shared.items.length ? table.sharedIds.slice(0, 12) : [];
+  const titles = useTitles(elsewhere.join());
   if (!shared) return null;
   const count = shared.items.length;
   const quiet = "min-h-11 px-2 text-sm font-semibold text-primary underline underline-offset-2";
@@ -385,6 +424,13 @@ export function SharedTableNotice({ table }: { table: Table }) {
       ) : (
         <>
           <p className="mt-1 text-muted-foreground">The publications in this link are not part of the collection shown here, so nothing was added. Choose from the selections below, or look for earlier editions.</p>
+          {elsewhere.some(id => titles[id]) && (
+            <ul className="mt-1" aria-label="Publications in the shared link">
+              {elsewhere.filter(id => titles[id]).map(id => (
+                <li key={id}><a className="inline-flex min-h-11 items-center break-words font-semibold text-primary underline underline-offset-2" href={`/view/${id}`} target="_blank" rel="noopener noreferrer">{titles[id]!.title}</a></li>
+              ))}
+            </ul>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <Link to="/archive" className={`inline-flex items-center ${quiet}`}>Search past editions</Link>
             <button type="button" onClick={table.dismissShared} className={quiet}>Dismiss</button>
@@ -409,7 +455,13 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
           {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
         </button>
       </DialogTrigger>
-      <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl p-5 text-left">
+      <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl p-5 text-left"
+        onCloseAutoFocus={event => {
+          const origin = table.returnFocus.current;
+          if (!origin?.isConnected) return;
+          event.preventDefault();
+          origin.focus();
+        }}>
         <DialogTitle className="pr-7 font-serif text-2xl text-primary">My Shabbos Table</DialogTitle>
         <DialogDescription>{edition} · {count ? summary : "Choose what to print together."}</DialogDescription>
         {table.damaged && <p role="status" className="text-sm">Part of your saved list couldn’t be read. A copy of it was kept on this device.</p>}

@@ -5,6 +5,7 @@ import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
+import { tableWeekKey } from "@/lib/shabbos-table-store";
 import { FAVORITES_HASH, TABLE_HASH } from "@/lib/shabbos-table-store";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySearch, parseWeeklyPreferences, tokenizeSearchText, WEEKLY_PREFERENCES_STORAGE_KEY, WEEKLY_SEARCH_MAX_LENGTH, type WeeklyPreferences } from "@/lib/weekly-discovery";
@@ -622,7 +623,7 @@ function Index() {
   }, new Map<string, number>());
   const displayTitle = (r: Resource) => collectionDisplayTitle(r, resources, normalizedCollectionKey);
   const table = useShabbosTable(
-    reminderWeekKey ?? `${displayedParshaKey}-${readingDate}`,
+    reminderWeekKey ? tableWeekKey(displayedParshaKey!, sortedResources[0]!.jewish_year!) : `${displayedParshaKey}-${readingDate}`,
     sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),
     availableEditionLabel,
   );

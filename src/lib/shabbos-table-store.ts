@@ -7,6 +7,8 @@
 // The v1 record is still written for the list in use. A tab opened before this
 // change, or a rolled-back release, keeps working from it.
 
+import { toParshaComparableKeys } from "./parsha-normalize";
+
 export const TABLE_KEY_V1 = "tftt.shabbos-table.v1";
 export const TABLE_KEY_V2 = "tftt.shabbos-table.v2";
 export const TABLE_DAMAGED_KEY = "tftt.shabbos-table.damaged";
@@ -15,7 +17,16 @@ export const TABLE_HASH = "my-shabbos-table";
 export const FAVORITES_HASH = "my-favorites";
 
 export type SavedItem = { id: string; title?: string; pages?: number | null };
-export type SavedList = { week: string; label: string; updatedAt: number; items: SavedItem[] };
+export type SavedList = {
+  week: string;
+  label: string;
+  updatedAt: number;
+  items: SavedItem[];
+  /** The reader's own list, kept when a shared list replaced it: what it held, and
+   * which ids the shared list brought. Undefined keeps what is stored; null drops it. */
+  replaced?: Replaced | null;
+};
+export type Replaced = { items: SavedItem[]; by: string[] };
 
 /** `damaged`: something unreadable was found and set aside. `unavailable`: the browser refuses storage. */
 export type StoreStatus = "ok" | "damaged" | "unavailable";
@@ -39,6 +50,29 @@ function cleanItems(raw: unknown): SavedItem[] {
     if (typeof record["pages"] === "number") item.pages = record["pages"];
     return [item];
   });
+}
+
+function cleanReplaced(raw: unknown): Replaced | undefined {
+  if (!isRecord(raw)) return undefined;
+  const items = cleanItems(raw["items"]);
+  return items.length ? { items, by: cleanItems(raw["by"]).map((item) => item.id) } : undefined;
+}
+
+/** The reader's own list again, plus anything added since that the shared list did not bring. */
+export function restoreReplaced(current: readonly SavedItem[], replaced: Replaced): SavedItem[] {
+  const own = new Set(replaced.items.map((item) => item.id));
+  const brought = new Set(replaced.by);
+  return [...replaced.items, ...current.filter((item) => !own.has(item.id) && !brought.has(item.id))];
+}
+
+// The homepage shows one Sukkos-season collection under three reading names.
+const SUKKOS_SEASON = ["Sukkos", "Shemini Atzeres", "Simchas Torah"].flatMap(toParshaComparableKeys);
+
+/** The collection a list belongs to. Unchanged from the earlier format, except that
+ * the Sukkos season shares one list instead of starting over at each name. */
+export function tableWeekKey(parshaKey: string, jewishYear: number): string {
+  const season = toParshaComparableKeys(parshaKey).some((key) => SUKKOS_SEASON.includes(key));
+  return `${season ? "sukkos" : parshaKey.toLowerCase()}-${jewishYear}`;
 }
 
 /** undefined: nothing stored. null: stored but unreadable. */
@@ -67,11 +101,13 @@ function parseV2(value: unknown): V2 {
       damaged = true;
       continue;
     }
+    const replaced = cleanReplaced(entry["replaced"]);
     lists.set(entry["week"], {
       week: entry["week"],
       label: typeof entry["label"] === "string" ? entry["label"] : "",
       updatedAt: typeof entry["updatedAt"] === "number" ? entry["updatedAt"] : 0,
       items,
+      ...(replaced ? { replaced } : {}),
     });
   }
   return { lists: [...lists.values()], damaged, ownV1 };
@@ -134,7 +170,10 @@ export function writeTableList(storage: Store, list: SavedList): boolean {
   const snapshot = readTable(storage);
   if (snapshot.status === "unavailable") return false;
   const others = snapshot.lists.filter((entry) => entry.week !== list.week);
-  const lists = list.items.length ? [...others, list] : others;
+  const existing = snapshot.lists.find((entry) => entry.week === list.week);
+  const { replaced: change, ...rest } = list;
+  const replaced = change === undefined ? existing?.replaced : change;
+  const lists = list.items.length ? [...others, replaced ? { ...rest, replaced } : rest] : others;
   try {
     const v1Before = storage.getItem(TABLE_KEY_V1);
     const old = parse(v1Before);

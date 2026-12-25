@@ -8,6 +8,8 @@ import {
   TABLE_KEY_V1,
   TABLE_KEY_V2,
   writeTableList,
+  restoreReplaced,
+  tableWeekKey,
   type SavedList,
 } from "./shabbos-table-store";
 
@@ -179,5 +181,34 @@ describe("reordering with a publication that is not on screen", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("the collection a list belongs to", () => {
+  it("keeps the earlier key format for every ordinary week", () => {
+    expect(tableWeekKey("Vayechi", 5787)).toBe("vayechi-5787");
+    expect(tableWeekKey("Vayakhel-Pekudei", 5787)).toBe("vayakhel-pekudei-5787");
+    expect(tableWeekKey("Chanukah", 5787)).toBe("chanukah-5787");
+  });
+
+  it("shares one list across the Sukkos season, which the homepage shows as one collection", () => {
+    const keys = ["Sukkos", "Shemini Atzeres", "Shmini Atzeres", "Simchas Torah"].map((name) => tableWeekKey(name, 5788));
+    expect(new Set(keys)).toEqual(new Set(["sukkos-5788"]));
+  });
+});
+
+describe("the list a shared link replaced", () => {
+  const withBackup = { ...list("w1", ["c"]), replaced: { items: [{ id: "a" }, { id: "b" }], by: ["c"] } };
+
+  it("stays stored through later changes until it is restored or cleared", () => {
+    writeTableList(storage, withBackup);
+    writeTableList(storage, list("w1", ["c", "d"], 2));
+    expect(readTable(storage).lists[0]!.replaced).toEqual(withBackup.replaced);
+    writeTableList(storage, { ...list("w1", ["a", "b"], 3), replaced: null });
+    expect(readTable(storage).lists[0]!.replaced).toBeUndefined();
+  });
+
+  it("restores the reader's list and keeps what they added since", () => {
+    expect(restoreReplaced([{ id: "c" }, { id: "d" }], withBackup.replaced).map((i) => i.id)).toEqual(["a", "b", "d"]);
   });
 });
