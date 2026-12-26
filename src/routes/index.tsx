@@ -1,4 +1,6 @@
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
+import { recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
+import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
@@ -189,6 +191,8 @@ type LoaderData = {
   progressEta?: string | null;
   renderedAt?: number;
   hiddenGem: DatedHiddenGem | null;
+  /** Set only when a reload failed and the list already loaded in this tab is shown instead. */
+  refreshFailed?: { failure: string; attempts: number };
 };
 
 async function loadCurrentWeek(): Promise<LoaderData> {
@@ -231,7 +235,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
   try {
-    const r = await listHomepageWeek({ data: { parshaKey } });
+    const r = await withClientRetry(() => listHomepageWeek({ data: { parshaKey } }));
     resources = r.resources;
     missingPublications = r.missingPublications ?? [];
     isFallback = r.isFallback;
@@ -240,8 +244,12 @@ async function loadCurrentWeek(): Promise<LoaderData> {
       fallbackParshaLabel = formatReadingLabel(r.fallbackParshaKey);
     }
   } catch (e) {
-    console.error("Weekly collection load failed", failureKind(e));
-    throw new Error("Weekly collection temporarily unavailable");
+    const failure = e instanceof WeeklyLoadError ? e : new WeeklyLoadError(failureKind(e), 1);
+    console.error("Weekly collection load failed", failure.failure);
+    // A reader who already has this reading's list keeps it, with a visible notice.
+    const previous = recallWeek<LoaderData>(parshaKey);
+    if (previous) return { ...previous, refreshFailed: { failure: failure.failure, attempts: failure.attempts } };
+    throw failure;
   }
 
   let subscriberCount: number | null = null;
@@ -284,8 +292,16 @@ export const Route = createFileRoute("/")({
   errorComponent: function HomeLoadError({ error }) {
     console.error("Home load error", error);
     useEffect(() => {
-      trackFp("error", { metadata: { kind: "weekly_collection_failed" } });
-    }, []);
+      const load = error instanceof WeeklyLoadError ? error : null;
+      trackFp("error", { metadata: {
+        kind: "weekly_collection_failed",
+        stage: load ? "route_load" : "server_or_render",
+        failure: load?.failure ?? failureKind(error),
+        attempts: load?.attempts ?? null,
+        online: navigator.onLine,
+        build: BUILD_ID,
+      } });
+    }, [error]);
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="parchment-frame max-w-md w-full">
@@ -426,6 +442,9 @@ function Index() {
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const refreshFailureReported = useRef(false);
+  const [staleSince, setStaleSince] = useState<number | null>(null);
+  const loaderDataRef = useRef(loaderData);
+  loaderDataRef.current = loaderData;
   const resources = useMemo(() => {
     const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
     return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
@@ -450,7 +469,7 @@ function Index() {
           await router.invalidate();
           return;
         }
-        const latest = await listHomepageWeek({ data: { parshaKey: currentParshaKey } });
+        const latest = await withClientRetry(() => listHomepageWeek({ data: { parshaKey: currentParshaKey } }));
         if (cancelled) return;
         if (hasDisplayedCollectionChanged(
           { isFallback, fallbackParshaKey },
@@ -463,12 +482,21 @@ function Index() {
         setResources(latest.resources as Resource[]);
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
+        setStaleSince(null);
+        rememberWeek({ ...loaderDataRef.current, refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
       } catch (error) {
         console.error("Failed to refresh current collection", failureKind(error));
         // Once per visit: the list on screen stays usable, so this is not repeated every minute.
         if (!refreshFailureReported.current) {
           refreshFailureReported.current = true;
-          trackFp("error", { metadata: { kind: "weekly_refresh_failed" } });
+          trackFp("error", { metadata: {
+            kind: "weekly_refresh_failed",
+            stage: "background_refresh",
+            failure: error instanceof WeeklyLoadError ? error.failure : failureKind(error),
+            attempts: error instanceof WeeklyLoadError ? error.attempts : 1,
+            online: navigator.onLine,
+            build: BUILD_ID,
+          } });
         }
       }
     };
@@ -497,6 +525,32 @@ function Index() {
     setMissingPublications(loaderData.missingPublications ?? []);
     setCollectionCheckedAt(loaderData.renderedAt ?? Date.now());
   }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt]);
+  useEffect(() => {
+    const failed = loaderData.refreshFailed;
+    if (!failed) {
+      setStaleSince(null);
+      rememberWeek(loaderData);
+      return;
+    }
+    setStaleSince(loaderData.renderedAt ?? Date.now());
+    if (!refreshFailureReported.current) {
+      refreshFailureReported.current = true;
+      trackFp("error", { metadata: {
+        kind: "weekly_refresh_failed",
+        stage: "route_reload",
+        failure: failed.failure,
+        attempts: failed.attempts,
+        online: navigator.onLine,
+        build: BUILD_ID,
+      } });
+    }
+  }, [loaderData]);
+  useEffect(() => {
+    if (staleSince === null) return;
+    const retry = () => void router.invalidate();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [staleSince, router]);
 
   // Refresh cached server-rendered progress after hydration so a completed
   // collection cannot retain a stale “more coming” status.
@@ -905,6 +959,17 @@ function Index() {
       <AnnouncementBanner initialBanner={Route.useLoaderData().announcement} />
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-3 py-3 sm:block sm:space-y-4 sm:px-4 sm:py-4 md:space-y-5 md:px-8 md:py-5">
         <div className="flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
+        {staleSince !== null && (
+          <div role="status" className="order-1 rounded-lg border border-accent/40 bg-card px-4 pt-2 text-center text-sm text-muted-foreground sm:order-none">
+            <p>
+              We couldn’t refresh the list just now. You’re seeing the list loaded at{" "}
+              {new Date(staleSince).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.
+            </p>
+            <button type="button" onClick={() => void router.invalidate()} className="min-h-11 px-4 font-semibold text-primary underline">
+              Try again
+            </button>
+          </div>
+        )}
         <section className="order-1 border-b border-accent/30 sm:order-none">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
