@@ -1,4 +1,5 @@
 import { failureKind, type FailureKind } from "@/lib/weekly-reliability";
+import { isPastReading } from "@/lib/hebcal";
 
 /**
  * Browser-side recovery for the homepage's weekly list.
@@ -12,17 +13,20 @@ import { failureKind, type FailureKind } from "@/lib/weekly-reliability";
 const RETRY_DELAYS_MS = [500, 1500];
 /** Do not start another attempt once a reader has already waited this long. */
 const RETRY_BUDGET_MS = 8000;
-/** A request that never answers counts as dropped, so it cannot hang the page. */
-export const ATTEMPT_TIMEOUT_MS = 7000;
+/**
+ * A ceiling for a request that never answers, so it cannot hang the page. Kept
+ * far above the server's own retry budget: a slow answer is still an answer.
+ */
+export const ATTEMPT_TIMEOUT_MS = 30_000;
 /** How long a list already loaded in this tab may stand in for a failed reload. */
-export const LAST_LOADED_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+export const LAST_LOADED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class WeeklyLoadError extends Error {
   constructor(
     public readonly failure: FailureKind,
     public readonly attempts: number,
   ) {
-    super("Weekly collection temporarily unavailable");
+    super(`Weekly collection temporarily unavailable [${failure}]`);
     this.name = "WeeklyLoadError";
   }
 }
@@ -85,15 +89,28 @@ function withTimeout<T>(pending: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-type Week = { parshaKey: string | null; renderedAt?: number };
+/** Same guard for the override check: an unreadable reply means unknown, not "off". */
+export function readOverride<T>(value: T): T {
+  if (typeof (value as { isActive?: unknown } | null | undefined)?.isActive !== "boolean") {
+    throw new TypeError("Failed to fetch: malformed override response");
+  }
+  return value;
+}
+
+type Week = { parshaKey: string | null; renderedAt?: number; readingDate?: string | null };
 
 // Memory only: never written to storage, and gone when the tab closes.
 let lastLoaded: { week: Week; savedAt: number } | null = null;
+// Loads already stored, so older data the router replays cannot replace a newer list.
+const remembered = new Set<number>();
 
 /** Keep the newest list this tab has actually loaded. No-op on the server. */
 export function rememberWeek<T extends Week>(week: T, now = Date.now()): void {
   if (typeof window === "undefined") return;
-  if (lastLoaded && lastLoaded.week.renderedAt === week.renderedAt) return;
+  if (week.renderedAt !== undefined) {
+    if (remembered.has(week.renderedAt)) return;
+    remembered.add(week.renderedAt);
+  }
   lastLoaded = { week, savedAt: now };
 }
 
@@ -104,10 +121,19 @@ export function rememberWeek<T extends Week>(week: T, now = Date.now()): void {
 export function recallWeek<T extends Week>(parshaKey: string | null, now = Date.now()): T | null {
   if (typeof window === "undefined" || !lastLoaded) return null;
   if (parshaKey && lastLoaded.week.parshaKey !== parshaKey) return null;
+  // With the week unknown, only a reading that has not passed may stand in.
+  if (!parshaKey && isPastReading(lastLoaded.week.readingDate ?? null, new Date(now))) return null;
   if (now - lastLoaded.savedAt > LAST_LOADED_MAX_AGE_MS) return null;
   return lastLoaded.week as T;
 }
 
+/** The newest list this tab holds, whatever its week. Null on the server. */
+export function latestWeek<T extends Week>(now = Date.now()): T | null {
+  if (typeof window === "undefined" || !lastLoaded || now - lastLoaded.savedAt > LAST_LOADED_MAX_AGE_MS) return null;
+  return lastLoaded.week as T;
+}
+
 export function forgetWeekForTests(): void {
+  remembered.clear();
   lastLoaded = null;
 }

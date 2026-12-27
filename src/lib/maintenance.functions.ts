@@ -3,9 +3,9 @@ import { z } from "zod";
 
 // Public: whether the public site should show the maintenance page.
 export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ enabled: boolean }> => {
-    const { readMaintenanceEnabled } = await import("./maintenance.server");
-    return { enabled: await readMaintenanceEnabled() };
+  async (): Promise<{ enabled: boolean; verified: boolean }> => {
+    const { readMaintenanceStatus } = await import("./maintenance.server");
+    return readMaintenanceStatus();
   },
 );
 

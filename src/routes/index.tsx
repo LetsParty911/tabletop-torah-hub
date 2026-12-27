@@ -1,6 +1,6 @@
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
 import { withNavigationTimeout } from "@/lib/navigation-recovery";
-import { ATTEMPT_TIMEOUT_MS, readWeek, recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
+import { ATTEMPT_TIMEOUT_MS, latestWeek, readOverride, readWeek, recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
 import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
@@ -191,6 +191,8 @@ type LoaderData = {
   progressFillStep?: number | null;
   progressEta?: string | null;
   renderedAt?: number;
+  /** The week came from the admin override rather than the calendar. */
+  overridden?: boolean;
   hiddenGem: DatedHiddenGem | null;
   /** Set only when a reload failed and the list already loaded in this tab is shown instead. */
   refreshFailed?: { failure: string; attempts: number };
@@ -203,17 +205,29 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // Start independent public reads together; keep all values fresh per request.
   const progressPromise = optionalRead(getThursdayProgress(), null);
   const [o, resolved] = await Promise.all([
-    withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check").catch(() => null),
+    withClientRetry(async () => readOverride(await getParshaOverride())).catch(() => null),
     resolveHebcalParsha(),
   ]);
   let label = "Parshas Hashavua";
   let parshaKey: string | null = null;
   let readingDate: string | null = null;
+  let overridden = false;
   if (o?.override && o.isActive) {
     parshaKey = o.override;
     label = formatReadingLabel(o.override);
+    overridden = true;
   }
   readingDate = resolved.readingDate;
+  // A failed check is "unknown", never "no override": if this tab already has
+  // this Shabbos's list, stay on that week. (Null during server rendering.)
+  const previousWeek = latestWeek<LoaderData>();
+  if (!parshaKey && previousWeek?.parshaKey && isSameShabbos(previousWeek.readingDate, readingDate) &&
+      ((!o && previousWeek.overridden) || (!resolved.parshaKey && !(o && previousWeek.overridden)))) {
+    parshaKey = previousWeek.parshaKey;
+    label = previousWeek.label;
+    readingDate = previousWeek.readingDate;
+    overridden = Boolean(previousWeek.overridden);
+  }
   if (!parshaKey) {
     parshaKey = resolved.parshaKey;
     label = resolved.label;
@@ -224,7 +238,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // Yom Tov and combined readings can change the order. Run alongside the
   // catalogue request and omit the preview when the calendar is unavailable.
   const nextReadingDate = followingShabbosDate(readingDate);
-  const nextReadingPromise = nextReadingDate && !o?.isActive
+  const nextReadingPromise = nextReadingDate && !overridden
     ? Promise.race([
         resolveReadingForDate(nextReadingDate).catch(() => null),
         new Promise<null>(resolve => setTimeout(() => resolve(null), 1200)),
@@ -284,7 +298,14 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     progressFillStep,
     progressEta,
     renderedAt: Date.now(),
+    overridden,
   };
+}
+
+/** True when `current` is unknown and `saved` has not passed, or both name one Shabbos. */
+function isSameShabbos(saved: string | null | undefined, current: string | null): boolean {
+  if (!saved) return false;
+  return current ? saved === current : !isPastReading(saved);
 }
 
 export const Route = createFileRoute("/")({
@@ -450,6 +471,12 @@ function Index() {
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const refreshFailureReported = useRef(false);
   const [staleSince, setStaleSince] = useState<number | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const retryList = () => {
+    setRetrying(true);
+    // sync: resolve when the reload has finished, not when it has merely started.
+    void router.invalidate({ sync: true }).finally(() => setRetrying(false));
+  };
   const loaderDataRef = useRef(loaderData);
   loaderDataRef.current = loaderData;
   const resources = useMemo(() => {
@@ -465,7 +492,7 @@ function Index() {
         // stale (e.g. across a Shabbos rollover), reload the whole route.
         let freshKey: string | null = null;
         try {
-          const o = await withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check");
+          const o = readOverride(await withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check"));
           freshKey = o.override && o.isActive ? o.override : (await resolveHebcalParsha()).parshaKey;
         } catch {
           // Cannot tell which week it is (an override may be on): keep the one on screen.
@@ -971,10 +998,10 @@ function Index() {
           <div role="status" className="order-1 rounded-lg border border-accent/40 bg-card px-4 pt-2 text-center text-sm text-muted-foreground sm:order-none">
             <p>
               We couldn’t refresh the list just now. You’re seeing the list loaded at{" "}
-              {new Date(staleSince).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.
+              {new Date(staleSince).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.
             </p>
-            <button type="button" onClick={() => void router.invalidate()} className="min-h-11 px-4 font-semibold text-primary underline">
-              Try again
+            <button type="button" onClick={retryList} disabled={retrying} className="min-h-11 px-4 font-semibold text-primary underline disabled:no-underline disabled:opacity-60">
+              {retrying ? "Trying…" : "Try again"}
             </button>
           </div>
         )}

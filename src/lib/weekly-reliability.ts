@@ -3,7 +3,8 @@ import { isSupabaseQuotaRestricted } from "./supabase-quota";
 export type FailureKind = "transient" | "timeout" | "authorization" | "quota" | "schema" | "permanent" | "cooldown";
 export class CatalogueFailure extends Error {
   constructor(public readonly kind: FailureKind) {
-    super("Published catalogue temporarily unavailable");
+    // Only the message survives the trip to the browser, so it carries the kind.
+    super(`Published catalogue temporarily unavailable [${kind}]`);
     this.name = "CatalogueFailure";
   }
 }
@@ -13,6 +14,8 @@ export function failureKind(error: unknown, status?: number): FailureKind {
   const e = error && typeof error === "object" ? error as Record<string, unknown> : {};
   const code = String(e.code ?? "");
   const message = String(e.message ?? "");
+  const tagged = /\[(transient|timeout|authorization|quota|schema|permanent|cooldown)\]$/.exec(message);
+  if (tagged) return tagged[1] as FailureKind;
   const http = status ?? Number(e.status ?? e.statusCode);
   if (isSupabaseQuotaRestricted(error) || http === 402) return "quota";
   if (http === 401 || http === 403 || code === "42501" || code === "PGRST301" || code === "PGRST302" || code === "PGRST303") return "authorization";

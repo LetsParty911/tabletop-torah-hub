@@ -32,7 +32,7 @@ import { MaintenancePage } from "@/components/MaintenancePage";
 import { isAdminPath } from "@/lib/maintenance";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 import { NavigationTimeoutError, claimHardReload, withNavigationTimeout } from "@/lib/navigation-recovery";
-import { knownSiteStatus, readSiteStatus, rememberSiteStatus } from "@/lib/site-status-client";
+import { knownSiteStatus, readSiteStatus, rememberSiteStatus, settleSiteStatus } from "@/lib/site-status-client";
 import { failureKind } from "@/lib/weekly-reliability";
 
 const MAINTENANCE_CLIENT_TIMEOUT_MS = 8_000;
@@ -231,16 +231,15 @@ export const Route = createRootRoute({
         return { enabled: true };
       }
     }
-    // Client side: this check re-runs on navigation and on every router reload,
-    // including the one after a phone wakes. A failed re-check keeps the answer
+    // Client side: this check re-runs on every router reload, including the one
+    // after a phone wakes. A failed re-check keeps the answer
     // this tab already has. Only a tab with no answer at all falls back to a
     // full page load (on a stall) or fails closed.
     try {
       const status = readSiteStatus(
         await withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check"),
       );
-      rememberSiteStatus(status.enabled);
-      return status;
+      return settleSiteStatus(status);
     } catch (error) {
       const known = knownSiteStatus();
       if (known !== null) {
@@ -331,7 +330,16 @@ function PwaRegistrar() {
   useEffect(() => {
     registerPwa();
     return startSiteFreshness(() => {
-      if (router.state.status === "idle" && reloadsDataOnResume(router.state.location.pathname)) return router.invalidate();
+      if (router.state.status !== "idle") return;
+      if (reloadsDataOnResume(router.state.location.pathname)) return router.invalidate();
+      // Elsewhere leave the page's data alone, but still notice maintenance being
+      // switched on or off. A failed or guessed answer changes nothing.
+      return withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check")
+        .then(value => {
+          const status = readSiteStatus(value);
+          const shown = knownSiteStatus();
+          if (status.verified && shown !== null && status.enabled !== shown) window.location.reload();
+        });
     });
   }, [router]);
   return null;
