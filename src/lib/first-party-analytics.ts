@@ -645,7 +645,16 @@ export function setCurrentPath(path: string): void {
   currentPath = path;
 }
 
-export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
+/** Optional synchronous callback receives the exact visitor/session written to
+ * this event, not a second read of the mutable cross-tab session storage.
+ * It does not indicate that the server has received the event. */
+export type FpEventIdentity = { visitorId: string; sessionId: string };
+
+export function trackFp(
+  name: FpEventName,
+  input: FpEventInput = {},
+  onEventIdentity?: (identity: FpEventIdentity) => void,
+): void {
   try {
     if (typeof window === "undefined") return;
     const path = currentPath || window.location.pathname;
@@ -695,6 +704,7 @@ export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
     };
 
     enqueue(payload, IMMEDIATE.has(name));
+    onEventIdentity?.({ visitorId, sessionId });
   } catch {
     /* silent */
   }

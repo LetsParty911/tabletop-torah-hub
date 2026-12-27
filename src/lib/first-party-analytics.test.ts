@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   captureEventAttribution,
   captureFirstTouch,
   getFirstTouch,
   getSessionId,
+  trackFp,
+  setCurrentPath,
 } from "./first-party-analytics";
 
 const emailUrl =
@@ -71,5 +73,41 @@ describe("campaign attribution after an existing Direct first touch", () => {
     });
     // First-touch attribution remains unchanged for session-level reports.
     expect(getFirstTouch()?.utm_campaign).toBe("chayei_sarah_5787");
+  });
+});
+
+// No production requests: the test captures the actual queued wire payloads.
+describe("PDF action wire identity", () => {
+  it("returns the exact event identity even if another tab changes storage during transport", async () => {
+    const bodies: Blob[] = [];
+    const prior = Object.getOwnPropertyDescriptor(navigator, "sendBeacon");
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true, value: vi.fn((_url: string, body: Blob) => {
+        bodies.push(body);
+        const current = JSON.parse(localStorage.getItem("tftt:fp-session")!);
+        localStorage.setItem("tftt:fp-session", JSON.stringify({ ...current, id: "rotated-session" }));
+        return true;
+      }),
+    });
+    try {
+      setCurrentPath("/");
+      const identity = vi.fn();
+      trackFp("publication_click", { metadata: { action: "open_pdf", action_id: "synthetic-click" } }, identity);
+      const readBlob = (blob: Blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      });
+      const events = (await Promise.all(bodies.map(readBlob))).flatMap(body => JSON.parse(body).events);
+      const click = events.find(event => event.event_name === "publication_click");
+      expect(click).toBeDefined();
+      expect(identity).toHaveBeenCalledTimes(1);
+      expect(identity).toHaveBeenCalledWith({ visitorId: click.visitor_id, sessionId: click.session_id });
+      expect(getSessionId()).toBe("rotated-session");
+    } finally {
+      if (prior) Object.defineProperty(navigator, "sendBeacon", prior);
+      else Reflect.deleteProperty(navigator, "sendBeacon");
+    }
   });
 });
