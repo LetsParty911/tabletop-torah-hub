@@ -1,5 +1,6 @@
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
-import { recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
+import { withNavigationTimeout } from "@/lib/navigation-recovery";
+import { ATTEMPT_TIMEOUT_MS, readWeek, recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
 import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
@@ -202,7 +203,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // Start independent public reads together; keep all values fresh per request.
   const progressPromise = optionalRead(getThursdayProgress(), null);
   const [o, resolved] = await Promise.all([
-    getParshaOverride().catch(() => null),
+    withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check").catch(() => null),
     resolveHebcalParsha(),
   ]);
   let label = "Parshas Hashavua";
@@ -235,7 +236,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
   try {
-    const r = await withClientRetry(() => listHomepageWeek({ data: { parshaKey } }));
+    const r = await withClientRetry(async () => readWeek(await listHomepageWeek({ data: { parshaKey } })));
     resources = r.resources;
     missingPublications = r.missingPublications ?? [];
     isFallback = r.isFallback;
@@ -302,6 +303,12 @@ export const Route = createFileRoute("/")({
         build: BUILD_ID,
       } });
     }, [error]);
+    // Cold start with no saved list: try again by itself once the connection returns.
+    useEffect(() => {
+      const retry = () => window.location.reload();
+      window.addEventListener("online", retry);
+      return () => window.removeEventListener("online", retry);
+    }, []);
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="parchment-frame max-w-md w-full">
@@ -458,18 +465,17 @@ function Index() {
         // stale (e.g. across a Shabbos rollover), reload the whole route.
         let freshKey: string | null = null;
         try {
-          const o = await getParshaOverride();
-          if (o.override && o.isActive) freshKey = o.override;
+          const o = await withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check");
+          freshKey = o.override && o.isActive ? o.override : (await resolveHebcalParsha()).parshaKey;
         } catch {
-          // ignore
+          // Cannot tell which week it is (an override may be on): keep the one on screen.
         }
-        if (!freshKey) freshKey = (await resolveHebcalParsha()).parshaKey;
         if (cancelled) return;
         if (freshKey && freshKey !== currentParshaKey) {
           await router.invalidate();
           return;
         }
-        const latest = await withClientRetry(() => listHomepageWeek({ data: { parshaKey: currentParshaKey } }));
+        const latest = await withClientRetry(async () => readWeek(await listHomepageWeek({ data: { parshaKey: currentParshaKey } })));
         if (cancelled) return;
         if (hasDisplayedCollectionChanged(
           { isFallback, fallbackParshaKey },
@@ -495,6 +501,8 @@ function Index() {
             failure: error instanceof WeeklyLoadError ? error.failure : failureKind(error),
             attempts: error instanceof WeeklyLoadError ? error.attempts : 1,
             online: navigator.onLine,
+            // "hidden" means the reader had already left: not something they saw.
+            visibility: document.visibilityState,
             build: BUILD_ID,
           } });
         }
