@@ -1,15 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-const track = vi.hoisted(() => vi.fn());
+const mocks = vi.hoisted(() => ({
+  track: vi.fn(),
+  identity: { visitorId: "visitor-abc123", sessionId: "session-abc123" },
+}));
+const track = mocks.track;
 vi.mock("@/lib/first-party-analytics", () => ({
-  trackFp: track,
-  getSessionId: () => "session-abc123",
-  getVisitorId: () => "visitor-abc123",
+  // The old identity getters would return stale values after a cross-tab
+  // rotation. The button must only use the actual wire-event identity.
+  getSessionId: () => "stale-session",
+  getVisitorId: () => "stale-visitor",
+  trackFp: (name: string, payload: unknown, onIdentity?: (id: typeof mocks.identity) => void) => {
+    mocks.track(name, payload);
+    onIdentity?.(mocks.identity);
+  },
 }));
 import { DownloadToPrintButton } from "./DownloadToPrintButton";
 
 const ID = "16c4aa36-b60c-4801-9edb-49eece0cfcb0";
-afterEach(() => { cleanup(); track.mockClear(); });
+afterEach(() => {
+  cleanup(); track.mockClear();
+  mocks.identity = { visitorId: "visitor-abc123", sessionId: "session-abc123" };
+});
 
 function renderReader() {
   render(<DownloadToPrintButton href={`/view/${ID}/pdf`} publicationId={ID} showDownload publicationTitle="Against All Odds" parsha="Vayishlach" labelYear={5787} />);
@@ -117,7 +129,9 @@ describe("repeat taps on Download are one request", () => {
       renderReader();
       const first = tap();
       vi.advanceTimersByTime(1000);
+      mocks.identity = { visitorId: "visitor-abc123", sessionId: "new-session" };
       const second = tap();
+      expect(new URL(download().href).searchParams.get("s")).toBe("session-abc123");
       vi.advanceTimersByTime(2000);
       const third = tap();
       expect(first).toBeTruthy();

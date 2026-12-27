@@ -1,9 +1,9 @@
 import { BookOpen, Download } from "lucide-react";
 import { pdfActionLabel } from "@/lib/pdf-action-label";
-import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
+import { trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
-import { correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
+import { canCorrelatePdfHref, correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
 
 type DownloadToPrintButtonProps = {
   href: string;
@@ -32,7 +32,7 @@ type PdfActionContext = Pick<
 // A second tap on Download within a few seconds is the same request: it keeps
 // the first action ID, so it is counted once and still gets its server redirect.
 const REPEAT_TAP_MS = 3000;
-const recentDownloads = new WeakMap<HTMLAnchorElement, { publicationId: string; action: string; at: number }>();
+const recentDownloads = new WeakMap<HTMLAnchorElement, { publicationId: string; href: string; at: number }>();
 
 /** Shared analytics and server-route correlation for both Open PDF entry points. */
 export function recordPdfAction(
@@ -49,28 +49,20 @@ export function recordPdfAction(
   // A previous successful click may have left correlation parameters on this anchor.
   // Restore the original destination even if tracking cannot run on this click.
   event.currentTarget.href = destination;
+  const link = event.currentTarget;
+  const now = Date.now();
+  const recent = actionType === "download" ? recentDownloads.get(link) : undefined;
+  // A repeat must reuse the original event's entire identity, not just its
+  // action ID. Otherwise a cross-tab session rollover can split the pair.
+  if (recent && recent.publicationId === publicationId && now >= recent.at && now - recent.at <= REPEAT_TAP_MS) {
+    link.href = recent.href;
+    return;
+  }
   let action: string | null = null;
-  let repeat = false;
   try {
-    const link = event.currentTarget;
-    const now = Date.now();
-    const recent = actionType === "download" ? recentDownloads.get(link) : undefined;
-    repeat = !!recent && recent.publicationId === publicationId && now - recent.at < REPEAT_TAP_MS;
-    const candidate = repeat ? recent!.action : createPdfActionId(globalThis.crypto);
-    if (candidate) {
-      // Visitor initialization must precede session creation on a fresh browser.
-      const visitor = getVisitorId();
-      const session = getSessionId();
-      const href = correlatedPdfHref(destination, window.location.origin, candidate, visitor, session);
-      if (href) {
-        event.currentTarget.href = href;
-        action = candidate;
-        if (actionType === "download" && publicationId) recentDownloads.set(link, { publicationId, action: candidate, at: now });
-      }
-    }
+    const candidate = createPdfActionId(globalThis.crypto);
+    if (candidate && canCorrelatePdfHref(destination, window.location.origin, candidate)) action = candidate;
   } catch { /* The PDF must remain accessible without tracking. */ }
-  // The link now carries the first tap's ID; that tap already sent the event.
-  if (repeat && action) return;
 
   // Say whether this came from a saved series, read from the surrounding card.
   const card = event.currentTarget.closest?.("[data-favorite-series],[data-favorites-view]");
@@ -90,6 +82,14 @@ export function recordPdfAction(
       metadata: action
         ? { action: actionType, entry_point: entryPoint, action_id: action, ...favorites }
         : { action: actionType, entry_point: entryPoint, ...favorites },
+    }, ({ visitorId, sessionId }) => {
+      if (!action) return;
+      // The wire event and routed request now use the exact same captured IDs.
+      // Do not read visitor/session storage again (it can change across tabs).
+      const href = correlatedPdfHref(destination, window.location.origin, action, visitorId, sessionId);
+      if (!href) return;
+      link.href = href;
+      if (actionType === "download" && publicationId) recentDownloads.set(link, { publicationId, href, at: now });
     });
   } catch { /* Never block the PDF link. */ }
 }

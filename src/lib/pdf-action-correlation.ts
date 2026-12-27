@@ -11,12 +11,26 @@ export function createPdfActionId(source: Pick<Crypto, "randomUUID" | "getRandom
   } catch { return null; }
 }
 
+const ACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function pdfRouteUrl(href: string, origin: string, action: string): URL | null {
+  try {
+    const url = new URL(href, origin);
+    return url.origin === origin && /^\/view\/[0-9a-f-]{36}\/(pdf|download)$/i.test(url.pathname) && ACTION_ID.test(action)
+      ? url : null;
+  } catch { return null; }
+}
+
+/** Only mint an action correlation for a supported same-origin route. */
+export function canCorrelatePdfHref(href: string, origin: string, action: string): boolean {
+  return pdfRouteUrl(href, origin, action) !== null;
+}
+
 /** Only tag the validated same-origin PDF/download navigation, not a third-party URL. */
 export function correlatedPdfHref(href: string, origin: string, action: string, visitor: string, session: string): string | null {
   try {
-    const url = new URL(href, origin);
-    if (url.origin !== origin || !/^\/view\/[0-9a-f-]{36}\/(pdf|download)$/i.test(url.pathname) || !visitor || !session) return null;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(action)) return null;
+    const url = pdfRouteUrl(href, origin, action);
+    if (!url || !visitor || !session) return null;
     url.searchParams.set("a", action);
     url.searchParams.set("s", session);
     url.searchParams.set("v", visitor);
