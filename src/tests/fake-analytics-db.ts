@@ -25,7 +25,16 @@ export function fakeAnalyticsDb(tables: Record<string, FakeRow[]>) {
     delayMs: 0,
     inFlight: 0,
     maxInFlight: 0,
-    client: { from: (table: string) => builder(table) },
+    rpcCalls: [] as Array<{ name: string; args: unknown }>,
+    /** Answers a database function call; by default no function is installed. */
+    rpc: null as null | ((name: string, args: unknown) => { data: unknown; error: FakeError | null }),
+    client: {
+      from: (table: string) => builder(table),
+      rpc: async (name: string, args: unknown) => {
+        db.rpcCalls.push({ name, args });
+        return db.rpc?.(name, args) ?? { data: null, error: { code: "PGRST202", message: `function ${name} not found` } };
+      },
+    },
   };
 
   const cache = new Map<string, { source: FakeRow[]; size: number; rows: FakeRow[] }>();

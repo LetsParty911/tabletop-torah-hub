@@ -4,13 +4,16 @@
 // into one row with a count and a first and last time. No rule is applied here:
 // human-sessions.ts judges the combined rows exactly as it judges single ones.
 //
-// The events are read in pages and combined as they arrive, so the app never
-// holds the individual events of the whole range at once.
+// The database can do the combining in one request (see
+// docs/analytics-classification/2026-12-28-newcomer-card-data.sql). Without that
+// function the app reads the events in pages and combines them as they arrive.
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { eachEventSince } from "./classifier-events.server";
 import { CLASSIFIER_COLUMNS, type SessionEventRow } from "./human-sessions";
 import { NEWCOMER_IDENTITY_COLUMNS, type NewcomerIdentity } from "./newcomer-qualification";
 
+export const NEWCOMER_FUNCTION = "tftt_newcomer_card_v1";
+const FUNCTION_VERSION = 1;
 const DAY_MS = 86_400_000;
 const WEEKS_SHOWN = 3;
 
@@ -79,7 +82,60 @@ export type NewcomerData = { shown: NewcomerIdentity[]; weekKeys: string[]; even
 const newestWeeks = (identities: NewcomerIdentity[]) =>
   [...new Set(identities.map((row) => row.week_start_at))].sort().reverse().slice(0, WEEKS_SHOWN);
 
-export async function loadNewcomerData(since: string, now = Date.now()): Promise<NewcomerData> {
+type Payload = {
+  version?: number;
+  identities: NewcomerIdentity[];
+  profileColumns: string[];
+  profiles: unknown[][];
+  rowColumns: string[];
+  rows: unknown[][];
+};
+
+/**
+ * Rebuilds event rows from the function's answer. Returns null when the
+ * installed function does not carry every column the current rules read, so a
+ * newer rule is never applied to older data.
+ */
+export function readPayload(payload: Payload): NewcomerData | null {
+  if (payload?.version !== FUNCTION_VERSION) return null;
+  const carried = new Set([...payload.profileColumns, ...payload.rowColumns]);
+  if (COMBINE_ON.some((column) => !carried.has(column))) return null;
+
+  const profiles = payload.profiles.map((values) =>
+    Object.fromEntries(payload.profileColumns.map((column, i) => [column, values[i]])),
+  );
+  const width = payload.rowColumns.length;
+  // Each row: profile number, the row columns, first and last time, count, metadata.
+  const events = payload.rows.map((values) => {
+    const row: Record<string, unknown> = { ...profiles[values[0] as number] };
+    for (let i = 0; i < width; i += 1) row[payload.rowColumns[i]!] = values[i + 1];
+    row["occurred_at"] = new Date(values[width + 1] as number).toISOString();
+    row["last_occurred_at"] = new Date(values[width + 2] as number).toISOString();
+    row["event_count"] = values[width + 3];
+    row["metadata"] = values[width + 4] ?? null;
+    return row as SessionEventRow;
+  });
+  const shown = payload.identities;
+  return { shown, weekKeys: newestWeeks(shown), events };
+}
+
+/** Only "the function is not there" may fall back; any other failure is shown. */
+const isMissingFunction = (error: { code?: string; message?: string }) =>
+  error.code === "PGRST202" || error.code === "42883";
+
+async function fromFunction(since: string): Promise<NewcomerData | null> {
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.rpc(NEWCOMER_FUNCTION, { p_since: since });
+  if (error) {
+    if (isMissingFunction(error)) return null;
+    throw new Error(error.message);
+  }
+  const result = readPayload(data as Payload);
+  if (!result) console.warn(`[newcomers] ${NEWCOMER_FUNCTION} is out of date; reading in pages`);
+  return result;
+}
+
+async function fromPages(since: string, now: number): Promise<NewcomerData> {
   const admin = getSupabaseAdmin();
   // Newest first, so a visitor who arrives during the load can only repeat a
   // row, never hide one.
@@ -106,4 +162,8 @@ export async function loadNewcomerData(since: string, now = Date.now()): Promise
     await eachEventSince(from, combiner.add, now);
   }
   return { shown, weekKeys, events: combiner.rows() };
+}
+
+export async function loadNewcomerData(since: string, now = Date.now()): Promise<NewcomerData> {
+  return (await fromFunction(since)) ?? fromPages(since, now);
 }

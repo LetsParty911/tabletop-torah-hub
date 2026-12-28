@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Combining alike events must never change what the newcomer card counts.
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeAnalyticsDb, type FakeRow } from "@/tests/fake-analytics-db";
 
 const state = vi.hoisted(() => ({ client: null as unknown }));
@@ -8,7 +9,14 @@ vi.mock("@/integrations/supabase/ext.server", () => ({ getSupabaseAdmin: () => s
 
 import { classifySessions, type SessionEventRow } from "@/lib/human-sessions";
 import { qualifyNewcomers, type NewcomerIdentity } from "@/lib/newcomer-qualification";
-import { eventCombiner, loadNewcomerData, NEVER_COMBINED } from "@/lib/newcomer-data.server";
+import {
+  COMBINE_ON,
+  eventCombiner,
+  loadNewcomerData,
+  NEVER_COMBINED,
+  NEWCOMER_FUNCTION,
+  readPayload,
+} from "@/lib/newcomer-data.server";
 
 type Row = SessionEventRow & { event_id: string };
 const DAY = 86_400_000;
@@ -183,6 +191,30 @@ describe("combining alike events", () => {
   });
 });
 
+describe("the database function", () => {
+  const sql = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.sql", "utf8");
+  const listed = (key: string) =>
+    [...sql.match(new RegExp(`'${key}', jsonb_build_array\\(([^)]*)\\)`))![1]!.matchAll(/'(\w+)'/g)].map((m) => m[1]!);
+
+  it("carries every column the rules read", () => {
+    expect([...listed("profileColumns"), ...listed("rowColumns")].sort()).toEqual([...COMBINE_ON].sort());
+  });
+
+  it("keeps the same events uncombined as the app", () => {
+    const lists = [...sql.matchAll(/coalesce\(event_name, ''\) (?:NOT )?IN \(([^)]*)\)/g)];
+    expect(lists).toHaveLength(2);
+    for (const list of lists) expect([...list[1]!.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual([...NEVER_COMBINED]);
+  });
+
+  it("is callable only by the server, and can be removed", () => {
+    expect(sql).toContain(`FUNCTION public.${NEWCOMER_FUNCTION}(`);
+    expect(sql).toContain("FROM PUBLIC, anon, authenticated");
+    expect(sql).toContain("SECURITY INVOKER");
+    const undo = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.rollback.sql", "utf8");
+    expect(undo).toContain(`DROP FUNCTION IF EXISTS public.${NEWCOMER_FUNCTION}(timestamptz)`);
+  });
+});
+
 const identity = (visitor: string, firstSeen = WEEK + 3_600_000): FakeRow => ({
   visitor_id: visitor, first_seen_at: iso(firstSeen), week_start_at: iso(WEEK), week_end_at: iso(WEEK + 7 * DAY),
   first_source_group: "Direct", first_utm_source: null, first_device: "mobile", first_city: null, first_region: null,
@@ -193,14 +225,67 @@ const event = (n: number, extra: Record<string, unknown> = {}): FakeRow => ({
   is_internal: false, as_organization: "Example Broadband", city: "Passaic", region: "New Jersey", country: "US",
   metadata: {}, ...extra,
 });
+const payload = () => ({
+  version: 1,
+  identities: [identity("a")],
+  profileColumns: ["device_type", "source_group", "referrer_host", "user_agent", "is_internal", "as_organization", "city", "region", "country"],
+  profiles: [["mobile", "Direct", null, "Mozilla/5.0", false, "Example Broadband", "Passaic", "New Jersey", "US"]],
+  rowColumns: ["event_name", "path", "visitor_id", "session_id"],
+  rows: [[0, "human_signal", "/", "a", "visit", NOW - 5000, NOW - 1000, 3, null]],
+});
+
 describe("loading the card's data", () => {
-  it("reads in pages and combines as it goes", async () => {
-    const db = fakeAnalyticsDb({ analytics_newcomer_cohorts_v1: [identity("a")], analytics_events: [event(1), event(2), event(3)] });
+  let db: ReturnType<typeof fakeAnalyticsDb>;
+  const since = iso(NOW - 25 * DAY);
+  beforeEach(() => {
+    db = fakeAnalyticsDb({ analytics_newcomer_cohorts_v1: [identity("a")], analytics_events: [event(1), event(2), event(3)] });
     state.client = db.client;
-    const data = await loadNewcomerData(iso(NOW - 25 * DAY), NOW);
-    expect(data.shown.map((row) => row.visitor_id)).toEqual(["a"]);
+  });
+
+  it("uses the database function in one request when it is installed", async () => {
+    db.rpc = () => ({ data: payload(), error: null });
+    const data = await loadNewcomerData(since, NOW);
+    expect(db.queries).toHaveLength(0);
+    expect(db.rpcCalls).toEqual([{ name: NEWCOMER_FUNCTION, args: { p_since: since } }]);
     expect(data.weekKeys).toEqual([iso(WEEK)]);
+    expect(data.events).toEqual([
+      {
+        device_type: "mobile", source_group: "Direct", referrer_host: null, user_agent: "Mozilla/5.0", is_internal: false,
+        as_organization: "Example Broadband", city: "Passaic", region: "New Jersey", country: "US",
+        event_name: "human_signal", path: "/", visitor_id: "a", session_id: "visit",
+        occurred_at: iso(NOW - 5000), last_occurred_at: iso(NOW - 1000), event_count: 3, metadata: null,
+      },
+    ]);
+  });
+
+  it("reads in pages when there is no function, combining as it goes", async () => {
+    const data = await loadNewcomerData(since, NOW);
+    expect(db.rpcCalls).toHaveLength(1);
+    expect(data.shown.map((row) => row.visitor_id)).toEqual(["a"]);
     expect(data.events).toHaveLength(1);
     expect(data.events[0]).toMatchObject({ event_count: 3, occurred_at: iso(WEEK + 3_701_000), last_occurred_at: iso(WEEK + 3_703_000) });
+  });
+
+  it.each([
+    ["an older version", { version: 2 }],
+    ["a missing column", { profileColumns: ["device_type"] }],
+  ])("ignores a function answering with %s", async (_, change) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    db.rpc = () => ({ data: { ...payload(), ...change }, error: null });
+    const data = await loadNewcomerData(since, NOW);
+    expect(data.events[0]!.event_count).toBe(3);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it("shows any other function error instead of quietly reading another way", async () => {
+    db.rpc = () => ({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    await expect(loadNewcomerData(since, NOW)).rejects.toThrow("statement timeout");
+    expect(db.queries).toHaveLength(0);
+  });
+
+  it("rejects an answer it cannot read", () => {
+    expect(readPayload({ ...payload(), version: 0 })).toBeNull();
+    expect(readPayload(payload())).not.toBeNull();
   });
 });

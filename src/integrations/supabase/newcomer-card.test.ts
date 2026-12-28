@@ -126,7 +126,10 @@ describe("newcomer card loading", () => {
       requests++;
       return Promise.resolve({ error: null, data: Array.from({ length: 1000 }, (_, i) => identity(`v${from + i}`, 0)) });
     };
-    state.client = { from: () => chain };
+    state.client = {
+      from: () => chain,
+      rpc: async () => ({ data: null, error: { code: "PGRST202", message: "function not found" } }),
+    } as never;
     await expect(card()).rejects.toThrow("Newcomer list exceeds");
     expect(requests).toBe(12);
   });
