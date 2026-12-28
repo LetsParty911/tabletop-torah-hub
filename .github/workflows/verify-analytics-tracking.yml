@@ -43,6 +43,17 @@ on:
       - "src/integrations/supabase/whatsapp-link-analytics.ts"
       - "src/lib/notifications/dispatch.server.ts"
       - "src/tests/fake-analytics-db.ts"
+      - "src/lib/read-all-rows*"
+      - "src/lib/newcomer-data.server*"
+      - "src/integrations/supabase/api.functions.ts"
+      - "src/lib/notifications/engaged-ingest.test.ts"
+      - "docs/analytics-classification/2026-12-28-newcomer-card-data*"
+      - "src/integrations/supabase/admin-report-completeness.test.ts"
+      - "src/integrations/supabase/funnel-returning-visitors.test.ts"
+      - "src/integrations/supabase/newcomer-compact.test.ts"
+      - "src/integrations/supabase/reporting-boundaries.test.ts"
+      - "src/integrations/supabase/returning-completeness.test.ts"
+      - "src/integrations/supabase/visitor-activity.test.ts"
       - "tools/required-test-results*"
       - "tools/verify-required-tests.ts"
       - ".github/workflows/verify-analytics-tracking.yml"
@@ -73,6 +84,6 @@ jobs:
       # without failing, so the results are checked suite by suite.
       - name: Verify visitor classification policy and report loading
         run: |
-          suites="src/lib/visitor-classification-policy.test.ts src/lib/classifier-events.server.test.ts src/integrations/supabase/newcomer-card.test.ts src/integrations/supabase/report-column-fallback.test.ts src/integrations/supabase/report-consistency.test.ts"
+          suites="src/lib/visitor-classification-policy.test.ts src/lib/classifier-events.server.test.ts src/integrations/supabase/newcomer-card.test.ts src/integrations/supabase/report-column-fallback.test.ts src/integrations/supabase/report-consistency.test.ts src/lib/read-all-rows.test.ts src/lib/notifications/engaged-ingest.test.ts src/integrations/supabase/admin-report-completeness.test.ts src/integrations/supabase/funnel-returning-visitors.test.ts src/integrations/supabase/newcomer-compact.test.ts src/integrations/supabase/reporting-boundaries.test.ts src/integrations/supabase/returning-completeness.test.ts src/integrations/supabase/visitor-activity.test.ts"
           bunx vitest run --config vitest.ux.config.ts $suites --reporter=default --reporter=json --outputFile=/tmp/visitor-policy-tests.json
           bun tools/verify-required-tests.ts /tmp/visitor-policy-tests.json $suites
