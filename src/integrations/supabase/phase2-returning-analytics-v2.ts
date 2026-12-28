@@ -55,16 +55,10 @@ type Row = {
 };
 
 const BASE_COLUMNS = "event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, landing_path, publication_id, publication_title, publication_series, publisher, parsha, device_type, source_group, country, region, city, postal_code, metadata";
-let cachedColumns: string | null = null;
-async function columns(): Promise<string> {
-  if (cachedColumns) return cachedColumns;
-  // Every column the shared classifier reads; probed once in case an
-  // environment is missing a newer column.
-  const full = withClassifierColumns(BASE_COLUMNS);
-  const probe = await getSupabaseAdmin().from("analytics_events").select(full).limit(1);
-  cachedColumns = probe.error ? BASE_COLUMNS : full;
-  return cachedColumns;
-}
+// Every column the shared classifier reads. There is no probe or fallback list:
+// without these fields the counts would be wrong, so a failed read is shown as
+// an error and the next request simply tries again.
+const COLUMNS = withClassifierColumns(BASE_COLUMNS);
 
 /** Keeps only rows from high_confidence_human / likely_human sessions. */
 function humanRowsOnly<T extends Row>(rows: T[]): T[] {
@@ -160,9 +154,7 @@ async function fetchRows(since?: string, visitorIds?: string[], before?: string)
   for (let offset = 0; offset < 100000; offset += pageSize) {
     let query = admin
       .from("analytics_events")
-      .select(
-        await columns(),
-      )
+      .select(COLUMNS)
       .order("occurred_at", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (since) query = query.gte("occurred_at", since);

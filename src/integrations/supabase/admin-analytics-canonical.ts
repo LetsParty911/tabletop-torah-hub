@@ -50,6 +50,7 @@ import {
   withClassifierColumns,
 } from "@/lib/human-sessions";
 import { loadEventsSince } from "@/lib/classifier-events.server";
+import { missingColumnName } from "@/lib/missing-column";
 import { NEWCOMER_IDENTITY_COLUMNS, qualifyNewcomers, type NewcomerIdentity } from "@/lib/newcomer-qualification";
 import {
   buildChangeObservations,
@@ -166,21 +167,32 @@ const BASE_COLUMNS =
 const EXTRA_COLUMNS =
   "utm_content, is_internal, geo_source, geo_provider, geo_reliability, network_type, as_organization, accept_language";
 
+// Only these may be left out, and only when the database says the column does
+// not exist. Everything the classifier reads is required.
+const OPTIONAL_COLUMNS: ReadonlySet<string> = new Set(
+  ["utm_content", "geo_source", "geo_provider", "geo_reliability", "network_type", "accept_language", "parsha"],
+);
+
 let cachedColumns: string | null = null;
 
 async function eventColumns(): Promise<string> {
   if (cachedColumns) return cachedColumns;
   const admin = getSupabaseAdmin();
-  // Try the richest column set first; each fallback drops only optional columns.
-  for (const candidate of [`${BASE_COLUMNS}, ${EXTRA_COLUMNS}, parsha`, `${BASE_COLUMNS}, ${EXTRA_COLUMNS}`]) {
-    const probe = await admin.from("analytics_events").select(candidate).limit(1);
+  let wanted = `${BASE_COLUMNS}, ${EXTRA_COLUMNS}, parsha`.split(", ");
+  // Bounded: each extra round removes one optional column.
+  for (;;) {
+    const probe = await admin.from("analytics_events").select(wanted.join(", ")).limit(1);
     if (!probe.error) {
-      cachedColumns = candidate;
+      cachedColumns = wanted.join(", ");
       return cachedColumns;
     }
+    const missing = missingColumnName(probe.error);
+    // A timeout, a refusal or a missing required column: cache nothing and fail,
+    // rather than report counts that skipped a rule.
+    if (!missing || !OPTIONAL_COLUMNS.has(missing) || !wanted.includes(missing))
+      throw new Error(probe.error.message);
+    wanted = wanted.filter((column) => column !== missing);
   }
-  cachedColumns = BASE_COLUMNS;
-  return cachedColumns;
 }
 
 async function fetchEventsBetween(start: string, end: string): Promise<EventRow[]> {
