@@ -2017,12 +2017,9 @@ export const adminSevenWeekAudience = createServerFn({ method: "POST" })
     const currentSunday = sundayWeekKey(new Date().toISOString());
     const windowStart = new Date(Date.parse(currentSunday + "T00:00:00Z") - 49 * 86400000)
       .toISOString().slice(0, 10);
-    // Begin at midnight ET, including the daylight saving transition.
-    const start = new Date(windowStart + "T12:00:00Z");
-    const offset = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York",
-      hour: "2-digit", hourCycle: "h23", }).format(start);
-    const midnightHour = Number(offset);
-    const startIso = new Date(start.getTime() - midnightHour * 3600000).toISOString();
+    // Begin at midnight ET. Clocks change on Sundays at 2am, so the offset must
+    // be the one in force at midnight, not later that day.
+    const startIso = startOfNewYorkDay(windowStart);
     const rows = await fetchEventsBetween(startIso, new Date().toISOString());
     return sevenWeekAudience(rows);
   });
