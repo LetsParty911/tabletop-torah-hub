@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { classifySessions, withClassifierColumns } from "@/lib/human-sessions";
 import { isClientReturningEvidence } from "@/lib/visitor-return-evidence";
+import { eachPage, sharedStrings } from "@/lib/read-all-rows";
 
 async function requireAdmin(accessToken: string) {
   const { createClient } = await import("@supabase/supabase-js");
@@ -87,19 +88,20 @@ const ACCESS = new Set(["pdf_open", "download"]);
 async function fetchRows(since: string): Promise<Row[]> {
   const admin = getSupabaseAdmin();
   const out: Row[] = [];
-  const pageSize = 1000;
-  for (let offset = 0; offset < 100000; offset += pageSize) {
-    const { data, error } = await admin
-      .from("analytics_events")
-      .select(COLUMNS)
-      .gte("occurred_at", since)
-      .order("occurred_at", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as Row[];
-    out.push(...page);
-    if (page.length < pageSize) break;
-  }
+  const keep = sharedStrings();
+  await eachPage<Row>(
+    (from, to) =>
+      admin
+        .from("analytics_events")
+        .select(COLUMNS)
+        .gte("occurred_at", since)
+        .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
+        .range(from, to),
+    (page) => {
+      for (const row of page) out.push(keep(row));
+    },
+  );
   return out;
 }
 

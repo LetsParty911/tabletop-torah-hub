@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { classifySessions, withClassifierColumns } from "@/lib/human-sessions";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
+import { eachPage, sharedStrings } from "@/lib/read-all-rows";
 
 export function isPdfRequest(name: string | null, metadata: unknown): boolean {
   if (name === "download") return true;
@@ -146,34 +147,36 @@ function publicationOf(row: Row): Publication | null {
   };
 }
 
-async function fetchRows(since?: string, visitorIds?: string[], before?: string): Promise<Row[]> {
+type Keep = ReturnType<typeof sharedStrings>;
+
+async function fetchRows(keep: Keep, since?: string, visitorIds?: string[], before?: string): Promise<Row[]> {
   const admin = getSupabaseAdmin();
   const out: Row[] = [];
-  const pageSize = 1000;
-
-  for (let offset = 0; offset < 100000; offset += pageSize) {
-    let query = admin
-      .from("analytics_events")
-      .select(COLUMNS)
-      .order("occurred_at", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (since) query = query.gte("occurred_at", since);
-    if (before) query = query.lt("occurred_at", before);
-    if (visitorIds?.length) query = query.in("visitor_id", visitorIds);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as Row[];
-    out.push(...page);
-    if (page.length < pageSize) break;
-  }
+  await eachPage<Row>(
+    (from, to) => {
+      let query = admin
+        .from("analytics_events")
+        .select(COLUMNS)
+        .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
+        .range(from, to);
+      if (since) query = query.gte("occurred_at", since);
+      if (before) query = query.lt("occurred_at", before);
+      if (visitorIds?.length) query = query.in("visitor_id", visitorIds);
+      return query;
+    },
+    (page) => {
+      for (const row of page) out.push(keep(row));
+    },
+  );
   return out;
 }
 
-async function fetchHistory(visitorIds: string[], before: string): Promise<Row[]> {
+async function fetchHistory(keep: Keep, visitorIds: string[], before: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let index = 0; index < visitorIds.length; index += 75) {
-    out.push(...(await fetchRows(undefined, visitorIds.slice(index, index + 75), before)));
+    const rows = await fetchRows(keep, undefined, visitorIds.slice(index, index + 75), before);
+    for (const row of rows) out.push(row);
   }
   return out;
 }
@@ -321,13 +324,14 @@ export const adminPhase2ReturningAnalyticsV2 = createServerFn({ method: "POST" }
     await requireAdmin(data.accessToken);
     const days = data.days ?? 90;
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
-    const inRange = humanRowsOnly(await fetchRows(since));
+    const keep = sharedStrings();
+    const inRange = humanRowsOnly(await fetchRows(keep, since));
     const activeIds = [
       ...new Set(
         inRange.map((row) => nonempty(row.visitor_id)).filter((id): id is string => Boolean(id)),
       ),
     ];
-    const history = humanRowsOnly(await fetchHistory(activeIds, since));
+    const history = humanRowsOnly(await fetchHistory(keep, activeIds, since));
     const visitors = buildVisitors([...history, ...inRange], since).filter(
       (visitor) => firstActiveIndex(visitor) >= 0,
     );
