@@ -174,6 +174,7 @@ function NewcomerCohorts({ accessToken }: { accessToken: string }) {
       <div className="grid gap-4 md:grid-cols-3">{result.weeks.map(w => <article key={w.weekStart} className="rounded-md border border-border p-4">
         <h3 className="font-semibold">{new Date(w.weekStart).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"})}–{w.weekEnd ? new Date(w.weekEnd).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/New_York"}) : "now"}</h3>
         <p className="mt-2 font-serif text-3xl font-bold text-primary">{w.qualifiedNew} <span className="text-sm font-normal">qualified newcomers</span></p>
+        {w.rawNew === 0 ? <p className="mt-2 text-sm text-muted-foreground">No new visitors yet this week.</p> : <>
         <p className="mt-2 text-xs text-muted-foreground">{w.rawNew} raw new browser IDs · {w.excludedOrUncertain} without qualified first-week sessions</p>
         <dl className="mt-3 space-y-1 text-sm">
           <div className="flex justify-between"><dt>Opened PDF button</dt><dd>{w.withPdfClick}</dd></div>
@@ -188,6 +189,7 @@ function NewcomerCohorts({ accessToken }: { accessToken: string }) {
         <ul className="mt-1 space-y-1 text-xs">{w.devices.map(d=><li key={d.label}>{d.label}: {d.count}</li>)}</ul>
         <h4 className="mt-3 text-sm font-semibold">Top locations (approximate)</h4>
         <ul className="mt-1 space-y-1 text-xs">{w.cities.slice(0,5).map(d=><li key={d.label}>{d.label}: {d.count}</li>)}</ul>
+        </>}
       </article>)}</div>
       <p className="text-xs text-muted-foreground">{result.note}</p>
     </>}

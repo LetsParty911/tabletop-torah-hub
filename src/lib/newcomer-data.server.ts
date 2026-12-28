@@ -8,6 +8,7 @@
 // docs/analytics-classification/2026-12-28-newcomer-card-data.sql). Without that
 // function the app reads the events in pages and combines them as they arrive.
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
+import { addDaysToDayKey, newYorkDayKey, startOfNewYorkDay } from "./admin-reports";
 import { eachEventSince } from "./classifier-events.server";
 import { CLASSIFIER_COLUMNS, type SessionEventRow } from "./human-sessions";
 import { NEWCOMER_IDENTITY_COLUMNS, type NewcomerIdentity } from "./newcomer-qualification";
@@ -79,8 +80,27 @@ export function eventCombiner() {
 
 export type NewcomerData = { shown: NewcomerIdentity[]; weekKeys: string[]; events: SessionEventRow[] };
 
-const newestWeeks = (identities: NewcomerIdentity[]) =>
-  [...new Set(identities.map((row) => row.week_start_at))].sort().reverse().slice(0, WEEKS_SHOWN);
+/** The start of the publishing week `at` falls in: Thursday 6pm in New York. */
+export function publishingWeekStart(at: number): number {
+  const today = newYorkDayKey(new Date(at));
+  const sinceThursday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 3) % 7;
+  const sixPm = (daysBack: number) =>
+    Date.parse(startOfNewYorkDay(addDaysToDayKey(today, -daysBack))) + 18 * 3_600_000;
+  const latest = sixPm(sinceThursday);
+  return latest <= at ? latest : sixPm(sinceThursday + 7);
+}
+
+/**
+ * The weeks the card shows, newest first, and their newcomers. The week now
+ * running is always one of them, even before its first newcomer arrives.
+ */
+function weeksToShow(identities: NewcomerIdentity[], now: number) {
+  const all = [...new Set(identities.map((row) => row.week_start_at))].sort().reverse();
+  const current = publishingWeekStart(now);
+  if (!all.some((key) => Date.parse(key) >= current)) all.unshift(new Date(current).toISOString());
+  const weekKeys = all.slice(0, WEEKS_SHOWN);
+  return { weekKeys, shown: identities.filter((row) => weekKeys.includes(row.week_start_at)) };
+}
 
 type Payload = {
   version?: number;
@@ -96,7 +116,7 @@ type Payload = {
  * installed function does not carry every column the current rules read, so a
  * newer rule is never applied to older data.
  */
-export function readPayload(payload: Payload): NewcomerData | null {
+export function readPayload(payload: Payload, now = Date.now()): NewcomerData | null {
   if (payload?.version !== FUNCTION_VERSION) return null;
   const carried = new Set([...payload.profileColumns, ...payload.rowColumns]);
   if (COMBINE_ON.some((column) => !carried.has(column))) return null;
@@ -115,22 +135,21 @@ export function readPayload(payload: Payload): NewcomerData | null {
     row["metadata"] = values[width + 4] ?? null;
     return row as SessionEventRow;
   });
-  const shown = payload.identities;
-  return { shown, weekKeys: newestWeeks(shown), events };
+  return { ...weeksToShow(payload.identities, now), events };
 }
 
 /** Only "the function is not there" may fall back; any other failure is shown. */
 const isMissingFunction = (error: { code?: string; message?: string }) =>
   error.code === "PGRST202" || error.code === "42883";
 
-async function fromFunction(since: string): Promise<NewcomerData | null> {
+async function fromFunction(since: string, now: number): Promise<NewcomerData | null> {
   const admin = getSupabaseAdmin();
   const { data, error } = await admin.rpc(NEWCOMER_FUNCTION, { p_since: since });
   if (error) {
     if (isMissingFunction(error)) return null;
     throw new Error(error.message);
   }
-  const result = readPayload(data as Payload);
+  const result = readPayload(data as Payload, now);
   if (!result) console.warn(`[newcomers] ${NEWCOMER_FUNCTION} is out of date; reading in pages`);
   return result;
 }
@@ -151,8 +170,7 @@ async function fromPages(since: string, now: number): Promise<NewcomerData> {
     if (!page || page.length < 1000) break;
   }
   // Only the newest weeks are shown, so only they are judged.
-  const weekKeys = newestWeeks([...identities.values()]);
-  const shown = [...identities.values()].filter((row) => weekKeys.includes(row.week_start_at));
+  const { shown, weekKeys } = weeksToShow([...identities.values()], now);
   const combiner = eventCombiner();
   if (shown.length) {
     // A visit is judged as a whole, so reading starts a day before the earliest
@@ -165,5 +183,5 @@ async function fromPages(since: string, now: number): Promise<NewcomerData> {
 }
 
 export async function loadNewcomerData(since: string, now = Date.now()): Promise<NewcomerData> {
-  return (await fromFunction(since)) ?? fromPages(since, now);
+  return (await fromFunction(since, now)) ?? fromPages(since, now);
 }

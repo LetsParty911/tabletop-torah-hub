@@ -52,7 +52,7 @@ import {
 } from "@/lib/human-sessions";
 import { missingColumnName } from "@/lib/missing-column";
 import { qualifyNewcomers } from "@/lib/newcomer-qualification";
-import { loadNewcomerData } from "@/lib/newcomer-data.server";
+import { loadNewcomerData, publishingWeekStart } from "@/lib/newcomer-data.server";
 import {
   buildChangeObservations,
   buildObservations,
@@ -2329,7 +2329,10 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
         return [...counts].map(([label, count]) => ({ label, count })).sort((a,b) => b.count-a.count);
       };
       return {
-        weekStart: key, weekEnd: items[0]?.week_end_at as string | null,
+        weekStart: key,
+        // A week with no newcomers yet still ends at the next Thursday 6pm.
+        weekEnd: (items[0]?.week_end_at as string | undefined) ??
+          new Date(publishingWeekStart(Date.parse(key) + 8 * 86400000)).toISOString(),
         rawNew: items.length, qualifiedNew: qualified.length, excludedOrUncertain: items.length-qualified.length,
         returningLater: qualified.filter(r => Number(r.qualified_later_week_sessions) > 0).length,
         multipleFirstWeekSessions: qualified.filter(r => Number(r.qualified_first_week_sessions) > 1).length,

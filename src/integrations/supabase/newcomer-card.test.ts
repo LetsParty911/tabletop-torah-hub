@@ -18,9 +18,10 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { getUser: async () => ({ data: { user: { email: "owner@example.test" } }, error: null }) } }),
 }));
 
+import { publishingWeekStart } from "@/lib/newcomer-data.server";
 import { adminNewcomerCohorts } from "./admin-analytics-canonical";
 
-type Week = { weekStart: string; rawNew: number; qualifiedNew: number; returningLater: number; withPdfClick: number };
+type Week = { weekStart: string; weekEnd: string | null; rawNew: number; qualifiedNew: number; returningLater: number; withPdfClick: number };
 const card = () =>
   (adminNewcomerCohorts as unknown as (a: { data: unknown }) => Promise<{ weeks: Week[] }>)({
     data: { accessToken: "x".repeat(20) },
@@ -65,8 +66,34 @@ describe("newcomer card loading", () => {
 
   it("reads no events when there are no newcomers", async () => {
     use([], [event("old", "old-visit", NOW - DAY)]);
-    expect((await card()).weeks).toEqual([]);
+    expect((await card()).weeks.map((w) => [w.weekStart, w.rawNew])).toEqual([[iso(weekStart(0)), 0]]);
     expect(eventReads()).toHaveLength(0);
+  });
+
+  it("shows the week now running, empty, before its first newcomer", async () => {
+    const firstShown = weekStart(2) + 3_600_000;
+    use(
+      [identity("w1", 1), identity("w2", 2, firstShown), identity("w3", 3)],
+      [event("w1", "b", weekStart(1) + 3_700_000), event("w3", "d", weekStart(3) + 3_700_000)],
+    );
+    const { weeks } = await card();
+    expect(weeks.map((w) => [w.weekStart, w.weekEnd, w.rawNew, w.qualifiedNew])).toEqual([
+      [iso(weekStart(0)), iso(weekStart(0) + 7 * DAY), 0, 0],
+      [iso(weekStart(1)), iso(weekStart(0)), 1, 1],
+      [iso(weekStart(2)), iso(weekStart(1)), 1, 0],
+    ]);
+    // The week that dropped off the card is not read for.
+    expect(eventReads()[0]!.filters).toContainEqual(["gte", "occurred_at", iso(firstShown - DAY)]);
+  });
+
+  it.each([
+    ["Thursday just before 6pm", "2026-12-31T22:59:59.999Z", "2026-12-24T23:00:00.000Z"],
+    ["Thursday at 6pm", "2026-12-31T23:00:00.000Z", "2026-12-31T23:00:00.000Z"],
+    ["a week the clocks spring forward in", "2027-03-16T12:00:00.000Z", "2027-03-11T23:00:00.000Z"],
+    ["the week after that", "2027-03-18T22:00:00.000Z", "2027-03-18T22:00:00.000Z"],
+    ["after the clocks fall back", "2026-11-05T23:00:00.000Z", "2026-11-05T23:00:00.000Z"],
+  ])("starts the publishing week at 6pm New York time: %s", (_name, now, start) => {
+    expect(iso(publishingWeekStart(Date.parse(now)))).toBe(start);
   });
 
   it("shows the three newest weeks and reads from a day before their first newcomer", async () => {
