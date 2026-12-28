@@ -260,6 +260,14 @@ describe("the database function", () => {
     expect(sql.match(/^ {4}FROM relevant$/gm)).toHaveLength(2);
   });
 
+  it("is measured by the EXPLAIN file exactly as written", () => {
+    const body = sql.split("AS $function$\n")[1]!.split("\n$function$;")[0]!;
+    const statements = body.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
+    const explain = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.explain.sql", "utf8");
+    expect(explain).toContain(`AS\n${statements.replaceAll("p_since", () => "$1")};`);
+    expect(explain).toContain("SET LOCAL transaction_read_only = on;");
+  });
+
   it("is callable only by the server, and can be removed", () => {
     expect(sql).toContain(`FUNCTION public.${NEWCOMER_FUNCTION}(`);
     expect(sql).toContain("FROM PUBLIC, anon, authenticated");
