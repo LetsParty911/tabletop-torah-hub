@@ -35,7 +35,7 @@ import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
 import { reconcilePdfRoutes, pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
 import { withGlobalPdfAttribution } from "@/lib/pdf-attribution-context.server";
-import { eachPage, readAllRows, sharedStrings } from "@/lib/read-all-rows";
+import { DEFAULT_MAX_ROWS, eachPage, mapInOrder, readAllRows, sharedStrings } from "@/lib/read-all-rows";
 import { buildOverview } from "@/lib/overview-analytics";
 import { summarizeVisitorInsights } from "@/lib/visitor-insights";
 import { summarizeGeoInsights } from "@/lib/geo-insights";
@@ -1139,35 +1139,55 @@ type VisitorScanRow = Pick<
   | "metadata" | "is_internal" | "as_organization" | "referrer_host" | "user_agent" | "ip_address"
 >;
 
+// A range of more than a day is cut into equal parts and a few are read at
+// once, so a long range is not one round trip after another.
+const SCAN_PARTS = 6;
+const SCAN_AT_ONCE = 3;
+
 /** Every event in the range, newest first, each one once. */
 async function fetchVisitorScan(start: string, end: string): Promise<VisitorScanRow[]> {
   const admin = getSupabaseAdmin();
-  const out: VisitorScanRow[] = [];
   const seen = new Set<string>();
   const keep = sharedStrings();
-  await eachPage<VisitorScanRow>(
-    (from, to) =>
-      admin
-        .from("analytics_events")
-        .select(VISITOR_SCAN_SELECT)
-        .gte("occurred_at", start)
-        .lt("occurred_at", end)
-        .order("occurred_at", { ascending: false })
-        .order("event_id", { ascending: false })
-        .range(from, to),
-    (page) => {
-      for (const row of page) {
-        // An event arriving during the load shifts the pages and repeats a row.
-        if (row.event_id) {
-          if (seen.has(row.event_id)) continue;
-          seen.add(row.event_id);
+  const first = Date.parse(start);
+  const span = Date.parse(end) - first;
+  const count = span > 2 * 86_400_000 ? SCAN_PARTS : 1;
+  const cuts = [start];
+  for (let i = 1; i < count; i++) cuts.push(new Date(first + Math.round((span * i) / count)).toISOString());
+  cuts.push(end);
+  // Newest part first, so joining the parts keeps the newest-first order.
+  const newestFirst = Array.from({ length: count }, (_, i) => [cuts[count - 1 - i]!, cuts[count - i]!] as const);
+
+  let total = 0;
+  const parts = await mapInOrder(newestFirst, SCAN_AT_ONCE, async ([partStart, partEnd]) => {
+    const rows: VisitorScanRow[] = [];
+    await eachPage<VisitorScanRow>(
+      (from, to) =>
+        admin
+          .from("analytics_events")
+          .select(VISITOR_SCAN_SELECT)
+          .gte("occurred_at", partStart)
+          .lt("occurred_at", partEnd)
+          .order("occurred_at", { ascending: false })
+          .order("event_id", { ascending: false })
+          .range(from, to),
+      (page) => {
+        total += page.length;
+        if (total > DEFAULT_MAX_ROWS) throw new Error(RANGE_TOO_LARGE);
+        for (const row of page) {
+          // An event arriving during the load shifts the pages and repeats a row.
+          if (row.event_id) {
+            if (seen.has(row.event_id)) continue;
+            seen.add(row.event_id);
+          }
+          rows.push(keep(row));
         }
-        out.push(keep(row));
-      }
-    },
-    { tooLarge: RANGE_TOO_LARGE },
-  );
-  return withGlobalPdfAttribution(out, admin);
+      },
+      { tooLarge: RANGE_TOO_LARGE },
+    );
+    return rows;
+  });
+  return withGlobalPdfAttribution(parts.flat(), admin);
 }
 
 /** Full rows for the listed visitors only, oldest first. */

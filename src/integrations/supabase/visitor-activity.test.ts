@@ -106,8 +106,23 @@ describe("Visitor Activity", () => {
 
   it("shows an error instead of part of the range when a later page fails", async () => {
     use(history(2_500));
-    db.fail = (query) => (query.from === 2000 ? { message: "statement timeout" } : null);
+    db.fail = (query) => (query.from === 1000 ? { message: "statement timeout" } : null);
     await expect(activity()).rejects.toThrow("statement timeout");
+  });
+
+  it("reads each event once, newest first, when events sit where the range is cut", async () => {
+    // 30 days in 6 parts: a cut near every 5 days, including both edges of the start.
+    const rows: FakeRow[] = [];
+    for (let part = 0; part < 6; part++)
+      for (const offset of [0, 1, -1, 20_000]) {
+        const at = NOW - 30 * 86_400_000 + part * (30 * 86_400_000 + 60_000) / 6 + offset;
+        if (at >= NOW - 30 * 86_400_000) rows.push(event(`v${rows.length}`, `s${rows.length}`, at));
+      }
+    use(rows);
+    const report = await activity();
+    expect(report.totals.eventsScanned).toBe(rows.length);
+    const newestFirst = [...rows].sort((a, b) => String(b.occurred_at).localeCompare(String(a.occurred_at)));
+    expect(report.visitors.map((v) => v.visitorId)).toEqual(newestFirst.map((r) => r.visitor_id));
   });
 
   it("still loads when the optional location columns are missing", async () => {
