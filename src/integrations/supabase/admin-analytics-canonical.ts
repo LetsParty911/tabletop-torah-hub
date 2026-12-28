@@ -209,6 +209,7 @@ async function fetchEventsBetween(start: string, end: string): Promise<EventRow[
       .gte("occurred_at", start)
       .lt("occurred_at", end)
       .order("occurred_at", { ascending: true })
+      .order("event_id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(error.message);
     const page = (data ?? []) as EventRow[];
@@ -273,6 +274,7 @@ async function fetchPriorVisitors(ids: string[], before: string): Promise<Set<st
         .in("visitor_id", batch)
         .lt("occurred_at", before)
         .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
         .range(offset, offset + pageSize - 1);
       if (error) throw new Error(error.message);
       const page = (data ?? []) as Array<{ visitor_id: string | null; occurred_at: string }>;

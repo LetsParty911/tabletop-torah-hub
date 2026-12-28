@@ -88,6 +88,7 @@ export const adminWhatsAppLinkAnalytics = createServerFn({ method: "POST" })
         .select("group_code, clicked_at, is_automated")
         .gte("clicked_at", data.start).lt("clicked_at", data.end)
         .order("clicked_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(start, end)),
       paged<TaggedEvent>(async (start, end) => await admin.from("analytics_events")
         .select("event_name, occurred_at, session_id, visitor_id, publication_id, utm_content, is_internal, metadata")
@@ -95,6 +96,7 @@ export const adminWhatsAppLinkAnalytics = createServerFn({ method: "POST" })
         .in("utm_content", Object.keys(TAG_TO_CODE))
         .gte("occurred_at", data.start).lt("occurred_at", data.end)
         .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
         .range(start, end)),
     ]);
 
