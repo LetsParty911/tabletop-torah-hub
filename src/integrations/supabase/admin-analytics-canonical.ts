@@ -2216,15 +2216,20 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
     const since = new Date(Date.now() - 25 * 86400000).toISOString();
-    const identities: NewcomerIdentity[] = [];
-    for (let offset = 0; offset < 12000; offset += 1000) {
+    // Newest first, so a visitor who arrives during the load can only repeat a
+    // row, never hide one.
+    const byId = new Map<string, NewcomerIdentity>();
+    for (let offset = 0; ; offset += 1000) {
+      if (offset >= 12000) throw new Error("Newcomer list exceeds the supported report size");
       const { data: page, error } = await admin.from("analytics_newcomer_cohorts_v1")
-        .select(NEWCOMER_IDENTITY_COLUMNS).gte("first_seen_at", since).order("first_seen_at", { ascending: false })
+        .select(NEWCOMER_IDENTITY_COLUMNS).gte("first_seen_at", since)
+        .order("first_seen_at", { ascending: false }).order("visitor_id", { ascending: true })
         .range(offset, offset + 999);
       if (error) throw new Error(error.message);
-      identities.push(...((page ?? []) as unknown as NewcomerIdentity[]));
+      for (const row of (page ?? []) as unknown as NewcomerIdentity[]) byId.set(row.visitor_id, row);
       if (!page || page.length < 1000) break;
     }
+    const identities = [...byId.values()];
     // Whether a visit counts is decided by the shared classification, not by
     // the view, so this card agrees with the rest of the dashboard.
     const rows: Array<Record<string, any>> = qualifyNewcomers(identities, await loadEventsSince(since));
