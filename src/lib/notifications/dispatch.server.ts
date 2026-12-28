@@ -89,11 +89,11 @@ export async function ingestEngaged(limit = 100): Promise<{ scanned: number; que
   if (!rows.length) return { scanned: 0, queued: 0, excluded: 0 };
 
   const sids = rows.map((r) => r.session_id).filter(Boolean) as string[];
+  const { classifySessions, withClassifierColumns } = await import("@/lib/human-sessions");
   const ev = await admin.from("analytics_events")
-    .select("event_name,occurred_at,visitor_id,session_id,device_type,source_group,referrer_host,user_agent,is_internal,as_organization,utm_source,utm_medium,metadata")
+    .select(withClassifierColumns("utm_source,utm_medium"))
     .in("session_id", sids).order("occurred_at", { ascending: true }).limit(5000);
   if (ev.error) throw new Error("session_events_read_failed");
-  const { classifySessions } = await import("@/lib/human-sessions");
   const cls = classifySessions(ev.data ?? []);
   const firstUtm = new Map<string, { utm_source: string | null; utm_medium: string | null }>();
   const openPdf = new Set<string>();

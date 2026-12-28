@@ -16,11 +16,15 @@
 -- Same 19 columns, so CREATE OR REPLACE keeps the owner and grants. No event
 -- row is changed. Because it is a view, past visits are re-read under the rule.
 --
+-- NOT NEEDED FOR THE APP: every app report now applies the policy in code
+-- (visitor-classification-policy.md in this folder). The newcomer card reads
+-- only first-visit fields from the database, and the WhatsApp link report no
+-- longer reads this view. This file only matters for direct database queries
+-- and public.traffic_quality_daily_v1, and it does not bring this view fully in
+-- line with the code policy.
+--
 -- Limits: clicks recorded before action IDs existed (late November 2026) cannot
--- be counted. The Admin headline numbers are computed in code
--- (src/lib/traffic-confidence.ts) and are NOT changed by this file. This view
--- feeds the newcomer cohorts card, the WhatsApp link report and
--- public.traffic_quality_daily_v1.
+-- be counted.
 --
 -- Baseline: the live definition read on 2026-12-28
 -- (md5 of pg_get_viewdef(oid, true) = e94327eb81dfcb7f0087a39a55e40fa3).

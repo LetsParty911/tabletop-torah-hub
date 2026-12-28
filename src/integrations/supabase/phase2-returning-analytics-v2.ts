@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
-import { classifySessions } from "@/lib/human-sessions";
+import { classifySessions, withClassifierColumns } from "@/lib/human-sessions";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
 
 export function isPdfRequest(name: string | null, metadata: unknown): boolean {
@@ -55,17 +55,14 @@ type Row = {
 };
 
 const BASE_COLUMNS = "event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, landing_path, publication_id, publication_title, publication_series, publisher, parsha, device_type, source_group, country, region, city, postal_code, metadata";
-// Columns the shared human-session classifier needs; probed once in case an
-// environment is missing a newer column.
-const CLASSIFIER_COLUMNS = "referrer_host, user_agent, is_internal, as_organization";
 let cachedColumns: string | null = null;
 async function columns(): Promise<string> {
   if (cachedColumns) return cachedColumns;
-  const probe = await getSupabaseAdmin()
-    .from("analytics_events")
-    .select(`${BASE_COLUMNS}, ${CLASSIFIER_COLUMNS}`)
-    .limit(1);
-  cachedColumns = probe.error ? BASE_COLUMNS : `${BASE_COLUMNS}, ${CLASSIFIER_COLUMNS}`;
+  // Every column the shared classifier reads; probed once in case an
+  // environment is missing a newer column.
+  const full = withClassifierColumns(BASE_COLUMNS);
+  const probe = await getSupabaseAdmin().from("analytics_events").select(full).limit(1);
+  cachedColumns = probe.error ? BASE_COLUMNS : full;
   return cachedColumns;
 }
 

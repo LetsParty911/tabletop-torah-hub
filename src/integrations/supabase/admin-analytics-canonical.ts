@@ -46,7 +46,11 @@ import {
   classifyAutomation,
   classifyKnownIncident,
   classifySessions,
+  CLASSIFIER_COLUMNS,
+  withClassifierColumns,
 } from "@/lib/human-sessions";
+import { loadEventsSince } from "@/lib/classifier-events.server";
+import { NEWCOMER_IDENTITY_COLUMNS, qualifyNewcomers, type NewcomerIdentity } from "@/lib/newcomer-qualification";
 import {
   buildChangeObservations,
   buildObservations,
@@ -1022,8 +1026,11 @@ type VisitorEventRow = EventRow & {
   network_type?: string | null;
 };
 
-const VISITOR_SELECT_BASE =
-  "event_id, event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign";
+// is_internal comes in with the classifier columns, so owner and test devices
+// are set aside here exactly as they are on the main dashboard.
+const VISITOR_SELECT_BASE = withClassifierColumns(
+  "event_id, event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign",
+);
 
 // Extended geo columns may not exist yet in the analytics project; the fetcher
 // falls back to the base projection when they are missing.
@@ -1420,9 +1427,13 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
           if (confidence === "suspected_automation") {
             if (burstOrHeartbeat.has(sid)) reasons.push("Matches canonical high-confidence automation rule");
             if (knownIncident.has(sid)) reasons.push("Inside known automated traffic incident window");
+            if (classified.sessions.get(sid)?.ownerExcludedNetwork)
+              reasons.push("Network location the owner excluded");
             if (reasons.length === 0)
               reasons.push("Brief passive visit from cloud/security infrastructure without a deliberate action");
           }
+          if (classified.openPdfBursts.has(sid))
+            reasons.push("Open PDF taps faster than a person can make");
           detail = {
             sessionId: sid,
             startedAt: at,
@@ -1833,7 +1844,7 @@ type TimelineRow = {
 async function fetchTimelineRows(sinceIso: string, untilIso: string): Promise<TimelineRow[]> {
   const admin = getSupabaseAdmin();
   const available = new Set((await eventColumns()).split(",").map((column) => column.trim()));
-  const columns = ["event_id", "visitor_id", "session_id", "occurred_at", "event_name", "path", "source_group", "referrer_host", "user_agent", "device_type", "as_organization", "metadata", "is_internal"].filter((column) => available.has(column)).join(", ");
+  const columns = ["event_id", ...CLASSIFIER_COLUMNS].filter((column) => available.has(column)).join(", ");
 
   return loadCompleteRetentionRows<TimelineRow>(
     async () => {
@@ -2186,22 +2197,25 @@ export const adminAnalyticsHealth = createServerFn({ method: "POST" })
     return { windowStart: start, windowEnd: end, events: total, checks };
   });
 
-/** Owner-only Thursday 6pm ET acquisition cohorts; source of truth is service-role-only view. */
+/** Owner-only Thursday 6pm ET acquisition cohorts; first visits come from a service-role-only view. */
 export const adminNewcomerCohorts = createServerFn({ method: "POST" })
   .inputValidator((input: { accessToken: string }) => z.object({ accessToken: z.string().min(10) }).parse(input))
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
     const since = new Date(Date.now() - 25 * 86400000).toISOString();
-    const rows: Array<Record<string, any>> = [];
+    const identities: NewcomerIdentity[] = [];
     for (let offset = 0; offset < 12000; offset += 1000) {
       const { data: page, error } = await admin.from("analytics_newcomer_cohorts_v1")
-        .select("*").gte("first_seen_at", since).order("first_seen_at", { ascending: false })
+        .select(NEWCOMER_IDENTITY_COLUMNS).gte("first_seen_at", since).order("first_seen_at", { ascending: false })
         .range(offset, offset + 999);
       if (error) throw new Error(error.message);
-      rows.push(...(page ?? []));
+      identities.push(...((page ?? []) as unknown as NewcomerIdentity[]));
       if (!page || page.length < 1000) break;
     }
+    // Whether a visit counts is decided by the shared classification, not by
+    // the view, so this card agrees with the rest of the dashboard.
+    const rows: Array<Record<string, any>> = qualifyNewcomers(identities, await loadEventsSince(since));
     const weekKeys = [...new Set(rows.map(r => r.week_start_at as string))].sort().reverse().slice(0, 3);
     const weeks = weekKeys.map(key => {
       const items = rows.filter(r => r.week_start_at === key);
@@ -2227,7 +2241,7 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
         cities: counter(qualified, r => [r.first_city, r.first_region].filter(Boolean).join(", ") || "Unknown"),
       };
     });
-    return { weeks, generatedAt: new Date().toISOString(), note: "Browser IDs, not confirmed people. An ID is new only at its first recorded non-internal event. Qualified means at least one qualified session in its first publication week. Source is first observed touch. Thursday 6pm ET week boundary. Raw and excluded numbers remain visible for audit. Later-week returns are incomplete for the latest week." };
+    return { weeks, generatedAt: new Date().toISOString(), note: "Browser IDs, not confirmed people. An ID is new only at its first recorded non-internal event. Qualified means at least one session in its first publication week that counts under the same visit rules as the main dashboard. Source is first observed touch. Thursday 6pm ET week boundary. Raw and excluded numbers remain visible for audit. Later-week returns are incomplete for the latest week." };
   });
 
 // ---------------------------------------------------------------------------

@@ -201,16 +201,9 @@ const location = (row: SongRow) =>
  *   tell readers from internal, test and automated traffic
  */
 export function buildSongReport(songRows: SongRow[], sessionRows: SongRow[], now: number) {
-  const { confidence, humanIds } = classifySessions(sessionRows);
-  for (const row of sessionRows) {
-    const session = row.session_id ?? "";
-    if (
-      DELIBERATE_SONG_ACTIONS.has(row.event_name ?? "") &&
-      confidence.get(session) !== "internal_test"
-    ) {
-      humanIds.add(session);
-    }
-  }
+  // A song play or download is a deliberate action for this report. Passing it
+  // to the shared classifier keeps every exclusion in force for those visits.
+  const { confidence, humanIds } = classifySessions(sessionRows, { extraIntent: DELIBERATE_SONG_ACTIONS });
   const { tagged, labels } = withSongs(songRows);
   const relevant = tagged.filter(
     (row) => row.event_name !== "page_view" || row.path === SONG_PAGE_PATH,
