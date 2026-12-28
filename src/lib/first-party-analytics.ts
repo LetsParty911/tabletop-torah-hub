@@ -1,6 +1,7 @@
 import { takeRecoveryMarker } from "./link-recovery";
 import { normalizeSourceGroup } from "./source-group";
 import { linkTagMetadata } from "./feature-adoption";
+import { deliverEvents, startDelivery, type WirePayload } from "./analytics-delivery";
 export { normalizeSourceGroup } from "./source-group";
 
 // Phase 1 canonical first-party analytics client.
@@ -84,8 +85,6 @@ const SESSION_IDLE_MS = 30 * 60 * 1000; // 30 minutes of inactivity
 const HEARTBEAT_MS = 15_000;
 const MAX_HEARTBEAT_SECONDS = 20; // cap so a forgotten tab can't inflate time
 
-const ENDPOINT = "/api/events";
-
 // ---------------------------------------------------------------------------
 // Small utilities
 // ---------------------------------------------------------------------------
@@ -124,11 +123,15 @@ function writeCookie(name: string, value: string, days: number): boolean {
   }
 }
 
+// Used only when the browser blocks storage, so a campaign still follows the
+// reader from page to page instead of turning into "Direct".
+const memory = new Map<string, string>();
+
 function lsGet(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    return memory.get(key) ?? null;
   }
 }
 
@@ -136,7 +139,7 @@ function lsSet(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* ignore */
+    memory.set(key, value);
   }
 }
 
@@ -527,10 +530,8 @@ export function takePageReferrer(): { referrer_host: string | null; referrer_url
 }
 
 // ---------------------------------------------------------------------------
-// Transport — batched, idempotent
+// Transport — batched, idempotent (delivery and retries: analytics-delivery.ts)
 // ---------------------------------------------------------------------------
-
-type WirePayload = Record<string, unknown>;
 
 let queue: WirePayload[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -576,46 +577,6 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   ],
 ]);
 
-function send(events: WirePayload[]): void {
-  if (!events.length) return;
-  const body = JSON.stringify({ events });
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-      const blob = new Blob([body], { type: "application/json" });
-      // Only fall back to fetch when the beacon was actually refused, so one
-      // click never produces two deliveries. (event_id also de-dupes server
-      // side, so a retry can never double-count.)
-      if (navigator.sendBeacon(ENDPOINT, blob)) return;
-    }
-    void fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      keepalive: true,
-    })
-      .then((r) => {
-        if (!r.ok) scheduleRetry(events);
-      })
-      .catch(() => scheduleRetry(events));
-  } catch {
-    /* analytics must never break the page */
-  }
-}
-
-// One delayed, non-blocking retry when the fetch fallback fails. A beacon gives
-// no response, so it cannot be retried. event_id is unique server-side, so a
-// retry can never double-count.
-const RETRYABLE: ReadonlySet<unknown> = new Set(["session_start", "publication_click", "download"]);
-const retried = new Set<string>();
-function scheduleRetry(events: WirePayload[]): void {
-  const pending = events.filter(
-    (e) => RETRYABLE.has(e["event_name"]) && !retried.has(String(e["event_id"])),
-  );
-  if (!pending.length) return;
-  pending.forEach((e) => retried.add(String(e["event_id"])));
-  setTimeout(() => send(pending), 5000);
-}
-
 export function flushEvents(): void {
   if (flushTimer) {
     clearTimeout(flushTimer);
@@ -623,7 +584,7 @@ export function flushEvents(): void {
   }
   const batch = queue;
   queue = [];
-  send(batch);
+  deliverEvents(batch);
 }
 
 function enqueue(payload: WirePayload, immediate: boolean): void {
@@ -760,6 +721,7 @@ export function trackRouteView(path: string): void {
   setCurrentPath(path);
   if (isAdminPath(path)) return;
 
+  startDelivery();
   seenImpressions.clear();
   currentPageViewId = randomId();
 
