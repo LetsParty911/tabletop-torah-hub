@@ -35,6 +35,7 @@ import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
 import { reconcilePdfRoutes, pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
 import { withGlobalPdfAttribution } from "@/lib/pdf-attribution-context.server";
+import { eachPage, readAllRows, sharedStrings } from "@/lib/read-all-rows";
 import { buildOverview } from "@/lib/overview-analytics";
 import { summarizeVisitorInsights } from "@/lib/visitor-insights";
 import { summarizeGeoInsights } from "@/lib/geo-insights";
@@ -1121,35 +1122,91 @@ export type VisitorActivityRange = keyof typeof RANGE_HOURS;
 
 const VISITOR_CAP = 100;
 
-async function fetchVisitorEvents(start: string, end: string): Promise<VisitorEventRow[]> {
+// Totals and verdicts need every event in the range, but only the listed
+// visitors need their full rows. Loading the two separately keeps a wide range
+// complete without holding every column of every event.
+const VISITOR_SCAN_SELECT = withClassifierColumns("event_id, publication_id, ip_address");
+const VISITOR_BATCH = 25;
+const RANGE_TOO_LARGE =
+  "This range holds more events than one report can read in full. Choose a shorter range.";
+
+type VisitorScanRow = Pick<
+  VisitorEventRow,
+  | "event_id" | "event_name" | "occurred_at" | "visitor_id" | "session_id" | "path"
+  | "publication_id" | "source_group" | "device_type" | "country" | "region" | "city"
+  | "metadata" | "is_internal" | "as_organization" | "referrer_host" | "user_agent" | "ip_address"
+>;
+
+/** Every event in the range, newest first, each one once. */
+async function fetchVisitorScan(start: string, end: string): Promise<VisitorScanRow[]> {
   const admin = getSupabaseAdmin();
-  const out: VisitorEventRow[] = [];
-  const pageSize = 1000;
-  const maxRows = 40_000; // hard guard so a wide range cannot run forever
-
-  let projection = VISITOR_SELECT;
-
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const run = (select: string) =>
+  const out: VisitorScanRow[] = [];
+  const seen = new Set<string>();
+  const keep = sharedStrings();
+  await eachPage<VisitorScanRow>(
+    (from, to) =>
       admin
         .from("analytics_events")
-        .select(select)
+        .select(VISITOR_SCAN_SELECT)
         .gte("occurred_at", start)
         .lt("occurred_at", end)
         .order("occurred_at", { ascending: false })
-        .range(offset, offset + pageSize - 1);
-
-    let { data, error } = await run(projection);
-    if (error && /geo_provider|geo_reliability|network_type/.test(error.message)) {
-      projection = VISITOR_SELECT_BASE;
-      ({ data, error } = await run(projection));
-    }
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as VisitorEventRow[];
-    out.push(...page);
-    if (page.length < pageSize) break;
-  }
+        .order("event_id", { ascending: false })
+        .range(from, to),
+    (page) => {
+      for (const row of page) {
+        // An event arriving during the load shifts the pages and repeats a row.
+        if (row.event_id) {
+          if (seen.has(row.event_id)) continue;
+          seen.add(row.event_id);
+        }
+        out.push(keep(row));
+      }
+    },
+    { tooLarge: RANGE_TOO_LARGE },
+  );
   return withGlobalPdfAttribution(out, admin);
+}
+
+/** Full rows for the listed visitors only, oldest first. */
+async function fetchVisitorEvents(
+  visitorIdValues: string[],
+  start: string,
+  end: string,
+): Promise<VisitorEventRow[]> {
+  const admin = getSupabaseAdmin();
+  const out: VisitorEventRow[] = [];
+  let projection = VISITOR_SELECT;
+
+  for (let i = 0; i < visitorIdValues.length; i += VISITOR_BATCH) {
+    const batch = visitorIdValues.slice(i, i + VISITOR_BATCH);
+    const read = () =>
+      readAllRows<VisitorEventRow>(
+        (from, to) =>
+          admin
+            .from("analytics_events")
+            .select(projection)
+            .in("visitor_id", batch)
+            .gte("occurred_at", start)
+            .lt("occurred_at", end)
+            .order("occurred_at", { ascending: true })
+            .order("event_id", { ascending: true })
+            .range(from, to),
+        { tooLarge: RANGE_TOO_LARGE },
+      );
+    let rows: VisitorEventRow[];
+    try {
+      rows = await read();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (projection === VISITOR_SELECT_BASE || !/geo_provider|geo_reliability|network_type/.test(message))
+        throw error;
+      projection = VISITOR_SELECT_BASE;
+      rows = await read();
+    }
+    for (const row of rows) out.push(row);
+  }
+  return out;
 }
 
 function pushUnique(list: string[], value: string | null | undefined) {
@@ -1215,7 +1272,7 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
     const start = new Date(startMs).toISOString();
     const end = new Date(endMs).toISOString();
 
-    const rows = await fetchVisitorEvents(start, end);
+    const rows = await fetchVisitorScan(start, end);
 
     // Use the same reporting-only confidence classifier as the main dashboard.
     // Raw visitors and events remain visible; no security gate is changed.
@@ -1294,10 +1351,32 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
 
     const visitors = new Map<string, VisitorAgg>();
 
-    // rows arrive newest-first; walk oldest-first so "latest" wins naturally.
-    const ordered = [...rows].reverse();
+    // Who is listed: the most recently seen visitors, decided from every event.
+    const lastSeen = new Map<string, string>();
+    const storedIds = new Map<string, Set<string>>();
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const row = rows[i]!;
+      const vid = row.visitor_id?.trim();
+      if (!vid) continue;
+      const latest = lastSeen.get(vid);
+      if (latest === undefined || row.occurred_at > latest) lastSeen.set(vid, row.occurred_at);
+      const stored = storedIds.get(vid) ?? new Set<string>();
+      stored.add(row.visitor_id!);
+      storedIds.set(vid, stored);
+    }
+    const listed = [...lastSeen]
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .slice(0, VISITOR_CAP)
+      .flatMap(([vid]) => [...storedIds.get(vid)!]);
+    // Details come only from events the totals above already include.
+    const scanned = new Set(rows.map((row) => row.event_id));
+    const details = (await fetchVisitorEvents(listed, start, end))
+      .filter((row) => scanned.has(row.event_id))
+      // Batches are read one after another; put their events back in time order.
+      .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at));
 
-    for (const row of ordered) {
+    // Oldest first, so "latest" wins naturally.
+    for (const row of details) {
       const vid = row.visitor_id?.trim();
       if (!vid) continue;
       const at = row.occurred_at;
@@ -1643,7 +1722,7 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
     });
 
     const totals = {
-      visitors: all.length,
+      visitors: lastSeen.size,
       visitorsShown: shaped.length,
       sessions: sessions.size,
       pageviews: rows.filter((r) => r.event_name === "page_view").length,
