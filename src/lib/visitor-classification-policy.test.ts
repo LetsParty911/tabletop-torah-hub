@@ -162,10 +162,15 @@ describe("every report loads what the rule reads", () => {
     "src/integrations/supabase/song-analytics.ts",
     "src/integrations/supabase/phase1-dashboard-v2.ts",
     "src/integrations/supabase/phase2-returning-analytics-v2.ts",
-    "src/lib/notifications/dispatch.server.ts",
     "src/lib/classifier-events.server.ts",
   ])("%s builds its event list from the shared columns", (path) => {
     expect(source(path)).toContain("withClassifierColumns(");
+  });
+
+  it("the engaged-reader alert loads through the shared session loader", () => {
+    const text = source("src/lib/notifications/dispatch.server.ts");
+    expect(text).toContain("loadSessionEvents(");
+    expect(text).not.toMatch(/from\(\s*["']analytics_events["']/);
   });
 
   it("the main dashboard's three event loaders include them", () => {

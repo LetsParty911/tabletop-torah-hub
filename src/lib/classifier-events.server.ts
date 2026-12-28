@@ -1,5 +1,6 @@
 // The one loader for reports that need raw events only to apply the shared
-// visitor classification (newcomer card, WhatsApp link report). Read-only.
+// visitor classification (newcomer card, WhatsApp link report, engaged-reader
+// alerts). Read-only.
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { withClassifierColumns, type SessionEventRow } from "./human-sessions";
 
@@ -33,8 +34,10 @@ async function readAll(
   }
 }
 
-const events = () =>
-  getSupabaseAdmin().from("analytics_events").select(withClassifierColumns("event_id"));
+const events = (extraColumns = "") =>
+  getSupabaseAdmin()
+    .from("analytics_events")
+    .select(withClassifierColumns(extraColumns ? `event_id,${extraColumns}` : "event_id"));
 
 /**
  * Every event at or after `since`, ordered by time and then event id.
@@ -93,12 +96,12 @@ export async function loadEventsSince(since: string, now = Date.now()): Promise<
 }
 
 /** Every event of the given sessions, so each visit is judged as a whole. */
-export async function loadSessionEvents(sessionIds: string[]): Promise<ClassifierEventRow[]> {
+export async function loadSessionEvents(sessionIds: string[], extraColumns = ""): Promise<ClassifierEventRow[]> {
   const out: ClassifierEventRow[] = [];
   for (let i = 0; i < sessionIds.length; i += SESSION_BATCH) {
     const batch = sessionIds.slice(i, i + SESSION_BATCH);
     const rows = await readAll((from, to) =>
-      events()
+      events(extraColumns)
         .in("session_id", batch)
         .order("occurred_at", { ascending: true })
         .order("event_id", { ascending: true })
