@@ -18,6 +18,7 @@ export function fakeAnalyticsDb(tables: Record<string, FakeRow[]>) {
   const db = {
     tables,
     queries: [] as FakeQuery[],
+    upserts: [] as Array<{ table: string; row: unknown }>,
     missingColumns: new Set<string>(),
     /** Return an error to make this request fail. */
     fail: null as null | ((query: FakeQuery, index: number) => FakeError | null),
@@ -27,14 +28,48 @@ export function fakeAnalyticsDb(tables: Record<string, FakeRow[]>) {
     client: { from: (table: string) => builder(table) },
   };
 
+  const cache = new Map<string, { source: FakeRow[]; size: number; rows: FakeRow[] }>();
   const value = (row: FakeRow, field: string): unknown => {
     const [column, key] = field.split("->>");
     return key ? (row[column!] as FakeRow | undefined)?.[key] : row[column!];
   };
-  const time = (v: unknown) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? Date.parse(v) : (v as number | string));
+  // Sorting large fixtures parses the same timestamps many times over.
+  const parsed = new Map<string, number | string>();
+  const time = (v: unknown): number | string => {
+    if (typeof v !== "string") return v as number;
+    let out = parsed.get(v);
+    if (out === undefined) parsed.set(v, (out = /^\d{4}-\d\d-\d\dT/.test(v) ? Date.parse(v) : v));
+    return out;
+  };
   const compare = (a: unknown, b: unknown) => {
     const [x, y] = [time(a), time(b)];
     return x === y ? 0 : (x as never) < (y as never) ? -1 : 1;
+  };
+
+  const select = (source: FakeRow[], query: FakeQuery): FakeRow[] => {
+    const rows = source.filter((row) =>
+      query.filters.every(([op, field, want]) => {
+        const have = value(row, field);
+        if (op === "eq") return have === want;
+        if (op === "neq") return have !== want;
+        if (op === "is") return (have ?? null) === want;
+        if (op === "like") {
+          const pattern = String(want).split("%").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+          return typeof have === "string" && new RegExp(`^${pattern}$`).test(have);
+        }
+        if (op === "in") return (want as unknown[]).includes(have);
+        if (have === null || have === undefined) return false;
+        const c = compare(have, want);
+        return op === "gte" ? c >= 0 : op === "gt" ? c > 0 : op === "lte" ? c <= 0 : c < 0;
+      }),
+    );
+    return rows.sort((a, b) => {
+      for (const [field, ascending] of query.orders) {
+        const c = compare(a[field], b[field]);
+        if (c) return ascending ? c : -c;
+      }
+      return 0;
+    });
   };
 
   function builder(table: string) {
@@ -54,29 +89,13 @@ export function fakeAnalyticsDb(tables: Record<string, FakeRow[]>) {
         const missing = query.columns?.find((c) => db.missingColumns.has(c));
         if (missing)
           return { data: null, count: null, error: { code: "42703", message: `column ${table}.${missing} does not exist` } };
-        let rows = (db.tables[table] ?? []).filter((row) =>
-          query.filters.every(([op, field, want]) => {
-            const have = value(row, field);
-            if (op === "eq") return have === want;
-            if (op === "neq") return have !== want;
-            if (op === "is") return (have ?? null) === want;
-            if (op === "like") {
-              const pattern = String(want).split("%").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
-              return typeof have === "string" && new RegExp(`^${pattern}$`).test(have);
-            }
-            if (op === "in") return (want as unknown[]).includes(have);
-            if (have === null || have === undefined) return false;
-            const c = compare(have, want);
-            return op === "gte" ? c >= 0 : op === "gt" ? c > 0 : op === "lte" ? c <= 0 : c < 0;
-          }),
-        );
-        rows = [...rows].sort((a, b) => {
-          for (const [field, ascending] of query.orders) {
-            const c = compare(a[field], b[field]);
-            if (c) return ascending ? c : -c;
-          }
-          return 0;
-        });
+        // Paging through a large fixture asks for the same sorted result again and again.
+        const source = db.tables[table] ?? [];
+        const key = JSON.stringify([table, query.filters, query.orders]);
+        let hit = cache.get(key);
+        if (!hit || hit.source !== source || hit.size !== source.length)
+          cache.set(key, (hit = { source, size: source.length, rows: select(source, query) }));
+        const rows = hit.rows;
         const count = rows.length;
         const end = Math.min(query.to === null ? Infinity : query.to + 1, query.from + 1000);
         const data = rows.slice(query.from, end).map((row) =>
@@ -125,7 +144,8 @@ export function fakeAnalyticsDb(tables: Record<string, FakeRow[]>) {
         (db.tables[table] ??= []).push(row);
         return Promise.resolve({ data: null, error: null });
       },
-      upsert() {
+      upsert(row: unknown) {
+        db.upserts.push({ table, row });
         return Promise.resolve({ data: null, error: null });
       },
       then<T>(resolve: (value: Awaited<ReturnType<typeof run>>) => T, reject?: (reason: unknown) => T) {
