@@ -58,9 +58,10 @@ async function recordDownloadServed(
 
     const admin = getSupabaseAdmin();
 
-    // Inherit the session's own context (source, campaign, referrer, device,
-    // geo) from its earliest recorded event, so this server row never looks
-    // like a separate "Direct" / "unknown device" visit.
+    // Inherit the session's own context (source, campaign, referrer, device)
+    // from its latest reader event, so this server row never looks like a
+    // separate "Direct" / "unknown device" visit. Latest, not earliest: a
+    // reader may open a campaign link during a visit that began without one.
     const context: Record<string, unknown> = {};
     try {
       const { data: prior } = await admin
@@ -71,7 +72,9 @@ async function recordDownloadServed(
         .eq("session_id", sessionId)
         .eq("visitor_id", visitorId)
         .neq("event_name", "download_served")
-        .order("occurred_at", { ascending: true })
+        .neq("event_name", "pdf_route_result")
+        .neq("event_name", "download_route_failed")
+        .order("occurred_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (prior) {

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { storeEventRows } from "@/lib/analytics-store.server";
 import { isShulPosterSource } from "@/lib/source-group";
 import { isTestSiteRequest } from "@/lib/test-traffic";
 import {
@@ -87,6 +88,11 @@ function deviceTypeFrom(ua: string): string {
   return "desktop";
 }
 
+// 204 means "nothing more to do": stored, or deliberately not recorded. The
+// two answers below ask the browser to keep the events and send them again.
+const retryLater = (status: 429 | 503, seconds: number) =>
+  new Response(null, { status, headers: { "Retry-After": String(seconds) } });
+
 export const Route = createFileRoute("/api/events")({
   server: {
     handlers: {
@@ -94,7 +100,7 @@ export const Route = createFileRoute("/api/events")({
         try {
           if (!(await checkRateLimit(request, "events", "TRACKING_RATE_LIMITER"))) {
             console.warn("[api/events] rate limited; batch not stored");
-            return new Response(null, { status: 204 });
+            return retryLater(429, 60);
           }
 
           // Drop obvious automated traffic before anything is persisted.
@@ -279,44 +285,23 @@ export const Route = createFileRoute("/api/events")({
           const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
           const supabase = getSupabaseAdmin();
 
-          // event_id is unique, so a retried beacon collapses onto one row.
-          const { error } = await supabase
-            .from("analytics_events")
-            .upsert(rows, { onConflict: "event_id", ignoreDuplicates: true });
-          if (error) {
-            console.error("[api/events] insert failed", error.message);
-            // Geo/network columns may not exist yet — never lose the event.
-            // Drop only the columns the database actually reports as missing,
-            // retrying while the error keeps naming one of them.
-            const OPTIONAL = [
-              "geo_source",
-              "geo_provider",
-              "geo_reliability",
-              "network_type",
-              "utm_content",
-              "is_internal",
-            ];
-            let payload = rows;
-            let message = error.message;
-            for (let attempt = 0; attempt < OPTIONAL.length; attempt += 1) {
-              const missing = OPTIONAL.find((c) => message.includes(c));
-              if (!missing) break;
-              payload = payload.map(({ [missing]: _drop, ...rest }) => rest);
-              const retry = await supabase
+          // event_id is unique, so a resent event collapses onto one row.
+          const result = await storeEventRows(
+            (payload) =>
+              supabase
                 .from("analytics_events")
-                .upsert(payload, { onConflict: "event_id", ignoreDuplicates: true });
-              if (!retry.error) break;
-              message = retry.error.message;
-              if (attempt === OPTIONAL.length - 1) {
-                console.error("[api/events] retry failed", message);
-              }
-            }
+                .upsert(payload, { onConflict: "event_id", ignoreDuplicates: true }),
+            rows,
+          );
+          if (!result.stored) {
+            console.error("[api/events] insert failed", rows.length, "event(s):", result.reason);
+            return retryLater(503, 5);
           }
 
           return new Response(null, { status: 204 });
         } catch (err) {
           console.error("[api/events] handler failed", err);
-          return new Response(null, { status: 204 });
+          return retryLater(503, 5);
         }
       },
     },
