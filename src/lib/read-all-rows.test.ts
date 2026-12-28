@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eachPage, readAllRows, sharedStrings } from "./read-all-rows";
+import { eachPage, mapInOrder, readAllRows, sharedStrings } from "./read-all-rows";
 
 const source = (total: number) => {
   const asked: Array<[number, number]> = [];
@@ -37,6 +37,36 @@ describe("readAllRows", () => {
     const sizes: number[] = [];
     await eachPage<number>(source(2500).page, (rows) => sizes.push(rows.length));
     expect(sizes).toEqual([1000, 1000, 500]);
+  });
+});
+
+describe("mapInOrder", () => {
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+  it("keeps the order of the items and never runs more than asked", async () => {
+    let running = 0;
+    let most = 0;
+    const out = await mapInOrder([30, 1, 20, 2, 10, 3], 3, async (ms) => {
+      most = Math.max(most, ++running);
+      await wait(ms);
+      running--;
+      return ms;
+    });
+    expect(out).toEqual([30, 1, 20, 2, 10, 3]);
+    expect(most).toBe(3);
+  });
+
+  it("starts nothing new after a failure", async () => {
+    const started: number[] = [];
+    await expect(
+      mapInOrder([0, 1, 2, 3, 4, 5], 2, async (item) => {
+        started.push(item);
+        await wait(item === 0 ? 1 : 10);
+        if (item === 0) throw new Error("timeout");
+      }),
+    ).rejects.toThrow("timeout");
+    await wait(40);
+    expect(started).toEqual([0, 1]);
   });
 });
 

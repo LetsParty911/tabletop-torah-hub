@@ -33,6 +33,33 @@ export async function eachPage<Row>(
   }
 }
 
+/**
+ * Runs `task` over `items`, a few at a time, and returns the results in the
+ * order of the items. After one failure no new task is started.
+ */
+export async function mapInOrder<Item, Result>(
+  items: Item[],
+  atOnce: number,
+  task: (item: Item, index: number) => Promise<Result>,
+): Promise<Result[]> {
+  const results = new Array<Result>(items.length);
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const index = next++;
+      try {
+        results[index] = await task(items[index]!, index);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker));
+  return results;
+}
+
 export async function readAllRows<Row>(page: PageQuery, options: ReadOptions = {}): Promise<Row[]> {
   const out: Row[] = [];
   await eachPage<Row>(page, (rows) => {
