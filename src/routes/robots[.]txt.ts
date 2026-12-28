@@ -9,6 +9,27 @@ Disallow: /admin
 Disallow: /api/
 Disallow: /offline
 
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: meta-externalagent
+Disallow: /
+
 Sitemap: https://torahforthetable.com/sitemap.xml
 `;
 
