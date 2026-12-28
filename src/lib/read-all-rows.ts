@@ -33,6 +33,40 @@ export async function eachPage<Row>(
   }
 }
 
+/** A query over a time-ordered range that starts at `after` when it is given. */
+export type SeekQuery = (after: string | null, from: number, to: number) => PromiseLike<Page>;
+
+/**
+ * eachPage for a long range ordered by `occurred_at` and then a unique id. Each
+ * request starts at the last time already read instead of counting past every
+ * earlier row, so a late page costs the database no more than the first.
+ */
+export async function eachPageByTime<Row extends { occurred_at: string }>(
+  page: SeekQuery,
+  onRows: (rows: Row[]) => void,
+  { maxRows = DEFAULT_MAX_ROWS, tooLarge }: ReadOptions = {},
+): Promise<void> {
+  let after: string | null = null;
+  // How many rows at exactly `after` have been read already.
+  let skip = 0;
+  let total = 0;
+  for (;;) {
+    const { data, error } = await page(after, skip, skip + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Row[];
+    total += rows.length;
+    if (total > maxRows)
+      throw new Error(tooLarge ?? "This report holds more records than it can read. Choose a shorter range.");
+    const last = rows[rows.length - 1]?.occurred_at ?? null;
+    let tied = 0;
+    while (tied < rows.length && rows[rows.length - 1 - tied]!.occurred_at === last) tied++;
+    onRows(rows);
+    if (rows.length < PAGE_SIZE) return;
+    skip = last === after ? skip + tied : tied;
+    after = last;
+  }
+}
+
 /**
  * Runs `task` over `items`, a few at a time, and returns the results in the
  * order of the items. After one failure no new task is started.

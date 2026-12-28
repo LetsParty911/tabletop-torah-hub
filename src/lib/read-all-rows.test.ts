@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eachPage, mapInOrder, readAllRows, sharedStrings } from "./read-all-rows";
+import { eachPage, eachPageByTime, mapInOrder, readAllRows, sharedStrings } from "./read-all-rows";
 
 const source = (total: number) => {
   const asked: Array<[number, number]> = [];
@@ -37,6 +37,57 @@ describe("readAllRows", () => {
     const sizes: number[] = [];
     await eachPage<number>(source(2500).page, (rows) => sizes.push(rows.length));
     expect(sizes).toEqual([1000, 1000, 500]);
+  });
+});
+
+describe("eachPageByTime", () => {
+  type Row = { id: number; occurred_at: string };
+  // Times repeat in runs, some far longer than one page.
+  const timed = (runs: number[]) => {
+    let id = 0;
+    return runs.flatMap((length, t) => Array.from({ length }, () => ({ id: id++, occurred_at: `t${String(t).padStart(4, "0")}` })));
+  };
+  const source = (rows: Row[]) => {
+    const offsets: number[] = [];
+    return {
+      offsets,
+      page: async (after: string | null, from: number, to: number) => {
+        offsets.push(from);
+        const matching = after ? rows.filter((row) => row.occurred_at >= after) : rows;
+        return { data: matching.slice(from, Math.min(to + 1, from + 1000)), error: null };
+      },
+    };
+  };
+  const read = async (rows: Row[]) => {
+    const feed = source(rows);
+    const out: number[] = [];
+    await eachPageByTime<Row>(feed.page, (page) => out.push(...page.map((row) => row.id)));
+    return { out, offsets: feed.offsets };
+  };
+
+  it.each([
+    ["distinct times", Array.from({ length: 3200 }, () => 1)],
+    ["a run across a page edge", [999, 5, 1200]],
+    ["a run longer than several pages", [10, 3500, 1]],
+    ["exactly full pages of one time", [2000]],
+    ["nothing", []],
+  ])("returns every row once, in order: %s", async (_, runs) => {
+    const rows = timed(runs);
+    expect((await read(rows)).out).toEqual(rows.map((row) => row.id));
+  });
+
+  it("does not count past earlier rows to reach a late page", async () => {
+    const { offsets } = await read(timed(Array.from({ length: 5000 }, () => 1)));
+    expect(Math.max(...offsets)).toBeLessThan(1000);
+  });
+
+  it("rejects a failed page and a range over the ceiling", async () => {
+    const rows = timed(Array.from({ length: 2500 }, () => 1));
+    const good = source(rows);
+    await expect(
+      eachPageByTime<Row>(async (after, from, to) => (after ? { data: null, error: { message: "timeout" } } : good.page(after, from, to)), () => {}),
+    ).rejects.toThrow("timeout");
+    await expect(eachPageByTime<Row>(source(rows).page, () => {}, { maxRows: 2000, tooLarge: "too big" })).rejects.toThrow("too big");
   });
 });
 

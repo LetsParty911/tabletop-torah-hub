@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { classifySessions, withClassifierColumns } from "@/lib/human-sessions";
 import { isClientNewVisitorEvidence, isClientReturningEvidence } from "@/lib/visitor-return-evidence";
-import { eachPage, sharedStrings } from "@/lib/read-all-rows";
+import { DEFAULT_MAX_ROWS, eachPageByTime, mapInOrder, sharedStrings } from "@/lib/read-all-rows";
 
 export function isPdfRequest(name: string | null, metadata: unknown): boolean {
   if (name === "download") return true;
@@ -149,36 +149,55 @@ function publicationOf(row: Row): Publication | null {
 
 type Keep = ReturnType<typeof sharedStrings>;
 
+// A long range is cut into equal parts and a few are read at once; visitor
+// batches are read the same way.
+const RANGE_PARTS = 12;
+const AT_ONCE = 3;
+
 async function fetchRows(keep: Keep, since?: string, visitorIds?: string[], before?: string): Promise<Row[]> {
   const admin = getSupabaseAdmin();
-  const out: Row[] = [];
-  await eachPage<Row>(
-    (from, to) => {
-      let query = admin
-        .from("analytics_events")
-        .select(COLUMNS)
-        .order("occurred_at", { ascending: true })
-        .order("event_id", { ascending: true })
-        .range(from, to);
-      if (since) query = query.gte("occurred_at", since);
-      if (before) query = query.lt("occurred_at", before);
-      if (visitorIds?.length) query = query.in("visitor_id", visitorIds);
-      return query;
-    },
-    (page) => {
-      for (const row of page) out.push(keep(row));
-    },
-  );
-  return out;
+  const starts: Array<string | undefined> = [since];
+  if (since) {
+    const first = Date.parse(since);
+    const width = (Date.now() - first) / RANGE_PARTS;
+    for (let i = 1; i < RANGE_PARTS; i++) starts.push(new Date(first + Math.round(width * i)).toISOString());
+  }
+  let total = 0;
+  const parts = await mapInOrder(starts, AT_ONCE, async (partStart, index) => {
+    // The last part has no end, so a visit arriving during the read is not cut off.
+    const partEnd = starts[index + 1] ?? before;
+    const rows: Row[] = [];
+    await eachPageByTime<Row>(
+      (after, from, to) => {
+        let query = admin
+          .from("analytics_events")
+          .select(COLUMNS)
+          .order("occurred_at", { ascending: true })
+          .order("event_id", { ascending: true })
+          .range(from, to);
+        const start = after ?? partStart;
+        if (start) query = query.gte("occurred_at", start);
+        if (partEnd) query = query.lt("occurred_at", partEnd);
+        if (visitorIds?.length) query = query.in("visitor_id", visitorIds);
+        return query;
+      },
+      (page) => {
+        total += page.length;
+        if (total > DEFAULT_MAX_ROWS)
+          throw new Error("This report holds more records than it can read. Choose a shorter range.");
+        for (const row of page) rows.push(keep(row));
+      },
+    );
+    return rows;
+  });
+  return parts.flat();
 }
 
 async function fetchHistory(keep: Keep, visitorIds: string[], before: string): Promise<Row[]> {
-  const out: Row[] = [];
-  for (let index = 0; index < visitorIds.length; index += 75) {
-    const rows = await fetchRows(keep, undefined, visitorIds.slice(index, index + 75), before);
-    for (const row of rows) out.push(row);
-  }
-  return out;
+  const batches: string[][] = [];
+  for (let index = 0; index < visitorIds.length; index += 75) batches.push(visitorIds.slice(index, index + 75));
+  const found = await mapInOrder(batches, AT_ONCE, (batch) => fetchRows(keep, undefined, batch, before));
+  return found.flat();
 }
 
 function buildVisitors(rows: Row[], since: string): Visitor[] {

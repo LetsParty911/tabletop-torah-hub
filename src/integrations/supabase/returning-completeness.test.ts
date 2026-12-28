@@ -75,8 +75,22 @@ describe("returning-visitor report completeness", () => {
 
   it("shows an error instead of a partial report when a later page fails", async () => {
     use(Array.from({ length: 2_500 }, (_, i) => event(`v${i}`, `s${i}`, NOW - DAY + i)));
-    db.fail = (query) => (query.from === 2000 ? { message: "statement timeout" } : null);
+    db.fail = (_, request) => (request === 2 ? { message: "statement timeout" } : null);
     await expect(returning()).rejects.toThrow("statement timeout");
+  });
+
+  it("reads each event once when the range is cut into parts and events sit on the cuts", async () => {
+    // 90 days in 12 parts: a cut every 7.5 days, including the start of the range.
+    const events: FakeRow[] = [];
+    for (let part = 0; part < 12; part++)
+      for (const offset of [0, 1, -1]) {
+        const at = NOW - 90 * DAY + part * 7.5 * DAY + offset;
+        if (at >= NOW - 90 * DAY) events.push(event(`v${events.length}`, `s${events.length}`, at));
+      }
+    use(events);
+    const report = await returning();
+    expect(report.rawEventCount).toBe(events.length);
+    expect(report.totals.uniqueVisitors).toBe(events.length);
   });
 
   it("orders pages by time and event id so none can overlap", async () => {
