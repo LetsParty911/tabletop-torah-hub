@@ -15,17 +15,17 @@ describe("PDF content search pilot UI", () => {
     await waitFor(() => expect(mocks.config).toHaveBeenCalled());
     expect(screen.queryByText("Search inside our Divrei Torah")).toBeNull();
   });
-  it("shows actual verified coverage without claiming all nine editions are searchable", async () => {
+  it("tells readers when coverage is partial, without internal status wording", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: 6 });
     render(<PdfContentSearch archiveSearch={{}} />);
-    expect(await screen.findByText(/6 of 9 pilot editions searchable/)).toBeTruthy();
-    expect(screen.getByText(/Some editions are awaiting indexing or review/)).toBeTruthy();
+    expect(await screen.findByText(/Not every edition can be searched yet/)).toBeTruthy();
+    expect(screen.queryByText(/pilot|indexing|review/i)).toBeNull();
   });
-  it("uses non-numeric coverage wording when coverage is unavailable", async () => {
+  it("makes no coverage claim when coverage is unavailable", async () => {
     mocks.config.mockResolvedValue({ enabled: true, searchableCount: null });
     render(<PdfContentSearch archiveSearch={{}} />);
-    expect(await screen.findByText(/Replaced or withdrawn editions may be temporarily excluded/)).toBeTruthy();
-    expect(screen.queryByText(/of 9 pilot editions searchable/)).toBeNull();
+    expect(await screen.findByText(/Search the English text/)).toBeTruthy();
+    expect(screen.queryByText(/Not every edition/)).toBeNull();
   });
   it("returns page matches and records the correct search mode", async () => {
     mocks.search.mockResolvedValue({ status:"ok", hits:[{id:"0f80d083-0969-4f2d-8cc2-0900ba92c0fd",title:"In the Margins",pageNumbers:[1,3]}] });
@@ -43,7 +43,7 @@ describe("PDF content search pilot UI", () => {
     const input = await screen.findByRole("searchbox");
     fireEvent.change(input,{target:{value:"יוסף"}});
     fireEvent.click(screen.getByRole("button",{name:"Search content"}));
-    expect(await screen.findByText(/This pilot supports English text only/)).toBeTruthy();
+    expect(await screen.findByText(/This search supports English text only/)).toBeTruthy();
     expect(mocks.search).not.toHaveBeenCalled();
     fireEvent.change(input,{target:{value:"Yosef"}});
     fireEvent.click(screen.getByRole("button",{name:"Search content"}));
