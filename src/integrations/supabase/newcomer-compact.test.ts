@@ -175,7 +175,8 @@ describe("combining alike events", () => {
     expect(reached.size).toBeGreaterThanOrEqual(5);
     expect(bursts).toBeGreaterThan(0);
     expect(after).toBeLessThan(before * 0.9);
-  });
+    // 400 visits judged twice: well past the 5 s default on a busy runner.
+  }, 30_000);
 
   it("never needs the metadata or each time of an event it combines", () => {
     const combinable = NAMES.filter((name) => !(NEVER_COMBINED as readonly string[]).includes(name));
