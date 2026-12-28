@@ -105,21 +105,26 @@ async function fetchRows(since: string): Promise<Row[]> {
   return out;
 }
 
+/** Which of these visitors have any event before the range starts. */
 async function priorVisitors(visitorIds: string[], since: string): Promise<Set<string>> {
   const admin = getSupabaseAdmin();
   const prior = new Set<string>();
   for (let i = 0; i < visitorIds.length; i += 100) {
-    const batch = visitorIds.slice(i, i + 100);
-    if (!batch.length) continue;
-    const { data, error } = await admin
-      .from("analytics_events")
-      .select("visitor_id")
-      .in("visitor_id", batch)
-      .lt("occurred_at", since)
-      .limit(10000);
-    if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as Array<{ visitor_id: string | null }>) {
-      if (row.visitor_id) prior.add(row.visitor_id);
+    let waiting = visitorIds.slice(i, i + 100);
+    // One request returns at most 1000 rows, and a frequent visitor can fill all
+    // of them. Ask again about the visitors not yet seen until none turn up.
+    while (waiting.length) {
+      const { data, error } = await admin
+        .from("analytics_events")
+        .select("visitor_id")
+        .in("visitor_id", waiting)
+        .lt("occurred_at", since)
+        .limit(10000);
+      if (error) throw new Error(error.message);
+      const found = (data ?? []) as Array<{ visitor_id: string | null }>;
+      if (!found.length) break;
+      for (const row of found) if (row.visitor_id) prior.add(row.visitor_id);
+      waiting = waiting.filter((id) => !prior.has(id));
     }
   }
   return prior;
