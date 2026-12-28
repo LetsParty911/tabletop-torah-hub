@@ -7,6 +7,15 @@ export function isCatalogRefreshPath(path: string): boolean {
   return /^\/(?:|archive\/?|originals\/?|publications\/?|publication\/[^/]+\/?|parsha\/[^/]+(?:\/[^/]+)?\/?|yom-tov\/[^/]+\/[^/]+\/?|divrei-torah-parsha\/?|resources\/?|brief-insights\/?|short-vorts\/?)$/.test(path);
 }
 
+/**
+ * Whether returning to the tab should re-run the page's data loaders. Only the
+ * homepage keeps its last list when a reload fails; on every other page a
+ * dropped request would swap what the reader is looking at for an error screen.
+ */
+export function reloadsDataOnResume(path: string): boolean {
+  return path === "/";
+}
+
 export function isPreviewHost(host: string): boolean {
   return host.startsWith("id-preview--") || host.startsWith("preview--") ||
     ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"]

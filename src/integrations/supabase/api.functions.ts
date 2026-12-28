@@ -1003,14 +1003,15 @@ export const getParshaOverride = createServerFn({ method: "GET" }).handler(async
     .maybeSingle();
   if (error) {
     console.error("getParshaOverride error", error);
-    return { override: null as string | null, isActive: false };
+    return { override: null as string | null, isActive: false, unknown: true };
   }
   const override = (data?.parsha_override ?? null) as string | null;
   const updatedAt = (data?.updated_at ?? null) as string | null;
   if (!override) return { override: null, isActive: false };
   const shabbosDate = await fetchCurrentShabbosDate();
   const isActive = isOverrideCurrent(updatedAt, shabbosDate);
-  return { override, isActive };
+  // Without the calendar date the override cannot be judged either way.
+  return shabbosDate ? { override, isActive } : { override, isActive, unknown: true };
 });
 
 // Untrusted analytics context is optional; malformed tracking must never block signup.

@@ -4,6 +4,8 @@ const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   writes: [] as Record<string, unknown>[],
   authorized: true,
+  readError: null as null | { message: string },
+  calendarDown: false,
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -22,7 +24,7 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
       select: () => query,
       update: (patch: Record<string, unknown>) => { state.writes.push(patch); Object.assign(state.settings, patch); return query; },
       eq: () => query,
-      maybeSingle: async () => ({data: {...state.settings}, error: null}),
+      maybeSingle: async () => ({data: {...state.settings}, error: state.readError}),
       then: (resolve: (x: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
     };
     return query;
@@ -31,7 +33,7 @@ vi.mock("@/integrations/supabase/ext.server", () => ({
 }));
 vi.mock("@supabase/supabase-js", () => ({createClient: () => ({auth: {getUser: async () => ({data: {user: state.authorized ? {id:"test-owner",email:"owner@example.test"} : null},error: null})}})}));
 vi.mock("@/lib/hebcal", () => ({
-  fetchHebcalShabbatData: async () => ({}),
+  fetchHebcalShabbatData: async () => { if (state.calendarDown) throw new Error("calendar down"); return {}; },
   resolveReadingFromHebcal: () => ({parshaKey:"Lech-Lecha", readingDate:"2026-10-24"}),
 }));
 vi.mock("@/lib/pdf-edge-cache", () => ({purgePdfEdgeCache: vi.fn(),warmPdfEdgeCache: vi.fn()}));
@@ -46,10 +48,19 @@ beforeEach(() => {
   vi.stubEnv("ADMIN_EMAILS", "owner@example.test");
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-22T22:00:00-04:00"));
   state.settings = {parsha_override:"Noach",updated_at:"2026-10-15T20:00:00-04:00"};
-  state.writes=[]; state.authorized=true;
+  state.writes=[]; state.authorized=true; state.readError=null; state.calendarDown=false;
 });
 afterEach(() => {vi.useRealTimers();vi.unstubAllEnvs();});
 describe("actual admin handlers with isolated in-memory settings", () => {
+  it("says it does not know when the setting cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    state.readError = { message: "down" };
+    expect(await getParshaOverride()).toEqual({override:null,isActive:false,unknown:true});
+  });
+  it("says it does not know when the calendar cannot date the override", async () => {
+    state.calendarDown = true;
+    expect(await getParshaOverride()).toEqual({override:"Noach",isActive:false,unknown:true});
+  });
   it("unrelated announcement save cannot reactivate stale Noach", async () => {
     await adminSetAnnouncementBanner({data:{accessToken,enabled:true,text:"notice",linkUrl:null,linkLabel:null}});
     expect(state.writes[0]).not.toHaveProperty("updated_at");

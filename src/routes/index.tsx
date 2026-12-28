@@ -1,4 +1,7 @@
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
+import { withNavigationTimeout } from "@/lib/navigation-recovery";
+import { ATTEMPT_TIMEOUT_MS, latestWeek, readOverride, readWeek, recallWeek, rememberWeek, shabbosOf, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
+import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
@@ -188,7 +191,11 @@ type LoaderData = {
   progressFillStep?: number | null;
   progressEta?: string | null;
   renderedAt?: number;
+  /** The week came from the admin override rather than the calendar. */
+  overridden?: boolean;
   hiddenGem: DatedHiddenGem | null;
+  /** Set only when a reload failed and the list already loaded in this tab is shown instead. */
+  refreshFailed?: { failure: string; attempts: number };
 };
 
 async function loadCurrentWeek(): Promise<LoaderData> {
@@ -198,17 +205,29 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // Start independent public reads together; keep all values fresh per request.
   const progressPromise = optionalRead(getThursdayProgress(), null);
   const [o, resolved] = await Promise.all([
-    getParshaOverride().catch(() => null),
+    withClientRetry(async () => readOverride(await getParshaOverride())).catch(() => null),
     resolveHebcalParsha(),
   ]);
   let label = "Parshas Hashavua";
   let parshaKey: string | null = null;
   let readingDate: string | null = null;
+  let overridden = false;
   if (o?.override && o.isActive) {
     parshaKey = o.override;
     label = formatReadingLabel(o.override);
+    overridden = true;
   }
   readingDate = resolved.readingDate;
+  // A failed check is "unknown", never "no override": if this tab already has
+  // this Shabbos's list, stay on that week. (Null during server rendering.)
+  const previousWeek = latestWeek<LoaderData>();
+  if (!parshaKey && previousWeek?.parshaKey && isSameShabbos(shabbosOf(previousWeek), readingDate) &&
+      ((!o && previousWeek.overridden) || (!resolved.parshaKey && !(o && previousWeek.overridden)))) {
+    parshaKey = previousWeek.parshaKey;
+    label = previousWeek.label;
+    readingDate = previousWeek.readingDate ?? readingDate;
+    overridden = Boolean(previousWeek.overridden);
+  }
   if (!parshaKey) {
     parshaKey = resolved.parshaKey;
     label = resolved.label;
@@ -219,7 +238,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // Yom Tov and combined readings can change the order. Run alongside the
   // catalogue request and omit the preview when the calendar is unavailable.
   const nextReadingDate = followingShabbosDate(readingDate);
-  const nextReadingPromise = nextReadingDate && !o?.isActive
+  const nextReadingPromise = nextReadingDate && !overridden
     ? Promise.race([
         resolveReadingForDate(nextReadingDate).catch(() => null),
         new Promise<null>(resolve => setTimeout(() => resolve(null), 1200)),
@@ -231,7 +250,7 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   let fallbackParshaLabel: string | null = null;
   let fallbackParshaKey: string | null = null;
   try {
-    const r = await listHomepageWeek({ data: { parshaKey } });
+    const r = await withClientRetry(async () => readWeek(await listHomepageWeek({ data: { parshaKey } })));
     resources = r.resources;
     missingPublications = r.missingPublications ?? [];
     isFallback = r.isFallback;
@@ -240,8 +259,12 @@ async function loadCurrentWeek(): Promise<LoaderData> {
       fallbackParshaLabel = formatReadingLabel(r.fallbackParshaKey);
     }
   } catch (e) {
-    console.error("Weekly collection load failed", failureKind(e));
-    throw new Error("Weekly collection temporarily unavailable");
+    const failure = e instanceof WeeklyLoadError ? e : new WeeklyLoadError(failureKind(e), 1);
+    console.error("Weekly collection load failed", failure.failure);
+    // A reader who already has this reading's list keeps it, with a visible notice.
+    const previous = recallWeek<LoaderData>(parshaKey);
+    if (previous) return { ...previous, refreshFailed: { failure: failure.failure, attempts: failure.attempts } };
+    throw failure;
   }
 
   let subscriberCount: number | null = null;
@@ -275,7 +298,14 @@ async function loadCurrentWeek(): Promise<LoaderData> {
     progressFillStep,
     progressEta,
     renderedAt: Date.now(),
+    overridden,
   };
+}
+
+/** True when `current` is unknown and `saved` has not passed, or both name one Shabbos. */
+function isSameShabbos(saved: string | null | undefined, current: string | null): boolean {
+  if (!saved) return false;
+  return current ? saved === current : !isPastReading(saved);
 }
 
 export const Route = createFileRoute("/")({
@@ -284,7 +314,21 @@ export const Route = createFileRoute("/")({
   errorComponent: function HomeLoadError({ error }) {
     console.error("Home load error", error);
     useEffect(() => {
-      trackFp("error", { metadata: { kind: "weekly_collection_failed" } });
+      const load = error instanceof WeeklyLoadError ? error : null;
+      trackFp("error", { metadata: {
+        kind: "weekly_collection_failed",
+        stage: load ? "route_load" : "server_or_render",
+        failure: load?.failure ?? failureKind(error),
+        attempts: load?.attempts ?? null,
+        online: navigator.onLine,
+        build: BUILD_ID,
+      } });
+    }, [error]);
+    // Cold start with no saved list: try again by itself once the connection returns.
+    useEffect(() => {
+      const retry = () => window.location.reload();
+      window.addEventListener("online", retry);
+      return () => window.removeEventListener("online", retry);
     }, []);
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
@@ -426,6 +470,15 @@ function Index() {
   const [missingPublications, setMissingPublications] = useState<string[]>(loaderData.missingPublications ?? []);
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const refreshFailureReported = useRef(false);
+  const [staleSince, setStaleSince] = useState<number | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const retryList = () => {
+    setRetrying(true);
+    // sync: resolve when the reload has finished, not when it has merely started.
+    void router.invalidate({ sync: true }).finally(() => setRetrying(false));
+  };
+  const loaderDataRef = useRef(loaderData);
+  loaderDataRef.current = loaderData;
   const resources = useMemo(() => {
     const activeTopics = activeSeasonalTopics(new Date(collectionCheckedAt), readingDate);
     return rawResources.filter(resource => keepSeasonalHomepageResource(resource, activeTopics, !!tfttOriginalSeriesById(resource.publication_id)));
@@ -439,18 +492,17 @@ function Index() {
         // stale (e.g. across a Shabbos rollover), reload the whole route.
         let freshKey: string | null = null;
         try {
-          const o = await getParshaOverride();
-          if (o.override && o.isActive) freshKey = o.override;
+          const o = readOverride(await withNavigationTimeout(getParshaOverride(), ATTEMPT_TIMEOUT_MS, "Parsha override check"));
+          freshKey = o.override && o.isActive ? o.override : (await resolveHebcalParsha()).parshaKey;
         } catch {
-          // ignore
+          // Cannot tell which week it is (an override may be on): keep the one on screen.
         }
-        if (!freshKey) freshKey = (await resolveHebcalParsha()).parshaKey;
         if (cancelled) return;
         if (freshKey && freshKey !== currentParshaKey) {
           await router.invalidate();
           return;
         }
-        const latest = await listHomepageWeek({ data: { parshaKey: currentParshaKey } });
+        const latest = await withClientRetry(async () => readWeek(await listHomepageWeek({ data: { parshaKey: currentParshaKey } })));
         if (cancelled) return;
         if (hasDisplayedCollectionChanged(
           { isFallback, fallbackParshaKey },
@@ -463,12 +515,24 @@ function Index() {
         setResources(latest.resources as Resource[]);
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
+        setStaleSince(null);
+        // Keep the Shabbos this list was first loaded for: a refresh must not move it on.
+        rememberWeek({ ...loaderDataRef.current, readingDate: shabbosOf(loaderDataRef.current), refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
       } catch (error) {
         console.error("Failed to refresh current collection", failureKind(error));
         // Once per visit: the list on screen stays usable, so this is not repeated every minute.
         if (!refreshFailureReported.current) {
           refreshFailureReported.current = true;
-          trackFp("error", { metadata: { kind: "weekly_refresh_failed" } });
+          trackFp("error", { metadata: {
+            kind: "weekly_refresh_failed",
+            stage: "background_refresh",
+            failure: error instanceof WeeklyLoadError ? error.failure : failureKind(error),
+            attempts: error instanceof WeeklyLoadError ? error.attempts : 1,
+            online: navigator.onLine,
+            // "hidden" means the reader had already left: not something they saw.
+            visibility: document.visibilityState,
+            build: BUILD_ID,
+          } });
         }
       }
     };
@@ -497,6 +561,32 @@ function Index() {
     setMissingPublications(loaderData.missingPublications ?? []);
     setCollectionCheckedAt(loaderData.renderedAt ?? Date.now());
   }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt]);
+  useEffect(() => {
+    const failed = loaderData.refreshFailed;
+    if (!failed) {
+      setStaleSince(null);
+      rememberWeek(loaderData);
+      return;
+    }
+    setStaleSince(loaderData.renderedAt ?? Date.now());
+    if (!refreshFailureReported.current) {
+      refreshFailureReported.current = true;
+      trackFp("error", { metadata: {
+        kind: "weekly_refresh_failed",
+        stage: "route_reload",
+        failure: failed.failure,
+        attempts: failed.attempts,
+        online: navigator.onLine,
+        build: BUILD_ID,
+      } });
+    }
+  }, [loaderData]);
+  useEffect(() => {
+    if (staleSince === null) return;
+    const retry = () => void router.invalidate();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [staleSince, router]);
 
   // Refresh cached server-rendered progress after hydration so a completed
   // collection cannot retain a stale “more coming” status.
@@ -905,6 +995,17 @@ function Index() {
       <AnnouncementBanner initialBanner={Route.useLoaderData().announcement} />
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-3 py-3 sm:block sm:space-y-4 sm:px-4 sm:py-4 md:space-y-5 md:px-8 md:py-5">
         <div className="flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
+        {staleSince !== null && (
+          <div role="status" className="order-1 rounded-lg border border-accent/40 bg-card px-4 pt-2 text-center text-sm text-muted-foreground sm:order-none">
+            <p>
+              We couldn’t refresh the list just now. You’re seeing the list loaded at{" "}
+              {new Date(staleSince).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.
+            </p>
+            <button type="button" onClick={retryList} disabled={retrying} className="min-h-11 px-4 font-semibold text-primary underline disabled:no-underline disabled:opacity-60">
+              {retrying ? "Trying…" : "Try again"}
+            </button>
+          </div>
+        )}
         <section className="order-1 border-b border-accent/30 sm:order-none">
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">

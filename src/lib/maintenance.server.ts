@@ -29,16 +29,24 @@ export async function readMaintenanceEnabled(
   reader: MaintenanceReader = defaultMaintenanceReader,
   now: number = Date.now(),
 ): Promise<boolean> {
-  if (cached && now - cached.at < CACHE_TTL_MS) return cached.value;
+  return (await readMaintenanceStatus(reader, now)).enabled;
+}
+
+/** As above, plus whether the answer came from the stored setting or is the fail-closed guess. */
+export async function readMaintenanceStatus(
+  reader: MaintenanceReader = defaultMaintenanceReader,
+  now: number = Date.now(),
+): Promise<{ enabled: boolean; verified: boolean }> {
+  if (cached && now - cached.at < CACHE_TTL_MS) return { enabled: cached.value, verified: true };
   try {
     const stored = await reader();
     const value = stored === null ? true : stored;
     cached = { value, at: now };
     lastKnown = value;
-    return value;
+    return { enabled: value, verified: true };
   } catch (err) {
     console.error("[maintenance] setting read failed; failing closed", (err as Error)?.message);
-    return lastKnown ?? MAINTENANCE_FALLBACK;
+    return { enabled: lastKnown ?? MAINTENANCE_FALLBACK, verified: lastKnown !== null };
   }
 }
 

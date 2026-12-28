@@ -3,6 +3,7 @@ import { getLegacyPublicRedirect, recoveredLinkKind } from "@/lib/legacy-public-
 import { recoveryCookie } from "@/lib/link-recovery";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { serverFnFetch } from "@/lib/server-fn-fetch";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
 // First gate for every request reaching Start: exact abuse-IP denials only.
@@ -187,5 +188,6 @@ const senderNetShortLinks = createMiddleware().server(async ({ next, request }) 
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
+  serverFns: { fetch: serverFnFetch },
   requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, cacheControl],
 }));

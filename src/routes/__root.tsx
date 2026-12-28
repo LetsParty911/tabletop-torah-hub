@@ -12,7 +12,7 @@ import { requestWeeklyCollection, requestPersonalView, MY_TABLE_ANCHOR, MY_FAVOR
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { registerPwa } from "@/pwa-register";
-import { startSiteFreshness } from "@/lib/site-freshness";
+import { BUILD_ID, reloadsDataOnResume, startSiteFreshness } from "@/lib/site-freshness";
 import { captureAttribution, trackPageView } from "@/lib/site-analytics";
 import {
   startHeartbeat,
@@ -32,8 +32,11 @@ import { MaintenancePage } from "@/components/MaintenancePage";
 import { isAdminPath } from "@/lib/maintenance";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 import { NavigationTimeoutError, claimHardReload, withNavigationTimeout } from "@/lib/navigation-recovery";
+import { knownSiteStatus, readSiteStatus, rememberSiteStatus, settleSiteStatus } from "@/lib/site-status-client";
+import { failureKind } from "@/lib/weekly-reliability";
 
 const MAINTENANCE_CLIENT_TIMEOUT_MS = 8_000;
+let siteStatusFailureReported = false;
 
 function safeSessionStorage(): Storage | null {
   try {
@@ -228,13 +231,30 @@ export const Route = createRootRoute({
         return { enabled: true };
       }
     }
-    // Client navigation: this check re-runs on every page/filter change. If it
-    // stalls, the router would keep the old page while the URL already changed,
-    // so fall back once to a full page load of the requested URL — the server
-    // render re-checks maintenance. Errors and repeat stalls still fail closed.
+    // Client side: this check re-runs on every router reload, including the one
+    // after a phone wakes. A failed re-check keeps the answer
+    // this tab already has. Only a tab with no answer at all falls back to a
+    // full page load (on a stall) or fails closed.
     try {
-      return await withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check");
+      const status = readSiteStatus(
+        await withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check"),
+      );
+      return settleSiteStatus(status);
     } catch (error) {
+      const known = knownSiteStatus();
+      if (known !== null) {
+        if (!siteStatusFailureReported) {
+          siteStatusFailureReported = true;
+          trackFp("error", { metadata: {
+            kind: "site_status_check_failed",
+            failure: error instanceof NavigationTimeoutError ? "timeout" : failureKind(error),
+            online: navigator.onLine,
+            visibility: document.visibilityState,
+            build: BUILD_ID,
+          } });
+        }
+        return { enabled: known };
+      }
       if (error instanceof NavigationTimeoutError && claimHardReload(location.href, safeSessionStorage())) {
         window.location.assign(location.href);
         return new Promise<{ enabled: boolean }>(() => {});
@@ -288,6 +308,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
   const maintenance = useRouterState({
     select: (s) => (s.matches[0]?.loaderData as { enabled?: boolean } | undefined)?.enabled,
   });
+  // Remember what the server rendered, so a later failed re-check cannot override it.
+  useEffect(() => rememberSiteStatus(maintenance), [maintenance]);
   // Unknown state => fail closed for public paths.
   const showMaintenance = maintenance !== false && !isAdminPath(shellPath);
   return (
@@ -308,7 +330,16 @@ function PwaRegistrar() {
   useEffect(() => {
     registerPwa();
     return startSiteFreshness(() => {
-      if (router.state.status === "idle") return router.invalidate();
+      if (router.state.status !== "idle") return;
+      if (reloadsDataOnResume(router.state.location.pathname)) return router.invalidate();
+      // Elsewhere leave the page's data alone, but still notice maintenance being
+      // switched on. A failed or guessed answer changes nothing.
+      return withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check")
+        .then(value => {
+          const status = readSiteStatus(value);
+          const shown = knownSiteStatus();
+          if (status.verified && shown !== null && status.enabled !== shown) window.location.reload();
+        });
     });
   }, [router]);
   return null;
