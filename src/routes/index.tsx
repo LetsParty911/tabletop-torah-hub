@@ -516,7 +516,8 @@ function Index() {
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
         setStaleSince(null);
-        rememberWeek({ ...loaderDataRef.current, refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
+        // Keep the Shabbos this list was first loaded for: a refresh must not move it on.
+        rememberWeek({ ...loaderDataRef.current, readingDate: shabbosOf(loaderDataRef.current), refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
       } catch (error) {
         console.error("Failed to refresh current collection", failureKind(error));
         // Once per visit: the list on screen stays usable, so this is not repeated every minute.

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { vi, beforeEach, describe, expect, it } from "vitest";
 import { forgetSiteStatusForTests, knownSiteStatus, readSiteStatus, rememberSiteStatus, settleSiteStatus } from "./site-status-client";
 import { __resetMaintenanceCacheForTests, readMaintenanceStatus } from "./maintenance.server";
 import { CatalogueFailure, failureKind } from "./weekly-reliability";
+import { serverFnFetch } from "./server-fn-fetch";
 import { reloadsDataOnResume } from "./site-freshness";
 import { forgetWeekForTests, readOverride, readWeek, recallWeek, rememberWeek, shabbosOf, WeeklyLoadError, withClientRetry } from "./weekly-client-recovery";
 
@@ -184,5 +185,15 @@ describe("a week saved without a calendar date", () => {
 describe("an override the server could not check", () => {
   it("is not read as switched off", () => {
     expect(() => readOverride({ override: null, isActive: false, unknown: true })).toThrow(/unknown/);
+  });
+});
+
+describe("server function requests", () => {
+  it("skip the browser cache so a second request can pass a stalled one", async () => {
+    const spy = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", spy);
+    await serverFnFetch("/_serverFn/x", { method: "GET", headers: { a: "b" } });
+    expect(spy).toHaveBeenCalledWith("/_serverFn/x", { method: "GET", headers: { a: "b" }, cache: "no-store" });
+    vi.unstubAllGlobals();
   });
 });
