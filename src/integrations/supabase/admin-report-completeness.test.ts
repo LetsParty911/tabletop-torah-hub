@@ -64,6 +64,19 @@ describe("admin download and traffic reports read every row", () => {
     expect(report.parshas).toEqual(["Noach"]);
   });
 
+  it("download feed counts today from midnight in New York", async () => {
+    // 9pm Monday in New York, already Tuesday in UTC.
+    vi.setSystemTime(Date.parse("2026-12-29T02:00:00.000Z"));
+    const times = [
+      "2026-12-29T01:00:00.000Z", // Monday 8pm
+      "2026-12-28T05:00:00.000Z", // Monday midnight
+      "2026-12-28T04:59:59.000Z", // Sunday, a second before
+    ];
+    use({ download_events: downloads(3, (i) => Date.parse(times[i]!)) });
+    const feed = await call<{ totals: { today: number } }>("adminDownloadFeed");
+    expect(feed.totals.today).toBe(2);
+  });
+
   it("download audit charts and search", async () => {
     use({ download_events: downloads(2_500) });
     const charts = await call<{ series: Array<{ count: number }> }>("adminDownloadFeed", { days: 30 });

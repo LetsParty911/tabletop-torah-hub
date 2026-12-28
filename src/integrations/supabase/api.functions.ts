@@ -1,5 +1,6 @@
 import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launch-badge";
 import { readAllRows } from "@/lib/read-all-rows";
+import { newYorkDayKey, startOfNewYorkDay } from "@/lib/admin-reports";
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
@@ -3387,8 +3388,8 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
 
     const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
     const DAY = 24 * 60 * 60 * 1000;
-    const startOfToday = new Date();
-    startOfToday.setUTCHours(0, 0, 0, 0);
+    // "Today" begins at midnight in New York, like the rest of the dashboard.
+    const startOfToday = startOfNewYorkDay(newYorkDayKey(new Date()));
 
     const countSince = async (sinceIso: string | null) => {
       let q = admin.from("download_events").select("id", { count: "exact", head: true });
@@ -3402,7 +3403,7 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
       countSince(null),
       countSince(iso(7 * DAY)),
       countSince(iso(30 * DAY)),
-      countSince(startOfToday.toISOString()),
+      countSince(startOfToday),
     ]);
 
     const limit = data.limit ?? 50;
