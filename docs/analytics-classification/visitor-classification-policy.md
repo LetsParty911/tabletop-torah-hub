@@ -11,7 +11,7 @@ A visit is counted when it is `high_confidence_human` or `likely_human`.
 
 1. Owner devices, the owner-confirmed test visit, builder QA networks and editor
    preview: internal, not counted.
-2. Microsoft Corporation in Des Moines, Iowa, US (the owner's exclusion): not counted.
+2. Microsoft Corporation in Des Moines, Iowa, US (the owner's exclusion), on any device: not counted.
 3. Email-scanner referrer on a cloud network: not counted.
 4. Open PDF burst (10+ different taps inside 1 second, no human signal, visit of
    3 seconds or less): not counted.

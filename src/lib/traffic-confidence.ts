@@ -86,8 +86,9 @@ export function normalizeOrganization(org: string | null | undefined): string {
 
 /**
  * The owner's established exclusion (first applied 2026-10-16 in the analytics
- * database view): desktop-like traffic from Microsoft Corporation located in
- * Des Moines, Iowa. All four values must match; no other place is excluded.
+ * database view): traffic from Microsoft Corporation located in Des Moines,
+ * Iowa, on any device (computer, phone or unknown). All four values must match;
+ * no other place is excluded. It affects analytics only, never access.
  */
 export function isOwnerExcludedNetwork(at: {
   city?: string | null;
