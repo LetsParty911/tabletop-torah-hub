@@ -20,7 +20,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import { adminNewcomerCohorts } from "./admin-analytics-canonical";
 
-type Week = { rawNew: number; qualifiedNew: number };
+type Week = { weekStart: string; rawNew: number; qualifiedNew: number; returningLater: number; withPdfClick: number };
 const card = () =>
   (adminNewcomerCohorts as unknown as (a: { data: unknown }) => Promise<{ weeks: Week[] }>)({
     data: { accessToken: "x".repeat(20) },
@@ -51,6 +51,7 @@ const use = (identities: FakeRow[], events: FakeRow[]) => {
   db = fakeAnalyticsDb({ analytics_newcomer_cohorts_v1: identities, analytics_events: events });
   state.client = db.client;
 };
+const eventReads = () => db.queries.filter((q) => q.table === "analytics_events");
 
 describe("newcomer card loading", () => {
   beforeEach(() => {
@@ -61,6 +62,41 @@ describe("newcomer card loading", () => {
     n = 0;
   });
   afterEach(() => vi.useRealTimers());
+
+  it("reads no events when there are no newcomers", async () => {
+    use([], [event("old", "old-visit", NOW - DAY)]);
+    expect((await card()).weeks).toEqual([]);
+    expect(eventReads()).toHaveLength(0);
+  });
+
+  it("shows the three newest weeks and reads from a day before their first newcomer", async () => {
+    const firstShown = weekStart(2) + 3_600_000;
+    use(
+      [identity("w0", 0), identity("w1", 1), identity("w2", 2, firstShown), identity("w3", 3)],
+      [
+        event("w0", "a", weekStart(0) + 3_700_000),
+        event("w1", "b", weekStart(1) + 3_700_000),
+        event("w1", "b-later", weekStart(0) + DAY),
+        // A visit that began before the newcomer's first counted event: judged as a whole.
+        event("w2", "c", firstShown - 3_600_000, { is_internal: true }),
+        event("w2", "c", firstShown),
+        event("w3", "d", weekStart(3) + 3_700_000),
+      ],
+    );
+    const { weeks } = await card();
+    expect(weeks.map((w) => [w.weekStart, w.rawNew, w.qualifiedNew, w.returningLater])).toEqual([
+      [iso(weekStart(0)), 1, 1, 0],
+      [iso(weekStart(1)), 1, 1, 1],
+      [iso(weekStart(2)), 1, 0, 0], // the internal event sets the whole visit aside
+    ]);
+    expect(eventReads()[0]!.filters).toContainEqual(["gte", "occurred_at", iso(firstShown - DAY)]);
+  });
+
+  it("never reads further back than 25 days", async () => {
+    use([identity("a", 0), identity("b", 1), identity("c", 3, NOW - 24.5 * DAY)], []);
+    await card();
+    expect(eventReads()[0]!.filters).toContainEqual(["gte", "occurred_at", iso(NOW - 25 * DAY)]);
+  });
 
   it("lists each newcomer once when another arrives between identity pages", async () => {
     const list = Array.from({ length: 1_500 }, (_, i) => identity(`v${i}`, 0, weekStart(0) + 1000 + i));
