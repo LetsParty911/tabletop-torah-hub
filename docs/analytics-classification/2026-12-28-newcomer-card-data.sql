@@ -4,14 +4,19 @@
 -- owner's authorization. Without it the card still works: the app reads the
 -- events in pages and combines them itself (src/lib/newcomer-data.server.ts).
 --
--- The function returns the newcomers in the three newest weeks and their
--- visits' events. Events alike in every column the visitor rules read are
+-- The function returns the newcomers in the three newest weeks and the events
+-- needed to judge their visits: those visits, and any visit that began in the
+-- same ten seconds as one of them, because the automation rule compares visits
+-- that began together. Events alike in every column the visitor rules read are
 -- combined into one row with a count and a first and last time. It applies no
 -- visitor rule: the app's shared classification still decides what counts.
 --
 -- A rule that reads a new column, or reads metadata or individual times from a
 -- combined event, needs this function and newcomer-data.server.ts changed
 -- together. The app ignores an installed function that lacks a column.
+--
+-- A new or changed rule that compares one visit with another must be checked
+-- against the "needed" step below, which otherwise would hide visits from it.
 --
 -- Undo: 2026-12-28-newcomer-card-data.rollback.sql
 BEGIN;
@@ -82,12 +87,29 @@ AS $function$
     FROM public.analytics_events e CROSS JOIN bounds b
     WHERE e.occurred_at >= b.from_at AND btrim(coalesce(e.session_id, '')) <> ''
   ),
+  -- One row per visit: the ten seconds it began in, and whether a shown
+  -- newcomer is part of it.
+  visits AS MATERIALIZED (
+    SELECT btrim(session_id) AS visit,
+           floor(extract(epoch FROM min(occurred_at)) / 10) AS slot,
+           bool_or(btrim(visitor_id) IN (SELECT visitor_id FROM shown)) AS has_newcomer
+    FROM events
+    GROUP BY btrim(session_id)
+  ),
+  -- Their visits, and every visit that began in the same ten seconds as one.
+  needed AS MATERIALIZED (
+    SELECT visit FROM visits
+    WHERE slot IN (SELECT slot FROM visits WHERE has_newcomer)
+  ),
+  relevant AS (
+    SELECT * FROM events WHERE btrim(session_id) IN (SELECT visit FROM needed)
+  ),
   combined AS (
     -- The card counts these one at a time, so they are never combined.
     SELECT event_name, path, visitor_id, session_id, device_type, source_group, referrer_host,
            user_agent, is_internal, as_organization, city, region, country, metadata,
            occurred_at AS first_at, occurred_at AS last_at, event_id AS first_id, 1::bigint AS n
-    FROM events
+    FROM relevant
     WHERE coalesce(event_name, '') IN ('publication_click', 'download')
     UNION ALL
     SELECT event_name, path, visitor_id, session_id, device_type, source_group, referrer_host,
@@ -97,7 +119,7 @@ AS $function$
            -- every row: epoch seconds as text are all one width.
            split_part(min(extract(epoch FROM occurred_at)::text || ' ' || coalesce(event_id, '')), ' ', 2),
            count(*)
-    FROM events
+    FROM relevant
     WHERE coalesce(event_name, '') NOT IN ('publication_click', 'download')
     GROUP BY event_name, path, visitor_id, session_id, device_type, source_group, referrer_host,
              user_agent, is_internal, as_organization, city, region, country

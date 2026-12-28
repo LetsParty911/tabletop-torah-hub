@@ -192,6 +192,53 @@ describe("combining alike events", () => {
   });
 });
 
+/**
+ * What the database function sends, mirrored here: the newcomers' visits, and
+ * every visit that began in the same ten seconds as one of them.
+ */
+function neededRows(rows: SessionEventRow[], shown: NewcomerIdentity[]) {
+  const newcomers = new Set(shown.map((s) => s.visitor_id));
+  const began = new Map<string, number>();
+  const theirs = new Set<string>();
+  for (const row of rows) {
+    const visit = row.session_id!.trim();
+    began.set(visit, Math.min(Date.parse(row.occurred_at), began.get(visit) ?? Infinity));
+    if (newcomers.has(row.visitor_id?.trim() ?? "")) theirs.add(visit);
+  }
+  const slot = (visit: string) => Math.floor(began.get(visit)! / 10_000);
+  const slots = new Set([...theirs].map(slot));
+  return { rows: rows.filter((row) => slots.has(slot(row.session_id!.trim()))), theirs };
+}
+
+describe("sending only the visits that matter to newcomers", () => {
+  it("judges their visits and counts them exactly as from all visits", () => {
+    let left = 0;
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const { rows, cohorts } = scenario(seed);
+      // Only some visitors are new, so many visits have no newcomer in them.
+      const shown = cohorts.filter((_, i) => i % 4 === 0);
+      const sent = neededRows(rows, shown);
+      const all = classifySessions(rows).confidence;
+      const some = classifySessions(sent.rows).confidence;
+      for (const visit of sent.theirs) expect(some.get(visit), `seed ${seed} ${visit}`).toBe(all.get(visit));
+      expect(qualifyNewcomers(shown, sent.rows), `seed ${seed}`).toEqual(qualifyNewcomers(shown, rows));
+      left += rows.length - sent.rows.length;
+    }
+    expect(left).toBeGreaterThan(0);
+  });
+
+  it("keeps the other visits of the same ten seconds, which one rule compares", () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({
+      event_name: "page_view", occurred_at: iso(NOW - (NOW % 10_000) + i), path: "/", visitor_id: `v${i}`,
+      session_id: `s${i}`, device_type: "desktop", source_group: "Direct",
+    })) as SessionEventRow[];
+    const newcomer = [{ visitor_id: "v0" }] as NewcomerIdentity[];
+    expect(classifySessions(neededRows(rows, newcomer).rows).confidence.get("s0")).toBe("suspected_automation");
+    // Its own visit alone would be judged differently.
+    expect(classifySessions(rows.slice(0, 1)).confidence.get("s0")).toBe("uncertain");
+  });
+});
+
 describe("the database function", () => {
   const sql = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.sql", "utf8");
   const listed = (key: string) =>
@@ -205,6 +252,12 @@ describe("the database function", () => {
     const lists = [...sql.matchAll(/coalesce\(event_name, ''\) (?:NOT )?IN \(([^)]*)\)/g)];
     expect(lists).toHaveLength(2);
     for (const list of lists) expect([...list[1]!.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual([...NEVER_COMBINED]);
+  });
+
+  it("keeps the newcomers' visits and those that began in the same ten seconds", () => {
+    expect(sql).toContain("floor(extract(epoch FROM min(occurred_at)) / 10) AS slot");
+    expect(sql).toContain("WHERE slot IN (SELECT slot FROM visits WHERE has_newcomer)");
+    expect(sql.match(/^ {4}FROM relevant$/gm)).toHaveLength(2);
   });
 
   it("is callable only by the server, and can be removed", () => {
