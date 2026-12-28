@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { recordPdfRouteOutcome } from "@/lib/pdf-route-diagnostics.server";
-import { storedFileIsMissing } from "@/lib/pdf-object-check.server";
+import { probeStoredFile } from "@/lib/pdf-object-check.server";
 
 const NOINDEX = { "X-Robots-Tag": "noindex" } as const;
 
@@ -73,15 +73,16 @@ export const Route = createFileRoute("/view/$id/pdf")({
             return new Response("Load failed", { status: 500, headers: NOINDEX });
           }
 
-          if (await storedFileIsMissing(data.publicUrl)) {
-            await recordPdfRouteOutcome(request, id, 404, undefined, undefined, "pdf", { catalog: row });
+          const storage = await probeStoredFile(data.publicUrl);
+          if (storage.state === "missing") {
+            await recordPdfRouteOutcome(request, id, 404, undefined, undefined, "pdf", { catalog: row, storage });
             return new Response("Not found", { status: 404, headers: NOINDEX });
           }
 
           if (adminBypass && request.headers.get("X-Admin-Link") === "1") {
             return Response.json({ url: data.publicUrl }, { headers: { ...NOINDEX, "Cache-Control": "no-store" } });
           }
-          await recordPdfRouteOutcome(request, id, 302, undefined, undefined, "pdf", { catalog: row });
+          await recordPdfRouteOutcome(request, id, 302, undefined, undefined, "pdf", { catalog: row, storage });
           return new Response(null, {
             status: 302,
             headers: {

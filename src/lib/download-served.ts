@@ -7,6 +7,8 @@
  * catalogue row the route just read — never from client query parameters.
  * The row means "redirect to the real file issued", not a finished download.
  */
+import type { StorageProbe } from "@/lib/pdf-object-check.server";
+
 export type DownloadCorrelation = { action: string; sid: string; vid: string };
 export type DownloadCatalogRow = {
   title?: string | null;
@@ -22,6 +24,7 @@ export function buildDownloadServedRow(
   filename: string,
   context: Record<string, unknown>,
   now: Date,
+  storage?: StorageProbe | null,
 ): Record<string, unknown> {
   const year = Number(catalog.jewish_year);
   return {
@@ -39,6 +42,6 @@ export function buildDownloadServedRow(
     parsha: catalog.parsha_key ?? null,
     jewish_year: Number.isFinite(year) && year > 0 ? Math.trunc(year) : null,
     is_internal: false,
-    metadata: { action_id: c.action, filename },
+    metadata: { action_id: c.action, filename, ...(storage ? { storage_state: storage.state, storage_reason: storage.reason } : {}) },
   };
 }

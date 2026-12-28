@@ -28,6 +28,13 @@ describe("download_served correlation and catalogue identity", () => {
     expect(row["country"]).toBe("US");
   });
 
+  it("adds what the storage check found to the served row, and still counts it once", () => {
+    const row = buildDownloadServedRow({ action: ACTION, sid: "s1abcd", vid: "v1abcd" }, ID,
+      { title: "Against All Odds" }, "f.pdf", {}, new Date("2026-12-28T00:00:00Z"), { state: "unknown", reason: "rate_limited" });
+    expect(row["metadata"]).toEqual({ action_id: ACTION, filename: "f.pdf", storage_state: "unknown", storage_reason: "rate_limited" });
+    expect(pdfAccessActions([row as never])).toHaveLength(1);
+  });
+
   it("a download action and its served redirect sharing an action_id count once", () => {
     const base = { visitor_id: "v", session_id: "s", publication_id: ID };
     const actions = pdfAccessActions([

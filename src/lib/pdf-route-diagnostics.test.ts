@@ -234,3 +234,39 @@ describe("direct (uncorrelated) requests", () => {
     await expect(recordPdfRouteOutcome(req({}), PUB, 302, undefined, null, "pdf", { catalog: CATALOG, directDeps: d })).resolves.toBeUndefined();
   });
 });
+
+describe("storage check diagnostics", () => {
+  it.each([
+    [302, { state: "present_live", reason: "ok" }],
+    [302, { state: "present_cached", reason: "cache_hit" }],
+    [302, { state: "unknown", reason: "timeout" }],
+    [404, { state: "missing", reason: "not_found" }],
+  ] as const)("adds the finding to a %i outcome row", async (status, storage) => {
+    const { write, d } = deps();
+    await recordPdfRouteOutcome(good(), PUB, status, d, null, "pdf", { catalog: CATALOG, storage });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]![0].metadata).toEqual({
+      action_id: ACTION, http_status: status, outcome: status === 302 ? "redirect_issued" : "route_failed",
+      storage_state: storage.state, storage_reason: storage.reason,
+    });
+  });
+
+  it("adds no storage keys when no check ran (unpublished, lookup error)", async () => {
+    const { write, d } = deps();
+    await recordPdfRouteOutcome(good(), PUB, 404, d, null, "pdf", { catalog: null });
+    expect(Object.keys(write.mock.calls[0]![0].metadata)).toEqual(["action_id", "http_status", "outcome"]);
+  });
+
+  it("writes no visitor row for internal requests or unverified IDs, with or without a finding", async () => {
+    const storage = { state: "unknown", reason: "server_error" } as const;
+    const internal = deps({ isInternal: async () => true });
+    await recordPdfRouteOutcome(good(), PUB, 302, internal.d, null, "pdf", { storage });
+    expect(internal.write).not.toHaveBeenCalled();
+    const forged = deps();
+    const counted = directDeps();
+    await recordPdfRouteOutcome(req({ a: ACTION, s: SID, v: VID }, null), PUB, 302, forged.d, null, "pdf", { catalog: CATALOG, storage, directDeps: counted.d });
+    expect(forged.write).not.toHaveBeenCalled();
+    expect(counted.increment).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(counted.increment.mock.calls)).not.toContain("server_error");
+  });
+});

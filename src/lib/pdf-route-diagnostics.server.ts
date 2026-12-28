@@ -1,4 +1,5 @@
 import { isTestBrowser, isTestHost, isTestSiteRequest } from "@/lib/test-traffic";
+import type { StorageProbe, StorageProbeReason, StorageProbeState } from "@/lib/pdf-object-check.server";
 
 /**
  * Diagnostic only: records that the application issued a valid redirect (302)
@@ -73,7 +74,16 @@ export interface PdfOutcomeRow {
   publication_series?: string | null;
   parsha?: string | null;
   jewish_year?: number | null;
-  metadata: { action_id: string; http_status: PdfRouteStatus; outcome: "redirect_issued" | "route_failed" };
+  metadata: {
+    action_id: string; http_status: PdfRouteStatus; outcome: "redirect_issued" | "route_failed";
+    /** Present only when the stored file was checked. */
+    storage_state?: StorageProbeState; storage_reason?: StorageProbeReason;
+  };
+}
+
+/** Metadata keys for a storage check; nothing when the route never ran one. */
+export function storageFields(storage: StorageProbe | null | undefined): { storage_state?: StorageProbeState; storage_reason?: StorageProbeReason } {
+  return storage ? { storage_state: storage.state, storage_reason: storage.reason } : {};
 }
 
 export interface PdfOutcomeDeps {
@@ -116,6 +126,7 @@ export function buildOutcomeRow(
   now: Date,
   route: "pdf" | "download" = "pdf",
   catalog?: PdfCatalogIdentity | null,
+  storage?: StorageProbe | null,
 ): PdfOutcomeRow {
   return {
     ...catalogFields(catalog),
@@ -132,6 +143,7 @@ export function buildOutcomeRow(
       action_id: c.action,
       http_status: status,
       outcome: status === 302 ? "redirect_issued" : "route_failed",
+      ...storageFields(storage),
     },
   };
 }
@@ -144,6 +156,7 @@ export async function writePdfOutcome(
   deps: PdfOutcomeDeps,
   route: "pdf" | "download" = "pdf",
   catalog?: PdfCatalogIdentity | null,
+  storage?: StorageProbe | null,
 ): Promise<boolean> {
   try {
     const c = readCorrelation(request);
@@ -152,7 +165,7 @@ export async function writePdfOutcome(
     const internal = await deps.isInternal(request).catch(() => false);
     if (internal) return false;
     if (route === "download" && status === 302) return false; // Success uses download_served.
-    await deps.write(buildOutcomeRow(c, publicationId, status, false, deps.now(), route, catalog));
+    await deps.write(buildOutcomeRow(c, publicationId, status, false, deps.now(), route, catalog, storage));
     return true;
   } catch (e) {
     console.error("[pdf-route-diagnostics] write failed", e instanceof Error ? e.message : "unknown");
@@ -351,6 +364,8 @@ async function defaultDirectDeps(): Promise<DirectRouteDeps> {
 export interface PdfRouteExtra {
   /** The pdfs row the route read, if any. */
   catalog?: PdfCatalogIdentity | null;
+  /** What the storage check found, when the route ran one. */
+  storage?: StorageProbe | null;
   /** Test seam for the direct-request counter. */
   directDeps?: DirectRouteDeps;
 }
@@ -373,7 +388,7 @@ export async function recordPdfRouteOutcome(
     const correlated = Boolean(readCorrelation(request));
     if (!correlated && !directRequestClass(request)) return;
     const task = correlated
-      ? (async () => writePdfOutcome(request, publicationId, status, depsOverride ?? (await defaultDeps()), route, extra.catalog))()
+      ? (async () => writePdfOutcome(request, publicationId, status, depsOverride ?? (await defaultDeps()), route, extra.catalog, extra.storage))()
       : (async () => writeDirectRoute(request, publicationId, Boolean(extra.catalog), status, extra.directDeps ?? (await defaultDirectDeps()), route))();
     const wu = waitUntilOverride !== undefined ? waitUntilOverride : await resolveWaitUntil(request);
     await runInBackground(task, wu);
@@ -381,8 +396,8 @@ export async function recordPdfRouteOutcome(
 }
 
 /** Only failures on the individual Download PDF route use this diagnostic. */
-export function recordDownloadRouteFailure(request: Request, publicationId: string, status: 404 | 500, catalog?: PdfCatalogIdentity | null): Promise<void> {
-  return recordPdfRouteOutcome(request, publicationId, status, undefined, undefined, "download", { catalog: catalog ?? null });
+export function recordDownloadRouteFailure(request: Request, publicationId: string, status: 404 | 500, catalog?: PdfCatalogIdentity | null, storage?: StorageProbe | null): Promise<void> {
+  return recordPdfRouteOutcome(request, publicationId, status, undefined, undefined, "download", { catalog: catalog ?? null, storage: storage ?? null });
 }
 
 /** A validated download redirect reached without correlation: count it, nothing more. */
