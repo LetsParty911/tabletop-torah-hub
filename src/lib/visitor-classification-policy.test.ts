@@ -47,6 +47,16 @@ describe("Open PDF burst rule", () => {
     expect(counted([...taps(12, 50), ev("heartbeat", { ms: 20_000 })])).toBe(true);
     expect(counted([...taps(12, 50), ev("human_signal", { ms: 10 })])).toBe(true);
   });
+  it("ignores taps without a valid action ID", () => {
+    const rows = Array.from({ length: 30 }, (_, i) =>
+      ev("publication_click", { ms: i, metadata: { action: "open_pdf", action_id: i % 2 ? "" : `not-an-id-${i}` } }));
+    expect(counted(rows)).toBe(true);
+  });
+  it("rounds the visit length to whole seconds at the 3 second limit", () => {
+    const until = (ms: number) => [...taps(10, 20), ev("page_view", { ms })];
+    expect(counted(until(3_499))).toBe(false);
+    expect(counted(until(3_500))).toBe(true);
+  });
   it("counts a repeated delivery of one tap once", () => {
     expect(counted(Array.from({ length: 30 }, (_, i) => tap(1, i * 10)))).toBe(true);
   });
@@ -95,6 +105,12 @@ describe("mobile, VPN and relay readers", () => {
   it("counts ordinary phone and VPN visits with a human signal", () => {
     for (const org of ["T-Mobile USA", "Verizon Wireless", "NordVPN", "M247 Europe"])
       expect(counted([ev("page_view", { as_organization: org, device_type: "mobile" }), ev("human_signal", { as_organization: org, device_type: "mobile" })])).toBe(true);
+  });
+  it("counts an Alibaba Cloud visit only when something deliberate was done", () => {
+    const org = { as_organization: "Alibaba Cloud - US" };
+    const passive = [ev("page_view", org), ev("human_signal", { ...org, ms: 10 }), ev("scroll_depth", { ...org, ms: 20 })];
+    expect(counted(passive)).toBe(false);
+    expect(counted([...passive, ev("download", { ...org, ms: 30 })])).toBe(true);
   });
   it("treats Alibaba Cloud as cloud hosting", () => {
     expect(label([ev("page_view", { as_organization: "Alibaba Cloud LLC" })])).toBe("suspected_automation");
