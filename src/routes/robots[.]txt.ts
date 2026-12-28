@@ -30,6 +30,24 @@ Disallow: /
 User-agent: meta-externalagent
 Disallow: /
 
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+User-agent: DataForSeoBot
+Disallow: /
+
+User-agent: BLEXBot
+Disallow: /
+
 Sitemap: https://torahforthetable.com/sitemap.xml
 `;
 
