@@ -1,4 +1,5 @@
 import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launch-badge";
+import { readAllRows } from "@/lib/read-all-rows";
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
 import { originalPublicationError, originalPublicationEditError } from "@/lib/original-upload-validation";
 import { publicationQualityError, publishedMetadataEditError } from "@/lib/publication-quality";
@@ -2851,25 +2852,32 @@ export const adminDownloadStats = createServerFn({ method: "POST" })
     const days = data.days ?? 30;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: rows, error } = await admin
-      .from("download_events")
-      .select("created_at, publication_id, publication_title, city, region, country")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (error) throw new Error(error.message);
+    const rows = await readAllRows<Record<string, unknown>>((from, to) =>
+      admin
+        .from("download_events")
+        .select("created_at, publication_id, publication_title, city, region, country")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    );
 
     // Map each PDF id to the parsha week it belongs to, so downloads can be
     // grouped by parsha rather than by rolling date range.
-    const pdfRows = await admin
-      .from("pdfs")
-      .select("id, title, parsha_key, jewish_year, created_at");
+    const pdfRows = await readAllRows<Record<string, unknown>>((from, to) =>
+      admin
+        .from("pdfs")
+        .select("id, title, parsha_key, jewish_year, created_at")
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
     const pdfInfo = new Map<
       string,
       { parsha: string; jewishYear: number | null; title: string; createdAt: string }
     >();
     const parshaOrder = new Map<string, string>(); // parsha -> latest pdf created_at
-    for (const r of (pdfRows.data ?? []) as any[]) {
+    for (const r of pdfRows as any[]) {
       const parsha = (r.parsha_key as string | null) ?? "";
       if (!parsha) continue;
       pdfInfo.set(r.id as string, {
@@ -2883,7 +2891,7 @@ export const adminDownloadStats = createServerFn({ method: "POST" })
       if (!prev || at > prev) parshaOrder.set(parsha, at);
     }
 
-    const events = (rows ?? []) as Array<{
+    const events = rows as Array<{
       created_at: string;
       publication_id: string | null;
       publication_title: string | null;
@@ -2935,7 +2943,7 @@ export const adminDownloadStats = createServerFn({ method: "POST" })
       key: p.id || `title:${p.title}`,
     })).sort((a, b) => b.count - a.count);
 
-    const eventList = events.slice(0, 20000).map((e) => {
+    const eventList = events.map((e) => {
       const info = e.publication_id ? pdfInfo.get(e.publication_id) : undefined;
       return {
         key: e.publication_id || `title:${e.publication_title || "(untitled)"}`,
@@ -3401,33 +3409,36 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
     const offset = data.offset ?? 0;
     const search = (data.search ?? "").trim();
 
-    // Over-fetch a little when searching, since parsha matching happens after
-    // the rows are joined to their PDF in memory. Without a search the
-    // database can page directly, so ask for one extra row to learn whether
-    // another page exists.
-    const fetchLimit = search ? Math.min(5000, (offset + limit) * 10 + 200) : limit + 1;
-
-    let q = admin
-      .from("download_events")
-      .select("id, created_at, publication_id, publication_title, city, region, country")
-      .order("created_at", { ascending: false });
+    const feed = () => {
+      const q = admin
+        .from("download_events")
+        .select("id, created_at, publication_id, publication_title, city, region, country")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+      return data.days ? q.gte("created_at", iso(data.days * DAY)) : q;
+    };
+    // Search matches title, parsha, or location, so filtering happens in memory
+    // after each row is joined to its PDF, over every row in the range.
+    // Without a search the database pages directly: ask for one extra row to
+    // learn whether another page exists.
+    let rows: unknown[];
     if (search) {
-      q = q.limit(fetchLimit);
+      rows = await readAllRows((from, to) => feed().range(from, to));
     } else {
-      // Real offset paging: previously every page re-fetched the newest rows,
-      // so "Load more" had nothing left to show past the first page.
-      q = q.range(offset, offset + limit);
+      const result = await feed().range(offset, offset + limit);
+      if (result.error) throw new Error(result.error.message);
+      rows = result.data ?? [];
     }
-    if (data.days) q = q.gte("created_at", iso(data.days * DAY));
-    // Search matches title, parsha, or location, so filtering happens in
-    // memory after each row is joined to its PDF.
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
 
-
-    const pdfRows = await admin.from("pdfs").select("id, title, parsha_key, jewish_year");
+    const pdfRows = await readAllRows<Record<string, unknown>>((from, to) =>
+      admin
+        .from("pdfs")
+        .select("id, title, parsha_key, jewish_year")
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
     const pdfInfo = new Map<string, { title: string; parsha: string | null; jewishYear: number | null }>();
-    for (const r of (pdfRows.data ?? []) as Array<Record<string, unknown>>) {
+    for (const r of pdfRows) {
       pdfInfo.set(r["id"] as string, {
         title: ((r["title"] as string | null) ?? "(untitled)"),
         parsha: (r["parsha_key"] as string | null) ?? null,
@@ -3435,7 +3446,7 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
       });
     }
 
-    const all = ((rows ?? []) as Array<{
+    const all = (rows as Array<{
       id: string;
       created_at: string;
       publication_id: string | null;
@@ -3466,7 +3477,7 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
         )
       : all;
 
-    // Searching filters in memory from row 0, so it still slices by offset.
+    // Searching filters in memory from row 0, so it slices by offset.
     // Without a search the database already returned exactly this page (plus
     // one lookahead row).
     const page = search ? filtered.slice(offset, offset + limit) : filtered.slice(0, limit);
@@ -3474,18 +3485,20 @@ export const adminDownloadFeed = createServerFn({ method: "POST" })
 
 
     // Chart aggregates cover the whole selected range, independent of paging.
-    let aggQ = admin
-      .from("download_events")
-      .select("created_at, country, region")
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (data.days) aggQ = aggQ.gte("created_at", iso(data.days * DAY));
-    const { data: aggRows } = await aggQ;
+    const aggRows = await readAllRows<{ created_at: string; country: string | null; region: string | null }>((from, to) => {
+      const q = admin
+        .from("download_events")
+        .select("created_at, country, region")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      return data.days ? q.gte("created_at", iso(data.days * DAY)) : q;
+    });
 
     const byDay = new Map<string, number>();
     const byCountry = new Map<string, number>();
     const byRegion = new Map<string, number>();
-    for (const r of (aggRows ?? []) as Array<{ created_at: string; country: string | null; region: string | null }>) {
+    for (const r of aggRows) {
       const day = r.created_at.slice(0, 10);
       byDay.set(day, (byDay.get(day) ?? 0) + 1);
       const c = r.country ?? "Unknown";
@@ -3531,16 +3544,18 @@ export const adminDownloadMinutes = createServerFn({ method: "POST" })
     const now = Date.now();
     const startMs = Math.floor((now - minutes * 60_000) / 60_000) * 60_000;
 
-    const { data: rows, error } = await admin
-      .from("download_events")
-      .select("created_at")
-      .gte("created_at", new Date(startMs).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (error) throw new Error(error.message);
+    const rows = await readAllRows<{ created_at: string }>((from, to) =>
+      admin
+        .from("download_events")
+        .select("created_at")
+        .gte("created_at", new Date(startMs).toISOString())
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    );
 
     const counts = new Map<number, number>();
-    for (const r of (rows ?? []) as Array<{ created_at: string }>) {
+    for (const r of rows) {
       const bucket = Math.floor(new Date(r.created_at).getTime() / 60_000) * 60_000;
       counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
     }
@@ -3587,14 +3602,15 @@ export const adminTrafficSources = createServerFn({ method: "POST" })
 
     // Visits (external analytics project).
     const ext = getSupabaseAdmin();
-    let viewsQ = ext
-      .from("page_views")
-      .select("path, referrer_host, utm_source, utm_medium, utm_campaign, session_id, created_at")
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (sinceIso) viewsQ = viewsQ.gte("created_at", sinceIso);
-    const { data: viewRows } = await viewsQ;
-    const views = (viewRows ?? []) as Array<Record<string, unknown>>;
+    const views = await readAllRows<Record<string, unknown>>((from, to) => {
+      const q = ext
+        .from("page_views")
+        .select("path, referrer_host, utm_source, utm_medium, utm_campaign, session_id, created_at")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      return sinceIso ? q.gte("created_at", sinceIso) : q;
+    });
 
     // Landing page = the earliest pageview of each session in range.
     const firstBySession = new Map<string, Record<string, unknown>>();
@@ -3608,14 +3624,15 @@ export const adminTrafficSources = createServerFn({ method: "POST" })
 
     // Downloads (Cloud project attribution table).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let attrQ = supabaseAdmin
-      .from("download_attribution")
-      .select("referrer_host, utm_source, utm_medium, utm_campaign, landing_path, source_path, session_id, created_at")
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (sinceIso) attrQ = attrQ.gte("created_at", sinceIso);
-    const { data: attrRows } = await attrQ;
-    const downloads = (attrRows ?? []) as unknown as Array<Record<string, unknown>>;
+    const downloads = await readAllRows<Record<string, unknown>>((from, to) => {
+      const q = supabaseAdmin
+        .from("download_attribution")
+        .select("referrer_host, utm_source, utm_medium, utm_campaign, landing_path, source_path, session_id, created_at")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      return sinceIso ? q.gte("created_at", sinceIso) : q;
+    });
 
     const direct = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : "Direct / none");
     const unknownPath = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : "(unknown)");
