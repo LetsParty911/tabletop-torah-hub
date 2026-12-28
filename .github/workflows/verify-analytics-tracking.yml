@@ -23,6 +23,28 @@ on:
       - "src/lib/visitor-alert*"
       - "src/components/admin/MaintenanceTrafficSection.tsx"
       - "docs/visitor-alert-fix/**"
+      - "src/lib/traffic-confidence*"
+      - "src/lib/visitor-classification-policy.test.ts"
+      - "src/lib/classifier-events.server*"
+      - "src/lib/newcomer-qualification.ts"
+      - "src/lib/open-pdf-clicks*"
+      - "src/lib/missing-column.ts"
+      - "src/integrations/supabase/newcomer-card.test.ts"
+      - "src/integrations/supabase/report-column-fallback.test.ts"
+      - "src/integrations/supabase/report-consistency.test.ts"
+      - "src/lib/seven-week-audience*"
+      - "src/lib/retention-cohorts*"
+      - "src/lib/engagement-report*"
+      - "src/lib/song-report*"
+      - "src/lib/analytics-health-daily*"
+      - "src/integrations/supabase/phase1-dashboard-v2.ts"
+      - "src/integrations/supabase/phase2-returning-analytics-v2.ts"
+      - "src/integrations/supabase/song-analytics.ts"
+      - "src/integrations/supabase/whatsapp-link-analytics.ts"
+      - "src/lib/notifications/dispatch.server.ts"
+      - "src/tests/fake-analytics-db.ts"
+      - "tools/required-test-results*"
+      - "tools/verify-required-tests.ts"
       - ".github/workflows/verify-analytics-tracking.yml"
   workflow_dispatch:
 
@@ -46,3 +68,11 @@ jobs:
         run: bun test src/lib/behavioral-intelligence.test.ts
       - name: Verify aggregate engagement and canonical report regressions
         run: bunx vitest run --config vitest.ux.config.ts src/lib/aggregate-engagement.test.ts src/integrations/supabase/admin-analytics-canonical.test.ts src/components/admin/OwnerSummary.retention.test.tsx
+
+      # A named file that is missing from vitest.ux.config.ts would be skipped
+      # without failing, so the results are checked suite by suite.
+      - name: Verify visitor classification policy and report loading
+        run: |
+          suites="src/lib/visitor-classification-policy.test.ts src/lib/classifier-events.server.test.ts src/integrations/supabase/newcomer-card.test.ts src/integrations/supabase/report-column-fallback.test.ts src/integrations/supabase/report-consistency.test.ts"
+          bunx vitest run --config vitest.ux.config.ts $suites --reporter=default --reporter=json --outputFile=/tmp/visitor-policy-tests.json
+          bun tools/verify-required-tests.ts /tmp/visitor-policy-tests.json $suites

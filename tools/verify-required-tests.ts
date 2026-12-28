@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { verifyRequiredTestResults } from "./required-test-results";
 
-const path = process.argv[2];
+// Extra arguments name the required suites; without them it is the PDF list.
+const [path, ...named] = process.argv.slice(2);
 if (!path) throw new Error("A Vitest JSON results file is required");
-const errors = verifyRequiredTestResults(JSON.parse(readFileSync(path, "utf8")));
+const report = JSON.parse(readFileSync(path, "utf8"));
+const errors = named.length ? verifyRequiredTestResults(report, named) : verifyRequiredTestResults(report);
 if (errors.length) throw new Error(errors.join("\n"));
-console.log("All four required PDF suites executed, with no missing or skipped tests.");
+console.log(`All ${named.length || "four required PDF"} suites executed, with no missing or skipped tests.`);
