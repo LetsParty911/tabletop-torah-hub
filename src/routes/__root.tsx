@@ -333,7 +333,7 @@ function PwaRegistrar() {
       if (router.state.status !== "idle") return;
       if (reloadsDataOnResume(router.state.location.pathname)) return router.invalidate();
       // Elsewhere leave the page's data alone, but still notice maintenance being
-      // switched on or off. A failed or guessed answer changes nothing.
+      // switched on. A failed or guessed answer changes nothing.
       return withNavigationTimeout(getMaintenanceStatus(), MAINTENANCE_CLIENT_TIMEOUT_MS, "Site status check")
         .then(value => {
           const status = readSiteStatus(value);

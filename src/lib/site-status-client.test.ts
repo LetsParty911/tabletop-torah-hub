@@ -4,7 +4,7 @@ import { forgetSiteStatusForTests, knownSiteStatus, readSiteStatus, rememberSite
 import { __resetMaintenanceCacheForTests, readMaintenanceStatus } from "./maintenance.server";
 import { CatalogueFailure, failureKind } from "./weekly-reliability";
 import { reloadsDataOnResume } from "./site-freshness";
-import { forgetWeekForTests, readOverride, readWeek, recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "./weekly-client-recovery";
+import { forgetWeekForTests, readOverride, readWeek, recallWeek, rememberWeek, shabbosOf, WeeklyLoadError, withClientRetry } from "./weekly-client-recovery";
 
 beforeEach(() => forgetSiteStatusForTests());
 
@@ -132,5 +132,57 @@ describe("a request that never answers", () => {
     const read = () => new Promise<string>(() => {});
     await expect(withClientRetry(read, { delays: [0], timeoutMs: 5, sleep: async () => {} }))
       .rejects.toMatchObject({ failure: "timeout", attempts: 2 });
+  });
+});
+
+describe("a lost request", () => {
+  const never = () => new Promise<string>(() => {});
+
+  it("is joined by a second one, and the first answer wins", async () => {
+    let calls = 0;
+    const read = () => (++calls === 1 ? never() : Promise.resolve("list"));
+    await expect(withClientRetry(read, { delays: [], hedgeMs: 5, timeoutMs: 500 })).resolves.toBe("list");
+    expect(calls).toBe(2);
+  });
+
+  it("never becomes more than two requests", async () => {
+    let calls = 0;
+    const read = () => { calls++; return never(); };
+    await expect(withClientRetry(read, { delays: [], hedgeMs: 5, timeoutMs: 30 })).rejects.toMatchObject({ failure: "timeout" });
+    expect(calls).toBe(2);
+  });
+
+  it("can still answer after the second one fails", async () => {
+    let calls = 0;
+    const read = () => (++calls === 1
+      ? new Promise<string>((done) => setTimeout(() => done("late"), 40))
+      : Promise.reject(new TypeError("Failed to fetch")));
+    await expect(withClientRetry(read, { delays: [], hedgeMs: 5, timeoutMs: 500 })).resolves.toBe("late");
+  });
+
+  it("does not start a second request when the first answers in time", async () => {
+    let calls = 0;
+    await withClientRetry(async () => ++calls, { delays: [], hedgeMs: 20, timeoutMs: 500 });
+    await new Promise((done) => setTimeout(done, 40));
+    expect(calls).toBe(1);
+  });
+});
+
+describe("a week saved without a calendar date", () => {
+  const loaded = Date.parse("2026-12-30T17:00:00Z");
+  beforeEach(() => forgetWeekForTests());
+
+  it("belongs to the Shabbos that was coming when it loaded", () => {
+    const week = { parshaKey: "Vayechi", readingDate: null, renderedAt: loaded };
+    expect(shabbosOf(week)).toBe("2027-01-02");
+    rememberWeek(week, loaded);
+    expect(recallWeek(null, loaded + 60_000)).toBe(week);
+    expect(recallWeek(null, Date.parse("2027-01-04T17:00:00Z"))).toBeNull();
+  });
+});
+
+describe("an override the server could not check", () => {
+  it("is not read as switched off", () => {
+    expect(() => readOverride({ override: null, isActive: false, unknown: true })).toThrow(/unknown/);
   });
 });

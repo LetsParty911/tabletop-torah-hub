@@ -1,5 +1,5 @@
 import { failureKind, type FailureKind } from "@/lib/weekly-reliability";
-import { isPastReading } from "@/lib/hebcal";
+import { isPastReading, upcomingShabbosDate } from "@/lib/hebcal";
 
 /**
  * Browser-side recovery for the homepage's weekly list.
@@ -18,6 +18,8 @@ const RETRY_BUDGET_MS = 8000;
  * far above the server's own retry budget: a slow answer is still an answer.
  */
 export const ATTEMPT_TIMEOUT_MS = 30_000;
+/** A silent request is joined by a second one after this long. First answer wins. */
+const HEDGE_AFTER_MS = 8000;
 /** How long a list already loaded in this tab may stand in for a failed reload. */
 export const LAST_LOADED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -35,6 +37,7 @@ type RetryOptions = {
   delays?: number[];
   budgetMs?: number;
   timeoutMs?: number;
+  hedgeMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -48,13 +51,14 @@ export async function withClientRetry<T>(
   const delays = options.delays ?? (typeof window === "undefined" ? [] : RETRY_DELAYS_MS);
   const budgetMs = options.budgetMs ?? RETRY_BUDGET_MS;
   const timeoutMs = options.timeoutMs ?? (typeof window === "undefined" ? 0 : ATTEMPT_TIMEOUT_MS);
+  const hedgeMs = options.hedgeMs ?? HEDGE_AFTER_MS;
   const now = options.now ?? Date.now;
   const sleep =
     options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const started = now();
   for (let attempt = 1; ; attempt++) {
     try {
-      return await (timeoutMs ? withTimeout(read(), timeoutMs) : read());
+      return await (timeoutMs ? hedged(read, hedgeMs, timeoutMs) : read());
     } catch (error) {
       const failure = failureKind(error);
       const delay = delays[attempt - 1];
@@ -79,25 +83,59 @@ export function readWeek<T>(value: T): T {
   return value;
 }
 
-function withTimeout<T>(pending: Promise<T>, ms: number): Promise<T> {
+/**
+ * One attempt with a ceiling. A request lost on a mobile connection often never
+ * fails, so while it stays silent a second identical read is started beside it.
+ * Only for idempotent reads; never more than two requests.
+ */
+function hedged<T>(read: () => Promise<T>, hedgeMs: number, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(Object.assign(new Error("Request timed out"), { name: "TimeoutError" })),
-      ms,
-    );
-    pending.then(resolve, reject).finally(() => clearTimeout(timer));
+    let settled = false;
+    let running = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const finish = (done: () => void) => {
+      if (settled) return;
+      settled = true;
+      timers.forEach(clearTimeout);
+      done();
+    };
+    const start = () => {
+      running++;
+      read().then(
+        (value) => finish(() => resolve(value)),
+        // A failure counts only once nothing else is still in flight.
+        (error) => { if (--running === 0) finish(() => reject(error)); },
+      );
+    };
+    timers.push(setTimeout(
+      () => finish(() => reject(Object.assign(new Error("Request timed out"), { name: "TimeoutError" }))),
+      timeoutMs,
+    ));
+    if (hedgeMs < timeoutMs) timers.push(setTimeout(start, hedgeMs));
+    start();
   });
 }
 
 /** Same guard for the override check: an unreadable reply means unknown, not "off". */
 export function readOverride<T>(value: T): T {
-  if (typeof (value as { isActive?: unknown } | null | undefined)?.isActive !== "boolean") {
+  const reply = value as { isActive?: unknown; unknown?: unknown } | null | undefined;
+  if (typeof reply?.isActive !== "boolean") {
     throw new TypeError("Failed to fetch: malformed override response");
   }
+  // The server could not check either: that is not the same as "no override".
+  if (reply.unknown === true) throw new TypeError("Failed to fetch: override state unknown");
   return value;
 }
 
 type Week = { parshaKey: string | null; renderedAt?: number; readingDate?: string | null };
+
+/**
+ * The Shabbos a saved list belongs to. The calendar can be unreachable from a
+ * browser, so without a date use the Shabbos that was coming when it loaded.
+ */
+export function shabbosOf(week: Week): string | null {
+  return week.readingDate ?? (week.renderedAt ? upcomingShabbosDate(new Date(week.renderedAt)) : null);
+}
 
 // Memory only: never written to storage, and gone when the tab closes.
 let lastLoaded: { week: Week; savedAt: number } | null = null;
@@ -122,7 +160,7 @@ export function recallWeek<T extends Week>(parshaKey: string | null, now = Date.
   if (typeof window === "undefined" || !lastLoaded) return null;
   if (parshaKey && lastLoaded.week.parshaKey !== parshaKey) return null;
   // With the week unknown, only a reading that has not passed may stand in.
-  if (!parshaKey && isPastReading(lastLoaded.week.readingDate ?? null, new Date(now))) return null;
+  if (!parshaKey && isPastReading(shabbosOf(lastLoaded.week), new Date(now))) return null;
   if (now - lastLoaded.savedAt > LAST_LOADED_MAX_AGE_MS) return null;
   return lastLoaded.week as T;
 }

@@ -1,6 +1,6 @@
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
 import { withNavigationTimeout } from "@/lib/navigation-recovery";
-import { ATTEMPT_TIMEOUT_MS, latestWeek, readOverride, readWeek, recallWeek, rememberWeek, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
+import { ATTEMPT_TIMEOUT_MS, latestWeek, readOverride, readWeek, recallWeek, rememberWeek, shabbosOf, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
 import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
@@ -221,11 +221,11 @@ async function loadCurrentWeek(): Promise<LoaderData> {
   // A failed check is "unknown", never "no override": if this tab already has
   // this Shabbos's list, stay on that week. (Null during server rendering.)
   const previousWeek = latestWeek<LoaderData>();
-  if (!parshaKey && previousWeek?.parshaKey && isSameShabbos(previousWeek.readingDate, readingDate) &&
+  if (!parshaKey && previousWeek?.parshaKey && isSameShabbos(shabbosOf(previousWeek), readingDate) &&
       ((!o && previousWeek.overridden) || (!resolved.parshaKey && !(o && previousWeek.overridden)))) {
     parshaKey = previousWeek.parshaKey;
     label = previousWeek.label;
-    readingDate = previousWeek.readingDate;
+    readingDate = previousWeek.readingDate ?? readingDate;
     overridden = Boolean(previousWeek.overridden);
   }
   if (!parshaKey) {
