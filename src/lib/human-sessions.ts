@@ -36,6 +36,13 @@ export type SessionEventRow = {
   region?: string | null;
   country?: string | null;
   metadata?: unknown;
+  /**
+   * Set only on a compacted row, which stands for several events that are alike
+   * in every other classifier column: how many, and when the last one happened.
+   * occurred_at is then the first.
+   */
+  event_count?: number;
+  last_occurred_at?: string;
 };
 
 /**
@@ -179,7 +186,8 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
       sessions.set(sid, session);
     }
 
-    session.events += 1;
+    const count = row.event_count ?? 1;
+    session.events += count;
     if (!session.visitorId && vid) session.visitorId = vid;
     if (session.source === "Direct" && row.source_group?.trim()) session.source = row.source_group.trim();
     if (session.device === "unknown" && row.device_type?.trim()) session.device = row.device_type.trim();
@@ -213,18 +221,19 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
 
     if (time) {
       if (!session.firstAt || time < session.firstAt) session.firstAt = time;
-      if (time > session.lastAt) session.lastAt = time;
+      const last = row.last_occurred_at ? Date.parse(row.last_occurred_at) : time;
+      if (last > session.lastAt) session.lastAt = last;
     }
 
     const name = row.event_name ?? "";
     if (name === "page_view") {
-      session.pageviews += 1;
+      session.pageviews += count;
       if (row.path?.trim()) session.pagePaths.add(row.path.trim());
     }
-    if (name === "heartbeat") session.heartbeats += 1;
-    if (name === "publication_impression") session.impressions += 1;
+    if (name === "heartbeat") session.heartbeats += count;
+    if (name === "publication_impression") session.impressions += count;
     if (name === "human_signal") session.humanSignal = true;
-    if (name === "scroll_depth") session.scrollSignals += 1;
+    if (name === "scroll_depth") session.scrollSignals += count;
     if (
       !session.ownerExcludedNetwork &&
       isOwnerExcludedNetwork({ city: row.city, region: row.region, country: row.country, organization: row.as_organization })

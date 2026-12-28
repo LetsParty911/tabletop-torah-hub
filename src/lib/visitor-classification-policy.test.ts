@@ -147,7 +147,9 @@ describe("every report loads what the rule reads", () => {
     const rows = [...taps(3, 10), ...["page_view", "heartbeat", "scroll_depth", "human_signal", "download"].map((n) => ev(n))]
       .map((row) => new Proxy(row, { get: (t, p) => (seen.add(String(p)), Reflect.get(t, p)) }));
     classifySessions(rows);
-    expect([...seen].filter((f) => !(CLASSIFIER_COLUMNS as readonly string[]).includes(f))).toEqual([]);
+    // The last two are not database columns: only combined rows carry them.
+    const known = [...CLASSIFIER_COLUMNS, "event_count", "last_occurred_at"] as readonly string[];
+    expect([...seen].filter((f) => !known.includes(f))).toEqual([]);
   });
 
   it("adds the classifier columns once to a report's own", () => {

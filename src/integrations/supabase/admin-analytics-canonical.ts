@@ -50,9 +50,9 @@ import {
   CLASSIFIER_COLUMNS,
   withClassifierColumns,
 } from "@/lib/human-sessions";
-import { loadEventsSince } from "@/lib/classifier-events.server";
 import { missingColumnName } from "@/lib/missing-column";
-import { NEWCOMER_IDENTITY_COLUMNS, qualifyNewcomers, type NewcomerIdentity } from "@/lib/newcomer-qualification";
+import { qualifyNewcomers } from "@/lib/newcomer-qualification";
+import { loadNewcomerData } from "@/lib/newcomer-data.server";
 import {
   buildChangeObservations,
   buildObservations,
@@ -2295,34 +2295,11 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
   .inputValidator((input: { accessToken: string }) => z.object({ accessToken: z.string().min(10) }).parse(input))
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
-    const admin = getSupabaseAdmin();
-    const since = Date.now() - 25 * 86400000;
-    // Newest first, so a visitor who arrives during the load can only repeat a
-    // row, never hide one.
-    const identities = new Map<string, NewcomerIdentity>();
-    for (let offset = 0; ; offset += 1000) {
-      if (offset >= 12000) throw new Error("Newcomer list exceeds the supported report size");
-      const { data: page, error } = await admin.from("analytics_newcomer_cohorts_v1")
-        .select(NEWCOMER_IDENTITY_COLUMNS).gte("first_seen_at", new Date(since).toISOString())
-        .order("first_seen_at", { ascending: false }).order("visitor_id", { ascending: true })
-        .range(offset, offset + 999);
-      if (error) throw new Error(error.message);
-      for (const row of (page ?? []) as unknown as NewcomerIdentity[]) identities.set(row.visitor_id, row);
-      if (!page || page.length < 1000) break;
-    }
-    // Only the three newest weeks are shown, so only they are judged.
-    const weekKeys = [...new Set([...identities.values()].map(r => r.week_start_at))].sort().reverse().slice(0, 3);
-    const shown = [...identities.values()].filter(r => weekKeys.includes(r.week_start_at));
+    const since = new Date(Date.now() - 25 * 86400000).toISOString();
     // Whether a visit counts is decided by the shared classification, not by
-    // the view, so this card agrees with the rest of the dashboard. A visit is
-    // judged as a whole, so reading starts a day before the earliest shown
-    // newcomer was first seen (no recorded visit has spanned more than a day).
-    let rows: Array<Record<string, any>> = [];
-    if (shown.length) {
-      const earliest = shown.reduce((min, r) => Math.min(min, Date.parse(r.first_seen_at)), Infinity);
-      const from = new Date(Math.max(since, earliest - 86400000)).toISOString();
-      rows = qualifyNewcomers(shown, await loadEventsSince(from));
-    }
+    // the view, so this card agrees with the rest of the dashboard.
+    const { shown, weekKeys, events } = await loadNewcomerData(since);
+    const rows: Array<Record<string, any>> = shown.length ? qualifyNewcomers(shown, events) : [];
     const weeks = weekKeys.map(key => {
       const items = rows.filter(r => r.week_start_at === key);
       const qualified = items.filter(r => r.qualified_in_first_week);
