@@ -8,6 +8,8 @@ import {
   emptyConfidenceCounts,
   emptyInternalOriginCounts,
   isInfrastructureOrganization,
+  isMobileRelayOrganization,
+  isOwnerExcludedNetwork,
   isQaTestOrganization,
   strongerInternalOrigin,
   isSuspiciousEmailScannerOrigin,
@@ -16,6 +18,7 @@ import {
   type InternalOriginCounts,
   type TrafficConfidence,
 } from "./traffic-confidence";
+import { isOpenPdfClick } from "./open-pdf-clicks";
 
 export type SessionEventRow = {
   event_name: string | null;
@@ -29,7 +32,45 @@ export type SessionEventRow = {
   user_agent?: string | null;
   is_internal?: boolean | null;
   as_organization?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  metadata?: unknown;
 };
+
+/**
+ * Every analytics_events column the classifier reads. A loader that leaves one
+ * out silently switches a rule off for its report, so loaders build their
+ * select list with withClassifierColumns.
+ */
+export const CLASSIFIER_COLUMNS = [
+  "event_name", "occurred_at", "path", "visitor_id", "session_id", "device_type",
+  "source_group", "referrer_host", "user_agent", "is_internal", "as_organization",
+  "city", "region", "country", "metadata",
+] as const;
+
+/** A select list holding every classifier column plus the report's own columns. */
+export function withClassifierColumns(columns = ""): string {
+  const own = columns.split(",").map((c) => c.trim()).filter(Boolean);
+  return [...new Set([...own, ...CLASSIFIER_COLUMNS])].join(", ");
+}
+
+/** 10 or more different Open PDF taps inside one second ... */
+export const OPEN_PDF_BURST_COUNT = 10;
+export const OPEN_PDF_BURST_WINDOW_MS = 1_000;
+/** ... in a visit with no human signal that lasted 3 seconds or less. */
+export const OPEN_PDF_BURST_MAX_SPAN_SECONDS = 3;
+
+const ACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True when any rolling window (both ends included) holds the burst count. */
+export function hasOpenPdfBurst(tapTimes: number[]): boolean {
+  const times = [...tapTimes].sort((a, b) => a - b);
+  for (let i = OPEN_PDF_BURST_COUNT - 1; i < times.length; i += 1) {
+    if (times[i]! - times[i - OPEN_PDF_BURST_COUNT + 1]! <= OPEN_PDF_BURST_WINDOW_MS) return true;
+  }
+  return false;
+}
 
 export type SessionAgg = {
   id: string;
@@ -51,6 +92,11 @@ export type SessionAgg = {
   impressions: number;
   humanSignal: boolean;
   meaningfulIntent: boolean;
+  scrollSignals: number;
+  /** Open PDF taps: first time seen per visitor and validated action ID. */
+  openPdfTaps: Map<string, Map<string, number>>;
+  /** At least one event came from the owner's excluded network location. */
+  ownerExcludedNetwork: boolean;
   internalTestTraffic: boolean;
   markedInternal: boolean;
   /** Why the session is internal / test; null for every other session. */
@@ -92,7 +138,7 @@ const KNOWN_INCIDENT_START = Date.parse("2026-09-18T00:30:00.000Z");
 const KNOWN_INCIDENT_END = Date.parse("2026-09-18T01:15:00.000Z");
 
 /** Builds per-session stats from raw canonical rows. No filtering happens here. */
-export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> {
+export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions = {}): Map<string, SessionAgg> {
   const sessions = new Map<string, SessionAgg>();
 
   for (const row of rows) {
@@ -122,6 +168,9 @@ export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> 
         impressions: 0,
         humanSignal: false,
         meaningfulIntent: false,
+        scrollSignals: 0,
+        openPdfTaps: new Map(),
+        ownerExcludedNetwork: false,
         internalTestTraffic: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
         markedInternal: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
         internalOrigin: KNOWN_OWNER_QA_SESSION_IDS.has(sid) ? "owner_confirmed_qa" : null,
@@ -175,7 +224,23 @@ export function buildSessions(rows: SessionEventRow[]): Map<string, SessionAgg> 
     if (name === "heartbeat") session.heartbeats += 1;
     if (name === "publication_impression") session.impressions += 1;
     if (name === "human_signal") session.humanSignal = true;
-    if (MEANINGFUL_INTENT.has(name)) {
+    if (name === "scroll_depth") session.scrollSignals += 1;
+    if (
+      !session.ownerExcludedNetwork &&
+      isOwnerExcludedNetwork({ city: row.city, region: row.region, country: row.country, organization: row.as_organization })
+    )
+      session.ownerExcludedNetwork = true;
+    if (name === "publication_click" && time) {
+      const meta = (row.metadata ?? null) as Record<string, unknown> | null;
+      const actionId = meta?.["action_id"];
+      if (isOpenPdfClick({ event_name: name, metadata: meta }) && typeof actionId === "string" && ACTION_ID.test(actionId)) {
+        const taps = session.openPdfTaps.get(vid ?? "") ?? new Map<string, number>();
+        const key = actionId.toLowerCase();
+        taps.set(key, Math.min(time, taps.get(key) ?? time));
+        session.openPdfTaps.set(vid ?? "", taps);
+      }
+    }
+    if (MEANINGFUL_INTENT.has(name) || options.extraIntent?.has(name)) {
       session.meaningfulIntent = true;
       session.engaged = true;
     }
@@ -253,32 +318,62 @@ export type SessionClassification = {
   humanIds: Set<string>;
   /** Sessions matching a burst, known incident, or narrow email-scanner signature. */
   ruleFlagged: Set<string>;
+  /** Sessions rejected by the Open PDF burst rule, for diagnostics. */
+  openPdfBursts: Set<string>;
+};
+
+export type ClassifyOptions = {
+  /** Extra deliberate actions a single report recognises (e.g. song plays). */
+  extraIntent?: ReadonlySet<string>;
 };
 
 /** Classifies every session with the shared traffic-confidence classifier. */
-export function classifySessions(rows: SessionEventRow[]): SessionClassification {
-  const sessions = buildSessions(rows);
+export function classifySessions(rows: SessionEventRow[], options: ClassifyOptions = {}): SessionClassification {
+  const sessions = buildSessions(rows, options);
   const list = [...sessions.values()];
   const ruleFlagged = new Set([...classifyAutomation(list), ...classifyKnownIncident(list)]);
   const confidence = new Map<string, TrafficConfidence>();
   const counts = emptyConfidenceCounts();
   const internalOrigins = emptyInternalOriginCounts();
   const humanIds = new Set<string>();
+  const openPdfBursts = new Set<string>();
 
   for (const session of list) {
     const suspectedEmailScanner = isSuspiciousEmailScannerOrigin(session.referrerHost, session.asOrganization);
     if (suspectedEmailScanner) ruleFlagged.add(session.id);
+    const durationMs = Math.max(0, session.lastAt - session.firstAt);
+    const openPdfBurst =
+      !session.humanSignal &&
+      Math.round(durationMs / 1000) <= OPEN_PDF_BURST_MAX_SPAN_SECONDS &&
+      [...session.openPdfTaps.values()].some((taps) => hasOpenPdfBurst([...taps.values()]));
+    if (openPdfBurst) {
+      openPdfBursts.add(session.id);
+      ruleFlagged.add(session.id);
+    }
+    if (session.ownerExcludedNetwork) ruleFlagged.add(session.id);
+    const corroboratedMobileRelay =
+      isMobileRelayOrganization(session.asOrganization) &&
+      session.device === "mobile" &&
+      session.humanSignal &&
+      Math.round(durationMs / 1000) >= 30 &&
+      session.pageviews >= 2 &&
+      session.pagePaths.size >= 2 &&
+      session.scrollSignals > 0 &&
+      session.heartbeats > 0;
     const label = classifySession({
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),
       infrastructureNetwork: isInfrastructureOrganization(session.asOrganization),
       suspectedEmailScanner,
+      ownerExcludedNetwork: session.ownerExcludedNetwork,
+      openPdfBurst,
+      corroboratedMobileRelay,
       humanSignal: session.humanSignal,
       meaningfulIntent: session.meaningfulIntent,
       pageviews: session.pageviews,
       distinctPagePaths: session.pagePaths.size || undefined,
       impressions: session.impressions,
-      durationMs: Math.max(0, session.lastAt - session.firstAt),
+      durationMs,
     });
     confidence.set(session.id, label);
     counts[label] += 1;
@@ -286,5 +381,5 @@ export function classifySessions(rows: SessionEventRow[]): SessionClassification
     if (isHeadlineConfidence(label)) humanIds.add(session.id);
   }
 
-  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged };
+  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged, openPdfBursts };
 }
