@@ -136,7 +136,37 @@ export type MatchedComparison =
       available: false;
       basis: "matched_elapsed_since_first_upload";
       reason: "no_previous_collection" | "no_elapsed_time" | "unknown_collection";
+    }
+  | {
+      available: false;
+      basis: "matched_elapsed_since_first_upload";
+      /** The two collections share less than MIN_SHARED_TIME_MS: no numbers are shown. */
+      reason: "shared_time_below_minimum";
+      baselineKey: string;
+      baselineParsha: string;
+      commonElapsedMs: number;
+      minimumMs: number;
     };
+
+/**
+ * Owner decision 29 Dec 2026: a matched comparison needs at least 6 hours of
+ * shared time. Below that (e.g. collections uploaded minutes apart) the
+ * comparison is "not available" and no previous numbers are shown.
+ * Exactly 6 hours is enough.
+ */
+export const MIN_SHARED_TIME_MS = 6 * 60 * 60 * 1000;
+
+/** Owner-facing text for an unavailable comparison, or null when available. */
+export function comparisonUnavailableText(
+  basis: { available: boolean; reason?: string; baselineParsha?: string } | null | undefined,
+): string | null {
+  if (!basis || basis.available) return null;
+  if (basis.reason === "shared_time_below_minimum") {
+    const prev = basis.baselineParsha ? ` with ${basis.baselineParsha}` : "";
+    return `Comparison not available: less than 6 hours of shared time${prev}.`;
+  }
+  return null;
+}
 
 export function matchedCollectionComparison(
   windows: readonly CollectionWindowR3[],
@@ -155,6 +185,17 @@ export function matchedCollectionComparison(
   const elapsed = cEnd - cStart;
   const common = Math.min(elapsed, pEnd - pStart);
   if (!(common > 0)) return { available: false, basis, reason: "no_elapsed_time" };
+  if (common < MIN_SHARED_TIME_MS) {
+    return {
+      available: false,
+      basis,
+      reason: "shared_time_below_minimum",
+      baselineKey: prior.key,
+      baselineParsha: prior.parsha,
+      commonElapsedMs: common,
+      minimumMs: MIN_SHARED_TIME_MS,
+    };
+  }
   return {
     available: true,
     basis,

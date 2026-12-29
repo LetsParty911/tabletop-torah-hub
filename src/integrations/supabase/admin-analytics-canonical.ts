@@ -1,5 +1,5 @@
 import { summarizeFeatureAdoption } from "@/lib/feature-adoption";
-import { buildCollectionWindowsR3, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
+import { buildCollectionWindowsR3, comparisonUnavailableText, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
 import { summarizePdfDeliveryStages } from "@/lib/pdf-delivery-stages";
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
@@ -812,7 +812,7 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     const comparisonBasis = matched
       ? matched.available
         ? { available: true as const, basis: matched.basis, baseline: matched.baselineParsha, baselineKey: matched.baselineKey, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, currentComparableWindow: matched.current }
-        : { available: false as const, basis: matched.basis, reason: matched.reason }
+        : { ...matched }
       : { available: Boolean(priorWindow), basis: "immediately_preceding_equal_period" as const };
     return {
       range,
@@ -917,7 +917,9 @@ export const adminCanonicalCollectionTraffic = createServerFn({ method: "POST" }
       selectedKey: currentWindow.key,
       comparisonBasis: matched?.available
         ? { available: true as const, basis: matched.basis, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, currentComparableWindow: matched.current }
-        : { available: false as const, basis: "matched_elapsed_since_first_upload" as const, reason: matched && !matched.available ? matched.reason : "unknown_collection" },
+        : matched && !matched.available
+          ? { ...matched }
+          : { available: false as const, basis: "matched_elapsed_since_first_upload" as const, reason: "unknown_collection" as const },
       selectedParsha: selected,
       previousParsha: previousWindow?.parsha ?? null,
       currentWindow,
@@ -1946,7 +1948,8 @@ export const adminCollectionReport = createServerFn({ method: "POST" })
         : null,
       comparisonBasis: matched.available
         ? { available: true as const, basis: matched.basis, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, priorWindow: matched.prior, currentComparableWindow: matched.current }
-        : { available: false as const, basis: matched.basis, reason: matched.reason },
+        : { ...matched },
+      comparisonUnavailable: comparisonUnavailableText(matched),
       comparable,
       comparisonMetrics: comparable && previous ? previous.metrics : null,
       changes: comparable ? changeLines(currentForChange, previous) : [],

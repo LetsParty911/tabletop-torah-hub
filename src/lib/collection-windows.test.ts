@@ -4,6 +4,8 @@ import {
   findCollectionIndex,
   jewishYearOf,
   matchedCollectionComparison,
+  MIN_SHARED_TIME_MS,
+  comparisonUnavailableText,
 } from "./collection-windows";
 
 // Upload times from the read-only DB summary in the R3 checkpoint.
@@ -147,5 +149,78 @@ describe("R3 matched collection comparison", () => {
       available: false,
       reason: "no_elapsed_time",
     });
+  });
+});
+
+// Owner decision 29 Dec 2026: at least 6 hours of shared time, else not available.
+// First-upload times below are the real ones from the read-only history check of
+// 29 Dec 2026 (evidence/verify_collections_q1_collections_2026-12-29.csv).
+describe("R3 minimum shared time (6 hours)", () => {
+  const real = [
+    { parsha_key: "Ha'azinu", created_at: "2026-09-17T04:02:46.665Z", jewish_year: 5787 },
+    { parsha_key: "Yom Kippur", created_at: "2026-09-17T04:05:00.360Z", jewish_year: 5787 },
+    { parsha_key: "Sukkos", created_at: "2026-09-23T22:03:02.445Z", jewish_year: 5787 },
+    { parsha_key: "Vayigash", created_at: "2026-12-15T15:39:42.177Z", jewish_year: 5787 },
+    { parsha_key: "Vayechi", created_at: "2026-12-23T10:10:55.844Z", jewish_year: 5787 },
+    { parsha_key: "Shemos", created_at: "2026-12-29T06:35:55.493Z", jewish_year: 5787 },
+  ];
+  const at = new Date("2026-12-29T20:30:00Z");
+
+  it("is 6 hours", () => {
+    expect(MIN_SHARED_TIME_MS).toBe(21_600_000);
+  });
+
+  it("Yom Kippur 5787 vs Ha'azinu 5787 (2 min 14 s shared) is not available, with no numbers", () => {
+    const w = buildCollectionWindowsR3(real, at);
+    const i = w.findIndex((x) => x.parsha === "Yom Kippur");
+    const c = matchedCollectionComparison(w, i, at);
+    expect(c).toEqual({
+      available: false,
+      basis: "matched_elapsed_since_first_upload",
+      reason: "shared_time_below_minimum",
+      baselineKey: w[i + 1]!.key,
+      baselineParsha: "Ha'azinu",
+      commonElapsedMs: 133_695,
+      minimumMs: MIN_SHARED_TIME_MS,
+    });
+    expect(c).not.toHaveProperty("prior");
+    expect(c).not.toHaveProperty("current");
+    expect(comparisonUnavailableText(c)).toBe(
+      "Comparison not available: less than 6 hours of shared time with Ha'azinu.",
+    );
+  });
+
+  it("Shemos 5787 vs Vayechi 5787 (13 h 54 min shared) is shown", () => {
+    const w = buildCollectionWindowsR3(real, at);
+    const c = matchedCollectionComparison(w, 0, at);
+    expect(c.available).toBe(true);
+    if (!c.available) return;
+    expect(c.baselineParsha).toBe("Vayechi");
+    expect(c.commonElapsedMs).toBe(50_044_507);
+    expect(Math.floor(c.commonElapsedMs / 60_000)).toBe(13 * 60 + 54);
+    expect(comparisonUnavailableText(c)).toBeNull();
+  });
+
+  it("exactly 6 hours is shown; 1 ms less is not", () => {
+    const start = Date.parse("2026-12-29T06:35:55.493Z");
+    const exact = new Date(start + MIN_SHARED_TIME_MS);
+    const w = buildCollectionWindowsR3(real, exact);
+    const c = matchedCollectionComparison(w, 0, exact);
+    expect(c.available).toBe(true);
+    if (c.available) expect(c.commonElapsedMs).toBe(MIN_SHARED_TIME_MS);
+
+    const justUnder = new Date(start + MIN_SHARED_TIME_MS - 1);
+    const w2 = buildCollectionWindowsR3(real, justUnder);
+    expect(matchedCollectionComparison(w2, 0, justUnder)).toMatchObject({
+      available: false,
+      reason: "shared_time_below_minimum",
+      commonElapsedMs: MIN_SHARED_TIME_MS - 1,
+    });
+  });
+
+  it("other unavailable reasons keep their own wording (helper returns null)", () => {
+    expect(comparisonUnavailableText({ available: false, reason: "no_previous_collection" })).toBeNull();
+    expect(comparisonUnavailableText(null)).toBeNull();
+    expect(comparisonUnavailableText({ available: true })).toBeNull();
   });
 });

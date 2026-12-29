@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { adminCanonicalCollectionTraffic } from "@/integrations/supabase/admin-analytics-canonical";
+import { comparisonUnavailableText } from "@/lib/collection-windows";
 
 type Traffic = Awaited<ReturnType<typeof adminCanonicalCollectionTraffic>>;
 
@@ -74,7 +75,10 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
   const prev = data?.previous;
   // R3: with no earlier collection the comparison is unavailable, never zero.
   const hasBaseline = Boolean(data?.comparisonBasis?.available);
-  const pv = (value: React.ReactNode): React.ReactNode => (hasBaseline ? value : "not available");
+  // Owner rule (29 Dec 2026): under 6 hours of shared time, "Comparison not available", no numbers.
+  const unavailableText = comparisonUnavailableText(data?.comparisonBasis);
+  const pv = (value: React.ReactNode): React.ReactNode =>
+    hasBaseline ? value : unavailableText ? "Comparison not available" : "not available";
   const keys = data?.collectionKeys ?? [];
 
   return (
@@ -140,6 +144,8 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
                   : ""}
                 .
               </>
+            ) : unavailableText ? (
+              <> {unavailableText}</>
             ) : (
               <> No earlier collection to compare with.</>
             )}
@@ -150,7 +156,7 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
               label="Unique visitors"
               current={cur.uniqueVisitors}
               previous={pv(prev.uniqueVisitors)}
-              note={`${cur.sessions} sessions now · ${hasBaseline ? `${prev.sessions} previous` : "no previous collection"}`}
+              note={`${cur.sessions} sessions now · ${hasBaseline ? `${prev.sessions} previous` : unavailableText ? "comparison not available" : "no previous collection"}`}
             />
             <ComparisonCard
               label="Sessions"
