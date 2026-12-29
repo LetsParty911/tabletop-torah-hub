@@ -72,16 +72,34 @@ const CALENDAR_DETAILS = "Check the website for this week's Divrei Torah: https:
 const CALENDAR_ZONE = "America/New_York";
 const WEEKLY_RULE = "FREQ=WEEKLY;BYDAY=TH";
 
-/** The Eastern calendar date (YYYYMMDD) of the next release. */
-function nextReleaseDay(readingDate: string | null, now: number): string | null {
-  const release = nextWeeklyRelease(readingDate, now);
-  if (!release) return null;
-  return release.toLocaleDateString("en-CA", { timeZone: CALENDAR_ZONE }).replace(/-/g, "");
+/** The Eastern civil date of the next strictly future Thursday at 9 AM.
+ * The release cutoff is 8 PM; using it for this reminder could select a past
+ * 9 AM on the same Thursday. Keep the existing reading-date availability gate,
+ * but calculate the calendar's date independently of the release schedule.
+ */
+function nextReminderDay(readingDate: string | null, now: number): string | null {
+  if (!readingDate || !Number.isFinite(new Date(`${readingDate}T12:00:00Z`).getTime())) return null;
+  const instant = new Date(now);
+  if (!Number.isFinite(instant.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CALENDAR_ZONE,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((entry) => entry.type === type)?.value);
+  // UTC here is only a convenient container for Eastern civil date arithmetic.
+  // The event itself carries America/New_York and a local 09:00 start.
+  const civilDay = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
+  let days = (4 - civilDay.getUTCDay() + 7) % 7;
+  if (days === 0 && part("hour") >= 9) days = 7;
+  civilDay.setUTCDate(civilDay.getUTCDate() + days);
+  return civilDay.toISOString().slice(0, 10).replace(/-/g, "");
 }
 
 /** A standalone calendar file; downloading it never submits the signup form. */
 export function weeklyReminderCalendar(readingDate: string | null, now: number): string | null {
-  const day = nextReleaseDay(readingDate, now);
+  const day = nextReminderDay(readingDate, now);
   if (!day) return null;
   return [
     "BEGIN:VCALENDAR",
@@ -128,7 +146,7 @@ export function weeklyReminderCalendar(readingDate: string | null, now: number):
 
 /** Google Calendar's prefilled event page for the same weekly series. */
 export function weeklyReminderGoogleUrl(readingDate: string | null, now: number): string | null {
-  const day = nextReleaseDay(readingDate, now);
+  const day = nextReminderDay(readingDate, now);
   if (!day) return null;
   const query = new URLSearchParams({
     action: "TEMPLATE",

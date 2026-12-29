@@ -78,6 +78,36 @@ describe("weekly calendar reminder", () => {
     expect(url.searchParams.get("ctz")).toBe("America/New_York");
   });
 
+  it.each([
+    ["2026-12-03T13:59:59Z", "20261203"], // Thursday before 9 AM EST
+    ["2026-12-03T14:00:00Z", "20261210"], // exactly 9 AM, not future
+    ["2026-12-03T18:00:00Z", "20261210"], // before release but after reminder
+    ["2027-03-18T12:59:59Z", "20270318"], // Thursday before 9 AM EDT
+    ["2027-03-18T13:00:00Z", "20270325"],
+    ["2027-11-11T14:00:00Z", "20271118"], // after fall DST transition
+    ["2026-12-31T15:00:00Z", "20270107"],
+  ])("selects the same future Thursday in both calendar formats (%s)", (iso, day) => {
+    const now = Date.parse(iso);
+    expect(weeklyReminderCalendar("2026-12-05", now)).toContain(
+      `DTSTART;TZID=America/New_York:${day}T090000`,
+    );
+    expect(new URL(weeklyReminderGoogleUrl("2026-12-05", now)!).searchParams.get("dates")).toBe(
+      `${day}T090000/${day}T091500`,
+    );
+  });
+
+  it("does not skip the next Thursday because of a future reading date", () => {
+    const now = Date.parse("2026-12-03T13:00:00Z");
+    expect(weeklyReminderCalendar("2027-01-09", now)).toContain(
+      "DTSTART;TZID=America/New_York:20261203T090000",
+    );
+  });
+
+  it("omits the calendar for invalid current timestamps", () => {
+    expect(weeklyReminderCalendar("2026-12-05", NaN)).toBeNull();
+    expect(weeklyReminderGoogleUrl("2026-12-05", Infinity)).toBeNull();
+  });
+
   it("omits the calendar when no valid reading date is available", () => {
     expect(weeklyReminderCalendar(null, 0)).toBeNull();
     expect(weeklyReminderCalendar("not-a-date", 0)).toBeNull();
