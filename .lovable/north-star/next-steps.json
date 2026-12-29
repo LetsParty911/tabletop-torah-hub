@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "run_id": "01a2c30f-296b-7ec4-a121-5e8efefce6e7",
+  "refreshed_at": "2026-12-29T18:30:49.748370008Z",
+  "nudged_at": "2026-12-29T18:22:57.341Z",
+  "title": "Next steps to fresh Divrei Torah every Shabbos",
+  "period": "December 22 to December 29, 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 1691
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "fit-phone-header",
+      "lane": "drop-off",
+      "title": "Fit the phone header so Menu stays on screen",
+      "status": "open",
+      "why": "158 of the 282 home visits that clicked anything this week were on phones, where the header no longer fits.",
+      "problem": "Phone visitors can't see the whole Menu button in the header",
+      "cause": "On most phones the new \"Install App\" button pushes the Menu label off the right edge and the page slides sideways, so other pages are hard to reach.",
+      "kind": "change",
+      "source": "project-monitoring",
+      "target": {
+        "metric": "Divrei Torah PDFs opened by readers each week",
+        "window_days": 14
+      },
+      "cta": "Fix the phone header",
+      "change": "Shrink or move \"Install App\" on phones so the logo, it and Menu fit in one row and Menu works.",
+      "message": "Fix the phone header: the \"Install App\" button pushes the Menu button off the edge on most phones, and 158 of 282 home visits that clicked this week were on phones. This is step fit-phone-header in .lovable/north-star/next-steps.json.",
+      "journey_step": "Landed on the home page",
+      "finding_id": "953b1043-8267-5592-a3eb-18bac9cf32f8",
+      "context": "Open review finding 953b1043-8267-5592-a3eb-18bac9cf32f8 in src/routes/__root.tsx and src/components/InstallAppButton.tsx (compact button beside the logo). Last 7 days (2026-12-22 to 2026-12-29): 282 home visits clicked anything, 158 of them on screens under 768px wide. Check at common phone widths (360 to 430px) that the header fits with no sideways scroll."
+    },
+    {
+      "id": "speed-up-home-on-phones",
+      "lane": "speed",
+      "title": "Make the home page load faster on phones",
+      "status": "open",
+      "why": "84 of 328 home page loads on phones this week took over 4 seconds to show their main content.",
+      "problem": "Phone visitors wait about 4 seconds for the home page to show",
+      "cause": "The likely cause is a slow first answer: on phones the home page takes about 3.3 seconds to start arriving, before the weekly PDFs can show.",
+      "kind": "change",
+      "source": "user-behavior",
+      "target": {
+        "metric": "Divrei Torah PDFs opened by readers each week",
+        "window_days": 14
+      },
+      "cta": "Speed up the home page",
+      "change": "Make the home page show the weekly PDF list sooner on phones, so families reach a PDF faster.",
+      "message": "Make the home page load faster on phones: 84 of 328 phone loads took over 4 seconds to show the main content this week. This is step speed-up-home-on-phones in .lovable/north-star/next-steps.json.",
+      "journey_step": "Landed on the home page",
+      "context": "Real-visitor speed, 2026-12-22 to 2026-12-29, home page on phones: largest content p75 4083 ms (84 poor of 328), first content p75 4121 ms (137 poor of 370), server answer p75 3274 ms (195 poor of 424). On computers the home page's largest content p75 is 3379 ms. 697 visits landed on the home page and 176 opened a PDF from its weekly list. Project memory: never use paid storage image transformations or upgrade the free plan; keep original-image fallbacks. Check with lovable project analytics web-vitals --device mobile after publishing."
+    },
+    {
+      "id": "one-weekly-reading-for-this-week",
+      "lane": "polish",
+      "title": "Make This Week's heading and PDFs follow the same reading",
+      "status": "open",
+      "problem": "Families may see this week's heading above an older week's PDFs",
+      "cause": "The heading and the weekly PDF list each work out the week's reading on their own, so after an override or a new Hebrew year they can disagree.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Align This Week's reading",
+      "change": "Make the heading, PDFs and expected publications on the home page use one reading and year.",
+      "message": "Make This Week's heading, PDFs and list of expected publications all use the same weekly reading and year, so families never see an older week's PDFs under this week's heading. This is step one-weekly-reading-for-this-week in .lovable/north-star/next-steps.json.",
+      "journey_step": "Landed on the home page",
+      "context": "Fragile code finding OTKP7CKKYKQWZW75, files src/integrations/supabase/api.functions.ts and src/routes/index.tsx. Fix: share one server-side effective-reading resolver in the Supabase integration that supplies the key, reading date and Hebrew year to the heading and collection. Large; the owner's decision, which clicking this step gives. Verify an active override, an expired override and a Hebrew-year change with prior-year PDFs for the same reading. 697 visits landed on the home page in 2026-12-22 to 2026-12-29."
+    },
+    {
+      "id": "one-shabbos-table-list-on-yom-tov",
+      "lane": "polish",
+      "title": "Keep one Shabbos Table list on Shemini Atzeres and Simchas Torah",
+      "status": "open",
+      "problem": "Readers lose Shabbos Table picks between pages on Simchas Torah",
+      "cause": "During the Shemini Atzeres and Simchas Torah collection, picks made on a publication page save to a different list than the home page, so the printed packet misses some.",
+      "kind": "change",
+      "source": "project-monitoring",
+      "cta": "Join the Shabbos Table lists",
+      "change": "Make publication pages save picks to the home page's Shabbos Table, so packets hold every pick.",
+      "message": "Make the \"Shabbos Table\" button on publication pages use the same list as the home page during Shemini Atzeres and Simchas Torah, so the printed packet holds every pick. This is step one-shabbos-table-list-on-yom-tov in .lovable/north-star/next-steps.json.",
+      "finding_id": "ec776d24-e315-5e60-99b8-b4e673f23b14",
+      "context": "Open review finding ec776d24-e315-5e60-99b8-b4e673f23b14 in src/components/PageShabbosTable.tsx, src/lib/shabbos-table-store.ts and src/routes/index.tsx. It shows only in that collection, next due in autumn 2027. 105 visits opened a publication page in 2026-12-22 to 2026-12-29."
+    }
+  ]
+}
