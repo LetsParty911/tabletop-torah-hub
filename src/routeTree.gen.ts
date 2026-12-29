@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin-analytics'
+import { Route as AeRouteImport } from './routes/ae'
 import { Route as ArchiveRouteImport } from './routes/archive'
+import { Route as AwRouteImport } from './routes/aw'
 import { Route as BriefInsightsRouteImport } from './routes/brief-insights'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DivreiTorahParshaRouteImport } from './routes/divrei-torah-parsha'
@@ -97,9 +99,19 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   path: '/admin-analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AeRoute = AeRouteImport.update({
+  id: '/ae',
+  path: '/ae',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArchiveRoute = ArchiveRouteImport.update({
   id: '/archive',
   path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AwRoute = AwRouteImport.update({
+  id: '/aw',
+  path: '/aw',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BriefInsightsRoute = BriefInsightsRouteImport.update({
@@ -420,7 +432,9 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
+  '/ae': typeof AeRoute
   '/archive': typeof ArchiveRoute
+  '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
   '/contact': typeof ContactRoute
   '/divrei-torah-parsha': typeof DivreiTorahParshaRoute
@@ -489,7 +503,9 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
+  '/ae': typeof AeRoute
   '/archive': typeof ArchiveRoute
+  '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
   '/contact': typeof ContactRoute
   '/divrei-torah-parsha': typeof DivreiTorahParshaRoute
@@ -559,7 +575,9 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
+  '/ae': typeof AeRoute
   '/archive': typeof ArchiveRoute
+  '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
   '/contact': typeof ContactRoute
   '/divrei-torah-parsha': typeof DivreiTorahParshaRoute
@@ -630,7 +648,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/admin-analytics'
+    | '/ae'
     | '/archive'
+    | '/aw'
     | '/brief-insights'
     | '/contact'
     | '/divrei-torah-parsha'
@@ -699,7 +719,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/admin-analytics'
+    | '/ae'
     | '/archive'
+    | '/aw'
     | '/brief-insights'
     | '/contact'
     | '/divrei-torah-parsha'
@@ -768,7 +790,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/admin-analytics'
+    | '/ae'
     | '/archive'
+    | '/aw'
     | '/brief-insights'
     | '/contact'
     | '/divrei-torah-parsha'
@@ -838,7 +862,9 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  AeRoute: typeof AeRoute
   ArchiveRoute: typeof ArchiveRoute
+  AwRoute: typeof AwRoute
   BriefInsightsRoute: typeof BriefInsightsRoute
   ContactRoute: typeof ContactRoute
   DivreiTorahParshaRoute: typeof DivreiTorahParshaRoute
@@ -931,11 +957,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ae': {
+      id: '/ae'
+      path: '/ae'
+      fullPath: '/ae'
+      preLoaderRoute: typeof AeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/archive': {
       id: '/archive'
       path: '/archive'
       fullPath: '/archive'
       preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aw': {
+      id: '/aw'
+      path: '/aw'
+      fullPath: '/aw'
+      preLoaderRoute: typeof AwRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/brief-insights': {
@@ -1393,7 +1433,9 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
+  AeRoute: AeRoute,
   ArchiveRoute: ArchiveRoute,
+  AwRoute: AwRoute,
   BriefInsightsRoute: BriefInsightsRoute,
   ContactRoute: ContactRoute,
   DivreiTorahParshaRoute: DivreiTorahParshaRoute,

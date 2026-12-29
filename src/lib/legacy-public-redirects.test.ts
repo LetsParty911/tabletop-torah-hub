@@ -285,7 +285,7 @@ describe("a reader link missing its ID", () => {
 
 describe("short links shared with punctuation", () => {
   const suffixes = ["*", ".", ",", "!", ")", "_", "%2A", "%E2%80%8F", "%E2%81%A0"];
-  const codes = ["wa", "st", "l", "wap", "wam", "waz", "s", "j", "r", "sn-family", "sn-footer"];
+  const codes = ["wa", "st", "l", "wap", "wam", "waz", "s", "j", "r", "aw", "ae", "sn-family", "sn-footer"];
 
   it.each(codes)("sends /%s with trailing junk to the clean short link", (code) => {
     for (const suffix of suffixes) {
