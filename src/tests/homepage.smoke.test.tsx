@@ -1020,3 +1020,70 @@ it("starts phones with twelve publications and shows the rest on request or whil
   expect(screen.queryByRole("button", { name: /^Show more/ })).toBeNull();
   window.sessionStorage.clear();
 });
+
+describe("Concept A integration with homepage loader and actual welcome", () => {
+  const HISTORY="tftt.welcome.catalogue.v2";
+  const seed=()=>window.localStorage.setItem(HISTORY,JSON.stringify({week:"2026-10-24",reading:"lech-lecha",ids:["example-1"]}));
+  beforeEach(()=>{
+    window.localStorage.removeItem(HISTORY);window.localStorage.removeItem(HISTORY+".visited");
+    let queue=Promise.resolve();
+    Object.defineProperty(navigator,"locks",{configurable:true,value:{request:(_key:string,fn:()=>void)=>{const p=queue.then(fn);queue=p.catch(()=>{});return p;}}});
+  });
+  afterEach(()=>{delete (navigator as any).locks;vi.restoreAllMocks();});
+  it("only counts current-reading IDs; welcome precedes the single H1",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.resources.push(example(99,"Noach"));seed();
+    await act(async()=>{render(<Homepage/>);});
+    const welcome=screen.getByRole("region",{name:"Welcome"});
+    expect(within(welcome).getByText("3 new publications since your last visit.")).toBeTruthy();
+    expect(welcome.compareDocumentPosition(screen.getByRole("heading",{level:1})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("heading",{level:1})).toHaveLength(1);
+  });
+  it("does not announce or persist additions from explicitly failed route data",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();state.loader.refreshFailed={failure:"timeout",attempts:2};seed();
+    await act(async()=>{render(<Homepage/>);});
+    expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+  });
+  it("does not announce or persist unvalidated cached SSR data while refresh is unavailable",async()=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+    try{
+      setHomepage(false);state.loader.renderedAt=Date.now()-60*60_000;seed();
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+    }finally{visibility.mockRestore();}
+  });
+  it("keeps old SSR neutral until the existing refresh confirms the exact updated catalogue",async()=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("visible");
+    try{
+      setHomepage(false);state.loader.renderedAt=Date.now()-60*60_000;seed();
+      let complete!:(value:any)=>void;
+      vi.mocked(listHomepageWeek).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+      expect(complete).toBeTypeOf("function");
+      await act(async()=>{complete({resources:[example(1,"Lech-Lecha"),example(2,"Lech-Lecha")],missingPublications:[],isFallback:false,fallbackParshaKey:null});});
+      expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("1 new publication since your last visit.")).toBeTruthy();
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1","example-2"]);
+    }finally{visibility.mockRestore();}
+  });
+  it.each([undefined,Date.now()+60*60_000])("suppresses counts for an absent or implausibly future render timestamp (%s)",async(timestamp)=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+    try{
+      setHomepage(false);state.loader.renderedAt=timestamp;seed();
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+    }finally{visibility.mockRestore();}
+  });
+  it("preserves fallback PDFs but never counts them as new this week",async()=>{
+    setHomepage(true);state.loader.renderedAt=Date.now();seed();
+    await act(async()=>{render(<Homepage/>);});
+    expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+    expect(screen.getByRole("heading",{level:1}).textContent).toContain("Noach");
+    expect(screen.getAllByRole("link",{name:"Open PDF"}).length).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+  });
+});

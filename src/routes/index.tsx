@@ -474,6 +474,11 @@ function Index() {
   const refreshFailureReported = useRef(false);
   const [staleSince, setStaleSince] = useState<number | null>(null);
   const [welcomeRefreshFailed, setWelcomeRefreshFailed] = useState(false);
+  // Do not persist or announce additions from an old CDN/SSR response while
+  // the existing background refresh has not verified the catalogue.
+  const [welcomeCatalogueValidation, setWelcomeCatalogueValidation] = useState<{
+    checkedAt: number; readingDate: string | null; readingKey: string | null;
+  } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const retryList = () => {
     setRetrying(true);
@@ -502,6 +507,7 @@ function Index() {
         }
         if (cancelled) return;
         if (freshKey && freshKey !== currentParshaKey) {
+          setWelcomeCatalogueValidation(null);
           await router.invalidate();
           return;
         }
@@ -512,18 +518,26 @@ function Index() {
           { isFallback: latest.isFallback, fallbackParshaKey: latest.fallbackParshaKey },
         )) {
           // Keep the heading, share link, and PDFs aligned across publication rollovers.
+          setWelcomeCatalogueValidation(null);
           await router.invalidate();
           return;
         }
         setResources(latest.resources as Resource[]);
         setMissingPublications(latest.missingPublications ?? []);
-        setCollectionCheckedAt(Date.now());
+        const checkedAt = Date.now();
+        setCollectionCheckedAt(checkedAt);
+        setWelcomeCatalogueValidation(freshKey === currentParshaKey && !!freshKey
+          ? { checkedAt, readingDate, readingKey: currentParshaKey }
+          : null);
         setStaleSince(null);
         setWelcomeRefreshFailed(!freshKey);
         // Keep the Shabbos this list was first loaded for: a refresh must not move it on.
         rememberWeek({ ...loaderDataRef.current, readingDate: shabbosOf(loaderDataRef.current), refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
       } catch (error) {
-        if (!cancelled) setWelcomeRefreshFailed(true);
+        if (!cancelled) {
+          setWelcomeRefreshFailed(true);
+          setWelcomeCatalogueValidation(null);
+        }
         console.error("Failed to refresh current collection", failureKind(error));
         // Once per visit: the list on screen stays usable, so this is not repeated every minute.
         if (!refreshFailureReported.current) {
@@ -560,12 +574,22 @@ function Index() {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [currentParshaKey, isFallback, fallbackParshaKey, router, loaderData.renderedAt]);
+  }, [currentParshaKey, isFallback, fallbackParshaKey, router, loaderData.renderedAt, readingDate]);
   useEffect(() => {
     setResources(loaderData.resources ?? []);
     setMissingPublications(loaderData.missingPublications ?? []);
     setCollectionCheckedAt(loaderData.renderedAt ?? Date.now());
-  }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt]);
+    // Use the same 30-second boundary as the existing initial refresh gate.
+    // Missing/old/implausibly future timestamps fail closed for exact counts;
+    // the catalogue remains visible and usable.
+    const checkedAt = loaderData.renderedAt;
+    setWelcomeCatalogueValidation(
+      typeof checkedAt === "number" && Number.isFinite(checkedAt) &&
+      Math.abs(Date.now() - checkedAt) < 30_000 && !loaderData.refreshFailed
+        ? { checkedAt, readingDate, readingKey: currentParshaKey }
+        : null,
+    );
+  }, [loaderData.resources, loaderData.missingPublications, loaderData.renderedAt, loaderData.refreshFailed, readingDate, currentParshaKey]);
   useEffect(() => {
     const failed = loaderData.refreshFailed;
     if (!failed) {
@@ -1018,7 +1042,10 @@ function Index() {
               readingDate={readingDate}
               readingKey={currentParshaKey}
               publishedIds={resources.filter(resource => resource.parsha_key?.toLowerCase() === currentParshaKey?.toLowerCase()).map(resource => resource.id)}
-              catalogueFresh={!isFallback && staleSince === null && !welcomeRefreshFailed && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection && !isPastReading(readingDate, new Date(collectionCheckedAt))}
+              catalogueFresh={welcomeCatalogueValidation?.checkedAt === collectionCheckedAt &&
+                welcomeCatalogueValidation.readingDate === readingDate &&
+                welcomeCatalogueValidation.readingKey === currentParshaKey &&
+                !isFallback && staleSince === null && !welcomeRefreshFailed && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection && !isPastReading(readingDate, new Date(collectionCheckedAt))}
               referenceTime={loaderData.renderedAt ?? null}
               holidayCollection={isYomTovCollection}
               yomKippur={isCurrentYomKippur}
