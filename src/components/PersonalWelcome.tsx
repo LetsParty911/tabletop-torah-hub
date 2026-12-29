@@ -60,7 +60,29 @@ export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalog
         capture();
       }
     } catch { setVerifiedSignature(null); capture(); }
-    return () => { cancelled = true; };
+    // localStorage has no cross-tab transaction: a tab opened at the same instant can
+    // read the history before this tab's locked write becomes visible to it, and then
+    // write its own IDs without ours. When another tab's history arrives (storage
+    // event), and once more after a short delay, re-merge our IDs under the same lock.
+    // Writes only when IDs are missing, so tabs settle on the union and stop.
+    const heal = () => {
+      if (cancelled || !current || current.ids.length === 0) return;
+      try {
+        if (typeof navigator.locks?.request !== "function") return;
+        void navigator.locks.request(HISTORY_KEY, () => {
+          if (cancelled) return;
+          try {
+            const stored = readSnapshot(localStorage.getItem(HISTORY_KEY));
+            const merged = mergeSnapshot(stored, current);
+            if (merged && JSON.stringify(merged) !== JSON.stringify(stored)) localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+          } catch { /* unavailable */ }
+        }).catch(() => {});
+      } catch { /* unavailable */ }
+    };
+    const onStorage = (event: StorageEvent) => { if (event.key === HISTORY_KEY || event.key === null) heal(); };
+    window.addEventListener("storage", onStorage);
+    const recheck = window.setTimeout(heal, 1000);
+    return () => { cancelled = true; window.removeEventListener("storage", onStorage); window.clearTimeout(recheck); };
   }, [current, currentSignature]);
 
   useEffect(() => {

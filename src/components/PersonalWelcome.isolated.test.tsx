@@ -84,6 +84,38 @@ describe('Concept A actual React welcome with isolated storage',()=>{
     expect(screen.getAllByText('1 new publication since your last visit.')).toHaveLength(2);
     expect(screen.queryByText('2 new publications since your last visit.')).toBeNull();r.unmount();
   });
+  it('regression F2: a same-instant tab that wrote without our IDs is healed on its storage event',async()=>{
+    // Reproduces the Chrome race (5 of 20 same-instant rounds): tab B read the history
+    // before tab A's locked write was visible, so B stored only its own IDs.
+    visited();render(<PersonalWelcome {...props}/>);
+    await waitFor(()=>expect(readSnapshot(localStorage.getItem(HISTORY_KEY))?.ids).toEqual(['a','b','c']));
+    const staleB=JSON.stringify(makeSnapshot(props.readingDate,props.readingKey,['a','d']));
+    localStorage.setItem(HISTORY_KEY,staleB);
+    act(()=>{window.dispatchEvent(new StorageEvent('storage',{key:HISTORY_KEY,newValue:staleB}));});
+    await waitFor(()=>expect(readSnapshot(localStorage.getItem(HISTORY_KEY))?.ids.slice().sort()).toEqual(['a','b','c','d']));
+  });
+  it('regression F2: the delayed recheck heals lost IDs even without a storage event',async()=>{
+    visited();render(<PersonalWelcome {...props}/>);
+    await waitFor(()=>expect(readSnapshot(localStorage.getItem(HISTORY_KEY))?.ids).toEqual(['a','b','c']));
+    localStorage.setItem(HISTORY_KEY,JSON.stringify(makeSnapshot(props.readingDate,props.readingKey,['a','d'])));
+    await waitFor(()=>expect(readSnapshot(localStorage.getItem(HISTORY_KEY))?.ids.slice().sort()).toEqual(['a','b','c','d']),{timeout:2500});
+  });
+  it('regression F2: healing never overwrites a newer week and stops once the union is stored',async()=>{
+    visited();render(<PersonalWelcome {...props}/>);
+    await waitFor(()=>expect(readSnapshot(localStorage.getItem(HISTORY_KEY))?.ids).toEqual(['a','b','c']));
+    const union=JSON.stringify(makeSnapshot(props.readingDate,props.readingKey,['a','b','c','d']));
+    localStorage.setItem(HISTORY_KEY,union);
+    const writes=vi.spyOn(Storage.prototype,'setItem');
+    act(()=>{window.dispatchEvent(new StorageEvent('storage',{key:HISTORY_KEY,newValue:union}));});
+    await new Promise(r=>setTimeout(r,50));
+    expect(writes).not.toHaveBeenCalled();
+    const newer=JSON.stringify(makeSnapshot('2027-01-09','Vaera',['x']));
+    localStorage.setItem(HISTORY_KEY,newer);writes.mockClear();
+    act(()=>{window.dispatchEvent(new StorageEvent('storage',{key:HISTORY_KEY,newValue:newer}));});
+    await new Promise(r=>setTimeout(r,50));
+    expect(writes).not.toHaveBeenCalled();
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(newer);
+  });
   it('wrong device clock shows neutral date and welcome',async()=>{
     render(<PersonalWelcome {...props} referenceTime={t-16*60_000}/>);
     expect(welcome().getByText('Torah For The Table')).toBeTruthy();expect(welcome().getByText(/Welcome! We're glad/)).toBeTruthy();
