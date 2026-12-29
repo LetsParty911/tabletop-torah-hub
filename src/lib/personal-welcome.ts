@@ -1,5 +1,5 @@
 /** Browser-only greeting. Weekly availability is supplied by existing catalogue state. */
-export const HISTORY_KEY = "tftt.welcome.catalogue.v1";
+export const HISTORY_KEY = "tftt.welcome.catalogue.v2";
 export function weeklyCadence(reference: number | null): string {
   let day = "";
   try {
@@ -15,29 +15,36 @@ export function weeklyCadence(reference: number | null): string {
     default: return "New selections usually arrive from Tuesday.";
   }
 }
-export type Snapshot = { week: string; ids: string[] };
+export type Snapshot = { week: string; reading: string; ids: string[] };
 const MAX_IDS = 500;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 export function readSnapshot(value: string | null): Snapshot | null {
   try {
     const s = JSON.parse(value ?? "null");
     if (!s || typeof s.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.week) ||
-      !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
-    return { week: s.week, ids: [...new Set<string>(s.ids)] };
+      typeof s.reading !== "string" || !s.reading || s.reading.length > 100 || !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
+    return { week: s.week, reading: s.reading, ids: [...new Set<string>(s.ids)] };
   } catch { return null; }
 }
-export function makeSnapshot(week: string | null, ids: string[]): Snapshot | null {
-  return week ? readSnapshot(JSON.stringify({ week, ids: [...new Set(ids)] })) : null;
+export function makeSnapshot(week: string | null, reading: string | null, ids: string[]): Snapshot | null {
+  return week && reading ? readSnapshot(JSON.stringify({ week, reading: reading.trim().toLowerCase(), ids: [...new Set(ids)] })) : null;
 }
 export function additions(previous: Snapshot | null, current: Snapshot | null): number | null {
-  if (!previous || !current || previous.week !== current.week) return null;
+  if (!previous || !current || previous.week !== current.week || previous.reading !== current.reading) return null;
   const known = new Set(previous.ids);
   return current.ids.filter(id => !known.has(id)).length;
+}
+/** A stale tab cannot erase known IDs or newer reading history. An override on
+ * the same date stays neutral until a new week, instead of guessing an identity. */
+export function mergeSnapshot(stored: Snapshot | null, current: Snapshot): Snapshot | null {
+  if (!stored || stored.week < current.week) return current;
+  if (stored.week > current.week || stored.reading !== current.reading) return null;
+  return makeSnapshot(current.week, current.reading, [...stored.ids, ...current.ids]);
 }
 export function localClock(now: Date, reference: number | null): { day: number; hour: number; label: string } | null {
   // A timestamp from a trusted server render gives a rough sanity check; no timezone lookup or transmission.
   if (!Number.isFinite(now.getTime()) || reference === null || !Number.isFinite(reference) ||
-      Math.abs(now.getTime() - reference) > 24 * 60 * 60 * 1000) return null;
+      Math.abs(now.getTime() - reference) > 15 * 60 * 1000) return null;
   try {
     return { day: now.getDay(), hour: now.getHours(),
       label: now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +

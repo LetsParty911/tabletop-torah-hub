@@ -1,0 +1,144 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torah For The Table | Welcome design preview</title>
+<style>
+:root{--navy:#09213c;--paper:#faf5e8;--cream:#f5ede4;--gold:#c49a45;--outline:#ccb994;--muted:#514b45;--teal:#075e54}
+*{box-sizing:border-box}body{margin:0;color:var(--navy);background:var(--paper);font:14px/1.45 system-ui,sans-serif}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Georgia,serif}
+header{border-bottom:2px solid var(--gold);background:var(--paper)}.nav{max-width:980px;margin:auto;min-height:78px;display:flex;align-items:center;gap:22px;padding:10px 15px}.brand{font:700 16px/1.04 Georgia,serif;letter-spacing:.04em;white-space:nowrap}.brand b{display:block;color:#8b682c;font:12px/1.6 system-ui,sans-serif;letter-spacing:.18em}.links{margin-left:auto;display:flex;gap:21px;align-items:center;font-family:Georgia,serif}.announce{background:var(--navy);color:white;text-align:center;padding:12px 18px;font-weight:650;border-bottom:2px solid var(--gold)}
+main{max-width:980px;margin:auto;padding:12px 15px}.hero{text-align:center;border-bottom:1px solid var(--outline);padding:7px 8px 12px}h1{font-size:29px;line-height:1.2;margin:6px 0}h1 span{font-size:17px}.eyebrow,.date{font-size:11px;font-weight:650;letter-spacing:.13em}.date{letter-spacing:.02em;color:var(--muted);font-weight:500}.greet{font:700 18px/1.35 Georgia,serif;margin-top:2px}
+.welcome{max-width:620px;margin:0 auto 4px}.news{font-weight:650;font-size:12px;margin-top:2px}.editorial .welcome{max-width:700px;border-left:3px solid var(--gold);background:var(--cream);padding:9px 14px;text-align:left;border-radius:0 8px 8px 0;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:10px}.editorial .date{order:2;white-space:nowrap}.editorial .greet{margin:0}.navy .welcome{color:white;background:var(--navy);border:1px solid var(--gold);border-radius:10px;padding:9px 15px;margin-bottom:8px}.navy .date{color:#eed7a8}.navy .greet{color:white}.navy .news{color:#f0daab}
+.btn,.pill{display:inline-flex;align-items:center;justify-content:center;background:var(--navy);border-radius:999px;border:1px solid var(--navy);color:white;padding:9px 16px;min-height:40px;font:650 14px/1.2 system-ui,sans-serif;cursor:pointer}.pill{background:transparent;color:var(--navy);font-size:12px}.actions{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.availability{margin-top:7px;color:#2d2a26}.about{max-width:730px;margin:3px auto;line-height:1.35}.reading{margin:4px 0}.status{max-width:590px;margin:7px auto 0;line-height:1.4}.share{margin-top:9px;background:var(--teal);border-color:var(--teal)}
+.intro{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:white;padding:12px 18px;border-radius:16px;margin-top:16px}.intro strong{font:700 17px Georgia,serif}.intro button{background:#d8ad48;border:0;color:var(--navy)}
+.starter{border:1px solid var(--outline);border-radius:16px;background:var(--cream);text-align:center;margin-top:16px;padding:12px 14px}.starter h2{font-size:21px}.starter p{color:var(--muted);margin:4px 0 8px}.pick{display:flex;align-items:center;justify-content:space-between;text-align:left;background:var(--paper);border:1px solid var(--outline);border-radius:12px;padding:8px 12px}.pick small{display:block;font-size:10px;font-weight:700}.pick h3{font-size:16px}.story{display:inline-block;padding:7px 14px;border:1px solid var(--outline);border-radius:12px;margin-top:8px;background:var(--paper);font-weight:600}
+.collection{margin:16px 0 0}.collection h2{text-align:center;font-size:24px}.tools{display:flex;gap:8px;margin:8px 0;align-items:center;justify-content:center;flex-wrap:wrap}.tools input{min-width:180px;padding:11px;border:1px solid var(--outline);background:white;border-radius:8px;font:inherit}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:#fffdf5;border:1px solid var(--outline);border-radius:12px;padding:14px}.card h3{font-size:18px}.card p{margin:6px 0;color:var(--muted)}.card button{width:100%}
+.controls{position:relative;z-index:1;margin:auto;background:#fff;color:var(--navy);border-top:1px solid #ddd;display:flex;flex-wrap:wrap;justify-content:center;gap:9px;align-items:center;padding:10px;font-size:12px}.controls select{padding:7px;border:1px solid #b9b9b9;border-radius:5px;font:inherit}.controls strong{font-size:12px}
+@media(max-width:639px){.nav{min-height:64px;gap:10px}.brand{font-size:13px}.brand b{font-size:9px}.links{gap:10px}.links a:not(:last-child){display:none}.announce{padding:8px 12px;font-size:12px}.hero{padding:3px 1px 8px}main{padding:8px 12px}h1{font-size:22px;margin:5px 0}h1 span{display:block;font-size:15px}.greet{font-size:16px}.date{font-size:11px}.about,.desktop-actions{display:none}.availability{font-size:12px;line-height:1.35;margin-top:5px}.reading,.status{font-size:12px;margin-top:4px}.btn{min-height:40px;font-size:12px;padding:7px 12px}.share{margin-top:6px}.editorial .welcome{display:block;text-align:left;padding:7px 10px}.editorial .date{margin-bottom:3px}.navy .welcome{padding:7px 10px}.flow{display:flex;flex-direction:column}.collection{order:0;margin-top:10px}.intro,.starter{order:1;margin-top:12px}.collection h2{font-size:20px}.tools{margin:6px 0;gap:6px}.tools input{width:100%;min-width:0;padding:9px}.card{padding:10px}.card h3{font-size:15px}.card p{font-size:12px}.cards{grid-template-columns:1fr}.intro{padding:10px 13px}.intro strong{font-size:15px}.starter h2{font-size:18px}.starter p{font-size:12px}.pick h3{font-size:14px}}
+@media(min-width:390px) and (max-width:639px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header><div class="nav"><div class="brand"><b>TORAH • SHABBOS</b>TORAH FOR<br>THE TABLE</div><button class="pill">Install App</button><nav class="links"><a>This Week</a><a>Explore</a><a>Brief Insights</a><a>Our Originals</a><a>Search</a></nav></div></header>
+<div class="announce">NEW! My Shabbos Table — choose your Divrei Torah and print them together in one PDF. My Favorites — save your favorite series for easy access each week.</div>
+<main id="main"><section class="hero">
+<div class="welcome" id="welcome"><p class="date" id="date"></p><p class="greet" id="greet"></p><p class="news" id="news" hidden></p></div>
+<p class="eyebrow" id="eyebrow" hidden>THIS WEEK'S PARSHA</p>
+<h1>Parshas Shemos <span>— Weekly Divrei Torah</span></h1>
+<button class="btn">Add Thursday reminder to calendar</button>
+<div class="actions desktop-actions"><button class="btn">Browse This Week's Printables</button><button class="pill">Children</button><button class="pill">Families</button></div>
+<p class="availability"><strong id="count">2 selections available for Parshas Shemos</strong> · Free to read and print. No account required.</p>
+<p class="about">Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.</p>
+<p class="reading">Shabbos, January 2, 2027</p>
+<p class="status" id="status"></p><button class="btn share">Share on WhatsApp</button>
+</section>
+<div class="flow">
+<section class="intro"><div><strong>New to Torah For The Table?</strong><br>Watch Our 90-Second Introduction.</div><button class="btn">▶ Watch</button></section>
+<section class="starter"><h2>Not Sure Where to Start?</h2><p>Handpicked from Parshas Shemos. Open a PDF or browse the collection below.</p><div class="pick"><div><small>THIS WEEK’S ONE-PAGE PICK</small><h3>The Illustrated Parsha</h3></div><button class="btn">Read this week's pick</button></div><div class="story">A Story to Share · Stories for the Shabbos Table</div></section>
+<section class="collection"><h2>Choose a Publication</h2><div class="tools"><button class="pill">Filter</button><button class="pill">My Shabbos Table</button><button class="pill">My Favorites</button><input aria-label="Search publications" placeholder="Search by title, author or topic"></div><div class="cards"><article class="card" id="first-card"><h3>The Illustrated Parsha</h3><p>For Children and Families · 1 page</p><p>An illustrated journey through the weekly Parsha and Rashi.</p><button class="btn">Open PDF</button></article><article class="card"><h3>Stories for the Shabbos Table</h3><p>For Children and Families · 3 pages</p><p>Source-based stories from Chazal and Tanach.</p><button class="btn">Open PDF</button></article></div></section>
+</div></main>
+<div class="controls"><strong>ISOLATED VISUAL PROTOTYPE · sample data · no live links</strong><label>Layout <select id="concept"><option value="before">Current baseline</option><option value="integrated" selected>Integrated greeting</option><option value="editorial">Editorial band</option><option value="navy">Navy welcome</option></select></label><label>Scenario <select id="scenario"><option value="tue">Tuesday · new visitor</option><option value="return">Wednesday · returning</option><option value="fri">Friday · complete</option><option value="fallback">Unknown local clock</option><option value="holiday">Holiday collection</option></select></label></div>
+<script type="module">
+export const HISTORY_KEY = "tftt.welcome.catalogue.v2";
+export function weeklyCadence(reference) {
+    let day = "";
+    try {
+        if (reference !== null && Number.isFinite(reference)) day = new Intl.DateTimeFormat("en-US", {
+            weekday: "long",
+            timeZone: "America/New_York"
+        }).format(reference);
+    } catch  {}
+    switch(day){
+        case "Sunday":
+        case "Monday":
+            return "A new week of Torah begins. Selections usually start arriving Tuesday.";
+        case "Tuesday":
+            return "Our weekly selections usually start arriving on Tuesdays.";
+        case "Wednesday":
+            return "More selections arrive throughout the week, starting Tuesday.";
+        case "Thursday":
+            return "Selections usually arrive from Tuesday through Thursday.";
+        default:
+            return "New selections usually arrive from Tuesday.";
+    }
+}
+const MAX_IDS = 500;
+const validId = (id)=>typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+export function readSnapshot(value) {
+    try {
+        const s = JSON.parse(value ?? "null");
+        if (!s || typeof s.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.week) || typeof s.reading !== "string" || !s.reading || s.reading.length > 100 || !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
+        return {
+            week: s.week,
+            reading: s.reading,
+            ids: [
+                ...new Set(s.ids)
+            ]
+        };
+    } catch  {
+        return null;
+    }
+}
+export function makeSnapshot(week, reading, ids) {
+    return week && reading ? readSnapshot(JSON.stringify({
+        week,
+        reading: reading.trim().toLowerCase(),
+        ids: [
+            ...new Set(ids)
+        ]
+    })) : null;
+}
+export function additions(previous, current) {
+    if (!previous || !current || previous.week !== current.week || previous.reading !== current.reading) return null;
+    const known = new Set(previous.ids);
+    return current.ids.filter((id)=>!known.has(id)).length;
+}
+export function mergeSnapshot(stored, current) {
+    if (!stored || stored.week < current.week) return current;
+    if (stored.week > current.week || stored.reading !== current.reading) return null;
+    return makeSnapshot(current.week, current.reading, [
+        ...stored.ids,
+        ...current.ids
+    ]);
+}
+export function localClock(now, reference) {
+    if (!Number.isFinite(now.getTime()) || reference === null || !Number.isFinite(reference) || Math.abs(now.getTime() - reference) > 15 * 60 * 1000) return null;
+    try {
+        return {
+            day: now.getDay(),
+            hour: now.getHours(),
+            label: now.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "short",
+                day: "numeric"
+            }) + " · " + now.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit"
+            })
+        };
+    } catch  {
+        return null;
+    }
+}
+export function greeting(clock, returning) {
+    const end = returning ? " Welcome back!" : " We're glad you're here.";
+    if (!clock) return returning ? "Welcome back! We're glad you're here." : "Welcome! We're glad you're here.";
+    if (clock.day === 0) return "Shavua Tov!" + end;
+    if (clock.day === 5 && clock.hour >= 5 && clock.hour < 12) return "Good Erev Shabbos!" + end;
+    if (clock.hour < 5 || clock.hour >= 18) return "Good evening!" + end;
+    return (clock.hour < 12 ? "Good morning!" : "Good afternoon!") + end;
+}
+export function newPublicationsLine(count) {
+    if (count === null || count <= 0) return null;
+    return count === 1 ? "1 new publication since your last visit." : count + " new publications since your last visit.";
+}
+
+const $=id=>document.getElementById(id);
+const states={tue:{day:2,hour:12,label:"Tuesday, Dec 29 · 12:14 PM",ref:Date.UTC(2026,11,29,17)},return:{day:3,hour:9,label:"Wednesday, Dec 30 · 9:15 AM",ref:Date.UTC(2026,11,30,14),back:true,news:8},fri:{day:5,hour:10,label:"Friday, Jan 1 · 10:02 AM",ref:Date.UTC(2027,0,1,15),complete:true},fallback:{day:null,ref:null},holiday:{day:3,hour:15,label:"Wednesday · 3:15 PM",ref:Date.UTC(2026,11,30,20),holiday:true}};
+function render(){
+ const variant=$("concept").value,state=states[$("scenario").value];$("main").className=variant;
+ $("welcome").hidden=variant==="before";$("eyebrow").hidden=variant!=="before";$("date").textContent=state.label??"Torah For The Table";
+ $("greet").textContent=greeting(state.day===null?null:state,!!state.back);
+ const news=state.holiday?"Wishing you a meaningful Yom Tov.":newPublicationsLine(state.news??null);
+ $("news").hidden=!news;$("news").textContent=news??"";
+ $("count").textContent=state.complete?"37 selections available for Parshas Shemos":"2 selections available for Parshas Shemos";
+ $("status").textContent=state.holiday?"Explore the holiday collection as new selections become available.":state.complete?"This week's collection is complete.":variant==="before"?"35 more publications expected. Most selections are targeted for Thursday, December 31 at 8 PM ET.":"35 more publications expected. "+weeklyCadence(state.ref)+" Most are targeted for Thursday, December 31 at 8 PM ET.";
+}
+$("concept").addEventListener("change", render);$("scenario").addEventListener("change",render);render();
+</script></html>

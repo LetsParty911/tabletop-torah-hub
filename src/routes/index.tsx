@@ -1012,10 +1012,12 @@ function Index() {
           <div className="px-2 pb-2 pt-1 text-center sm:px-4 sm:pb-3 sm:pt-1">
             <PersonalWelcome
               readingDate={readingDate}
-              publishedIds={rawResources.filter(resource => resource.parsha_key?.toLowerCase() === currentParshaKey?.toLowerCase()).map(resource => resource.id)}
-              catalogueFresh={!isFallback && staleSince === null && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection}
+              readingKey={currentParshaKey}
+              publishedIds={resources.filter(resource => resource.parsha_key?.toLowerCase() === currentParshaKey?.toLowerCase()).map(resource => resource.id)}
+              catalogueFresh={!isFallback && staleSince === null && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection && !isPastReading(readingDate, new Date(loaderData.renderedAt ?? 0))}
               referenceTime={loaderData.renderedAt ?? null}
               holidayCollection={isYomTovCollection}
+              yomKippur={isCurrentYomKippur}
             />
             {(hasAvailableFallback || isCurrentYomKippur || resources.length === 0) && <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : "Upcoming Parsha"}

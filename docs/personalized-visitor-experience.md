@@ -4,8 +4,8 @@ Date: 2026-12-29. Base: 7c007c4ffa227bc96358fd863cd9a211c3b7ac00.
 
 ## Decision record
 - Retain existing homepage, collection title, action links and gate logic. Integrate a compact greeting into the hero instead of adding a banner.
-- Visitor display date/time uses browser Date and stays in the browser. Server render time provides a coarse sanity check. No new analytics events, network calls or geolocation. No local clock use in access control.
-- Returning-visit snapshot contains only catalogue edition date and public resource IDs. Same-week additions are computed as a distinct ID set difference. No identity, timezone, timestamp or cross-device correlation. Empty/fallback/holiday/stale lists cannot establish a new baseline.
+- Visitor display date/time uses browser Date and stays in the browser. Server render time provides a 15-minute sanity check with monotonic elapsed-time reference. No new analytics events, network calls or geolocation. No local clock use in access control.
+- Returning-visit snapshot contains only catalogue edition date, reading key and public resource IDs. Same-week additions are computed as a distinct ID set difference. Stored IDs are merged monotonically, preserving newer editions and suppressing counts for same-date reading overrides. No identity, timezone, timestamp or cross-device correlation. Empty/fallback/holiday/stale lists cannot establish a new baseline.
 - Site's existing Diaspora collection remains the authoritative label for the website. Do not suggest it is the visitor's local reading. Local holiday and Motzaei greetings require reliable local calendar evidence; no new location inference. Use neutral greeting when unavailable.
 - The existing week-bound completion helper and authoritative expected-publication count remain intact. Thursday is a target only; no time-based declaration of completion.
 - Existing feedback invitation, filters, search, favorites, table and publication order untouched.

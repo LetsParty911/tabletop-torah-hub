@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { additions, greeting, HISTORY_KEY, localClock, makeSnapshot, newPublicationsLine, readSnapshot, type Snapshot } from "@/lib/personal-welcome";
+import { additions, greeting, HISTORY_KEY, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot, type Snapshot } from "@/lib/personal-welcome";
 
 type Props = {
   readingDate: string | null;
+  readingKey: string | null;
   publishedIds: string[];
   catalogueFresh: boolean;
   referenceTime: number | null;
   holidayCollection: boolean;
+  yomKippur: boolean;
 };
 
 /** The existing homepage owns the Parsha title and publication status. No request or analytics is added. */
-export function PersonalWelcome({ readingDate, publishedIds, catalogueFresh, referenceTime, holidayCollection }: Props) {
+export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalogueFresh, referenceTime, holidayCollection, yomKippur }: Props) {
   const [clock, setClock] = useState<ReturnType<typeof localClock>>(null);
   const prior = useRef<Snapshot | null>(null);
   const loaded = useRef(false);
   const [previous, setPrevious] = useState<Snapshot | null>(null);
   const idsKey = JSON.stringify([...new Set(publishedIds)].sort());
-  const current = useMemo(() => catalogueFresh ? makeSnapshot(readingDate, JSON.parse(idsKey)) : null,
-    [catalogueFresh, readingDate, idsKey]);
+  const current = useMemo(() => catalogueFresh ? makeSnapshot(readingDate, readingKey, JSON.parse(idsKey)) : null,
+    [catalogueFresh, readingDate, readingKey, idsKey]);
 
   useEffect(() => {
     if (!loaded.current) {
@@ -26,11 +28,15 @@ export function PersonalWelcome({ readingDate, publishedIds, catalogueFresh, ref
       setPrevious(prior.current);
     }
     if (!current || current.ids.length === 0) return;
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(current)); } catch { /* optional */ }
+    try {
+      const merged = mergeSnapshot(readSnapshot(localStorage.getItem(HISTORY_KEY)), current);
+      if (merged) localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+    } catch { /* optional */ }
   }, [current]);
 
   useEffect(() => {
-    const update = () => setClock(localClock(new Date(), referenceTime));
+    const started = performance.now();
+    const update = () => setClock(localClock(new Date(), referenceTime === null ? null : referenceTime + (performance.now() - started)));
     update();
     const timer = window.setInterval(update, 30_000);
     document.addEventListener("visibilitychange", update);
@@ -39,14 +45,14 @@ export function PersonalWelcome({ readingDate, publishedIds, catalogueFresh, ref
 
   const news = newPublicationsLine(additions(previous, current));
   return (
-    <div className="mx-auto mb-1 max-w-xl text-center print:hidden" aria-label="Welcome">
+    <div className="mx-auto mb-1 max-w-xl text-center print:hidden" role="region" aria-label="Welcome">
       <p className="min-h-[1rem] text-[11px] font-medium leading-tight text-muted-foreground sm:text-xs">
         {clock?.label ?? "Torah For The Table"}
       </p>
       <p className="mt-0.5 font-serif text-base font-bold leading-snug text-primary sm:text-lg">
         {greeting(clock, previous !== null)}
       </p>
-      {holidayCollection && <p className="text-xs text-muted-foreground sm:text-sm">Wishing you a meaningful Yom Tov.</p>}
+      {holidayCollection && <p className="text-xs text-muted-foreground sm:text-sm">{yomKippur ? "Wishing you a meaningful Yom Kippur." : "Wishing you a meaningful Yom Tov."}</p>}
       {news && <p className="text-xs font-semibold text-primary sm:text-sm">{news}</p>}
     </div>
   );
