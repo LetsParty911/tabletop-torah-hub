@@ -1049,6 +1049,7 @@ function Index() {
               referenceTime={loaderData.renderedAt ?? null}
               holidayCollection={isYomTovCollection}
               yomKippur={isCurrentYomKippur}
+              countPossible={!isFallback && !isYomTovCollection && !!readingDate && !!currentParshaKey}
             />
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}

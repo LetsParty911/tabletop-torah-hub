@@ -126,6 +126,20 @@ describe('Concept A actual React welcome with isolated storage',()=>{
     r.rerender(<PersonalWelcome {...props} catalogueFresh={false} holidayCollection yomKippur/>);
     expect(welcome().getByText('Wishing you a meaningful Yom Kippur.')).toBeTruthy();
   });
+  it('F-03: the count line height is reserved from the server markup, and the count fills that slot without adding a block',async()=>{
+    const markup=renderToString(<PersonalWelcome {...props} countPossible/>);
+    expect(markup).toContain('data-welcome-count-slot');expect(markup).toContain('min-h-[1rem]');expect(markup).not.toContain('new publication');
+    expect(renderToString(<PersonalWelcome {...props} countPossible holidayCollection/>)).not.toContain('data-welcome-count-slot');
+    expect(renderToString(<PersonalWelcome {...props}/>)).not.toContain('data-welcome-count-slot');
+    visited();
+    const view=render(<PersonalWelcome {...props} countPossible/>);
+    const region=screen.getByRole('region',{name:'Welcome'});
+    const blocksBefore=region.children.length;
+    await waitFor(()=>expect(news()).toBeTruthy());
+    expect(region.children.length).toBe(blocksBefore);
+    expect(news()!.parentElement!.hasAttribute('data-welcome-count-slot')).toBe(true);
+    view.unmount();
+  });
   it('SSR uses neutral markup and hydrates without mismatch or network',async()=>{
     const markup=renderToString(<PersonalWelcome {...props}/>);expect(markup).toContain('Torah For The Table');expect(markup).not.toContain('new publication');
     const host=document.createElement('div');host.innerHTML=markup;document.body.append(host);

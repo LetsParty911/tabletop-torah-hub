@@ -9,10 +9,12 @@ type Props = {
   referenceTime: number | null;
   holidayCollection: boolean;
   yomKippur: boolean;
+  /** Server-stable: a count could appear for this collection, so its line height is reserved from first paint. */
+  countPossible?: boolean;
 };
 
 /** The existing homepage owns the Parsha title and publication status. No request or analytics is added. */
-export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalogueFresh, referenceTime, holidayCollection, yomKippur }: Props) {
+export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalogueFresh, referenceTime, holidayCollection, yomKippur, countPossible = false }: Props) {
   const [clock, setClock] = useState<ReturnType<typeof localClock>>(null);
   const prior = useRef<Snapshot | null>(null);
   const loaded = useRef(false);
@@ -104,7 +106,10 @@ export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalog
         {greeting(clock, returning)}
       </p>
       {holidayCollection && <p className="text-xs text-muted-foreground sm:text-sm">{yomKippur ? "Wishing you a meaningful Yom Kippur." : "Wishing you a meaningful Yom Tov."}</p>}
-      {news && <p className="text-xs font-semibold text-primary sm:text-sm">{news}</p>}
+      {/* Reserve the count line (one line: 1rem / sm 1.25rem) so a returning visitor's late count does not move the page. */}
+      {countPossible && !holidayCollection
+        ? <div className="min-h-[1rem] sm:min-h-[1.25rem]" data-welcome-count-slot="">{news && <p className="text-xs font-semibold leading-4 text-primary sm:text-sm sm:leading-5">{news}</p>}</div>
+        : news && <p className="text-xs font-semibold text-primary sm:text-sm">{news}</p>}
     </div>
   );
 }
