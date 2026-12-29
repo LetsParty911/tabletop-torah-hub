@@ -72,6 +72,10 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
 
   const cur = data?.current;
   const prev = data?.previous;
+  // R3: with no earlier collection the comparison is unavailable, never zero.
+  const hasBaseline = Boolean(data?.comparisonBasis?.available);
+  const pv = (value: React.ReactNode): React.ReactNode => (hasBaseline ? value : "not available");
+  const keys = data?.collectionKeys ?? [];
 
   return (
     <div>
@@ -88,16 +92,20 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
           </label>
           <select
             id="traffic-parsha-select"
-            value={parsha ?? ""}
+            value={parsha ?? data?.selectedKey ?? ""}
             onChange={(e) => void load(e.target.value)}
             className="rounded-md border border-border bg-background px-2 py-1 text-sm"
           >
             {(!data || data.parshas.length === 0) && <option value="">No data</option>}
-            {data?.parshas.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
+            {data?.parshas.map((p, i) => {
+              const key = keys[i] ?? p;
+              const year = key.includes(":") ? key.split(":")[1]!.split("#")[0] : "";
+              return (
+                <option key={key} value={key}>
+                  {year && year !== "unknown" ? `${p} ${year}` : p}
+                </option>
+              );
+            })}
           </select>
           <button
             type="button"
@@ -125,45 +133,52 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
               <>
                 {" "}
                 Compared with{" "}
-                <span className="font-semibold text-foreground">{data.previousParsha}</span>.
+                <span className="font-semibold text-foreground">{data.previousParsha}</span> over the same
+                time since its first upload
+                {data.comparisonBasis?.available && data.comparisonBasis.capped
+                  ? " (capped: the previous collection was shorter than the time elapsed now)"
+                  : ""}
+                .
               </>
-            ) : null}
+            ) : (
+              <> No earlier collection to compare with.</>
+            )}
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <ComparisonCard
               label="Unique visitors"
               current={cur.uniqueVisitors}
-              previous={prev.uniqueVisitors}
+              previous={pv(prev.uniqueVisitors)}
               note={`${cur.sessions} sessions now · ${prev.sessions} previous`}
             />
             <ComparisonCard
               label="Sessions"
               current={cur.sessions}
-              previous={prev.sessions}
+              previous={pv(prev.sessions)}
               note={`${pct(cur.engagedSessions, cur.sessions)} engaged now`}
             />
             <ComparisonCard
               label="Download-request rate"
               current={pctRatio(cur.downloadConversion)}
-              previous={pctRatio(prev.downloadConversion)}
+              previous={pv(pctRatio(prev.downloadConversion))}
               note={`${cur.downloadingSessions} sessions with download requests now`}
             />
             <ComparisonCard
               label="New subscribers"
               current={data.currentSubscribers}
-              previous={data.previousSubscribers}
-              note={`${pctRatio(data.subscriberConversion)} now · ${pctRatio(data.previousSubscriberConversion)} previous (new subscribers / unique visitors)`}
+              previous={pv(data.previousSubscribers)}
+              note={`${pctRatio(data.subscriberConversion)} now · ${hasBaseline ? pctRatio(data.previousSubscriberConversion) : "not available"} previous (new subscribers / unique visitors)`}
             />
             <ComparisonCard
               label="Returning visitors"
               current={`${cur.returningVisitors} · ${pct(cur.returningVisitors, cur.uniqueVisitors)}`}
-              previous={`${prev.returningVisitors} · ${pct(prev.returningVisitors, prev.uniqueVisitors)}`}
+              previous={pv(`${prev.returningVisitors} · ${pct(prev.returningVisitors, prev.uniqueVisitors)}`)}
             />
             <ComparisonCard
               label="PDF activity"
               current={`${cur.uniquePdfDownloads} session–publication download request pairs`}
-              previous={`${prev.uniquePdfDownloads} session–publication download request pairs`}
+              previous={pv(`${prev.uniquePdfDownloads} session–publication download request pairs`)}
               note={`${cur.downloadActions} download actions · ${cur.pdfAccessingSessions} PDF-accessing sessions now`}
             />
           </div>

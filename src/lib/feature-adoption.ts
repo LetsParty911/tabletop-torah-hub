@@ -58,6 +58,13 @@ export type FeatureAdoption = {
   tableUse: { exposedSessions: number; addSessions: number; openSessions: number; nonemptyOpenSessions: number; pdfOptionsSessions: number };
   tablePdf: { attempts: number; ready: number; failed: number; opened: number; saved: number; sessions: number };
   linkTags: { refs: Count[]; clickIds: Count[]; terms: Count[]; ids: Count[] };
+  /**
+   * R3: sessions that used Favorites or My Shabbos Table, split by whether the
+   * same session also had a Used Torah qualifying action. Feature-only sessions
+   * are reported separately and never added to qualified-reader rates.
+   * Only present when the caller passes the qualified session ids.
+   */
+  segments?: { featureSessions: number; qualifiedFeatureSessions: number; featureOnlySessions: number };
 };
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -72,7 +79,7 @@ const ranked = (map: Map<string, Set<string>>): Count[] =>
  * so history from before this report counts too and nothing is counted twice.
  * A print copy is counted once per preparation, however often it is reopened.
  */
-export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): FeatureAdoption {
+export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[], qualifiedSessions?: ReadonlySet<string>): FeatureAdoption {
   const seen = new Set<string>();
   const favoriteSessions = new Set<string>();
   const tableSessions = new Set<string>();
@@ -134,7 +141,12 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[]): F
     }
   }
 
+  const featureSessions = new Set<string>([...favoriteSessions, ...tableSessions, ...added, ...opened]);
+  const qualifiedFeature = qualifiedSessions ? [...featureSessions].filter((id) => qualifiedSessions.has(id)).length : 0;
   return {
+    ...(qualifiedSessions
+      ? { segments: { featureSessions: featureSessions.size, qualifiedFeatureSessions: qualifiedFeature, featureOnlySessions: featureSessions.size - qualifiedFeature } }
+      : {}),
     favorites: { saves, removes, viewOpens, sessions: favoriteSessions.size },
     tableUse: { exposedSessions: exposed.size, addSessions: added.size, openSessions: opened.size, nonemptyOpenSessions: nonempty.size, pdfOptionsSessions: pdfOptions.size },
     tablePdf: {

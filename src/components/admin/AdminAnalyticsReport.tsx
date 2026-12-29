@@ -87,7 +87,7 @@ function Overview({ data, accessToken, openDetail }: { data: ReportData; accessT
   if (m.sessions === 0) return <div className="space-y-8"><TrafficQualityPanel report={report} /><EmptyState /><BundleDownloadsSection data={data} /><OpenPdfClicksPanel data={data} /><ReportsSection accessToken={accessToken} /></div>;
   return <div className="space-y-8">
     <TrafficQualityPanel report={report} />
-    <section><p className="font-serif text-xl leading-relaxed text-foreground">{story}</p><p className="mt-2 text-sm text-muted-foreground">Compared with the prior matching period: {comparison.people} qualified browser IDs and {comparison.countedPdfOpens} counted PDF attempted opens.</p></section>
+    <section><p className="font-serif text-xl leading-relaxed text-foreground">{story}</p><p className="mt-2 text-sm text-muted-foreground">{comparison ? <>Compared with the prior matching period: {comparison.people} qualified browser IDs and {comparison.countedPdfOpens} counted PDF attempted opens.</> : "No earlier collection to compare with yet."}</p></section>
 
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
       <MetricButton label="Qualified visitor IDs" value={m.people} note="Distinct browser IDs in qualified sessions" onClick={() => openDetail("people", "People", "The distinct browser visitors included in this report.")} />
