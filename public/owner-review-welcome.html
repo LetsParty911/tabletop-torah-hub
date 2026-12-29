@@ -135,16 +135,25 @@ export function newPublicationsLine(count) {
 }
 
 const $=id=>document.getElementById(id);
-const states={tue:{day:2,hour:12,label:"Tuesday, Dec 29 · 12:14 PM",ref:Date.UTC(2026,11,29,17)},return:{day:3,hour:9,label:"Wednesday, Dec 30 · 9:15 AM",ref:Date.UTC(2026,11,30,14),back:true,news:8},fri:{day:5,hour:10,label:"Friday, Jan 1 · 10:02 AM",ref:Date.UTC(2027,0,1,15),complete:true},fallback:{day:null,ref:null},holiday:{day:null,ref:null,holiday:true}};
+const states={tue:{day:2,hour:12,label:"Tuesday, Dec 29 · 12:14 PM",ref:Date.UTC(2026,11,29,17)},return:{day:3,hour:9,label:"Wednesday, Dec 30 · 9:15 AM",ref:Date.UTC(2026,11,30,14),back:true,news:8,available:10},fri:{day:5,hour:10,label:"Friday, Jan 1 · 10:02 AM",ref:Date.UTC(2027,0,1,15),complete:true},fallback:{day:null,ref:null},holiday:{day:null,ref:null,holiday:true}};
 function render(){
  const variant=$("concept").value,state=states[$("scenario").value];$("main").className=variant;
  $("welcome").hidden=variant==="before";$("eyebrow").hidden=variant!=="before";$("date").textContent=state.label??"Torah For The Table";
  $("greet").textContent=greeting(state.day===null?null:state,!!state.back);
  const news=state.holiday?"Holiday wording example: Wishing you a meaningful Yom Tov.":newPublicationsLine(state.news??null);
  $("news").hidden=!news;$("news").textContent=news??"";
- $("count").textContent=state.complete?"37 selections available for Parshas Shemos":"2 selections available for Parshas Shemos";
- $("status").textContent=state.holiday?"Wording-only illustration; the regular Parsha and sample catalogue below are unchanged.":state.complete?"This week's collection is complete.":variant==="before"?"35 more publications expected. Most selections are targeted for Thursday, December 31 at 8 PM ET.":"35 more publications expected. "+weeklyCadence(state.ref)+" Most are targeted for Thursday, December 31 at 8 PM ET.";
+ const available=state.complete?37:(state.available??2),remaining=37-available;
+ $("count").textContent=available+" selections available for Parshas Shemos";
+ $("status").textContent=state.holiday?"Wording-only illustration; the regular Parsha and sample catalogue below are unchanged.":state.complete?"This week's collection is complete.":variant==="before"?remaining+" more publications expected. Most selections are targeted for Thursday, December 31 at 8 PM ET.":remaining+" more publications expected. "+weeklyCadence(state.ref)+" Most are targeted for Thursday, December 31 at 8 PM ET.";
 }
+// Align source and focus order with the existing responsive visual order.
+const phone = matchMedia("(max-width:639px)");
+function alignSectionOrder(){
+ const flow=document.querySelector(".flow"), intro=flow.querySelector(".intro"), starter=flow.querySelector(".starter"), collection=flow.querySelector(".collection");
+ if(phone.matches){if(flow.firstElementChild!==collection)flow.prepend(collection);}
+ else if(flow.lastElementChild!==collection){flow.append(intro,starter,collection);}
+}
+phone.addEventListener("change",alignSectionOrder);alignSectionOrder();
 const query = new URLSearchParams(location.search);
 if (["before","integrated","editorial","navy"].includes(query.get("concept"))) $("concept").value=query.get("concept");
 if (Object.hasOwn(states,query.get("scenario"))) $("scenario").value=query.get("scenario");
