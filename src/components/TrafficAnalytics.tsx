@@ -150,7 +150,7 @@ export default function TrafficAnalytics({ accessToken }: { accessToken: string 
               label="Unique visitors"
               current={cur.uniqueVisitors}
               previous={pv(prev.uniqueVisitors)}
-              note={`${cur.sessions} sessions now · ${prev.sessions} previous`}
+              note={`${cur.sessions} sessions now · ${hasBaseline ? `${prev.sessions} previous` : "no previous collection"}`}
             />
             <ComparisonCard
               label="Sessions"
