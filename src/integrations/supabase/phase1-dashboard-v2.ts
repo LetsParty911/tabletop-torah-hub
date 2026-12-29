@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
-import { classifySessions } from "@/lib/human-sessions";
+import { classifySessions, withClassifierColumns } from "@/lib/human-sessions";
 import { isClientReturningEvidence } from "@/lib/visitor-return-evidence";
+import { eachPage, sharedStrings } from "@/lib/read-all-rows";
 
 async function requireAdmin(accessToken: string) {
   const { createClient } = await import("@supabase/supabase-js");
@@ -48,19 +49,10 @@ type Row = {
 };
 
 const BASE_COLUMNS = "event_name, occurred_at, visitor_id, session_id, is_new_visitor, publication_id, publication_title, publication_series, publisher, parsha, device_type, source_group, country, region, city, postal_code, metadata";
-// Columns the shared human-session classifier needs; probed once in case an
-// environment is missing a newer column.
-const CLASSIFIER_COLUMNS = "referrer_host, user_agent, is_internal, as_organization";
-let cachedColumns: string | null = null;
-async function columns(): Promise<string> {
-  if (cachedColumns) return cachedColumns;
-  const probe = await getSupabaseAdmin()
-    .from("analytics_events")
-    .select(`${BASE_COLUMNS}, ${CLASSIFIER_COLUMNS}`)
-    .limit(1);
-  cachedColumns = probe.error ? BASE_COLUMNS : `${BASE_COLUMNS}, ${CLASSIFIER_COLUMNS}`;
-  return cachedColumns;
-}
+// Every column the shared classifier reads. There is no probe or fallback list:
+// without these fields the counts would be wrong, so a failed read is shown as
+// an error and the next request simply tries again.
+const COLUMNS = withClassifierColumns(BASE_COLUMNS);
 
 /** Keeps only rows from high_confidence_human / likely_human sessions. */
 function humanRowsOnly<T extends Row>(rows: T[]): T[] {
@@ -96,39 +88,43 @@ const ACCESS = new Set(["pdf_open", "download"]);
 async function fetchRows(since: string): Promise<Row[]> {
   const admin = getSupabaseAdmin();
   const out: Row[] = [];
-  const pageSize = 1000;
-  for (let offset = 0; offset < 100000; offset += pageSize) {
-    const { data, error } = await admin
-      .from("analytics_events")
-      .select(
-        await columns(),
-      )
-      .gte("occurred_at", since)
-      .order("occurred_at", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as Row[];
-    out.push(...page);
-    if (page.length < pageSize) break;
-  }
+  const keep = sharedStrings();
+  await eachPage<Row>(
+    (from, to) =>
+      admin
+        .from("analytics_events")
+        .select(COLUMNS)
+        .gte("occurred_at", since)
+        .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
+        .range(from, to),
+    (page) => {
+      for (const row of page) out.push(keep(row));
+    },
+  );
   return out;
 }
 
+/** Which of these visitors have any event before the range starts. */
 async function priorVisitors(visitorIds: string[], since: string): Promise<Set<string>> {
   const admin = getSupabaseAdmin();
   const prior = new Set<string>();
   for (let i = 0; i < visitorIds.length; i += 100) {
-    const batch = visitorIds.slice(i, i + 100);
-    if (!batch.length) continue;
-    const { data, error } = await admin
-      .from("analytics_events")
-      .select("visitor_id")
-      .in("visitor_id", batch)
-      .lt("occurred_at", since)
-      .limit(10000);
-    if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as Array<{ visitor_id: string | null }>) {
-      if (row.visitor_id) prior.add(row.visitor_id);
+    let waiting = visitorIds.slice(i, i + 100);
+    // One request returns at most 1000 rows, and a frequent visitor can fill all
+    // of them. Ask again about the visitors not yet seen until none turn up.
+    while (waiting.length) {
+      const { data, error } = await admin
+        .from("analytics_events")
+        .select("visitor_id")
+        .in("visitor_id", waiting)
+        .lt("occurred_at", since)
+        .limit(10000);
+      if (error) throw new Error(error.message);
+      const found = (data ?? []) as Array<{ visitor_id: string | null }>;
+      if (!found.length) break;
+      for (const row of found) if (row.visitor_id) prior.add(row.visitor_id);
+      waiting = waiting.filter((id) => !prior.has(id));
     }
   }
   return prior;

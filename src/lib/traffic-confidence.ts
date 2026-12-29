@@ -14,6 +14,10 @@ export type TrafficConfidence =
   | "suspected_automation"
   | "internal_test";
 
+// THE visitor classification policy. Every report that counts visitors applies
+// this file through classifySessions (human-sessions.ts). Do not re-implement
+// these rules in a report or a loader; add them here.
+
 export type ConfidenceInput = {
   /** Server-verified internal/test device, or known Lovable editor traffic. */
   internal: boolean;
@@ -23,6 +27,12 @@ export type ConfidenceInput = {
   infrastructureNetwork?: boolean;
   /** Observed email-scanner referrer combined with a matching datacenter network. */
   suspectedEmailScanner?: boolean;
+  /** The owner's one excluded network location (see isOwnerExcludedNetwork). */
+  ownerExcludedNetwork?: boolean;
+  /** Open PDF taps faster than a person can make them (see hasOpenPdfBurst). */
+  openPdfBurst?: boolean;
+  /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
+  corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
   humanSignal: boolean;
   /** A download, PDF open, click, search, chooser or My Table action. */
@@ -66,10 +76,37 @@ export const INFRASTRUCTURE_ORGANIZATIONS = [
   "leaseweb",
   "oracle cloud",
   "oracle public cloud",
+  "alibaba cloud",
+  "alicloud",
 ];
 
 export function normalizeOrganization(org: string | null | undefined): string {
   return org?.trim().toLowerCase().replace(/,/g, "").replace(/\s+/g, " ") ?? "";
+}
+
+/**
+ * The owner's established exclusion (first applied 2026-10-16 in the analytics
+ * database view): traffic from Microsoft Corporation located in Des Moines,
+ * Iowa, on any device (computer, phone or unknown). All four values must match;
+ * no other place is excluded. It affects analytics only, never access.
+ */
+export function isOwnerExcludedNetwork(at: {
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  organization?: string | null;
+}): boolean {
+  return (
+    at.city?.trim().toLowerCase() === "des moines" &&
+    at.region?.trim().toLowerCase() === "iowa" &&
+    at.country?.trim().toUpperCase() === "US" &&
+    normalizeOrganization(at.organization) === "microsoft corporation"
+  );
+}
+
+/** Privacy relays that carry ordinary phone browsing (e.g. iCloud Private Relay). */
+export function isMobileRelayOrganization(org: string | null | undefined): boolean {
+  return /cloudflare|fastly/.test(normalizeOrganization(org));
 }
 
 export function isInfrastructureOrganization(org: string | null | undefined): boolean {
@@ -166,9 +203,9 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
   likely_human:
     "Evidence of human-like interaction, a deliberate site action, or navigation across distinct pages. This is not proof that a PDF was opened or read.",
   uncertain:
-    "The visit was recorded without enough reliable evidence to qualify as a reader. On a suspected email-security scan, an automated click or scroll is not proof of human readership.",
+    "The visit was recorded without enough reliable evidence to qualify as a reader. On a suspected email-security scan, or a burst of Open PDF taps faster than a person can make, a click is not proof of human readership.",
   suspected_automation:
-    "The session matched a specific automation pattern and showed no deliberate action. Rows are kept; they are set aside from headline counts.",
+    "The session matched a specific automation pattern without a deliberate action, or came from the one network location the owner excluded. Rows are kept; they are set aside from headline counts.",
   internal_test:
     "The visit came from a device marked internal by an administrator, an owner-confirmed test visit, the builder's own automated checks, or the editor preview.",
 };
@@ -176,26 +213,33 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
 /**
  * Classification order matters:
  * 1. internal always wins;
- * 2. a narrowly observed email-scanner origin cannot qualify from simulated
+ * 2. the owner's excluded network location is set aside;
+ * 3. a narrowly observed email-scanner origin cannot qualify from simulated
  *    clicks or scrolling (passive = suspected, interactive = uncertain);
- * 3. deliberate actions protect other sessions, including cloud networks;
- * 4. on known cloud/security infrastructure without a deliberate action,
- *    automation matches and short one-page sessions are suspected_automation,
- *    everything else uncertain (uncounted);
- * 5. other networks require humanSignal, deliberate action, or sustained
+ * 4. a burst of Open PDF taps no person could make is uncertain;
+ * 5. deliberate actions protect other sessions, including cloud networks;
+ * 6. on known cloud/security infrastructure without a deliberate action, a
+ *    corroborated mobile privacy-relay reader is likely human; automation
+ *    matches and short one-page sessions are suspected_automation, everything
+ *    else uncertain (uncounted);
+ * 7. other networks require humanSignal, deliberate action, or sustained
  *    navigation across distinct paths. Reloads alone are not reading evidence.
  */
 export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.internal) return "internal_test";
+  if (input.ownerExcludedNetwork) return "suspected_automation";
 
   // Headless email-link scanners can execute JS, scroll, and click publications.
   // Preserve the events for auditing, but do not call these sessions human.
   if (input.suspectedEmailScanner)
     return input.meaningfulIntent || input.humanSignal ? "uncertain" : "suspected_automation";
 
+  if (input.openPdfBurst) return "uncertain";
+
   if (input.meaningfulIntent) return input.humanSignal ? "high_confidence_human" : "likely_human";
 
   if (input.infrastructureNetwork) {
+    if (input.corroboratedMobileRelay) return "likely_human";
     if (input.flaggedAutomation) return "suspected_automation";
     if (
       !input.humanSignal &&

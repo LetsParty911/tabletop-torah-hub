@@ -35,6 +35,7 @@ import { describeRecentStoryAction } from "@/lib/recent-story";
 import { pdfEventLabel } from "@/lib/pdf-reporting";
 import { reconcilePdfRoutes, pdfAccessActions, summarizePdfAccess, pdfOpenRate, type PdfAccessSummary } from "@/lib/pdf-access";
 import { withGlobalPdfAttribution } from "@/lib/pdf-attribution-context.server";
+import { DEFAULT_MAX_ROWS, eachPage, mapInOrder, readAllRows, sharedStrings } from "@/lib/read-all-rows";
 import { buildOverview } from "@/lib/overview-analytics";
 import { summarizeVisitorInsights } from "@/lib/visitor-insights";
 import { summarizeGeoInsights } from "@/lib/geo-insights";
@@ -46,7 +47,12 @@ import {
   classifyAutomation,
   classifyKnownIncident,
   classifySessions,
+  CLASSIFIER_COLUMNS,
+  withClassifierColumns,
 } from "@/lib/human-sessions";
+import { missingColumnName } from "@/lib/missing-column";
+import { qualifyNewcomers } from "@/lib/newcomer-qualification";
+import { loadNewcomerData, publishingWeekStart } from "@/lib/newcomer-data.server";
 import {
   buildChangeObservations,
   buildObservations,
@@ -162,21 +168,32 @@ const BASE_COLUMNS =
 const EXTRA_COLUMNS =
   "utm_content, is_internal, geo_source, geo_provider, geo_reliability, network_type, as_organization, accept_language";
 
+// Only these may be left out, and only when the database says the column does
+// not exist. Everything the classifier reads is required.
+const OPTIONAL_COLUMNS: ReadonlySet<string> = new Set(
+  ["utm_content", "geo_source", "geo_provider", "geo_reliability", "network_type", "accept_language", "parsha"],
+);
+
 let cachedColumns: string | null = null;
 
 async function eventColumns(): Promise<string> {
   if (cachedColumns) return cachedColumns;
   const admin = getSupabaseAdmin();
-  // Try the richest column set first; each fallback drops only optional columns.
-  for (const candidate of [`${BASE_COLUMNS}, ${EXTRA_COLUMNS}, parsha`, `${BASE_COLUMNS}, ${EXTRA_COLUMNS}`]) {
-    const probe = await admin.from("analytics_events").select(candidate).limit(1);
+  let wanted = `${BASE_COLUMNS}, ${EXTRA_COLUMNS}, parsha`.split(", ");
+  // Bounded: each extra round removes one optional column.
+  for (;;) {
+    const probe = await admin.from("analytics_events").select(wanted.join(", ")).limit(1);
     if (!probe.error) {
-      cachedColumns = candidate;
+      cachedColumns = wanted.join(", ");
       return cachedColumns;
     }
+    const missing = missingColumnName(probe.error);
+    // A timeout, a refusal or a missing required column: cache nothing and fail,
+    // rather than report counts that skipped a rule.
+    if (!missing || !OPTIONAL_COLUMNS.has(missing) || !wanted.includes(missing))
+      throw new Error(probe.error.message);
+    wanted = wanted.filter((column) => column !== missing);
   }
-  cachedColumns = BASE_COLUMNS;
-  return cachedColumns;
 }
 
 async function fetchEventsBetween(start: string, end: string): Promise<EventRow[]> {
@@ -192,6 +209,7 @@ async function fetchEventsBetween(start: string, end: string): Promise<EventRow[
       .gte("occurred_at", start)
       .lt("occurred_at", end)
       .order("occurred_at", { ascending: true })
+      .order("event_id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(error.message);
     const page = (data ?? []) as EventRow[];
@@ -256,6 +274,7 @@ async function fetchPriorVisitors(ids: string[], before: string): Promise<Set<st
         .in("visitor_id", batch)
         .lt("occurred_at", before)
         .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
         .range(offset, offset + pageSize - 1);
       if (error) throw new Error(error.message);
       const page = (data ?? []) as Array<{ visitor_id: string | null; occurred_at: string }>;
@@ -1022,8 +1041,11 @@ type VisitorEventRow = EventRow & {
   network_type?: string | null;
 };
 
-const VISITOR_SELECT_BASE =
-  "event_id, event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign";
+// is_internal comes in with the classifier columns, so owner and test devices
+// are set aside here exactly as they are on the main dashboard.
+const VISITOR_SELECT_BASE = withClassifierColumns(
+  "event_id, event_name, occurred_at, visitor_id, session_id, is_new_visitor, path, publication_id, publication_title, source_group, device_type, country, region, city, postal_code, metadata, ip_address, user_agent, accept_language, sec_ch_ua, sec_ch_platform, sec_ch_mobile, asn, as_organization, referrer_host, referrer_url, utm_source, utm_medium, utm_campaign",
+);
 
 // Extended geo columns may not exist yet in the analytics project; the fetcher
 // falls back to the base projection when they are missing.
@@ -1102,35 +1124,111 @@ export type VisitorActivityRange = keyof typeof RANGE_HOURS;
 
 const VISITOR_CAP = 100;
 
-async function fetchVisitorEvents(start: string, end: string): Promise<VisitorEventRow[]> {
+// Totals and verdicts need every event in the range, but only the listed
+// visitors need their full rows. Loading the two separately keeps a wide range
+// complete without holding every column of every event.
+const VISITOR_SCAN_SELECT = withClassifierColumns("event_id, publication_id, ip_address");
+const VISITOR_BATCH = 25;
+const RANGE_TOO_LARGE =
+  "This range holds more events than one report can read in full. Choose a shorter range.";
+
+type VisitorScanRow = Pick<
+  VisitorEventRow,
+  | "event_id" | "event_name" | "occurred_at" | "visitor_id" | "session_id" | "path"
+  | "publication_id" | "source_group" | "device_type" | "country" | "region" | "city"
+  | "metadata" | "is_internal" | "as_organization" | "referrer_host" | "user_agent" | "ip_address"
+>;
+
+// A range of more than a day is cut into equal parts and a few are read at
+// once, so a long range is not one round trip after another.
+const SCAN_PARTS = 6;
+const SCAN_AT_ONCE = 3;
+
+/** Every event in the range, newest first, each one once. */
+async function fetchVisitorScan(start: string, end: string): Promise<VisitorScanRow[]> {
+  const admin = getSupabaseAdmin();
+  const seen = new Set<string>();
+  const keep = sharedStrings();
+  const first = Date.parse(start);
+  const span = Date.parse(end) - first;
+  const count = span > 2 * 86_400_000 ? SCAN_PARTS : 1;
+  const cuts = [start];
+  for (let i = 1; i < count; i++) cuts.push(new Date(first + Math.round((span * i) / count)).toISOString());
+  cuts.push(end);
+  // Newest part first, so joining the parts keeps the newest-first order.
+  const newestFirst = Array.from({ length: count }, (_, i) => [cuts[count - 1 - i]!, cuts[count - i]!] as const);
+
+  let total = 0;
+  const parts = await mapInOrder(newestFirst, SCAN_AT_ONCE, async ([partStart, partEnd]) => {
+    const rows: VisitorScanRow[] = [];
+    await eachPage<VisitorScanRow>(
+      (from, to) =>
+        admin
+          .from("analytics_events")
+          .select(VISITOR_SCAN_SELECT)
+          .gte("occurred_at", partStart)
+          .lt("occurred_at", partEnd)
+          .order("occurred_at", { ascending: false })
+          .order("event_id", { ascending: false })
+          .range(from, to),
+      (page) => {
+        total += page.length;
+        if (total > DEFAULT_MAX_ROWS) throw new Error(RANGE_TOO_LARGE);
+        for (const row of page) {
+          // An event arriving during the load shifts the pages and repeats a row.
+          if (row.event_id) {
+            if (seen.has(row.event_id)) continue;
+            seen.add(row.event_id);
+          }
+          rows.push(keep(row));
+        }
+      },
+      { tooLarge: RANGE_TOO_LARGE },
+    );
+    return rows;
+  });
+  return withGlobalPdfAttribution(parts.flat(), admin);
+}
+
+/** Full rows for the listed visitors only, oldest first. */
+async function fetchVisitorEvents(
+  visitorIdValues: string[],
+  start: string,
+  end: string,
+): Promise<VisitorEventRow[]> {
   const admin = getSupabaseAdmin();
   const out: VisitorEventRow[] = [];
-  const pageSize = 1000;
-  const maxRows = 40_000; // hard guard so a wide range cannot run forever
-
   let projection = VISITOR_SELECT;
 
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const run = (select: string) =>
-      admin
-        .from("analytics_events")
-        .select(select)
-        .gte("occurred_at", start)
-        .lt("occurred_at", end)
-        .order("occurred_at", { ascending: false })
-        .range(offset, offset + pageSize - 1);
-
-    let { data, error } = await run(projection);
-    if (error && /geo_provider|geo_reliability|network_type/.test(error.message)) {
+  for (let i = 0; i < visitorIdValues.length; i += VISITOR_BATCH) {
+    const batch = visitorIdValues.slice(i, i + VISITOR_BATCH);
+    const read = () =>
+      readAllRows<VisitorEventRow>(
+        (from, to) =>
+          admin
+            .from("analytics_events")
+            .select(projection)
+            .in("visitor_id", batch)
+            .gte("occurred_at", start)
+            .lt("occurred_at", end)
+            .order("occurred_at", { ascending: true })
+            .order("event_id", { ascending: true })
+            .range(from, to),
+        { tooLarge: RANGE_TOO_LARGE },
+      );
+    let rows: VisitorEventRow[];
+    try {
+      rows = await read();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (projection === VISITOR_SELECT_BASE || !/geo_provider|geo_reliability|network_type/.test(message))
+        throw error;
       projection = VISITOR_SELECT_BASE;
-      ({ data, error } = await run(projection));
+      rows = await read();
     }
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as VisitorEventRow[];
-    out.push(...page);
-    if (page.length < pageSize) break;
+    for (const row of rows) out.push(row);
   }
-  return withGlobalPdfAttribution(out, admin);
+  return out;
 }
 
 function pushUnique(list: string[], value: string | null | undefined) {
@@ -1196,7 +1294,7 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
     const start = new Date(startMs).toISOString();
     const end = new Date(endMs).toISOString();
 
-    const rows = await fetchVisitorEvents(start, end);
+    const rows = await fetchVisitorScan(start, end);
 
     // Use the same reporting-only confidence classifier as the main dashboard.
     // Raw visitors and events remain visible; no security gate is changed.
@@ -1275,10 +1373,32 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
 
     const visitors = new Map<string, VisitorAgg>();
 
-    // rows arrive newest-first; walk oldest-first so "latest" wins naturally.
-    const ordered = [...rows].reverse();
+    // Who is listed: the most recently seen visitors, decided from every event.
+    const lastSeen = new Map<string, string>();
+    const storedIds = new Map<string, Set<string>>();
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const row = rows[i]!;
+      const vid = row.visitor_id?.trim();
+      if (!vid) continue;
+      const latest = lastSeen.get(vid);
+      if (latest === undefined || row.occurred_at > latest) lastSeen.set(vid, row.occurred_at);
+      const stored = storedIds.get(vid) ?? new Set<string>();
+      stored.add(row.visitor_id!);
+      storedIds.set(vid, stored);
+    }
+    const listed = [...lastSeen]
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .slice(0, VISITOR_CAP)
+      .flatMap(([vid]) => [...storedIds.get(vid)!]);
+    // Details come only from events the totals above already include.
+    const scanned = new Set(rows.map((row) => row.event_id));
+    const details = (await fetchVisitorEvents(listed, start, end))
+      .filter((row) => scanned.has(row.event_id))
+      // Batches are read one after another; put their events back in time order.
+      .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at));
 
-    for (const row of ordered) {
+    // Oldest first, so "latest" wins naturally.
+    for (const row of details) {
       const vid = row.visitor_id?.trim();
       if (!vid) continue;
       const at = row.occurred_at;
@@ -1420,9 +1540,13 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
           if (confidence === "suspected_automation") {
             if (burstOrHeartbeat.has(sid)) reasons.push("Matches canonical high-confidence automation rule");
             if (knownIncident.has(sid)) reasons.push("Inside known automated traffic incident window");
+            if (classified.sessions.get(sid)?.ownerExcludedNetwork)
+              reasons.push("Network location the owner excluded");
             if (reasons.length === 0)
               reasons.push("Brief passive visit from cloud/security infrastructure without a deliberate action");
           }
+          if (classified.openPdfBursts.has(sid))
+            reasons.push("Open PDF taps faster than a person can make");
           detail = {
             sessionId: sid,
             startedAt: at,
@@ -1620,7 +1744,7 @@ export const adminVisitorActivity = createServerFn({ method: "POST" })
     });
 
     const totals = {
-      visitors: all.length,
+      visitors: lastSeen.size,
       visitorsShown: shaped.length,
       sessions: sessions.size,
       pageviews: rows.filter((r) => r.event_name === "page_view").length,
@@ -1833,7 +1957,7 @@ type TimelineRow = {
 async function fetchTimelineRows(sinceIso: string, untilIso: string): Promise<TimelineRow[]> {
   const admin = getSupabaseAdmin();
   const available = new Set((await eventColumns()).split(",").map((column) => column.trim()));
-  const columns = ["event_id", "visitor_id", "session_id", "occurred_at", "event_name", "path", "source_group", "referrer_host", "user_agent", "device_type", "as_organization", "metadata", "is_internal"].filter((column) => available.has(column)).join(", ");
+  const columns = ["event_id", ...CLASSIFIER_COLUMNS].filter((column) => available.has(column)).join(", ");
 
   return loadCompleteRetentionRows<TimelineRow>(
     async () => {
@@ -1913,12 +2037,9 @@ export const adminSevenWeekAudience = createServerFn({ method: "POST" })
     const currentSunday = sundayWeekKey(new Date().toISOString());
     const windowStart = new Date(Date.parse(currentSunday + "T00:00:00Z") - 49 * 86400000)
       .toISOString().slice(0, 10);
-    // Begin at midnight ET, including the daylight saving transition.
-    const start = new Date(windowStart + "T12:00:00Z");
-    const offset = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York",
-      hour: "2-digit", hourCycle: "h23", }).format(start);
-    const midnightHour = Number(offset);
-    const startIso = new Date(start.getTime() - midnightHour * 3600000).toISOString();
+    // Begin at midnight ET. Clocks change on Sundays at 2am, so the offset must
+    // be the one in force at midnight, not later that day.
+    const startIso = startOfNewYorkDay(windowStart);
     const rows = await fetchEventsBetween(startIso, new Date().toISOString());
     return sevenWeekAudience(rows);
   });
@@ -2186,23 +2307,16 @@ export const adminAnalyticsHealth = createServerFn({ method: "POST" })
     return { windowStart: start, windowEnd: end, events: total, checks };
   });
 
-/** Owner-only Thursday 6pm ET acquisition cohorts; source of truth is service-role-only view. */
+/** Owner-only Thursday 6pm ET acquisition cohorts; first visits come from a service-role-only view. */
 export const adminNewcomerCohorts = createServerFn({ method: "POST" })
   .inputValidator((input: { accessToken: string }) => z.object({ accessToken: z.string().min(10) }).parse(input))
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
-    const admin = getSupabaseAdmin();
     const since = new Date(Date.now() - 25 * 86400000).toISOString();
-    const rows: Array<Record<string, any>> = [];
-    for (let offset = 0; offset < 12000; offset += 1000) {
-      const { data: page, error } = await admin.from("analytics_newcomer_cohorts_v1")
-        .select("*").gte("first_seen_at", since).order("first_seen_at", { ascending: false })
-        .range(offset, offset + 999);
-      if (error) throw new Error(error.message);
-      rows.push(...(page ?? []));
-      if (!page || page.length < 1000) break;
-    }
-    const weekKeys = [...new Set(rows.map(r => r.week_start_at as string))].sort().reverse().slice(0, 3);
+    // Whether a visit counts is decided by the shared classification, not by
+    // the view, so this card agrees with the rest of the dashboard.
+    const { shown, weekKeys, events } = await loadNewcomerData(since);
+    const rows: Array<Record<string, any>> = shown.length ? qualifyNewcomers(shown, events) : [];
     const weeks = weekKeys.map(key => {
       const items = rows.filter(r => r.week_start_at === key);
       const qualified = items.filter(r => r.qualified_in_first_week);
@@ -2215,7 +2329,10 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
         return [...counts].map(([label, count]) => ({ label, count })).sort((a,b) => b.count-a.count);
       };
       return {
-        weekStart: key, weekEnd: items[0]?.week_end_at as string | null,
+        weekStart: key,
+        // A week with no newcomers yet still ends at the next Thursday 6pm.
+        weekEnd: (items[0]?.week_end_at as string | undefined) ??
+          new Date(publishingWeekStart(Date.parse(key) + 8 * 86400000)).toISOString(),
         rawNew: items.length, qualifiedNew: qualified.length, excludedOrUncertain: items.length-qualified.length,
         returningLater: qualified.filter(r => Number(r.qualified_later_week_sessions) > 0).length,
         multipleFirstWeekSessions: qualified.filter(r => Number(r.qualified_first_week_sessions) > 1).length,
@@ -2227,7 +2344,7 @@ export const adminNewcomerCohorts = createServerFn({ method: "POST" })
         cities: counter(qualified, r => [r.first_city, r.first_region].filter(Boolean).join(", ") || "Unknown"),
       };
     });
-    return { weeks, generatedAt: new Date().toISOString(), note: "Browser IDs, not confirmed people. An ID is new only at its first recorded non-internal event. Qualified means at least one qualified session in its first publication week. Source is first observed touch. Thursday 6pm ET week boundary. Raw and excluded numbers remain visible for audit. Later-week returns are incomplete for the latest week." };
+    return { weeks, generatedAt: new Date().toISOString(), note: "Browser IDs, not confirmed people. An ID is new only at its first recorded non-internal event. Qualified means at least one session in its first publication week that counts under the same visit rules as the main dashboard. Source is first observed touch. Thursday 6pm ET week boundary. Raw and excluded numbers remain visible for audit. Later-week returns are incomplete for the latest week." };
   });
 
 // ---------------------------------------------------------------------------

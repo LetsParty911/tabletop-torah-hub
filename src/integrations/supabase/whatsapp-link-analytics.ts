@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { isOpenPdfClick } from "@/lib/open-pdf-clicks";
+import { classifySessions } from "@/lib/human-sessions";
+import { loadSessionEvents } from "@/lib/classifier-events.server";
 
 const TAG_TO_CODE = {
   passaic_clifton: "wap",
@@ -86,6 +88,7 @@ export const adminWhatsAppLinkAnalytics = createServerFn({ method: "POST" })
         .select("group_code, clicked_at, is_automated")
         .gte("clicked_at", data.start).lt("clicked_at", data.end)
         .order("clicked_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(start, end)),
       paged<TaggedEvent>(async (start, end) => await admin.from("analytics_events")
         .select("event_name, occurred_at, session_id, visitor_id, publication_id, utm_content, is_internal, metadata")
@@ -93,24 +96,14 @@ export const adminWhatsAppLinkAnalytics = createServerFn({ method: "POST" })
         .in("utm_content", Object.keys(TAG_TO_CODE))
         .gte("occurred_at", data.start).lt("occurred_at", data.end)
         .order("occurred_at", { ascending: true })
+        .order("event_id", { ascending: true })
         .range(start, end)),
     ]);
 
-    // Only report real website sessions as people when the site's existing
-    // classifier considers them qualified or likely human.
+    // Only report website sessions as people when the shared visitor
+    // classification counts them, the same way the main dashboard does.
     const sessionIds = [...new Set(events.map((event) => event.session_id).filter((s): s is string => Boolean(s)))];
-    const qualified = new Set<string>();
-    for (let offset = 0; offset < sessionIds.length; offset += 200) {
-      const batch = sessionIds.slice(offset, offset + 200);
-      const { data: sessions, error } = await admin.from("analytics_sessions_classified")
-        .select("session_id")
-        .in("session_id", batch)
-        .eq("counts_as_qualified_visitor", true);
-      if (error) throw new Error(error.message);
-      for (const row of sessions ?? []) {
-        if (row.session_id) qualified.add(row.session_id as string);
-      }
-    }
+    const qualified = classifySessions(await loadSessionEvents(sessionIds)).humanIds;
 
     const grouped = LINK_LABELS.map(({ code, label, tag }) => {
       const linkHits = hits.filter((hit) => hit.group_code === code);
@@ -144,6 +137,6 @@ export const adminWhatsAppLinkAnalytics = createServerFn({ method: "POST" })
       start: data.start,
       end: data.end,
       rows: grouped,
-      note: "Requests are not proof of a human tap. Browser-like hits may include undetected link previews. Qualified website sessions are sourced from first-party events and existing human classification. General /wa sessions cannot be uniquely separated from other untagged WhatsApp links; /wa displays redirect requests only. Historical requests before click tracking was enabled cannot be reconstructed.",
+      note: "Requests are not proof of a human tap. Browser-like hits may include undetected link previews. Qualified website sessions are sourced from first-party events and the same visit rules as the main dashboard. General /wa sessions cannot be uniquely separated from other untagged WhatsApp links; /wa displays redirect requests only. Historical requests before click tracking was enabled cannot be reconstructed.",
     };
   });

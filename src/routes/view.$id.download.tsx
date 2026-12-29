@@ -5,7 +5,7 @@ import { isTestSiteRequest } from "@/lib/test-traffic";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { recordPdfTiming } from "@/lib/pdf-middleware-timing";
 import { buildDownloadFilename } from "@/lib/download-filename";
-import { storedFileIsMissing } from "@/lib/pdf-object-check.server";
+import { probeStoredFile, type StorageProbe } from "@/lib/pdf-object-check.server";
 
 // File-delivery endpoint must never be indexed.
 const NOINDEX = { "X-Robots-Tag": "noindex" } as const;
@@ -40,6 +40,7 @@ async function recordDownloadServed(
   publicationId: string,
   filename: string,
   catalog: DownloadCatalogRow,
+  storage: StorageProbe,
 ): Promise<void> {
   try {
     const correlation = readCorrelation(request);
@@ -92,7 +93,7 @@ async function recordDownloadServed(
           : "desktop";
     }
 
-    const row = buildDownloadServedRow(correlation, publicationId, catalog, filename, context, new Date());
+    const row = buildDownloadServedRow(correlation, publicationId, catalog, filename, context, new Date(), storage);
 
     const { error } = await admin
       .from("analytics_events")
@@ -115,7 +116,7 @@ async function recordDownloadServed(
 // Cloudflare's waitUntil keeps tracking alive after the redirect without
 // making the visitor wait. Never fall back to awaiting analytics here: a slow
 // Supabase read/write must not delay or prevent delivery of a valid PDF.
-async function queueDownloadTracking(request: Request, id: string, filename: string, catalog: DownloadCatalogRow): Promise<void> {
+async function queueDownloadTracking(request: Request, id: string, filename: string, catalog: DownloadCatalogRow, storage: StorageProbe): Promise<void> {
   // No correlated action means no visitor event: at most one is added to the
   // separate daily count of direct links, which holds no visitor details.
   if (!readCorrelation(request)) {
@@ -123,7 +124,7 @@ async function queueDownloadTracking(request: Request, id: string, filename: str
     return;
   }
   try {
-    await runInBackground(recordDownloadServed(request, id, filename, catalog), await resolveWaitUntil(request));
+    await runInBackground(recordDownloadServed(request, id, filename, catalog, storage), await resolveWaitUntil(request));
   } catch (err) {
     // Tracking is best-effort. Keep the download working if scheduling fails.
     console.error("[view/download] unable to schedule tracking", err);
@@ -224,14 +225,15 @@ export const Route = createFileRoute("/view/$id/download")({
           const deliveryUrl = publicDownloadUrl(admin, entry.path, entry.filename);
 
           // A file that is gone must not be recorded as a download served.
-          if (await storedFileIsMissing(deliveryUrl)) {
-            await recordDownloadRouteFailure(request, id, 404, row);
+          const storage = await probeStoredFile(deliveryUrl);
+          if (storage.state === "missing") {
+            await recordDownloadRouteFailure(request, id, 404, row, storage);
             return new Response("Not found", { status: 404, headers: { ...NOINDEX, "Server-Timing": routeTimings.join(", ") } });
           }
 
           // A validated redirect must never wait for analytics queries or writes.
           // Cloudflare continues this task after the response is returned.
-          await queueDownloadTracking(request, id, entry.filename, row);
+          await queueDownloadTracking(request, id, entry.filename, row, storage);
           if (adminBypass && request.headers.get("X-Admin-Link") === "1") {
             return Response.json({ url: deliveryUrl }, { headers: { ...NOINDEX, "Cache-Control": "no-store", "Server-Timing": routeTimings.join(", ") } });
           }

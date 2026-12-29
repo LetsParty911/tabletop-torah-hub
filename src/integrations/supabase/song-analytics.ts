@@ -3,14 +3,13 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/integrations/supabase/ext.server";
 import { verifyAdminAccessToken } from "@/lib/admin-auth.server";
 import { buildSongReport, SONG_PAGE_PATH, type SongRow } from "@/lib/song-report";
+import { withClassifierColumns } from "@/lib/human-sessions";
 
 const COLUMNS =
   "event_name, occurred_at, path, visitor_id, session_id, is_new_visitor, is_internal, as_organization, " +
   "device_type, source_group, utm_source, referrer_host, user_agent, country, region, city, parsha, jewish_year, metadata";
 // Only what telling readers from automated traffic needs.
-const SESSION_COLUMNS =
-  "event_name, occurred_at, path, visitor_id, session_id, is_new_visitor, is_internal, as_organization, " +
-  "device_type, source_group, referrer_host, user_agent";
+const SESSION_COLUMNS = withClassifierColumns("is_new_visitor");
 const PAGE = 1000;
 const LIMIT = 200_000;
 

@@ -88,19 +88,24 @@ export async function ingestEngaged(limit = 100): Promise<{ scanned: number; que
   const rows = (q.data ?? []) as (EngagedRow & { created_at: string; utm_source?: string | null; utm_medium?: string | null })[];
   if (!rows.length) return { scanned: 0, queued: 0, excluded: 0 };
 
-  const sids = rows.map((r) => r.session_id).filter(Boolean) as string[];
-  const ev = await admin.from("analytics_events")
-    .select("event_name,occurred_at,visitor_id,session_id,device_type,source_group,referrer_host,user_agent,is_internal,as_organization,utm_source,utm_medium,metadata")
-    .in("session_id", sids).order("occurred_at", { ascending: true }).limit(5000);
-  if (ev.error) throw new Error("session_events_read_failed");
+  const sids = [...new Set(rows.map((r) => r.session_id).filter(Boolean) as string[])];
   const { classifySessions } = await import("@/lib/human-sessions");
-  const cls = classifySessions(ev.data ?? []);
+  const { loadSessionEvents } = await import("@/lib/classifier-events.server");
+  // Every event of every queued visit, or none: a visit whose events were left
+  // out would be alerted without having been judged.
+  let events: Array<Awaited<ReturnType<typeof loadSessionEvents>>[number] & { utm_source?: string | null; utm_medium?: string | null }>;
+  try {
+    events = await loadSessionEvents(sids, "utm_source,utm_medium");
+  } catch {
+    throw new Error("session_events_read_failed");
+  }
+  const cls = classifySessions(events);
   const firstUtm = new Map<string, { utm_source: string | null; utm_medium: string | null }>();
   const openPdf = new Set<string>();
-  for (const e of ev.data ?? []) {
+  for (const e of events) {
     if (!e.session_id) continue;
-    if (e.event_name === "page_view" && !firstUtm.has(e.session_id)) firstUtm.set(e.session_id, { utm_source: e.utm_source, utm_medium: e.utm_medium });
-    if (e.event_name === "publication_click" && e.metadata?.action === "open_pdf") openPdf.add(e.session_id);
+    if (e.event_name === "page_view" && !firstUtm.has(e.session_id)) firstUtm.set(e.session_id, { utm_source: e.utm_source ?? null, utm_medium: e.utm_medium ?? null });
+    if (e.event_name === "publication_click" && (e.metadata as { action?: unknown } | null)?.action === "open_pdf") openPdf.add(e.session_id);
   }
 
   let queued = 0, excluded = 0;
@@ -175,15 +180,22 @@ export async function retryFailed(): Promise<number> {
 export async function statusSummary() {
   const admin = await db();
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
-  const [out, log] = await Promise.all([
-    admin.from("notification_outbox").select("category,status").gte("created_at", since).limit(5000),
+  const { readAllRows } = await import("@/lib/read-all-rows");
+  let missing = false;
+  const [outbox, log] = await Promise.all([
+    readAllRows<{ category: string; status: string }>(async (from, to) => {
+      const page = await admin.from("notification_outbox").select("category,status").gte("created_at", since)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to);
+      if (page.error && isNotInstalled(page.error)) missing = true;
+      return page;
+    }).catch(() => null),
     admin.from("notification_delivery_log").select("created_at,category,outcome,detail").order("created_at", { ascending: false }).limit(25),
   ]);
-  if (out.error) {
-    if (isNotInstalled(out.error)) return { installed: false as const, counts: {}, recent: [] };
+  if (!outbox) {
+    if (missing) return { installed: false as const, counts: {}, recent: [] };
     throw new Error("status_read_failed");
   }
   const counts: Record<string, Record<string, number>> = {};
-  for (const r of out.data ?? []) { const c = (counts[r.category] ??= {}); c[r.status] = (c[r.status] ?? 0) + 1; }
+  for (const r of outbox) { const c = (counts[r.category] ??= {}); c[r.status] = (c[r.status] ?? 0) + 1; }
   return { installed: true as const, counts, recent: log.data ?? [] };
 }
