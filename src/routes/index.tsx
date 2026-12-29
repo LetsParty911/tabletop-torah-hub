@@ -1109,12 +1109,12 @@ function Index() {
               <p className="mt-1 text-sm font-medium text-primary">{hasAvailableFallback ? `Upcoming reading: ${heroDateLine}` : heroDateLine}</p>
             )}
             {showWeeklyStatus && collectionComplete && (
-              <p aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
+              <p role="status" aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
                 This week's collection is complete.
               </p>
             )}
             {showWeeklyStatus && !collectionComplete && (beforeRelease || expectedPublicationCount > 0) && (
-              <p aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-primary">
+              <p role="status" aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-primary">
                 {expectedPublicationCount > 0 && (
                   <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
                 )}

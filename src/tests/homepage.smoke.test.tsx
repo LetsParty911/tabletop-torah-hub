@@ -664,6 +664,7 @@ it("lists expected weekly publications separately from available PDFs", async ()
   await act(async () => { render(<Homepage />); });
   const upcoming = screen.getByRole("region", { name: "Coming this week" });
   expect(screen.getByText("2 more publications expected.")).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Upcoming Divrei Torah" })).toBeTruthy();
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
   expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
@@ -853,6 +854,7 @@ it("shows completion only for current-reading editorial progress", async () => {
   state.loader.missingPublications = ["Optional publication"];
   render(<Homepage />);
   expect(screen.getByText("This week's collection is complete.")).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Weekly collection status" })).toBeTruthy();
   expect(screen.queryByText("1 more publication expected.")).toBeNull();
   expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
 });
