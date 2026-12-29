@@ -18,10 +18,15 @@ export function weeklyCadence(reference: number | null): string {
 export type Snapshot = { week: string; reading: string; ids: string[] };
 const MAX_IDS = 500;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+function validReadingDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 export function readSnapshot(value: string | null): Snapshot | null {
   try {
     const s = JSON.parse(value ?? "null");
-    if (!s || typeof s.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.week) ||
+    if (!s || !validReadingDate(s.week) ||
       typeof s.reading !== "string" || !s.reading || s.reading.length > 100 || !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
     return { week: s.week, reading: s.reading, ids: [...new Set<string>(s.ids)] };
   } catch { return null; }

@@ -60,10 +60,15 @@ export function weeklyCadence(reference) {
 }
 const MAX_IDS = 500;
 const validId = (id)=>typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+function validReadingDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
 export function readSnapshot(value) {
     try {
         const s = JSON.parse(value ?? "null");
-        if (!s || typeof s.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.week) || typeof s.reading !== "string" || !s.reading || s.reading.length > 100 || !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
+        if (!s || !validReadingDate(s.week) || typeof s.reading !== "string" || !s.reading || s.reading.length > 100 || !Array.isArray(s.ids) || s.ids.length > MAX_IDS || !s.ids.every(validId)) return null;
         return {
             week: s.week,
             reading: s.reading,
@@ -130,15 +135,18 @@ export function newPublicationsLine(count) {
 }
 
 const $=id=>document.getElementById(id);
-const states={tue:{day:2,hour:12,label:"Tuesday, Dec 29 · 12:14 PM",ref:Date.UTC(2026,11,29,17)},return:{day:3,hour:9,label:"Wednesday, Dec 30 · 9:15 AM",ref:Date.UTC(2026,11,30,14),back:true,news:8},fri:{day:5,hour:10,label:"Friday, Jan 1 · 10:02 AM",ref:Date.UTC(2027,0,1,15),complete:true},fallback:{day:null,ref:null},holiday:{day:3,hour:15,label:"Wednesday · 3:15 PM",ref:Date.UTC(2026,11,30,20),holiday:true}};
+const states={tue:{day:2,hour:12,label:"Tuesday, Dec 29 · 12:14 PM",ref:Date.UTC(2026,11,29,17)},return:{day:3,hour:9,label:"Wednesday, Dec 30 · 9:15 AM",ref:Date.UTC(2026,11,30,14),back:true,news:8},fri:{day:5,hour:10,label:"Friday, Jan 1 · 10:02 AM",ref:Date.UTC(2027,0,1,15),complete:true},fallback:{day:null,ref:null},holiday:{day:null,ref:null,holiday:true}};
 function render(){
  const variant=$("concept").value,state=states[$("scenario").value];$("main").className=variant;
  $("welcome").hidden=variant==="before";$("eyebrow").hidden=variant!=="before";$("date").textContent=state.label??"Torah For The Table";
  $("greet").textContent=greeting(state.day===null?null:state,!!state.back);
- const news=state.holiday?"Wishing you a meaningful Yom Tov.":newPublicationsLine(state.news??null);
+ const news=state.holiday?"Holiday wording example: Wishing you a meaningful Yom Tov.":newPublicationsLine(state.news??null);
  $("news").hidden=!news;$("news").textContent=news??"";
  $("count").textContent=state.complete?"37 selections available for Parshas Shemos":"2 selections available for Parshas Shemos";
- $("status").textContent=state.holiday?"Explore the holiday collection as new selections become available.":state.complete?"This week's collection is complete.":variant==="before"?"35 more publications expected. Most selections are targeted for Thursday, December 31 at 8 PM ET.":"35 more publications expected. "+weeklyCadence(state.ref)+" Most are targeted for Thursday, December 31 at 8 PM ET.";
+ $("status").textContent=state.holiday?"Wording-only illustration; the regular Parsha and sample catalogue below are unchanged.":state.complete?"This week's collection is complete.":variant==="before"?"35 more publications expected. Most selections are targeted for Thursday, December 31 at 8 PM ET.":"35 more publications expected. "+weeklyCadence(state.ref)+" Most are targeted for Thursday, December 31 at 8 PM ET.";
 }
+const query = new URLSearchParams(location.search);
+if (["before","integrated","editorial","navy"].includes(query.get("concept"))) $("concept").value=query.get("concept");
+if (Object.hasOwn(states,query.get("scenario"))) $("scenario").value=query.get("scenario");
 $("concept").addEventListener("change", render);$("scenario").addEventListener("change",render);render();
 </script></html>

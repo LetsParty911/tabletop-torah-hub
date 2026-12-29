@@ -473,6 +473,7 @@ function Index() {
   const [collectionCheckedAt, setCollectionCheckedAt] = useState(loaderData.renderedAt ?? Date.now());
   const refreshFailureReported = useRef(false);
   const [staleSince, setStaleSince] = useState<number | null>(null);
+  const [welcomeRefreshFailed, setWelcomeRefreshFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const retryList = () => {
     setRetrying(true);
@@ -518,9 +519,11 @@ function Index() {
         setMissingPublications(latest.missingPublications ?? []);
         setCollectionCheckedAt(Date.now());
         setStaleSince(null);
+        setWelcomeRefreshFailed(!freshKey);
         // Keep the Shabbos this list was first loaded for: a refresh must not move it on.
         rememberWeek({ ...loaderDataRef.current, readingDate: shabbosOf(loaderDataRef.current), refreshFailed: undefined, resources: latest.resources as Resource[], missingPublications: latest.missingPublications ?? [], renderedAt: Date.now() });
       } catch (error) {
+        if (!cancelled) setWelcomeRefreshFailed(true);
         console.error("Failed to refresh current collection", failureKind(error));
         // Once per visit: the list on screen stays usable, so this is not repeated every minute.
         if (!refreshFailureReported.current) {
@@ -567,6 +570,7 @@ function Index() {
     const failed = loaderData.refreshFailed;
     if (!failed) {
       setStaleSince(null);
+      setWelcomeRefreshFailed(false);
       rememberWeek(loaderData);
       return;
     }
@@ -1014,7 +1018,7 @@ function Index() {
               readingDate={readingDate}
               readingKey={currentParshaKey}
               publishedIds={resources.filter(resource => resource.parsha_key?.toLowerCase() === currentParshaKey?.toLowerCase()).map(resource => resource.id)}
-              catalogueFresh={!isFallback && staleSince === null && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection && !isPastReading(readingDate, new Date(loaderData.renderedAt ?? 0))}
+              catalogueFresh={!isFallback && staleSince === null && !welcomeRefreshFailed && !loaderData.refreshFailed && !postShabbos && !!readingDate && !!currentParshaKey && !isYomTovCollection && !isPastReading(readingDate, new Date(collectionCheckedAt))}
               referenceTime={loaderData.renderedAt ?? null}
               holidayCollection={isYomTovCollection}
               yomKippur={isCurrentYomKippur}

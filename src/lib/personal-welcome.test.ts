@@ -32,6 +32,10 @@ describe("private welcome", () => {
     expect(additions(current, makeSnapshot("2026-12-26", "Shemos", ["c"]))).toBeNull();
     expect(mergeSnapshot(current, makeSnapshot("2026-12-26", "Shemos", ["c"])!)).toBeNull();
   });
+  it("rejects calendar-invalid saved weeks", () => {
+    for (const week of ["9999-99-99", "2026-02-29", "2026-04-31"]) expect(makeSnapshot(week, "Shemos", ["a"])).toBeNull();
+    expect(makeSnapshot("2028-02-29", "Shemos", ["a"])).not.toBeNull();
+  });
   it("discards invalid or corrupt storage", () => {
     for (const bad of [null, "{}", "bad", '{"week":"2026-12-26","ids":[1]}']) expect(readSnapshot(bad)).toBeNull();
   });
