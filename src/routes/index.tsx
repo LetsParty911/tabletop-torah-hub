@@ -5,7 +5,7 @@ import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
 import { PersonalWelcome } from "@/components/PersonalWelcome";
-import { weeklyCadence } from "@/lib/personal-welcome";
+import { currentReadingIds, weeklyCadence } from "@/lib/personal-welcome";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -1041,7 +1041,7 @@ function Index() {
             <PersonalWelcome
               readingDate={readingDate}
               readingKey={currentParshaKey}
-              publishedIds={resources.filter(resource => resource.parsha_key?.toLowerCase() === currentParshaKey?.toLowerCase()).map(resource => resource.id)}
+              publishedIds={currentReadingIds(resources, currentParshaKey)}
               catalogueFresh={welcomeCatalogueValidation?.checkedAt === collectionCheckedAt &&
                 welcomeCatalogueValidation.readingDate === readingDate &&
                 welcomeCatalogueValidation.readingKey === currentParshaKey &&

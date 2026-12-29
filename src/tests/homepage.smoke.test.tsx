@@ -1041,6 +1041,23 @@ describe("Concept A integration with homepage loader and actual welcome", () => 
     expect(welcome.compareDocumentPosition(screen.getByRole("heading",{level:1})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole("heading",{level:1})).toHaveLength(1);
   });
+  it("counts a combined week keyed both ways and a spelling variant exactly (F-01)",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.label="Parshas Vayakhel-Pekudei";state.loader.parshaKey="Vayakhel-Pekudei";state.loader.readingDate="2027-03-06";
+    state.loader.resources=[example(1,"Vayakhel-Pekudei"),example(2,"Vayakhel Pekudei"),example(3,"Parshas Vayakhel - Pekudei"),example(4,"Ki Sisa")];
+    window.localStorage.setItem(HISTORY,JSON.stringify({week:"2027-03-06",reading:"vayakhel-pekudei",ids:["example-1"]}));
+    await act(async()=>{render(<Homepage/>);});
+    expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("2 new publications since your last visit.")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids.sort()).toEqual(["example-1","example-2","example-3"]);
+  });
+  it("counts a spelling-variant row as part of this week (F-01)",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.label="Parshas Shemos";state.loader.parshaKey="Shemos";state.loader.readingDate="2027-01-02";
+    state.loader.resources=[example(1,"Shemos"),example(2,"Shemot")];
+    window.localStorage.setItem(HISTORY,JSON.stringify({week:"2027-01-02",reading:"shemos",ids:["example-1"]}));
+    await act(async()=>{render(<Homepage/>);});
+    expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("1 new publication since your last visit.")).toBeTruthy();
+  });
   it("does not announce or persist additions from explicitly failed route data",async()=>{
     setHomepage(false);state.loader.renderedAt=Date.now();state.loader.refreshFailed={failure:"timeout",attempts:2};seed();
     await act(async()=>{render(<Homepage/>);});

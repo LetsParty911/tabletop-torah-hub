@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { additions, greeting, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot } from "./personal-welcome";
+import { additions, currentReadingIds, greeting, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot } from "./personal-welcome";
 
 describe("private welcome", () => {
   it("uses safe fallback for a bad clock", () => {
@@ -38,5 +38,24 @@ describe("private welcome", () => {
   });
   it("discards invalid or corrupt storage", () => {
     for (const bad of [null, "{}", "bad", '{"week":"2026-12-26","ids":[1]}']) expect(readSnapshot(bad)).toBeNull();
+  });
+  it("matches this reading's IDs like the loader: combined week keyed both ways and spelling variants", () => {
+    const rows = [
+      { id: "vp-hyphen", parsha_key: "Vayakhel-Pekudei" },
+      { id: "vp-space", parsha_key: "Vayakhel Pekudei" },
+      { id: "vp-prefix", parsha_key: "Parshas Vayakhel - Pekudei" },
+      { id: "other", parsha_key: "Ki Sisa" },
+      { id: "none", parsha_key: null },
+    ];
+    expect(currentReadingIds(rows, "Vayakhel-Pekudei")).toEqual(["vp-hyphen", "vp-space", "vp-prefix"]);
+    expect(currentReadingIds(rows, "Vayakhel Pekudei")).toEqual(["vp-hyphen", "vp-space", "vp-prefix"]);
+    const spelled = [{ id: "s1", parsha_key: "Shemos" }, { id: "s2", parsha_key: "Shemot" }, { id: "s3", parsha_key: "shemos" }];
+    expect(currentReadingIds(spelled, "Shemos")).toEqual(["s1", "s2", "s3"]);
+    expect(currentReadingIds(spelled, "Shemot")).toEqual(["s1", "s2", "s3"]);
+    expect(currentReadingIds(spelled, null)).toEqual([]);
+    // Exact count: 2 truly new PDFs in a combined week keyed both ways.
+    const before = makeSnapshot("2027-03-06", "Vayakhel-Pekudei", ["vp-hyphen"]);
+    const after = makeSnapshot("2027-03-06", "Vayakhel-Pekudei", currentReadingIds(rows, "Vayakhel-Pekudei"));
+    expect(additions(before, after)).toBe(2);
   });
 });

@@ -1,4 +1,5 @@
 /** Browser-only greeting. Weekly availability is supplied by existing catalogue state. */
+import { toParshaComparableKey, toParshaComparableKeys } from "./parsha-normalize";
 export const HISTORY_KEY = "tftt.welcome.catalogue.v2";
 export function weeklyCadence(reference: number | null): string {
   let day = "";
@@ -68,4 +69,12 @@ export function greeting(clock: ReturnType<typeof localClock>, returning: boolea
 export function newPublicationsLine(count: number | null): string | null {
   if (count === null || count <= 0) return null;
   return count === 1 ? "1 new publication since your last visit." : count + " new publications since your last visit.";
+}
+/** IDs of this reading's publications, matched the same way the homepage loader
+ * groups the collection (comparable keys), so combined weeks and spelling
+ * variants are not undercounted. */
+export function currentReadingIds(resources: readonly { id: string; parsha_key?: string | null }[], readingKey: string | null): string[] {
+  if (!readingKey) return [];
+  const wanted = new Set(toParshaComparableKeys(readingKey));
+  return resources.filter(resource => typeof resource.parsha_key === "string" && wanted.has(toParshaComparableKey(resource.parsha_key))).map(resource => resource.id);
 }
