@@ -21,6 +21,7 @@ Unknown or invalid clock: Welcome! We're glad you're here. / Welcome back! We're
 Known holiday collection: Wishing you a meaningful Yom Tov. (Not a local observance assertion.)
 Same-week new catalogue IDs: 1 new publication since your last visit. / N new publications since your last visit.
 Missing/corrupt storage, cross-week or zero additions: no count.
+Cadence helper (not shown on the homepage since F-02; if used later, a render time more than 15 minutes from now gives the neutral Friday/unknown sentence):
 Sunday–Monday: A new week of Torah begins. Selections usually start arriving Tuesday.
 Tuesday: Our weekly selections usually start arriving on Tuesdays.
 Wednesday: More selections arrive throughout the week, starting Tuesday.

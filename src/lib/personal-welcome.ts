@@ -1,10 +1,14 @@
 /** Browser-only greeting. Weekly availability is supplied by existing catalogue state. */
 import { toParshaComparableKey, toParshaComparableKeys } from "./parsha-normalize";
 export const HISTORY_KEY = "tftt.welcome.catalogue.v2";
-export function weeklyCadence(reference: number | null): string {
+/** Same sanity window as the welcome clock: a render time further than this from now is treated as unknown. */
+export const RENDER_TIME_LIMIT_MS = 15 * 60 * 1000;
+/** Not shown on the homepage since the status copy was restored to main (F-02). Kept guarded:
+ * a cached or old render time (or one in the future) gives the neutral sentence, never another day's. */
+export function weeklyCadence(reference: number | null, now: number = Date.now()): string {
   let day = "";
   try {
-    if (reference !== null && Number.isFinite(reference))
+    if (reference !== null && Number.isFinite(reference) && Number.isFinite(now) && Math.abs(now - reference) <= RENDER_TIME_LIMIT_MS)
       day = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "America/New_York" }).format(reference);
   } catch { /* use normal cadence */ }
   switch (day) {
@@ -50,7 +54,7 @@ export function mergeSnapshot(stored: Snapshot | null, current: Snapshot): Snaps
 export function localClock(now: Date, reference: number | null): { day: number; hour: number; label: string } | null {
   // A timestamp from a trusted server render gives a rough sanity check; no timezone lookup or transmission.
   if (!Number.isFinite(now.getTime()) || reference === null || !Number.isFinite(reference) ||
-      Math.abs(now.getTime() - reference) > 15 * 60 * 1000) return null;
+      Math.abs(now.getTime() - reference) > RENDER_TIME_LIMIT_MS) return null;
   try {
     return { day: now.getDay(), hour: now.getHours(),
       label: now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +

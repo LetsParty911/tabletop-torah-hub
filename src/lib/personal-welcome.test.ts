@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { additions, currentReadingIds, greeting, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot } from "./personal-welcome";
+import { additions, currentReadingIds, greeting, weeklyCadence, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot } from "./personal-welcome";
 
 describe("private welcome", () => {
   it("uses safe fallback for a bad clock", () => {
@@ -57,5 +57,15 @@ describe("private welcome", () => {
     const before = makeSnapshot("2027-03-06", "Vayakhel-Pekudei", ["vp-hyphen"]);
     const after = makeSnapshot("2027-03-06", "Vayakhel-Pekudei", currentReadingIds(rows, "Vayakhel-Pekudei"));
     expect(additions(before, after)).toBe(2);
+  });
+  it("cadence falls back to the neutral sentence when the render time is stale or implausible (F-04)", () => {
+    const neutral = "New selections usually arrive from Tuesday.";
+    const tuesday = Date.parse("2026-12-29T15:00:00Z"); // Tuesday 10:00 AM New York
+    expect(weeklyCadence(tuesday, tuesday + 5 * 60_000)).toBe("Our weekly selections usually start arriving on Tuesdays.");
+    expect(weeklyCadence(tuesday, tuesday + 25 * 60 * 60_000)).toBe(neutral); // 25 hours old, page seen on Wednesday
+    expect(weeklyCadence(tuesday, tuesday + 16 * 60_000)).toBe(neutral);
+    expect(weeklyCadence(tuesday + 60 * 60_000, tuesday)).toBe(neutral); // render time in the future
+    expect(weeklyCadence(null, tuesday)).toBe(neutral);
+    expect(weeklyCadence(Number.NaN, tuesday)).toBe(neutral);
   });
 });
