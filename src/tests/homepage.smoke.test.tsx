@@ -85,7 +85,7 @@ vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: 
 
 import { Route } from "../routes/index";
 import { requestPersonalView } from "@/lib/weekly-navigation";
-import { listHomepageWeek } from "@/integrations/supabase/api.functions";
+import { getThursdayProgress, listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -1104,5 +1104,80 @@ describe("Concept A integration with homepage loader and actual welcome", () => 
     expect(screen.getByRole("heading",{level:1}).textContent).toContain("Noach");
     expect(screen.getAllByRole("link",{name:"Open PDF"}).length).toBeGreaterThan(0);
     expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+  });
+});
+
+// Captured by rendering these exact cases with main (ccff9cbb) homepage code, 30 Dec 2026.
+const MAIN_STATUS_COPY: Record<string, Record<string, string | null>> = {
+  "before release": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": "Most selections are targeted for Thursday, October 22 at 8 PM ET.",
+    "complete": null
+  },
+  "after release": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": "1 more publication expected. Updated throughout the week. Additional selections will appear as they become available.",
+    "complete": null
+  },
+  "fallback": {
+    "eyebrow": "Latest Available Collection",
+    "h1": "Parshas Noach — Weekly Divrei Torah",
+    "fallback": "Coming next: Parshas Lech-Lecha. Divrei Torah are being prepared and will appear as they are published. Full collection targeted for Thursday, October 22 at 8 PM ET.",
+    "upcoming": null,
+    "complete": null
+  },
+  "Yom Tov fallback": {
+    "eyebrow": "Latest Available Collection",
+    "h1": "Parshas Ha'azinu — Weekly Divrei Torah",
+    "fallback": "Coming next: Sukkos. Divrei Torah are being prepared and will appear as they are published. Full collection targeted for Thursday, September 24 at 8 PM ET.",
+    "upcoming": null,
+    "complete": null
+  },
+  "complete": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": null,
+    "complete": "This week's collection is complete."
+  }
+};
+describe("existing homepage status copy is unchanged by the welcome (F-02 copy snapshots)", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const copy = () => {
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const section = h1.closest("section")!;
+    const pick = (label: string) => section.querySelector(`[aria-label="${label}"]`)?.textContent ?? null;
+    return {
+      eyebrow: h1.previousElementSibling?.textContent ?? null,
+      h1: h1.textContent,
+      fallback: [...section.querySelectorAll("p")].find(p => p.textContent?.startsWith("Coming next:"))?.textContent ?? null,
+      upcoming: pick("Upcoming Divrei Torah"),
+      complete: pick("Weekly collection status"),
+    };
+  };
+  let visibility: { mockRestore: () => void } | null = null;
+  beforeEach(() => { visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden"); });
+  afterEach(() => { visibility?.mockRestore(); });
+  const cases: Array<[string, () => void]> = [
+    ["before release", () => { setHomepage(false); state.loader.progressFillStep = null; state.loader.renderedAt = at("2026-10-20T12:00:00-04:00"); }],
+    ["after release", () => { setHomepage(false); state.loader.progressFillStep = null; state.loader.missingPublications = ["Toras Avigdor"]; state.loader.renderedAt = at("2026-10-23T10:00:00-04:00"); }],
+    ["fallback", () => { setHomepage(true); state.loader.progressFillStep = null; state.loader.renderedAt = at("2026-10-20T12:00:00-04:00"); }],
+    ["Yom Tov fallback", () => {
+      setHomepage(true); state.loader.progressFillStep = null;
+      Object.assign(state.loader, { label: "Sukkos", parshaKey: "Sukkos", readingDate: "2026-09-26", fallbackParshaLabel: "Parshas Ha'azinu", fallbackParshaKey: "Ha'azinu", resources: [1, 2].map(n => example(n, "Ha'azinu")), renderedAt: at("2026-09-22T12:00:00-04:00") });
+    }],
+    ["complete", () => {
+      setHomepage(false); state.loader.progressFillStep = 100; state.loader.progressEta = "2026-10-22T20:00:00-04:00"; state.loader.renderedAt = at("2026-10-23T10:00:00-04:00");
+      vi.mocked(getThursdayProgress).mockResolvedValueOnce({ fillStep: 100, eta: "2026-10-22T20:00:00-04:00" } as any);
+    }],
+  ];
+  it.each(cases)("%s", async (name, arrange) => {
+    arrange();
+    await act(async () => { render(<Homepage />); });
+    expect(copy()).toEqual(MAIN_STATUS_COPY[name]);
   });
 });

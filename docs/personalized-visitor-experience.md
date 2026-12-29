@@ -26,10 +26,10 @@ Tuesday: Our weekly selections usually start arriving on Tuesdays.
 Wednesday: More selections arrive throughout the week, starting Tuesday.
 Thursday: Selections usually arrive from Tuesday through Thursday.
 Friday / unknown: New selections usually arrive from Tuesday.
-The existing status states the dated target in ET, continued additions, or verified completion. No cadence promise for holiday collections.
+The existing status text, eyebrow and fallback target sentence are unchanged from main (owner decision, 29 Dec 2026: no copy changes). The welcome only adds the greeting, date and new-publications line above them.
 
 ## Alternatives
-A — Integrated greeting (recommended): centered warm serif line and subtle date replaces redundant eyebrow; uses existing status.
+A — Integrated greeting (recommended): centered warm serif line and subtle date above the existing eyebrow; uses existing status.
 B — Editorial band: left-aligned text and a gold rule, more editorial presence but more height.
 C — Navy welcome: high contrast and warm premium appearance, but competes with the existing navy announcement and introduction.
 Prefer A for mobile discovery. No new navigation, floating banners or calls to action.

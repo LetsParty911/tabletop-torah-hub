@@ -5,7 +5,7 @@ import { BUILD_ID } from "@/lib/site-freshness";
 import { activeSeasonalTopics, keepSeasonalHomepageResource, seasonalTopic } from "@/lib/seasonal-homepage";
 import { collectionDisplayTitle } from "@/lib/collection-title";
 import { PersonalWelcome } from "@/components/PersonalWelcome";
-import { currentReadingIds, weeklyCadence } from "@/lib/personal-welcome";
+import { currentReadingIds } from "@/lib/personal-welcome";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -1050,9 +1050,9 @@ function Index() {
               holidayCollection={isYomTovCollection}
               yomKippur={isCurrentYomKippur}
             />
-            {(hasAvailableFallback || isCurrentYomKippur || resources.length === 0) && <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
-              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : "Upcoming Parsha"}
-            </p>}
+            <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
+              {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
+            </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
                 ? `${availableEditionLabel} — Weekly Divrei Torah`
@@ -1099,7 +1099,7 @@ function Index() {
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
-                  ? `Coming next: ${currentLabel}. Divrei Torah are being prepared and will appear as they are published.${beforeRelease && !isYomTovCollection ? ` ${weeklyCadence(loaderData.renderedAt ?? null)} Most are targeted for ${releaseDateLabel} at 8 PM ET.` : ""}`
+                  ? `Coming next: ${currentLabel}. Divrei Torah are being prepared and will appear as they are published.${beforeRelease ? ` Full collection targeted for ${releaseDateLabel} at 8 PM ET.` : ""}`
                   : postShabbos
                     ? "These Torah sheets remain available to read or print."
                     : "New Divrei Torah will appear here as soon as they are published."}
@@ -1119,7 +1119,7 @@ function Index() {
                   <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
                 )}
                 {beforeRelease ? (
-                  <>{weeklyCadence(loaderData.renderedAt ?? null)} Most are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
+                  <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
                 ) : (
                   <span className={expectedPublicationCount > 0 ? "hidden sm:inline" : undefined}>Updated throughout the week. Additional selections will appear as they become available.</span>
                 )}
