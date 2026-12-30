@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Download } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
@@ -19,6 +19,12 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
   const [help, setHelp] = useState<string | null>(null);
+  const helpId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeHelp = () => {
+    setHelp(null);
+    trigger.current?.focus();
+  };
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -48,12 +54,21 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
     <div
       className={
         compact
-          ? "relative ml-auto shrink-0 md:ml-0"
+          ? "ml-auto max-w-full shrink-0 lg:relative lg:ml-0"
           : "flex flex-col items-center gap-2 text-center"
       }
+      onKeyDown={(event) => {
+        if (help && event.key === "Escape") {
+          event.stopPropagation();
+          closeHelp();
+        }
+      }}
     >
       <button
+        ref={trigger}
         type="button"
+        aria-expanded={deferred ? undefined : help !== null}
+        aria-controls={help ? helpId : undefined}
         onClick={async () => {
           if (!deferred) {
             setHelp((current) => (current ? null : installSteps()));
@@ -70,25 +85,31 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
         }}
         className={
           compact
-            ? "inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full bg-[#D4AF37] px-3 text-xs font-bold text-[#09213C] shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A365D]"
-            : "inline-flex items-center gap-1.5 rounded-full border-2 border-[#D4AF37] bg-[#1A365D] px-4 py-2 text-sm font-semibold text-[#FAF6EC] shadow-lg shadow-black/30 ring-1 ring-black/10 transition-transform hover:scale-[1.03] hover:bg-[#22406F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+            ? "inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#14243B] bg-white px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#14243B] shadow-sm transition-colors hover:bg-[#E9EEF3] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-white max-[359px]:max-w-[6rem]"
+            : "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border-2 border-[#D4AF37] bg-[#1A365D] px-4 py-2 text-sm font-semibold text-[#FAF6EC] shadow-lg shadow-black/30 ring-1 ring-black/10 transition-transform hover:scale-[1.03] hover:bg-[#22406F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
         }
       >
-        <Download className={compact ? "h-4 w-4" : "h-4 w-4 text-[#D4AF37]"} aria-hidden="true" />
-        {compact ? "Install App" : "Add to Home Screen"}
+        <Download className={compact ? "h-4 w-4 shrink-0" : "h-4 w-4 shrink-0 text-[#D4AF37]"} aria-hidden="true" />
+        <span className="min-w-0">{compact ? "Install App" : "Add to Home Screen"}</span>
       </button>
       {help && (
-        <p
-          role="status"
-          onClick={() => setHelp(null)}
+        <div
+          id={helpId}
           className={
             compact
-              ? "absolute right-0 top-11 z-50 w-64 rounded-lg border border-accent/40 bg-background p-3 text-sm text-foreground shadow-lg"
+              ? "absolute inset-x-3 top-full z-50 mt-1 rounded-lg border border-accent/40 bg-background p-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-64 lg:right-0"
               : "max-w-sm text-sm text-foreground"
           }
         >
-          {help}
-        </p>
+          <p role="status">{help}</p>
+          <button
+            type="button"
+            onClick={closeHelp}
+            className="mt-1 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Done
+          </button>
+        </div>
       )}
     </div>
   );
