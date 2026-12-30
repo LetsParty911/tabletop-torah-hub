@@ -109,3 +109,19 @@ export function installSteps(userAgent: string, touchPoints: number) {
   if (/Android/.test(userAgent)) return 'Open this site in Chrome. Open the browser menu, then tap “Install app” or “Add to Home screen”.';
   return 'Open your browser menu and look for “Install” or “Add to Dock”. If installation is unavailable, bookmark this page.';
 }
+/** Ingest adapter: preserve R4 report vocabulary while retaining Option A controller events. */
+export function canonicalInstallMetadata(value: Record<string, unknown>): Record<string, unknown> | null {
+  const aliases: Record<string, string> = {
+    cta_click: "click", button_click: "click", instructions_shown: "instructions_open", installed: "browser_installed",
+    click: "click", instructions_open: "instructions_open", browser_installed: "browser_installed",
+    prompt_shown: "prompt_shown", prompt_accepted: "prompt_accepted", prompt_dismissed: "prompt_dismissed",
+    prompt_error: "prompt_error", opened_from_app: "opened_from_app",
+  };
+  if (typeof value.action !== "string" || !Object.hasOwn(aliases, value.action)) return null;
+  const out: Record<string, unknown> = { action: aliases[value.action] };
+  if (value.placement === "header") out.placement = "header";
+  else if (value.placement === "signup" || value.placement === "homepage") out.placement = "homepage";
+  if (value.mode === "native_prompt" || value.mode === "instructions") out.mode = value.mode;
+  if (value.variant === "navy_a" || value.variant === "white_navy_a") out.variant = value.variant;
+  return out;
+}

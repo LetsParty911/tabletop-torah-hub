@@ -80,3 +80,34 @@ describe('bundle ingestion persistence contract with isolated storage', () => {
     expect(mocks.persisted.get('reorder-1')).toMatchObject({ event_name: 'my_table_reorder', publication_id: null, metadata: { direction: 'up' } });
   });
 });
+describe('install and calendar ingestion with isolated storage', () => {
+  it('normalizes compatible event families, rejects invalid action claims and deduplicates retries', async () => {
+    mocks.persisted.clear();
+    mocks.upsert.mockImplementation(async (rows: Record<string, unknown>[], options: unknown) => {
+      expect(options).toEqual({ onConflict: 'event_id', ignoreDuplicates: true });
+      for (const row of rows) if (!mocks.persisted.has(String(row.event_id))) mocks.persisted.set(String(row.event_id), row);
+      return { error: null };
+    });
+    const base = { visitor_id: 'test-browser', session_id: 'test-session', path: '/' };
+    const events = [
+      { ...base, event_id: 'install-click', event_name: 'app_install', metadata: { action: 'button_click', placement: 'signup', email: 'synthetic@example.invalid' } },
+      { ...base, event_id: 'install-accepted', event_name: 'app_install', metadata: { action: 'prompt_accepted' } },
+      { ...base, event_id: 'install-complete', event_name: 'app_install', metadata: { action: 'installed' } },
+      { ...base, event_id: 'calendar-old', event_name: 'calendar_reminder', metadata: { action: 'request', method: 'ics', placement: 'engagement_reminder' } },
+      { ...base, event_id: 'calendar-new', event_name: 'calendar_reminder', metadata: { action: 'provider_click', provider: 'google', placement: 'homepage' } },
+      { ...base, event_id: 'calendar-invalid', event_name: 'calendar_reminder', metadata: { action: 'saved', provider: 'google', placement: 'homepage' } },
+      { ...base, event_id: 'install-invalid', event_name: 'app_install', metadata: { action: 'manual_completed' } },
+    ];
+    const handler = mocks.handler!;
+    for (let retry = 0; retry < 2; retry++) {
+      const response = await handler({ request: new Request('https://example.test/api/events', { method: 'POST', body: JSON.stringify({ events }) }) });
+      expect(response.status).toBe(204);
+    }
+    expect(mocks.persisted.size).toBe(5);
+    expect(mocks.persisted.get('install-click')?.metadata).toEqual({ action: 'click', placement: 'homepage' });
+    expect(mocks.persisted.get('install-accepted')?.metadata).toEqual({ action: 'prompt_accepted' });
+    expect(mocks.persisted.get('install-complete')?.metadata).toEqual({ action: 'browser_installed' });
+    expect(mocks.persisted.get('calendar-old')?.metadata).toEqual({ action: 'request', placement: 'pdf_return', provider: 'ics' });
+    expect(mocks.persisted.get('calendar-new')?.metadata).toEqual({ action: 'request', placement: 'homepage', provider: 'google' });
+  });
+});

@@ -50,3 +50,15 @@ visitor notifications.
   automated test, unknown).
 - Download request logs (`download_events`) and raw `page_views` are request
   logs, not visitor counts.
+
+## Engaged alerts (candidate R4)
+
+Only the two qualified confidence labels (likely_human and high_confidence_human)
+may enter the engaged-reader outbox; missing or uncertain classifications are
+not eligible. Feature-only actions do not establish reading intent. A PDF click
+or request is described as a request, not proof of rendering or saving.
+
+The production Supabase direct HTTP webhook is a distinct delivery path and does
+not yet share this candidate gate. Do not enable a second sender or infer that
+changing this helper protects that webhook. A coordinated cutover requires a
+reviewed bounded-session maturity delay, idempotency and explicit owner approval.

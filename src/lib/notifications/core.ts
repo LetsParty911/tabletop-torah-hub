@@ -136,18 +136,21 @@ export function engagedEligible(row: EngagedRow, confidence: Confidence | null):
   if (row.is_internal) return { ok: false, reason: "internal" };
   const ev = row.trigger_event_name ?? "";
   if (!DELIBERATE_EVENTS.has(ev)) return { ok: false, reason: "not_deliberate" };
-  if (confidence === "suspected_automation" || confidence === "internal_test") return { ok: false, reason: confidence };
+  // Match the qualified-reader report. Uncertain bursts/scans and missing
+  // evidence must not create a qualified-reader alert.
+  if (confidence !== "likely_human" && confidence !== "high_confidence_human")
+    return { ok: false, reason: confidence ?? "missing_classification" };
   return { ok: true, reason: "ok" };
 }
 
 const ACTION: Record<string, string> = {
-  download: "Downloaded a PDF", publication_click: "Selected a publication", filter_change: "Changed a filter",
+  download: "Requested a PDF download", publication_click: "Selected a publication", filter_change: "Changed a filter",
   search: "Searched", share_click: "Clicked share", signup: "Signed up", print_click: "Clicked print",
   chooser_select: "Used the chooser", recommendation_click: "Clicked a recommendation",
   my_table_add: "Added to My Table", my_table_remove: "Removed from My Table", my_table_open: "Opened My Table",
 };
 export function actionLabel(row: EngagedRow): string {
-  if (row.trigger_event_name === "publication_click" && row.trigger_action === "open_pdf") return "Opened a PDF";
+  if (row.trigger_event_name === "publication_click" && row.trigger_action === "open_pdf") return "Requested to open a PDF";
   return ACTION[row.trigger_event_name ?? ""] ?? String(row.trigger_event_name);
 }
 const loc = (r: EngagedRow) => [r.city, r.region, r.country].filter(Boolean).join(", ") || "Location unknown";

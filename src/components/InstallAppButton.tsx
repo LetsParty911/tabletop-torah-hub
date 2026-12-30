@@ -1,15 +1,21 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Download } from "lucide-react";
+import { trackFp } from "@/lib/first-party-analytics";
 import { createInstallController, installSteps, type InstallPrompt } from "@/lib/pwa-install-controller";
 
 type BeforeInstallPromptEvent = Event & InstallPrompt;
 const Context = createContext<ReturnType<typeof createInstallController> | null>(null);
 
 /** Own browser listeners once across the header and signup placements.
- * Do not wire telemetry until the separate analytics contract is verified.
+ * P16/R5: telemetry wired to the R4 ingest contract (app_install); requires
+ * labeled guest emission verification before release.
  */
 export function InstallAppProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const [controller] = useState(() => createInstallController(() => {}));
+  const [controller] = useState(() =>
+    createInstallController((metadata) => {
+      trackFp("app_install", { metadata });
+    }),
+  );
   useEffect(() => {
     if (!enabled) return;
     const media = window.matchMedia?.("(display-mode: standalone)");

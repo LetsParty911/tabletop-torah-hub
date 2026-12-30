@@ -51,6 +51,33 @@ describe("engaged-reader alerts", () => {
     expect(String(alerts()[0])).toContain("long");
   });
 
+  it("excludes impossible publication bursts and missing evidence, preserves real reader actions", async () => {
+    const burst = (sid: string, count: number, span: number) =>
+      Array.from({length: count}, (_, i) => event(sid, START + Math.floor(i * span / (count - 1)), {
+        event_name: "publication_click", metadata: {action: "open_pdf", action_id: "12345678-1234-1234-1234-" + String(i).padStart(12, "0")},
+      }));
+    const q = (sid: string, offset: number, trigger: string = "publication_click") =>
+      ({...queued(sid, START+offset), trigger_event_name: trigger});
+    use([
+      ...burst("beijing-fixture",25,1773), ...burst("shanghai-fixture",48,2103),
+      event("real-israel", START+10000, {event_name:"publication_click", country:"IL", city:null, region:null}),
+      event("real-israel", START+10001, {event_name:"human_signal", country:"IL", city:null, region:null}),
+      event("install-only", START+11000, {event_name:"app_install"}),
+      event("calendar-only", START+12000, {event_name:"calendar_reminder"}),
+      ...Array.from({length:30}, (_,i)=>event("retry-reader", START+13000+i*10, {event_name:"publication_click",metadata:{action:"open_pdf",action_id:"12345678-1234-1234-1234-000000000001"}})),
+    ], [q("beijing-fixture",2000),q("shanghai-fixture",3000),q("real-israel",10000),q("install-only",11000,"app_install"),q("calendar-only",12000,"calendar_reminder"),q("retry-reader",14000),q("missing",15000)]);
+    await expect(ingestEngaged()).resolves.toEqual({scanned:7,queued:2,excluded:5});
+    expect(alerts().join(" ")).toContain("real-israel");
+    expect(alerts().join(" ")).toContain("retry-reader");
+    expect(alerts().join(" ")).not.toContain("beijing");
+    expect(alerts().join(" ")).not.toContain("shanghai");
+    // The existing fake records upserts without applying them to its tables.
+    const cursor = db.upserts.findLast(item => item.table === "notification_schedule_state");
+    expect(cursor?.row).toMatchObject({key:"engaged_ingest_cursor",value:iso(START+15000)});
+    db.tables.notification_schedule_state = [cursor!.row as FakeRow];
+    await expect(ingestEngaged()).resolves.toEqual({scanned:0,queued:0,excluded:0});
+  });
+
   it("queues nothing and keeps its place when the visit events cannot all be read", async () => {
     use(long, [queued("long", START + 2000)]);
     db.fail = (query) => (query.table === "analytics_events" && query.from === 1000 ? { message: "statement timeout" } : null);
