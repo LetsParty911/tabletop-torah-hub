@@ -44,12 +44,12 @@ describe("abuse IP denial response", () => {
   });
 });
 
-describe("early Henrico abuse IP denial", () => {
-  it.each(["47.253.4.207", "47.253.152.120"] )("denies %s on pages and APIs", (ip) => {
+describe("early exact-IP abuse denial", () => {
+  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207"] )("denies %s on pages and APIs", (ip) => {
     for (const path of ["/", "/api/events", "/_serverFn/action", "/admin"]) {
       for (const method of ["GET", "HEAD", "POST"]) {
         const result = checkCountryBlock(new Request("https://example.test" + path, {
-          method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "US" },
+          method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "CN", "user-agent": "arbitrary browser" },
         }));
         expect(result?.status).toBe(403);
         expect(result?.headers.get("cache-control")).toContain("no-store");
