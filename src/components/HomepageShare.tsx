@@ -27,8 +27,8 @@ export function HomepageShare({ onWhatsApp }: { onWhatsApp: () => void }) {
       <h2 id="homepage-share-heading" className="font-serif text-2xl font-bold text-primary">Be a Friend. Tell a Friend.</h2>
       <p className="mt-2 text-sm font-semibold text-accent-readable">Help make another Shabbos table better!</p>
       <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">Share Torah For The Table with family and friends. Fresh selections every Thursday.</p>
-      <div className="mx-auto mt-4 flex max-w-lg flex-col justify-center gap-3 sm:flex-row">
-        <Button asChild className="min-h-11"><a href={homepageWhatsAppHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}><Share2 aria-hidden="true" />Share on WhatsApp</a></Button>
+      <div className="mx-auto mt-4 flex max-w-lg flex-col items-center justify-center gap-3 sm:flex-row">
+        <a href={homepageWhatsAppHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#075E54] px-4 text-sm font-semibold text-white hover:bg-[#064a42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Share2 className="h-4 w-4" aria-hidden="true" />Share on WhatsApp</a>
         <Button variant="outline" className="min-h-11" onClick={copyLink} disabled={status === "copying"}><Copy aria-hidden="true" />{status === "copying" ? "Copying…" : "Copy Website Link"}</Button>
       </div>
       <p role="status" aria-live="polite" className="mt-2 min-h-6 text-sm text-accent-readable">{status === "copied" ? "Link copied!" : status === "failed" ? "Couldn’t copy automatically. Select the link below and copy it." : ""}</p>
