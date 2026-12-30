@@ -453,9 +453,9 @@ function SiteNav() {
       className="sticky top-0 z-40 border-b border-accent/20 bg-background sm:bg-background/95 sm:backdrop-blur-sm"
     >
       <nav aria-label="Primary" className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 sm:gap-3 md:py-2.5">
-          <Link to="/" aria-label="Torah For The Table — home" className="min-w-24 max-w-[190px] flex-1 sm:max-w-[205px] lg:flex-none">
-            <SiteLogoHorizontal className="!w-full" />
+        <div className="flex items-center justify-between gap-1 py-1.5 sm:gap-3 md:py-2.5">
+          <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
+            <SiteLogoHorizontal className="max-sm:!w-[190px]" />
           </Link>
 
           <InstallAppButton compact />
@@ -519,7 +519,9 @@ function SiteNav() {
                 <Menu className="h-4 w-4" aria-hidden="true" />
               )}
             </span>
-            <span className="text-xs font-semibold">{mobileOpen ? "Close" : "Menu"}</span>
+            <span className="text-xs font-semibold max-[359px]:sr-only">
+              {mobileOpen ? "Close" : "Menu"}
+            </span>
           </Button>
         </div>
 

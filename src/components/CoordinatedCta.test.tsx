@@ -5,7 +5,10 @@ import { InstallAppButton, InstallAppProvider } from "./InstallAppButton";
 import { AddToCalendarButton } from "./AddToCalendarButton";
 
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: false })),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -22,7 +25,9 @@ function fakePrompt(outcome: "accepted" | "dismissed") {
     prompt: vi.fn(async () => {}),
     userChoice: Promise.resolve({ outcome }),
   });
-  act(() => { window.dispatchEvent(event); });
+  act(() => {
+    window.dispatchEvent(event);
+  });
   return event;
 }
 
@@ -137,7 +142,9 @@ describe("coordinated Option A Thursday reminder", () => {
     expect(summary.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // jsdom does not validate native keyboard activation; inspect the actual destinations.
     details.open = true;
-    const google = details.querySelector<HTMLAnchorElement>("a[href^='https://calendar.google.com/']")!;
+    const google = details.querySelector<HTMLAnchorElement>(
+      "a[href^='https://calendar.google.com/']",
+    )!;
     const href = new URL(google.href);
     expect(href.searchParams.get("dates")).toBe("20261231T090000/20261231T091500");
     expect(href.searchParams.get("ctz")).toBe("America/New_York");
