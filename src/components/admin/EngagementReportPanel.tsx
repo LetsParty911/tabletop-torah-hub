@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { adminEngagementReport } from "@/integrations/supabase/admin-analytics-canonical";
+import { useEngagementReportLoader, type EngagementReportData } from "@/lib/engagement-report-loader";
+import { percentChange } from "@/lib/analytics-display-extras";
 import type { WindowSummary } from "@/lib/engagement-report";
 
-type Data = Awaited<ReturnType<typeof adminEngagementReport>>;
+type Data = EngagementReportData;
 
 const METRICS: Array<[string, (s: WindowSummary) => number]> = [
   ["Unique human visitors", (s) => s.visitors],
@@ -28,7 +29,7 @@ function Table({ head, rows }: { head: string[]; rows: Array<Array<string | numb
         <thead className="text-xs text-muted-foreground">
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={i ? "px-2 py-1 text-right" : "py-1"}>
+              <th key={h} className={i ? "px-2 py-1 text-right" : "sticky left-0 z-10 bg-background py-1 pr-2"}>
                 {h}
               </th>
             ))}
@@ -40,7 +41,7 @@ function Table({ head, rows }: { head: string[]; rows: Array<Array<string | numb
               {row.map((cell, i) => (
                 <td
                   key={i}
-                  className={i ? "px-2 py-1 text-right tabular-nums" : "break-words py-1"}
+                  className={i ? "px-2 py-1 text-right tabular-nums" : "sticky left-0 z-10 max-w-[45vw] break-words bg-background py-1 pr-2 sm:max-w-none"}
                 >
                   {cell}
                 </td>
@@ -68,17 +69,25 @@ export default function EngagementReportPanel({ accessToken }: { accessToken: st
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  const loadShared = useEngagementReportLoader(accessToken);
+
+  async function load(refresh = false) {
     setLoading(true);
     setError(null);
     try {
-      setData(await adminEngagementReport({ data: { accessToken } }));
+      setData(await loadShared(refresh));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the report.");
     } finally {
       setLoading(false);
     }
   }
+
+  // Loads by itself; the button only refreshes.
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken]);
 
   const week = data?.comparisons.find((c) => c.id === "week")?.currentSummary;
 
@@ -95,10 +104,10 @@ export default function EngagementReportPanel({ accessToken }: { accessToken: st
           className="mt-2"
           size="sm"
           variant="outline"
-          onClick={() => void load()}
+          onClick={() => void load(true)}
           disabled={loading}
         >
-          {loading ? "Loading…" : data ? "Refresh report" : "Load report"}
+          {loading ? "Loading…" : "Refresh report"}
         </Button>
         {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       </div>
@@ -138,11 +147,12 @@ export default function EngagementReportPanel({ accessToken }: { accessToken: st
             <div key={comparison.id}>
               <Heading>{comparison.label}</Heading>
               <Table
-                head={["Measure", "Now", "Before"]}
+                head={["Measure", "Now", "Before", "Change"]}
                 rows={METRICS.map(([label, pick]) => [
                   label,
                   pick(comparison.currentSummary),
                   pick(comparison.previousSummary),
+                  percentChange(pick(comparison.currentSummary), pick(comparison.previousSummary)) ?? "—",
                 ])}
               />
             </div>

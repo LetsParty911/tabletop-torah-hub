@@ -275,3 +275,17 @@
     outline-offset: 2px;
   }
 }
+
+/* P18: admin analytics tables on phones keep the row name in view while the
+   numbers scroll sideways. Admin page only (scoped to .analytics-report). */
+@media (max-width: 639px) {
+  .analytics-report table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--background);
+    max-width: 45vw;
+    overflow-wrap: anywhere;
+    box-shadow: 1px 0 0 var(--border);
+  }
+}

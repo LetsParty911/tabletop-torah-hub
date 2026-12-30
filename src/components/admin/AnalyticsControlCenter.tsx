@@ -3,6 +3,7 @@ import PlausibleOverview from "@/components/admin/PlausibleOverview";
 import BlockedVisitsSection from "@/components/admin/BlockedVisitsSection";
 import { formatCountRate, shouldShowRate } from "@/lib/admin-analytics-display";
 import { CONFIDENCE_LABELS } from "@/lib/traffic-confidence";
+import { groupSearchTerms, seriesAddsInfo } from "@/lib/analytics-display-extras";
 
 export type ReportData = Awaited<ReturnType<typeof adminAnalyticsReport>>;
 
@@ -17,9 +18,21 @@ export function etTime(iso: string | null | undefined) {
 }
 function delta(cur: number, prev: number | undefined) {
   if (prev === undefined) return "";
-  if (prev < 10) return `prior ${prev}`;
+  if (prev < 10) return `before: ${prev}`;
   const d = Math.round(((cur - prev) / prev) * 100);
-  return `${d >= 0 ? "+" : ""}${d}% vs prior`;
+  return `${d >= 0 ? "+" : ""}${d}% vs before`;
+}
+
+/** Says in plain words what the "% vs before" figures compare with. */
+export function comparisonSentence(data: Pick<ReportData, "comparisonWindow" | "comparisonBasis">): string {
+  const basis = data.comparisonBasis as { available?: boolean; basis?: string; baseline?: string | null } | null | undefined;
+  const w = data.comparisonWindow;
+  if (!w) return "No earlier period to compare with yet.";
+  const span = `${etTime(w.start)} – ${etTime(w.end)} ET`;
+  if (basis?.basis && basis.basis !== "immediately_preceding_equal_period") {
+    return `“vs before” compares with the same elapsed time of the previous collection${basis.baseline ? ` (${basis.baseline})` : ""}: ${span}.`;
+  }
+  return `“vs before” compares with the period just before this one, the same length: ${span}.`;
 }
 
 export function Kpi({ label, value, note }: { label: string; value: string | number; note?: string }) {
@@ -40,15 +53,18 @@ export function ownerSentence(data: ReportData) {
 export function KpiRow({ data }: { data: ReportData }) {
   const h = data.report.overview.headline;
   const p = data.comparisonHeadline;
-  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-    <Kpi label="Likely-human visitors" value={h.visitors} note={delta(h.visitors, p?.visitors)} />
-    <Kpi label="Visits" value={h.sessions} note={delta(h.sessions, p?.sessions)} />
-    <Kpi label="Pageviews" value={h.pageviews} note={delta(h.pageviews, p?.pageviews)} />
-    <Kpi label="Counted PDF attempted opens" value={h.countedPdfOpens} note={delta(h.countedPdfOpens, p?.countedPdfOpens)} />
-    <Kpi label="PDF attempted-open rate" value={formatCountRate(h.pdfOpenSessions, h.sessions).split(" · ")[0]!} note="visits with an attempted open, not confirmed transfer" />
-    <Kpi label="Avg engaged time" value={secs(h.averageEngagedSeconds)} note={`median ${secs(h.medianEngagedSeconds)}`} />
-    <Kpi label="New / returning" value={`${h.newVisitors} / ${h.returningVisitors}`} note={`Returning share: ${formatCountRate(h.returningVisitors, h.visitors)}`} />
-    <Kpi label="Seen in last 5 min" value={data.report.overview.recency.activeLast5Min} note={`${data.report.overview.recency.activeLast30Min} in last 30 min; not verified online now`} />
+  return <div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <Kpi label="Readers" value={h.visitors} note={delta(h.visitors, p?.visitors)} />
+      <Kpi label="Visits" value={h.sessions} note={delta(h.sessions, p?.sessions)} />
+      <Kpi label="Pages viewed" value={h.pageviews} note={delta(h.pageviews, p?.pageviews)} />
+      <Kpi label="PDFs opened" value={h.countedPdfOpens} note={delta(h.countedPdfOpens, p?.countedPdfOpens)} />
+      <Kpi label="PDF open rate" value={formatCountRate(h.pdfOpenSessions, h.sessions).split(" · ")[0]!} note="of visits opened a PDF" />
+      <Kpi label="Avg time engaged" value={secs(h.averageEngagedSeconds)} note={`median ${secs(h.medianEngagedSeconds)}`} />
+      <Kpi label="New / returning" value={`${h.newVisitors} / ${h.returningVisitors}`} note={`${formatCountRate(h.returningVisitors, h.visitors)} returning`} />
+      <Kpi label="Active in last 5 min" value={data.report.overview.recency.activeLast5Min} note={`${data.report.overview.recency.activeLast30Min} in last 30 min`} />
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">{comparisonSentence(data)} Readers = likely-human browsers; PDFs opened = Open PDF clicks and download requests (attempts, not confirmed reads).</p>
   </div>;
 }
 
@@ -153,21 +169,23 @@ export function SupportingTables({ data }: { data: ReportData }) {
 
 export default function AnalyticsControlCenter({ data, accessToken }: { data: ReportData; accessToken: string }) {
   const pubs = data.report.pdfAccess.byPublication.slice(0, 12);
+  const showSeries = seriesAddsInfo(pubs.map((p) => ({ title: p.title, series: p.series })));
+  const searches = groupSearchTerms(data.report.searches);
   return <div className="space-y-8">
     <p className="rounded-md bg-muted/50 p-3 text-sm">{ownerSentence(data)}</p>
     <KpiRow data={data} />
     <RecentVisitors data={data} />
     <section>
       <h3 className="font-serif text-lg font-semibold text-primary">Publications</h3>
-      <p className="text-xs text-muted-foreground">Ranked by counted PDF attempted opens (human-qualified, no per-visitor limit).</p>
-      {pubs.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No counted PDF attempted opens.</p> :
-        <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead className="text-muted-foreground"><tr><th className="py-1">Publication</th><th>Series</th><th>Parsha</th><th>Attempted opens</th><th>Visitors</th><th>Top source</th></tr></thead>
-          <tbody className="divide-y divide-border">{pubs.map((p) => <tr key={p.publicationId}><td className="py-1 pr-2">{p.title}</td><td>{p.series ?? "—"}</td><td>{p.parsha ?? "—"}</td><td>{p.opens}</td><td>{p.uniqueVisitors}</td><td>{p.topSource ?? "—"}</td></tr>)}</tbody></table></div>}
+      <p className="text-xs text-muted-foreground">Ranked by PDFs opened (Open PDF clicks and download requests from likely-human visits).</p>
+      {pubs.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No PDFs opened in this period.</p> :
+        <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-xs"><thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Publication</th><th className="pr-2">PDFs opened</th><th className="pr-2">Readers</th>{showSeries && <th className="pr-2">Series</th>}<th className="pr-2">Parsha</th><th>Top source</th></tr></thead>
+          <tbody className="divide-y divide-border">{pubs.map((p) => <tr key={p.publicationId}><td className="py-1 pr-2">{p.title}</td><td className="pr-2 tabular-nums">{p.opens}</td><td className="pr-2 tabular-nums">{p.uniqueVisitors}</td>{showSeries && <td className="pr-2">{p.series && p.series !== p.title ? p.series : ""}</td>}<td className="pr-2">{p.parsha ?? "—"}</td><td>{p.topSource ?? "—"}</td></tr>)}</tbody></table></div>}
     </section>
     <section>
       <h3 className="font-serif text-lg font-semibold text-primary">Search terms</h3>
       {data.report.searches.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No on-site searches captured in this period.</p> :
-        <ul className="mt-1 flex flex-wrap gap-2 text-xs">{data.report.searches.slice(0, 20).map((s, i) => <li key={i} className="rounded border border-border px-2 py-0.5">“{s.term}”</li>)}</ul>}
+        <ul className="mt-1 flex flex-wrap gap-2 text-xs">{searches.slice(0, 20).map((s) => <li key={s.term} className="rounded border border-border px-2 py-0.5">“{s.term}”{s.count > 1 && <b className="ml-1">×{s.count}</b>}</li>)}</ul>}
     </section>
     <Returning data={data} />
     <details className="rounded-md border border-border p-3"><summary className="cursor-pointer font-serif text-lg font-semibold text-primary">Additional charts, funnels, locations and devices</summary><div className="mt-4"><SupportingTables data={data} /></div></details>

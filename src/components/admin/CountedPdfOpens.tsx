@@ -3,6 +3,7 @@ import PdfDeliveryStages from "./PdfDeliveryStages";
 import type { adminAnalyticsReport } from "@/integrations/supabase/admin-analytics-canonical";
 import { csvCell } from "@/lib/open-pdf-clicks";
 import { formatCountRate } from "@/lib/admin-analytics-display";
+import { seriesAddsInfo } from "@/lib/analytics-display-extras";
 
 type ReportData = Awaited<ReturnType<typeof adminAnalyticsReport>>;
 
@@ -33,6 +34,7 @@ function downloadCsv(data: ReportData) {
 export default function CountedPdfOpens({ data, showRanking = true }: { data: ReportData; showRanking?: boolean }) {
   const m = data.report.metrics;
   const access = data.report.pdfAccess;
+  const showSeries = seriesAddsInfo(access.byPublication.map((p) => ({ title: p.title, series: p.series })));
   const byDevice = (access as { byDevice?: typeof access.byDevice }).byDevice ?? [];
   const stages = (access as { stages?: typeof access.stages }).stages;
   return (
@@ -102,11 +104,11 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
         <p className="text-sm text-muted-foreground">No counted PDF attempted opens in this period.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-xs">
-            <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Publication</th><th className="pr-2">Series</th><th className="pr-2">Parsha</th><th className="pr-2">Attempted opens</th><th className="pr-2">Visitors</th><th className="pr-2">Share of attempts</th><th>Top source</th></tr></thead>
+          <table className="w-full min-w-[480px] text-left text-xs">
+            <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Publication</th><th className="pr-2">Attempted opens</th><th className="pr-2">Visitors</th>{showSeries && <th className="pr-2">Series</th>}<th className="pr-2">Parsha</th><th className="pr-2">Share of attempts</th><th>Top source</th></tr></thead>
             <tbody className="divide-y divide-border">
               {access.byPublication.map((p) => (
-                <tr key={p.publicationId}><td className="py-1 pr-2">{p.title}</td><td className="pr-2">{p.series ?? "—"}</td><td className="pr-2">{p.parsha ?? "—"}</td><td className="pr-2 font-semibold">{p.opens}</td><td className="pr-2">{p.uniqueVisitors}</td><td className="pr-2">{m.countedPdfOpens > 0 ? `${(100 * p.opens / m.countedPdfOpens).toFixed(1)}%` : "—"}</td><td>{p.topSource ?? "—"}</td></tr>
+                <tr key={p.publicationId}><td className="py-1 pr-2">{p.title}</td><td className="pr-2 font-semibold">{p.opens}</td><td className="pr-2">{p.uniqueVisitors}</td>{showSeries && <td className="pr-2">{p.series && p.series !== p.title ? p.series : ""}</td>}<td className="pr-2">{p.parsha ?? "—"}</td><td className="pr-2">{m.countedPdfOpens > 0 ? `${(100 * p.opens / m.countedPdfOpens).toFixed(1)}%` : "—"}</td><td>{p.topSource ?? "—"}</td></tr>
               ))}
             </tbody>
           </table>

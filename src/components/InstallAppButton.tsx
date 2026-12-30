@@ -3,6 +3,8 @@ import { Download } from "lucide-react";
 import { createInstallController, installSteps, type InstallPrompt } from "@/lib/pwa-install-controller";
 
 type BeforeInstallPromptEvent = Event & InstallPrompt;
+/** Owner wording (30 Dec 2026): shown in the install window on every platform. */
+const INSTALL_SUBLINE = "Adds Torah For The Table to your home screen. Free, no account needed.";
 const Context = createContext<ReturnType<typeof createInstallController> | null>(null);
 
 /** Own browser listeners once across the header and signup placements.
@@ -97,6 +99,7 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
               : "max-w-sm text-sm text-foreground"
           }
         >
+          <p className="mb-1 font-semibold text-primary">{INSTALL_SUBLINE}</p>
           <p role="status">{help}</p>
           <button
             type="button"

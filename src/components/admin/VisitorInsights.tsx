@@ -1,4 +1,5 @@
 import type { adminAnalyticsReport } from "@/integrations/supabase/admin-analytics-canonical";
+import { pageLabel } from "@/lib/analytics-display-extras";
 import { formatCountRate } from "@/lib/admin-analytics-display";
 
 type Insights = Awaited<ReturnType<typeof adminAnalyticsReport>>["report"]["visitorInsights"];
@@ -29,7 +30,7 @@ function SimpleList({
   </section>;
 }
 
-export default function VisitorInsights({ insights }: { insights: Insights }) {
+export default function VisitorInsights({ insights, pageTitles = new Map() }: { insights: Insights; pageTitles?: ReadonlyMap<string, string> }) {
   const behavior = insights.behavior;
   if (!insights.sessions) {
     return <section className="space-y-2">
@@ -97,15 +98,15 @@ export default function VisitorInsights({ insights }: { insights: Insights }) {
     <section>
       <h3 className="font-serif text-lg font-semibold text-primary">Where visitors begin</h3>
       <p className="mb-3 text-xs text-muted-foreground">Landing page within the selected reporting period. Exit and scroll detail remain in Overview → Additional charts.</p>
-      <div className="overflow-x-auto"><table className="w-full min-w-[570px] text-left text-sm">
+      <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm">
         <thead className="border-b border-border text-xs text-muted-foreground"><tr>
-          <th className="p-2">Landing page</th><th className="p-2">Visits</th>
+          <th className="sticky left-0 z-10 bg-background p-2">Landing page</th><th className="p-2">Visits</th>
           <th className="p-2">PDF-attempt visits</th><th className="p-2">No deliberate action</th>
         </tr></thead>
-        <tbody className="divide-y divide-border">{insights.byEntryPage.map((row) => <tr key={row.path}>
-          <td className="p-2 break-all">{row.path}</td><td className="p-2 tabular-nums">{row.sessions}</td>
+        <tbody className="divide-y divide-border">{insights.byEntryPage.map((row) => { const page = pageLabel(row.path, pageTitles); return <tr key={row.path}>
+          <td className="sticky left-0 z-10 max-w-[45vw] bg-background p-2 break-words sm:max-w-none">{page.label}{page.path && <span className="block break-all text-xs text-muted-foreground">{page.path}</span>}</td><td className="p-2 tabular-nums">{row.sessions}</td>
           <td className="p-2 tabular-nums">{row.pdfSessions}</td><td className="p-2 tabular-nums">{row.noActionSessions}</td>
-        </tr>)}</tbody>
+        </tr>; })}</tbody>
       </table></div>
     </section>
 
