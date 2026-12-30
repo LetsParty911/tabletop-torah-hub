@@ -7,7 +7,7 @@
  */
 // Owner-authorized exact-IP abuse denials. Check at the first request gate,
 // before auth, geolocation, VPN lookups, analytics or any database writes.
-const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120"]);
+const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207"]);
 
 export function checkCountryBlock(request: Request): Response | null {
   // Exact edge-supplied address only; the visitor's country is never consulted.
