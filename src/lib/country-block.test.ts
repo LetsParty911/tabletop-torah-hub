@@ -45,8 +45,8 @@ describe("abuse IP denial response", () => {
 });
 
 describe("early exact-IP abuse denial", () => {
-  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74", "1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64"] )("denies %s on pages and APIs", (ip) => {
-    for (const path of ["/", "/api/events", "/_serverFn/action", "/admin"]) {
+  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74", "1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64", "222.141.5.25", "222.141.5.61"] )("denies %s on pages and APIs", (ip) => {
+    for (const path of ["/", "/api/events", "/_serverFn/action", "/view/id", "/view/id/pdf", "/admin"]) {
       for (const method of ["GET", "HEAD", "POST"]) {
         const result = checkCountryBlock(new Request("https://example.test" + path, {
           method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "CN", "user-agent": "arbitrary browser" },
@@ -92,7 +92,7 @@ describe("temporary exact-IP abuse denials", () => {
   it("allows unlisted nearby Tencent addresses and preserves permanent blocks after expiry", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(expiresAt - 1);
     try {
-      for (const ip of ["43.172.194.215", "43.173.180.251", "161.120.182.164", "222.141.5.1", "222.141.5.11", "222.141.5.25"]) {
+      for (const ip of ["43.172.194.215", "43.173.180.251", "161.120.182.164", "222.141.5.1", "222.141.5.11", "222.141.5.26", "222.141.5.62"]) {
         expect(checkCountryBlock(new Request("https://example.test/", {headers: {"cf-connecting-ip": ip, "cf-ipcountry": "CN"}}))).toBeNull();
       }
       now.mockReturnValue(expiresAt + 1);

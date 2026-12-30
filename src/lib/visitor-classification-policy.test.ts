@@ -194,3 +194,23 @@ describe("every report loads what the rule reads", () => {
       expect(source(path), path).not.toMatch(/from\(\s*["']analytics_sessions_classified["']/);
   });
 });
+
+
+describe("rapid passive start qualification", () => {
+  const rapid = (extra: Extra = {}) => [ev("session_start", extra), ev("page_view", {...extra, ms: 1}), ev("human_signal", {...extra, ms: 11}), ev("scroll_depth", {...extra, ms: 14})];
+  it("sets aside the observed 14ms pattern without deleting rows", () => {
+    const r = classifySessions(rapid());
+    expect(r.confidence.get("s1")).toBe("uncertain");
+    expect(r.humanIds.has("s1")).toBe(false);
+    expect(r.sessions.get("s1")?.events).toBe(4);
+  });
+  it("protects subsequent deliberate activity, longer reading, and mobile readers", () => {
+    expect(counted([...rapid(), ev("publication_click", {ms: 50})])).toBe(true);
+    expect(counted([...rapid(), ev("heartbeat", {ms: 30_000})])).toBe(true);
+    expect(counted([...rapid(), ev("scroll_depth", {ms: 101})])).toBe(true);
+    expect(counted(rapid({device_type: "mobile", as_organization: "T-Mobile USA"}))).toBe(true);
+    expect(counted(rapid({source_group: "Email"}))).toBe(true);
+    expect(counted(rapid().filter(r => r.event_name !== "session_start"))).toBe(true);
+    expect(counted(rapid().filter(r => r.event_name !== "page_view"))).toBe(true);
+  });
+});

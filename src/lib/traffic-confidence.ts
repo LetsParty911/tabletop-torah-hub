@@ -31,6 +31,8 @@ export type ConfidenceInput = {
   ownerExcludedNetwork?: boolean;
   /** Open PDF taps faster than a person can make them (see hasOpenPdfBurst). */
   openPdfBurst?: boolean;
+  /** A fresh one-page direct desktop session with only sub-100ms passive evidence. */
+  rapidPassiveStart?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
   corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
@@ -234,7 +236,7 @@ export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.suspectedEmailScanner)
     return input.meaningfulIntent || input.humanSignal ? "uncertain" : "suspected_automation";
 
-  if (input.openPdfBurst) return "uncertain";
+  if (input.openPdfBurst || input.rapidPassiveStart) return "uncertain";
 
   if (input.meaningfulIntent) return input.humanSignal ? "high_confidence_human" : "likely_human";
 

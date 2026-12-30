@@ -98,6 +98,7 @@ export type SessionAgg = {
   heartbeats: number;
   impressions: number;
   humanSignal: boolean;
+  sessionStarted?: boolean;
   meaningfulIntent: boolean;
   scrollSignals: number;
   /** Open PDF taps: first time seen per visitor and validated action ID. */
@@ -232,6 +233,7 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     }
     if (name === "heartbeat") session.heartbeats += count;
     if (name === "publication_impression") session.impressions += count;
+    if (name === "session_start") session.sessionStarted = true;
     if (name === "human_signal") session.humanSignal = true;
     if (name === "scroll_depth") session.scrollSignals += count;
     if (
@@ -369,7 +371,15 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       session.pagePaths.size >= 2 &&
       session.scrollSignals > 0 &&
       session.heartbeats > 0;
+    // A freshly started, direct desktop visit with one page and only a
+    // millisecond human signal is insufficient evidence. Re-evaluate if
+    // later activity arrives; no location or IP-based reporting rule.
+    const rapidPassiveStart = session.sessionStarted === true && session.source === "Direct" &&
+      session.device === "desktop" && session.pageviews === 1 && session.humanSignal &&
+      !session.meaningfulIntent && session.heartbeats === 0 && durationMs <= 100;
+    if (rapidPassiveStart) ruleFlagged.add(session.id);
     const label = classifySession({
+      rapidPassiveStart,
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),
       infrastructureNetwork: isInfrastructureOrganization(session.asOrganization),
