@@ -5,7 +5,10 @@ import { InstallAppButton } from "./InstallAppButton";
 import { AddToCalendarButton } from "./AddToCalendarButton";
 
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: false })),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -18,7 +21,9 @@ function fakePrompt(outcome: "accepted" | "dismissed") {
     prompt: vi.fn(async () => {}),
     userChoice: Promise.resolve({ outcome }),
   });
-  act(() => { window.dispatchEvent(event); });
+  act(() => {
+    window.dispatchEvent(event);
+  });
   return event;
 }
 
@@ -74,7 +79,10 @@ describe("coordinated Option A install action", () => {
   });
 
   it("does not render when already running standalone", () => {
-    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true })),
+    );
     render(<InstallAppButton compact />);
     expect(screen.queryByRole("button", { name: "Install App" })).toBeNull();
   });
@@ -85,17 +93,28 @@ describe("coordinated Option A install action", () => {
     expect(prompt.prompt).not.toHaveBeenCalled();
     expect(prompt.defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Install App" }).getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Install App" }).getAttribute("aria-expanded"),
+      ).toBe("false"),
+    );
     expect(prompt.prompt).toHaveBeenCalledTimes(1);
   });
 
   it("retains native acceptance and confirmed appinstalled behavior", async () => {
-    render(<><InstallAppButton compact /><InstallAppButton /></>);
+    render(
+      <>
+        <InstallAppButton compact />
+        <InstallAppButton />
+      </>,
+    );
     const prompt = fakePrompt("accepted");
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Install App" })).toBeNull());
     expect(prompt.prompt).toHaveBeenCalledTimes(1);
-    act(() => { window.dispatchEvent(new Event("appinstalled")); });
+    act(() => {
+      window.dispatchEvent(new Event("appinstalled"));
+    });
     expect(screen.queryByRole("button", { name: "Add to Home Screen" })).toBeNull();
   });
 });
@@ -114,7 +133,9 @@ describe("coordinated Option A Thursday reminder", () => {
     expect(summary.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // jsdom does not validate native keyboard activation; inspect the actual destinations.
     details.open = true;
-    const google = details.querySelector<HTMLAnchorElement>("a[href^='https://calendar.google.com/']")!;
+    const google = details.querySelector<HTMLAnchorElement>(
+      "a[href^='https://calendar.google.com/']",
+    )!;
     const href = new URL(google.href);
     expect(href.searchParams.get("dates")).toBe("20261231T090000/20261231T091500");
     expect(href.searchParams.get("ctz")).toBe("America/New_York");
