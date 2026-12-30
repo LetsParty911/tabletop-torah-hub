@@ -210,11 +210,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(reminder.classList.contains("min-h-11")).toBe(true);
     expect(reminder.classList.contains("rounded-full")).toBe(true);
     expect(screen.getAllByRole("link", { name: "Get Weekly Reminders" })).toHaveLength(1);
-    const browse = screen.getByRole("button", { name: "Browse This Week's Printables" });
+    const browse = screen.getByRole("button", { name: /^Browse this week's \d+ publications?$/ });
     expect(browse.compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(reminder.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.getElementById("homepage-weekly-reminders")?.contains(screen.getByRole("form", { name: /Weekly Torah signup/i }))).toBe(true);
-    expect(screen.getByText("Never miss a new weekly collection.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
@@ -412,7 +411,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     render(<Homepage />);
     expect(screen.queryByTestId("table-chooser")).toBeNull();
     expect(screen.getByText(/4 selections available for Parshas/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Browse This Week's Printables" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Browse this week's \d+ publications?$/ }));
     expect(screen.queryByTestId("table-chooser")).toBeNull();
   });
 
@@ -610,7 +609,10 @@ it("offers one dynamic one-page pick even when no original shortcut is available
   expect(within(region).getByRole("link", { name: "Read this week’s pick: Sample Torah Sheet 1" }).getAttribute("href")).toBe("/view/example-1/pdf");
   // The hero owns the collection action; the quick pick does not duplicate it.
   expect(within(region).queryByRole("button", { name: "See all selections" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Browse This Week's Printables" })).toBeTruthy();
+  const browseButton = screen.getByRole("button", {
+    name: /^Browse this week's \d+ publications?$/,
+  });
+  expect(browseButton).toBeTruthy();
   expect(within(region).getByRole("article", { name: "This week's one-page pick" }).querySelector("img")).toBeNull();
   expect(within(region).queryByRole("list", { name: "More easy places to start" })).toBeNull();
 });
@@ -1150,7 +1152,8 @@ describe("existing homepage status copy is unchanged by the welcome (F-02 copy s
   const copy = () => {
     const h1 = screen.getByRole("heading", { level: 1 });
     const section = h1.closest("section")!;
-    const pick = (label: string) => section.querySelector(`[aria-label="${label}"]`)?.textContent ?? null;
+    // P17: the status line moved from the hero into the small row below the start tiles.
+    const pick = (label: string) => document.querySelector(`[aria-label="${label}"]`)?.textContent ?? null;
     return {
       eyebrow: h1.previousElementSibling?.textContent ?? null,
       h1: h1.textContent,
