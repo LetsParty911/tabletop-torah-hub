@@ -7,12 +7,49 @@
  */
 // Owner-authorized exact-IP abuse denials. Check at the first request gate,
 // before auth, geolocation, VPN lookups, analytics or any database writes.
-const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74"]);
+const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74", "1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64"]);
+
+// Owner-authorized 24-hour exact-IP denial for the observed rotating Tencent
+// crawler addresses. No ASN, prefix, country or provider-wide blocking.
+// Automatically expires without another deployment (2026-12-31 6:25 PM ET).
+const TEMPORARY_ABUSE_DENIAL_EXPIRES_AT = Date.parse("2026-12-31T23:25:00Z");
+const TEMPORARY_ABUSE_IPS: ReadonlySet<string> = new Set([
+  "161.120.182.163",
+  "161.120.184.251",
+  "43.172.194.214",
+  "43.172.194.248",
+  "43.172.195.232",
+  "43.172.196.108",
+  "43.172.196.143",
+  "43.172.196.34",
+  "43.172.197.164",
+  "43.172.197.32",
+  "43.172.197.41",
+  "43.172.198.154",
+  "43.172.198.181",
+  "43.172.198.252",
+  "43.172.198.82",
+  "43.173.174.73",
+  "43.173.175.6",
+  "43.173.176.10",
+  "43.173.176.191",
+  "43.173.177.188",
+  "43.173.177.205",
+  "43.173.178.106",
+  "43.173.178.183",
+  "43.173.179.178",
+  "43.173.180.122",
+  "43.173.180.250",
+  "43.173.181.152",
+  "43.173.182.90",
+]);
 
 export function checkCountryBlock(request: Request): Response | null {
   // Exact edge-supplied address only; the visitor's country is never consulted.
   const ip = request.headers.get("cf-connecting-ip");
-  if (ip === null || !DENIED_ABUSE_IPS.has(ip)) return null;
+  if (ip === null) return null;
+  const temporarilyDenied = Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
+  if (!DENIED_ABUSE_IPS.has(ip) && !temporarilyDenied) return null;
 
   const path = new URL(request.url).pathname;
   const machineResponse = path === "/api" || path.startsWith("/api/") ||

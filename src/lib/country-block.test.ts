@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkCountryBlock } from "./country-block.server";
 
 describe("no country restriction for public visitors", () => {
@@ -45,7 +45,7 @@ describe("abuse IP denial response", () => {
 });
 
 describe("early exact-IP abuse denial", () => {
-  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74"] )("denies %s on pages and APIs", (ip) => {
+  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74", "1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64"] )("denies %s on pages and APIs", (ip) => {
     for (const path of ["/", "/api/events", "/_serverFn/action", "/admin"]) {
       for (const method of ["GET", "HEAD", "POST"]) {
         const result = checkCountryBlock(new Request("https://example.test" + path, {
@@ -63,5 +63,42 @@ describe("early exact-IP abuse denial", () => {
     expect(checkCountryBlock(new Request("https://example.test/", { headers: {
       "cf-connecting-ip": "47.253.4.208", "cf-ipcountry": "US", "x-forwarded-for": "47.253.4.207",
     } }))).toBeNull();
+  });
+});
+
+
+describe("temporary exact-IP abuse denials", () => {
+  const expiresAt = Date.parse("2026-12-31T23:25:00Z");
+  const temporaryIPs = ["161.120.182.163", "161.120.184.251", "43.172.194.214", "43.172.194.248", "43.172.195.232", "43.172.196.108", "43.172.196.143", "43.172.196.34", "43.172.197.164", "43.172.197.32", "43.172.197.41", "43.172.198.154", "43.172.198.181", "43.172.198.252", "43.172.198.82", "43.173.174.73", "43.173.175.6", "43.173.176.10", "43.173.176.191", "43.173.177.188", "43.173.177.205", "43.173.178.106", "43.173.178.183", "43.173.179.178", "43.173.180.122", "43.173.180.250", "43.173.181.152", "43.173.182.90"];
+  it.each(temporaryIPs)("denies %s before expiration, allows at and after expiration", async (ip) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(expiresAt - 1);
+    try {
+      for (const path of ["/", "/api/events", "/_serverFn/action", "/view/id/pdf", "/admin"]) {
+        for (const method of ["GET", "HEAD", "POST"]) {
+          const req = new Request("https://example.test" + path, { method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "SG" } });
+          now.mockReturnValue(expiresAt - 1);
+          const res = checkCountryBlock(req);
+          expect(res?.status).toBe(403);
+          expect(res?.headers.get("cache-control")).toContain("no-store");
+          if (method === "HEAD") expect(await res?.text()).toBe("");
+          now.mockReturnValue(expiresAt);
+          expect(checkCountryBlock(req)).toBeNull();
+          now.mockReturnValue(expiresAt + 1);
+          expect(checkCountryBlock(req)).toBeNull();
+        }
+      }
+    } finally { now.mockRestore(); }
+  });
+  it("allows unlisted nearby Tencent addresses and preserves permanent blocks after expiry", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(expiresAt - 1);
+    try {
+      for (const ip of ["43.172.194.215", "43.173.180.251", "161.120.182.164", "222.141.5.1", "222.141.5.11", "222.141.5.25"]) {
+        expect(checkCountryBlock(new Request("https://example.test/", {headers: {"cf-connecting-ip": ip, "cf-ipcountry": "CN"}}))).toBeNull();
+      }
+      now.mockReturnValue(expiresAt + 1);
+      for (const ip of ["1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64"]) {
+        expect(checkCountryBlock(new Request("https://example.test/", {headers: {"cf-connecting-ip": ip}}))?.status).toBe(403);
+      }
+    } finally { now.mockRestore(); }
   });
 });
