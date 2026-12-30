@@ -131,8 +131,8 @@ describe("coordinated Option A Thursday reminder", () => {
     const summary = details.querySelector("summary")!;
     expect(details.open).toBe(false);
     expect(summary.textContent).toBe("Add Thursday reminder to calendar");
-    expect(summary.className).toContain("bg-[#176B45]");
-    expect(summary.className).toContain("text-white");
+    expect(summary.className).toContain("bg-primary"); // P17: navy is the primary action colour
+    expect(summary.className).toContain("text-primary-foreground");
     expect(summary.className).toContain("min-h-11");
     expect(summary.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // jsdom does not validate native keyboard activation; inspect the actual destinations.

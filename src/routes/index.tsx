@@ -1055,14 +1055,14 @@ function Index() {
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? <><span className="block">{availableEditionLabel}</span><span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>
+                ? <><span className="block">{availableEditionLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
                   ? sukkosSeasonTitle
                   : isFallback
                     ? `${currentLabel} — This Week's Parsha`
-                    : <><span className="block">{currentLabel}</span><span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>}
+                    : <><span className="block">{currentLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>}
             </h1>
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
@@ -1189,7 +1189,7 @@ function Index() {
             <nav aria-label="Explore this collection" className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-1.5">
               <a
                 href="#homepage-weekly-reminders"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Get Weekly Reminders

@@ -43,7 +43,7 @@ describe("homepage weekly email signup", () => {
     expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(homepage.indexOf('id="weekly-publication-list"'));
     expect(homepage.indexOf('href="#homepage-weekly-reminders"')).toBeLessThan(filters);
     expect(homepage).toContain('id="homepage-weekly-reminders"');
-    expect(homepage).toContain("Browse This Week's Printables");
+    expect(homepage).toContain("`Browse this week's ${resources.length}");
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
     expect(countdown).not.toContain("#weekly-email-signup-top");

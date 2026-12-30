@@ -81,7 +81,9 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
         }
       >
         <Download className={compact ? "h-4 w-4 shrink-0" : "h-4 w-4 shrink-0 text-[#D4AF37]"} aria-hidden="true" />
-        <span className={compact ? "min-w-0 max-sm:sr-only" : "min-w-0"}>{compact ? "Install App" : "Add to Home Screen"}</span>
+        <span className={compact ? "min-w-0 max-sm:sr-only" : "min-w-0"}>
+          {compact ? "Install App" : "Add to Home Screen"}
+        </span>
       </button>
       {help && (
         <div
