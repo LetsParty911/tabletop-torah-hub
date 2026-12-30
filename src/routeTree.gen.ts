@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin-analytics'
 import { Route as AeRouteImport } from './routes/ae'
+import { Route as AmazingRouteImport } from './routes/amazing'
 import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as AwRouteImport } from './routes/aw'
 import { Route as BriefInsightsRouteImport } from './routes/brief-insights'
@@ -102,6 +103,11 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
 const AeRoute = AeRouteImport.update({
   id: '/ae',
   path: '/ae',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AmazingRoute = AmazingRouteImport.update({
+  id: '/amazing',
+  path: '/amazing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveRoute = ArchiveRouteImport.update({
@@ -433,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
   '/ae': typeof AeRoute
+  '/amazing': typeof AmazingRoute
   '/archive': typeof ArchiveRoute
   '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
@@ -504,6 +511,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
   '/ae': typeof AeRoute
+  '/amazing': typeof AmazingRoute
   '/archive': typeof ArchiveRoute
   '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
@@ -576,6 +584,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/admin-analytics': typeof AdminAnalyticsRoute
   '/ae': typeof AeRoute
+  '/amazing': typeof AmazingRoute
   '/archive': typeof ArchiveRoute
   '/aw': typeof AwRoute
   '/brief-insights': typeof BriefInsightsRoute
@@ -649,6 +658,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-analytics'
     | '/ae'
+    | '/amazing'
     | '/archive'
     | '/aw'
     | '/brief-insights'
@@ -720,6 +730,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-analytics'
     | '/ae'
+    | '/amazing'
     | '/archive'
     | '/aw'
     | '/brief-insights'
@@ -791,6 +802,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-analytics'
     | '/ae'
+    | '/amazing'
     | '/archive'
     | '/aw'
     | '/brief-insights'
@@ -863,6 +875,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AeRoute: typeof AeRoute
+  AmazingRoute: typeof AmazingRoute
   ArchiveRoute: typeof ArchiveRoute
   AwRoute: typeof AwRoute
   BriefInsightsRoute: typeof BriefInsightsRoute
@@ -962,6 +975,13 @@ declare module '@tanstack/react-router' {
       path: '/ae'
       fullPath: '/ae'
       preLoaderRoute: typeof AeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/amazing': {
+      id: '/amazing'
+      path: '/amazing'
+      fullPath: '/amazing'
+      preLoaderRoute: typeof AmazingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive': {
@@ -1434,6 +1454,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AeRoute: AeRoute,
+  AmazingRoute: AmazingRoute,
   ArchiveRoute: ArchiveRoute,
   AwRoute: AwRoute,
   BriefInsightsRoute: BriefInsightsRoute,
