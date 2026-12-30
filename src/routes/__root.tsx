@@ -4,7 +4,7 @@ import { Menu, Search, X, ChevronDown } from "lucide-react";
 import { SongMiniBar, SongPlayerProvider, useSongControls } from "@/components/SongPlayer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HeaderSearchToggle } from "@/components/HeaderSearchToggle";
-import { InstallAppButton } from "@/components/InstallAppButton";
+import { InstallAppButton, InstallAppProvider } from "@/components/InstallAppButton";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -565,15 +565,17 @@ function RootComponent() {
   const publicPage = !isAdminPath(pathname);
   return (
     <SongPlayerProvider>
-      <AuthRedirectHandler />
-      <GoogleAnalytics />
-      <PageViewTracker />
-      <PwaRegistrar />
-      {publicPage && <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:p-3 focus:text-primary focus:outline-2 focus:outline-ring">Skip to content</a>}
-      {publicPage && <NavigationStatus />}
-      <SiteNav />
-      {publicPage ? <main id="main-content" tabIndex={-1}><Outlet /></main> : <Outlet />}
-      {publicPage && <VisitorWelcome />}
+      <InstallAppProvider enabled={publicPage}>
+        <AuthRedirectHandler />
+        <GoogleAnalytics />
+        <PageViewTracker />
+        <PwaRegistrar />
+        {publicPage && <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:p-3 focus:text-primary focus:outline-2 focus:outline-ring">Skip to content</a>}
+        {publicPage && <NavigationStatus />}
+        <SiteNav />
+        {publicPage ? <main id="main-content" tabIndex={-1}><Outlet /></main> : <Outlet />}
+        {publicPage && <VisitorWelcome />}
+      </InstallAppProvider>
     </SongPlayerProvider>
   );
 }

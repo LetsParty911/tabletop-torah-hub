@@ -1,7 +1,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InstallAppButton } from "./InstallAppButton";
+import { InstallAppButton, InstallAppProvider } from "./InstallAppButton";
 import { AddToCalendarButton } from "./AddToCalendarButton";
 
 beforeEach(() => {
@@ -12,6 +12,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+function renderInstall(children: React.ReactNode) {
+  return render(<InstallAppProvider enabled>{children}</InstallAppProvider>);
+}
 
 function fakePrompt(outcome: "accepted" | "dismissed") {
   const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
@@ -24,7 +28,7 @@ function fakePrompt(outcome: "accepted" | "dismissed") {
 
 describe("coordinated Option A install action", () => {
   it("keeps the header action label, decorative icon, white/navy treatment and preferred target", () => {
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     const button = screen.getByRole("button", { name: "Install App" });
     expect(button.className).toContain("bg-white");
     expect(button.className).toContain("text-[#14243B]");
@@ -35,14 +39,14 @@ describe("coordinated Option A install action", () => {
   });
 
   it("preserves the existing signup label and style", () => {
-    render(<InstallAppButton />);
+    renderInstall(<InstallAppButton />);
     const button = screen.getByRole("button", { name: "Add to Home Screen" });
     expect(button.className).toContain("bg-[#1A365D]");
   });
 
   it("offers iOS manual steps without a native prompt and closes with keyboard focus restored", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone)");
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     const button = screen.getByRole("button", { name: "Install App" });
     fireEvent.click(button);
     expect(screen.getByRole("status").textContent).toContain("Add to Home Screen");
@@ -61,40 +65,59 @@ describe("coordinated Option A install action", () => {
 
   it("offers Android browser-menu steps without a native prompt", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Android 15)");
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
     expect(screen.getByRole("status").textContent).toContain("Add to Home screen");
   });
 
   it("offers a desktop bookmark fallback in an unsupported browser", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux)");
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
     expect(screen.getByRole("status").textContent).toContain("bookmark this page");
   });
 
   it("does not render when already running standalone", () => {
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     expect(screen.queryByRole("button", { name: "Install App" })).toBeNull();
   });
 
   it("invokes the simulated native prompt only on click and remains available after dismissal", async () => {
-    render(<InstallAppButton compact />);
+    renderInstall(<InstallAppButton compact />);
     const prompt = fakePrompt("dismissed");
     expect(prompt.prompt).not.toHaveBeenCalled();
     expect(prompt.defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Install App" }).getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Install App" }).getAttribute("aria-expanded")).toBe("true"));
+    expect(screen.getByRole("status").textContent).toContain("bookmark");
     expect(prompt.prompt).toHaveBeenCalledTimes(1);
   });
 
+  it("shares the consumed native prompt across both placements", async () => {
+    renderInstall(<><InstallAppButton compact /><InstallAppButton /></>);
+    const prompt = fakePrompt("dismissed");
+    fireEvent.click(screen.getByRole("button", { name: "Install App" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to Home Screen" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Home Screen" }));
+    expect(prompt.prompt).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Add to Home Screen" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("suppresses installation controls when provider is disabled", () => {
+    render(<InstallAppProvider enabled={false}><InstallAppButton compact /></InstallAppProvider>);
+    expect(screen.queryByRole("button", { name: "Install App" })).toBeNull();
+    const prompt = fakePrompt("dismissed");
+    expect(prompt.defaultPrevented).toBe(false);
+  });
+
   it("retains native acceptance and confirmed appinstalled behavior", async () => {
-    render(<><InstallAppButton compact /><InstallAppButton /></>);
+    renderInstall(<><InstallAppButton compact /><InstallAppButton /></>);
     const prompt = fakePrompt("accepted");
     fireEvent.click(screen.getByRole("button", { name: "Install App" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Install App" })).toBeNull());
     expect(prompt.prompt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Add to Home Screen" })).toBeNull();
     act(() => { window.dispatchEvent(new Event("appinstalled")); });
     expect(screen.queryByRole("button", { name: "Add to Home Screen" })).toBeNull();
   });
