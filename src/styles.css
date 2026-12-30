@@ -285,7 +285,7 @@
     z-index: 1;
     background: var(--background);
     max-width: 45vw;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     box-shadow: 1px 0 0 var(--border);
   }
 }
