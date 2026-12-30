@@ -138,6 +138,9 @@ export const MEANINGFUL_INTENT = new Set([
 // 2026-10-11: mobile incognito VPN test of Open PDF via New York VPN.
 const KNOWN_OWNER_QA_SESSION_IDS: ReadonlySet<string> = new Set([
   "497fe6bd-d9d4-495c-a9a9-a0da36c012f0",
+  // Owner-run Belgium bulletin link tests (/aw WhatsApp, /ae email), 2026-12-30.
+  "08010a70-0f60-4321-816e-b5053a84e23c",
+  "7ab3d940-ee5a-444e-9431-e3e1a5aea619",
 ]);
 
 // One-time cleanup for a known automated traffic spike on 2026-09-18.

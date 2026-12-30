@@ -29,6 +29,32 @@ describe("classifySessions (headline filter)", () => {
     expect(result.humanIds.has("genuine-reader")).toBe(true);
   });
 
+  it("excludes the two owner-run Belgium link tests from 2026-12-30", () => {
+    const ids = ["08010a70-0f60-4321-816e-b5053a84e23c", "7ab3d940-ee5a-444e-9431-e3e1a5aea619"];
+    const rows = ids.flatMap((id) => [
+      {
+        session_id: id,
+        visitor_id: `qa-${id}`,
+        event_name: "page_view",
+        occurred_at: "2026-12-30T07:38:00Z",
+        source_group: "WhatsApp",
+      },
+      {
+        session_id: id,
+        visitor_id: `qa-${id}`,
+        event_name: "publication_click",
+        occurred_at: "2026-12-30T07:38:20Z",
+        source_group: "WhatsApp",
+      },
+    ]);
+    const result = classifySessions(rows);
+    for (const id of ids) {
+      expect(result.sessions.get(id)?.events).toBe(2);
+      expect(result.confidence.get(id)).toBe("internal_test");
+      expect(result.humanIds.has(id)).toBe(false);
+    }
+  });
+
   it("sets aside builder QA visits by exact network name and reports why, keeping every record", () => {
     const qaRows: SessionEventRow[] = [
       // Ordinary browser signature, no referrer, real-looking clicks: only the network name differs.
