@@ -59,6 +59,9 @@ function plainText(report: AnyReport): string {
     `Suspected automated sessions set aside: ${report.suspectedAutomatedSessions} of ${report.raw.sessions} raw sessions`,
   );
   lines.push(`Most recent canonical event: ${report.lastEventAt ?? "none in this period"}`);
+  if (!report.comparisonMetrics && "comparisonUnavailable" in report && report.comparisonUnavailable) {
+    lines.push("", report.comparisonUnavailable);
+  }
   if (report.comparisonMetrics) {
     lines.push("", `Compared with ${report.comparisonLabel}:`);
     lines.push(
@@ -206,6 +209,12 @@ function ReportBody({ report }: { report: AnyReport }) {
           </ul>
         )}
       </section>
+
+      {!report.comparisonMetrics && "comparisonUnavailable" in report && report.comparisonUnavailable && (
+        <section>
+          <p className="text-sm text-muted-foreground">{report.comparisonUnavailable}</p>
+        </section>
+      )}
 
       {report.comparisonMetrics && (
         <section>

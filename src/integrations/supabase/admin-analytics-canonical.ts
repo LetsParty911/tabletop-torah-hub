@@ -1,4 +1,5 @@
 import { summarizeFeatureAdoption } from "@/lib/feature-adoption";
+import { buildCollectionWindowsR3, comparisonUnavailableText, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
 import { summarizePdfDeliveryStages } from "@/lib/pdf-delivery-stages";
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
@@ -106,7 +107,7 @@ export type EventRow = {
   accept_language?: string | null;
 };
 
-type WindowDef = { parsha: string; start: string; end: string };
+type WindowDef = CollectionWindowR3;
 
 
 
@@ -131,33 +132,9 @@ async function requireAnalyticsAdmin(accessToken: string) {
   if (!email || !allow.includes(email)) throw new Error("Forbidden");
 }
 
-function buildCollectionWindows(
-  rows: Array<{ parsha_key: string | null; created_at: string | null }>,
-): WindowDef[] {
-  const firstAt = new Map<string, string>();
-  const lastAt = new Map<string, string>();
-
-  for (const row of rows) {
-    const parsha = row.parsha_key?.trim() ?? "";
-    const at = row.created_at ?? "";
-    if (!parsha || !at) continue;
-    if (!firstAt.has(parsha) || at < firstAt.get(parsha)!) firstAt.set(parsha, at);
-    if (!lastAt.has(parsha) || at > lastAt.get(parsha)!) lastAt.set(parsha, at);
-  }
-
-  const ordered = [...lastAt.entries()]
-    .sort((a, b) => b[1].localeCompare(a[1]))
-    .map(([parsha]) => parsha);
-
-  const windows: WindowDef[] = [];
-  for (let index = 0; index < ordered.length; index += 1) {
-    const parsha = ordered[index]!;
-    const start = firstAt.get(parsha)!;
-    const end =
-      index === 0 ? new Date(Date.now() + 60_000).toISOString() : windows[index - 1]!.start;
-    windows.push({ parsha, start, end });
-  }
-  return windows;
+// R3: year-safe collection identity, ordered by first upload (see lib/collection-windows).
+function buildCollectionWindows(rows: readonly CollectionUpload[]): WindowDef[] {
+  return buildCollectionWindowsR3(rows);
 }
 
 const BASE_COLUMNS =
@@ -679,7 +656,12 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     noahideResources: summarizeNoahideResources(rows, priorVisitors, classified),
     homepageSharing: summarizeHomepageSharing(keptRows, countedRows),
     bundleDownloads: summarizeBundleDownloads(keptRows),
-    featureAdoption: summarizeFeatureAdoption(keptRows),
+    featureAdoption: summarizeFeatureAdoption(keptRows, (() => {
+      // R3: sessions with a Used Torah qualifying action, to separate feature-only use.
+      const qualified = new Set<string>();
+      for (const [sid, list] of rowsBySession) if (usedTorahQualification(list)) qualified.add(sid);
+      return qualified;
+    })()),
     originalsReadership: summarizeOriginalsReadership(
       keptRows,
       new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),
@@ -804,13 +786,19 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     const catalog: PdfCatalogEntry[] = ((pdfResult.data ?? []) as PdfCatalogEntry[]).map(row => ({
       ...row, series_publisher: row.publication_id ? publisherById.get(row.publication_id) ?? null : null,
     }));
-    const windows = buildCollectionWindows((pdfResult.data ?? []) as Array<{ parsha_key: string | null; created_at: string | null }>);
+    const windows = buildCollectionWindows((pdfResult.data ?? []) as CollectionUpload[]);
     const range = data.range ?? "collection";
     const window = reportWindow(range, windows[0] ?? null, { start: data.customStart, end: data.customEnd });
-    const priorWindow = priorReportWindow(range, window);
+    // R3: a collection is compared with the previous collection over the same
+    // elapsed time since its first upload; with no baseline it is unavailable.
+    // Clock ranges keep the immediately preceding equal period.
+    const matched = range === "collection" && windows[0] ? matchedCollectionComparison(windows, 0) : null;
+    const priorWindow: { start: string; end: string } | null = matched
+      ? (matched.available ? matched.prior : null)
+      : priorReportWindow(range, window);
     const [fetchedRows, fetchedPriorRows] = await Promise.all([
       fetchEventsBetween(window.start, window.end),
-      fetchEventsBetween(priorWindow.start, priorWindow.end),
+      priorWindow ? fetchEventsBetween(priorWindow.start, priorWindow.end) : Promise.resolve([] as EventRow[]),
     ]);
     // Older PDF link records were stored without a title. Fill it in memory
     // from the catalogue row with exactly the same id; stored rows are untouched.
@@ -819,8 +807,13 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     const priorRows = repairPublicationIdentity(fetchedPriorRows, catalog).rows;
     const [priorVisitors, comparisonPriorVisitors] = await Promise.all([
       fetchPriorVisitors(visitorIds(rows), window.start),
-      fetchPriorVisitors(visitorIds(priorRows), priorWindow.start),
+      priorWindow ? fetchPriorVisitors(visitorIds(priorRows), priorWindow.start) : Promise.resolve(new Set<string>()),
     ]);
+    const comparisonBasis = matched
+      ? matched.available
+        ? { available: true as const, basis: matched.basis, baseline: matched.baselineParsha, baselineKey: matched.baselineKey, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, currentComparableWindow: matched.current }
+        : { ...matched }
+      : { available: Boolean(priorWindow), basis: "immediately_preceding_equal_period" as const };
     return {
       range,
       rangeLabel: window.label,
@@ -828,9 +821,17 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
       windowEnd: window.end,
       titleRepair: repaired.stats,
       report: buildAnalyticsReport(rows, priorVisitors, window, catalog),
+      collectionKey: range === "collection" ? windows[0]?.key ?? null : null,
+      comparisonBasis,
       ...(() => {
+        if (!priorWindow) return { comparison: undefined, comparisonHeadline: undefined, comparisonWindow: null };
         const prior = buildAnalyticsReport(priorRows, comparisonPriorVisitors, priorWindow);
-        return { comparison: prior.metrics, comparisonHeadline: prior.overview.headline, comparisonWindow: priorWindow };
+        // When the previous collection was shorter, the like-for-like current
+        // figure is the same elapsed span, offered alongside the full one.
+        const comparableCurrent = matched?.available && matched.capped
+          ? buildAnalyticsReport(rows.filter((row) => (row.occurred_at ?? "") < matched.current.end), priorVisitors, matched.current, catalog).overview.headline
+          : undefined;
+        return { comparison: prior.metrics, comparisonHeadline: prior.overview.headline, comparisonWindow: priorWindow, comparableCurrentHeadline: comparableCurrent };
       })(),
     };
   });
@@ -844,19 +845,22 @@ export const adminCanonicalCollectionTraffic = createServerFn({ method: "POST" }
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
-    const pdfResult = await admin.from("pdfs").select("parsha_key, created_at");
+    const pdfResult = await admin.from("pdfs").select("parsha_key, created_at, jewish_year");
     if (pdfResult.error) throw new Error(pdfResult.error.message);
 
     const windows = buildCollectionWindows(
-      (pdfResult.data ?? []) as Array<{ parsha_key: string | null; created_at: string | null }>,
+      (pdfResult.data ?? []) as CollectionUpload[],
     );
-    const selected =
-      data.parsha && windows.some((window) => window.parsha === data.parsha)
-        ? data.parsha
-        : (windows[0]?.parsha ?? null);
-    const selectedIndex = selected ? windows.findIndex((window) => window.parsha === selected) : -1;
+    // R3: pick by year-safe key (or parsha label, newest first); unknown -> newest.
+    const found = findCollectionIndex(windows, data.parsha ?? null);
+    const selectedIndex = found >= 0 ? found : windows.length ? 0 : -1;
+    const selected = selectedIndex >= 0 ? windows[selectedIndex]!.parsha : null;
     const currentWindow = selectedIndex >= 0 ? windows[selectedIndex]! : null;
-    const previousWindow = selectedIndex >= 0 ? (windows[selectedIndex + 1] ?? null) : null;
+    // The previous collection over the same elapsed time since its first upload.
+    const matched = selectedIndex >= 0 ? matchedCollectionComparison(windows, selectedIndex) : null;
+    const previousWindow: WindowDef | null = matched?.available
+      ? { ...windows[selectedIndex + 1]!, start: matched.prior.start, end: matched.prior.end }
+      : null;
 
     if (!currentWindow) {
       const empty = summarizeCanonical([]);
@@ -909,6 +913,13 @@ export const adminCanonicalCollectionTraffic = createServerFn({ method: "POST" }
 
     return {
       parshas: windows.map((window) => window.parsha),
+      collectionKeys: windows.map((window) => window.key),
+      selectedKey: currentWindow.key,
+      comparisonBasis: matched?.available
+        ? { available: true as const, basis: matched.basis, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, currentComparableWindow: matched.current }
+        : matched && !matched.available
+          ? { ...matched }
+          : { available: false as const, basis: "matched_elapsed_since_first_upload" as const, reason: "unknown_collection" as const },
       selectedParsha: selected,
       previousParsha: previousWindow?.parsha ?? null,
       currentWindow,
@@ -1891,10 +1902,10 @@ export const adminCollectionReport = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAnalyticsAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
-    const pdfResult = await admin.from("pdfs").select("parsha_key, created_at");
+    const pdfResult = await admin.from("pdfs").select("parsha_key, created_at, jewish_year");
     if (pdfResult.error) throw new Error(pdfResult.error.message);
     const windows = buildCollectionWindows(
-      (pdfResult.data ?? []) as Array<{ parsha_key: string | null; created_at: string | null }>,
+      (pdfResult.data ?? []) as CollectionUpload[],
     );
     const selection = selectCollectionReportWindows(windows, data.parsha ?? null);
     if (!selection.current) {
@@ -1909,9 +1920,15 @@ export const adminCollectionReport = createServerFn({ method: "POST" })
     }
 
     const current = await reportForWindow(selection.current.start, selection.current.end);
-    const previous = selection.previous
-      ? await reportForWindow(selection.previous.start, selection.previous.end)
-      : null;
+    // R3: the previous collection over the same elapsed time since its first
+    // upload, capped at both windows; when capped, the change lines compare the
+    // current collection over that same span.
+    const selectedIndex = windows.findIndex((w) => w.key === (selection.current as WindowDef).key);
+    const matched = matchedCollectionComparison(windows, selectedIndex);
+    const previous = matched.available ? await reportForWindow(matched.prior.start, matched.prior.end) : null;
+    const currentForChange = matched.available && matched.capped
+      ? await reportForWindow(matched.current.start, matched.current.end)
+      : current;
     const comparable = Boolean(
       previous && hasComparableBaseline({ people: previous.metrics.people, sessions: previous.metrics.sessions }),
     );
@@ -1925,10 +1942,17 @@ export const adminCollectionReport = createServerFn({ method: "POST" })
       windowLabel: formatWindowLabel(selection.current.start, selection.current.end),
       windowStart: selection.current.start,
       windowEnd: selection.current.end,
-      comparisonLabel: selection.previous ? `Previous collection: ${selection.previous.parsha}` : null,
+      collectionKey: (selection.current as WindowDef).key,
+      comparisonLabel: matched.available
+        ? `Previous collection: ${matched.baselineParsha}, same time since its first upload${matched.capped ? " (capped at its shorter length)" : ""}`
+        : null,
+      comparisonBasis: matched.available
+        ? { available: true as const, basis: matched.basis, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, priorWindow: matched.prior, currentComparableWindow: matched.current }
+        : { ...matched },
+      comparisonUnavailable: comparisonUnavailableText(matched),
       comparable,
       comparisonMetrics: comparable && previous ? previous.metrics : null,
-      changes: comparable ? changeLines(current, previous) : [],
+      changes: comparable ? changeLines(currentForChange, previous) : [],
       generatedAt: new Date().toISOString(),
       ...shapeReport(current, 8),
     };

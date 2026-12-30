@@ -100,7 +100,7 @@ export function formatWindowLabel(startIso: string, endIso: string): string {
   return `${format(startIso)} – ${format(endIso)} (New York time)`;
 }
 
-export type CollectionWindow = { parsha: string; start: string; end: string };
+export type CollectionWindow = { parsha: string; start: string; end: string; key?: string };
 
 /** Collection windows whose end has already passed (current open window excluded). */
 export function completedCollectionWindows(
@@ -117,7 +117,9 @@ export function selectCollectionReportWindows(
 ): { current: CollectionWindow | null; previous: CollectionWindow | null; available: string[] } {
   const completed = completedCollectionWindows(windows, now);
   const available = completed.map((window) => window.parsha);
-  const index = requested ? completed.findIndex((window) => window.parsha === requested) : 0;
+  // R3: a year-safe key ("shemos:5787") first, then the parsha label (newest first).
+  const byKey = requested ? completed.findIndex((window) => window.key === requested) : 0;
+  const index = byKey >= 0 ? byKey : completed.findIndex((window) => window.parsha === requested);
   const resolved = index >= 0 ? index : 0;
   return {
     current: completed[resolved] ?? null,

@@ -151,6 +151,8 @@ export const adminPhase2ReturningAnalytics = createServerFn({ method: "POST" })
       const list = (page ?? []) as AnalyticsRow[];
       rows.push(...list);
       if (list.length < pageSize) break;
+      // R3: never stop silently at the cap; say the range is too large instead.
+      if (offset + pageSize >= 100000) throw new Error("This range holds more than 100,000 events; choose a shorter range.");
     }
 
     const sessions = new Map<string, SessionAgg>();
