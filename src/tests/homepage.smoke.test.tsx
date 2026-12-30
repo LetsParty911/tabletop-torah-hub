@@ -85,7 +85,7 @@ vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: 
 
 import { Route } from "../routes/index";
 import { requestPersonalView } from "@/lib/weekly-navigation";
-import { listHomepageWeek } from "@/integrations/supabase/api.functions";
+import { getThursdayProgress, listHomepageWeek } from "@/integrations/supabase/api.functions";
 import { TFTT_ORIGINAL_SERIES } from "@/lib/tftt-originals";
 import { ORIGINAL_PROMOTION_SERIES } from "@/lib/originals-promotion";
 import { trackFp } from "@/lib/first-party-analytics";
@@ -664,6 +664,7 @@ it("lists expected weekly publications separately from available PDFs", async ()
   await act(async () => { render(<Homepage />); });
   const upcoming = screen.getByRole("region", { name: "Coming this week" });
   expect(screen.getByText("2 more publications expected.")).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Upcoming Divrei Torah" })).toBeTruthy();
   expect(within(upcoming).getByText("Toras Avigdor")).toBeTruthy();
   expect(within(upcoming).getByText("Torah Wellsprings")).toBeTruthy();
   expect(within(upcoming).queryByRole("link", { name: "Open PDF" })).toBeNull();
@@ -853,6 +854,7 @@ it("shows completion only for current-reading editorial progress", async () => {
   state.loader.missingPublications = ["Optional publication"];
   render(<Homepage />);
   expect(screen.getByText("This week's collection is complete.")).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Weekly collection status" })).toBeTruthy();
   expect(screen.queryByText("1 more publication expected.")).toBeNull();
   expect(screen.queryByRole("region", { name: "Coming this week" })).toBeNull();
 });
@@ -1019,4 +1021,163 @@ it("starts phones with twelve publications and shows the rest on request or whil
   expect(hidden()).toBe(0);
   expect(screen.queryByRole("button", { name: /^Show more/ })).toBeNull();
   window.sessionStorage.clear();
+});
+
+describe("Concept A integration with homepage loader and actual welcome", () => {
+  const HISTORY="tftt.welcome.catalogue.v2";
+  const seed=()=>window.localStorage.setItem(HISTORY,JSON.stringify({week:"2026-10-24",reading:"lech-lecha",ids:["example-1"]}));
+  beforeEach(()=>{
+    window.localStorage.removeItem(HISTORY);window.localStorage.removeItem(HISTORY+".visited");
+    let queue=Promise.resolve();
+    Object.defineProperty(navigator,"locks",{configurable:true,value:{request:(_key:string,fn:()=>void)=>{const p=queue.then(fn);queue=p.catch(()=>{});return p;}}});
+  });
+  afterEach(()=>{delete (navigator as any).locks;vi.restoreAllMocks();});
+  it("only counts current-reading IDs; welcome precedes the single H1",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.resources.push(example(99,"Noach"));seed();
+    await act(async()=>{render(<Homepage/>);});
+    const welcome=screen.getByRole("region",{name:"Welcome"});
+    expect(within(welcome).getByText("3 new publications since your last visit.")).toBeTruthy();
+    expect(welcome.compareDocumentPosition(screen.getByRole("heading",{level:1})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("heading",{level:1})).toHaveLength(1);
+  });
+  it("counts a combined week keyed both ways and a spelling variant exactly (F-01)",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.label="Parshas Vayakhel-Pekudei";state.loader.parshaKey="Vayakhel-Pekudei";state.loader.readingDate="2027-03-06";
+    state.loader.resources=[example(1,"Vayakhel-Pekudei"),example(2,"Vayakhel Pekudei"),example(3,"Parshas Vayakhel - Pekudei"),example(4,"Ki Sisa")];
+    window.localStorage.setItem(HISTORY,JSON.stringify({week:"2027-03-06",reading:"vayakhel-pekudei",ids:["example-1"]}));
+    await act(async()=>{render(<Homepage/>);});
+    expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("2 new publications since your last visit.")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids.sort()).toEqual(["example-1","example-2","example-3"]);
+  });
+  it("counts a spelling-variant row as part of this week (F-01)",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();
+    state.loader.label="Parshas Shemos";state.loader.parshaKey="Shemos";state.loader.readingDate="2027-01-02";
+    state.loader.resources=[example(1,"Shemos"),example(2,"Shemot")];
+    window.localStorage.setItem(HISTORY,JSON.stringify({week:"2027-01-02",reading:"shemos",ids:["example-1"]}));
+    await act(async()=>{render(<Homepage/>);});
+    expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("1 new publication since your last visit.")).toBeTruthy();
+  });
+  it("does not announce or persist additions from explicitly failed route data",async()=>{
+    setHomepage(false);state.loader.renderedAt=Date.now();state.loader.refreshFailed={failure:"timeout",attempts:2};seed();
+    await act(async()=>{render(<Homepage/>);});
+    expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+  });
+  it("does not announce or persist unvalidated cached SSR data while refresh is unavailable",async()=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+    try{
+      setHomepage(false);state.loader.renderedAt=Date.now()-60*60_000;seed();
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+    }finally{visibility.mockRestore();}
+  });
+  it("keeps old SSR neutral until the existing refresh confirms the exact updated catalogue",async()=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("visible");
+    try{
+      setHomepage(false);state.loader.renderedAt=Date.now()-60*60_000;seed();
+      let complete!:(value:any)=>void;
+      vi.mocked(listHomepageWeek).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+      expect(complete).toBeTypeOf("function");
+      await act(async()=>{complete({resources:[example(1,"Lech-Lecha"),example(2,"Lech-Lecha")],missingPublications:[],isFallback:false,fallbackParshaKey:null});});
+      expect(within(screen.getByRole("region",{name:"Welcome"})).getByText("1 new publication since your last visit.")).toBeTruthy();
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1","example-2"]);
+    }finally{visibility.mockRestore();}
+  });
+  it.each([undefined,Date.now()+60*60_000])("suppresses counts for an absent or implausibly future render timestamp (%s)",async(timestamp)=>{
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+    try{
+      setHomepage(false);state.loader.renderedAt=timestamp;seed();
+      await act(async()=>{render(<Homepage/>);});
+      expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+      expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+    }finally{visibility.mockRestore();}
+  });
+  it("preserves fallback PDFs but never counts them as new this week",async()=>{
+    setHomepage(true);state.loader.renderedAt=Date.now();seed();
+    await act(async()=>{render(<Homepage/>);});
+    expect(screen.getByRole("region",{name:"Welcome"}).textContent).not.toContain("new publications since");
+    expect(screen.getByRole("heading",{level:1}).textContent).toContain("Noach");
+    expect(screen.getAllByRole("link",{name:"Open PDF"}).length).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).ids).toEqual(["example-1"]);
+  });
+});
+
+// Captured by rendering these exact cases with main (ccff9cbb) homepage code, 30 Dec 2026.
+const MAIN_STATUS_COPY: Record<string, Record<string, string | null>> = {
+  "before release": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": "Most selections are targeted for Thursday, October 22 at 8 PM ET.",
+    "complete": null
+  },
+  "after release": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": "1 more publication expected. Updated throughout the week. Additional selections will appear as they become available.",
+    "complete": null
+  },
+  "fallback": {
+    "eyebrow": "Latest Available Collection",
+    "h1": "Parshas Noach — Weekly Divrei Torah",
+    "fallback": "Coming next: Parshas Lech-Lecha. Divrei Torah are being prepared and will appear as they are published. Full collection targeted for Thursday, October 22 at 8 PM ET.",
+    "upcoming": null,
+    "complete": null
+  },
+  "Yom Tov fallback": {
+    "eyebrow": "Latest Available Collection",
+    "h1": "Parshas Ha'azinu — Weekly Divrei Torah",
+    "fallback": "Coming next: Sukkos. Divrei Torah are being prepared and will appear as they are published. Full collection targeted for Thursday, September 24 at 8 PM ET.",
+    "upcoming": null,
+    "complete": null
+  },
+  "complete": {
+    "eyebrow": "This Week's Parsha",
+    "h1": "Parshas Lech-Lecha — Weekly Divrei Torah",
+    "fallback": null,
+    "upcoming": null,
+    "complete": "This week's collection is complete."
+  }
+};
+describe("existing homepage status copy is unchanged by the welcome (F-02 copy snapshots)", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const copy = () => {
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const section = h1.closest("section")!;
+    const pick = (label: string) => section.querySelector(`[aria-label="${label}"]`)?.textContent ?? null;
+    return {
+      eyebrow: h1.previousElementSibling?.textContent ?? null,
+      h1: h1.textContent,
+      fallback: [...section.querySelectorAll("p")].find(p => p.textContent?.startsWith("Coming next:"))?.textContent ?? null,
+      upcoming: pick("Upcoming Divrei Torah"),
+      complete: pick("Weekly collection status"),
+    };
+  };
+  let visibility: { mockRestore: () => void } | null = null;
+  beforeEach(() => { visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden"); });
+  afterEach(() => { visibility?.mockRestore(); });
+  const cases: Array<[string, () => void]> = [
+    ["before release", () => { setHomepage(false); state.loader.progressFillStep = null; state.loader.renderedAt = at("2026-10-20T12:00:00-04:00"); }],
+    ["after release", () => { setHomepage(false); state.loader.progressFillStep = null; state.loader.missingPublications = ["Toras Avigdor"]; state.loader.renderedAt = at("2026-10-23T10:00:00-04:00"); }],
+    ["fallback", () => { setHomepage(true); state.loader.progressFillStep = null; state.loader.renderedAt = at("2026-10-20T12:00:00-04:00"); }],
+    ["Yom Tov fallback", () => {
+      setHomepage(true); state.loader.progressFillStep = null;
+      Object.assign(state.loader, { label: "Sukkos", parshaKey: "Sukkos", readingDate: "2026-09-26", fallbackParshaLabel: "Parshas Ha'azinu", fallbackParshaKey: "Ha'azinu", resources: [1, 2].map(n => example(n, "Ha'azinu")), renderedAt: at("2026-09-22T12:00:00-04:00") });
+    }],
+    ["complete", () => {
+      setHomepage(false); state.loader.progressFillStep = 100; state.loader.progressEta = "2026-10-22T20:00:00-04:00"; state.loader.renderedAt = at("2026-10-23T10:00:00-04:00");
+      vi.mocked(getThursdayProgress).mockResolvedValueOnce({ fillStep: 100, eta: "2026-10-22T20:00:00-04:00" } as any);
+    }],
+  ];
+  it.each(cases)("%s", async (name, arrange) => {
+    arrange();
+    await act(async () => { render(<Homepage />); });
+    expect(copy()).toEqual(MAIN_STATUS_COPY[name]);
+  });
 });
