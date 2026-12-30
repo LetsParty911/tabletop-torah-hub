@@ -128,10 +128,10 @@ describe("visitor restrictions cannot be reactivated by a stored setting", () =>
       expect(readFileSync(file, "utf8")).not.toMatch(/["']block["']/);
     }
   });
-  it("has no country rule left in the first request gate", () => {
-    const source = readFileSync("src/lib/country-block.server.ts", "utf8");
-    expect(source).not.toMatch(/cf-ipcountry|DENIED_COUNTRIES/i);
-    for (const country of ["IN", "PK", "BD", "VN", "CN", "IL", "XX", "T1"]) {
+  it("has only the owner-authorized temporary mainland China rule in the first request gate", () => {
+    const blocked = new Request("https://torahforthetable.com/", { headers: { "cf-ipcountry": "CN", "cf-connecting-ip": "198.51.100.7" } });
+    expect(checkCountryBlock(blocked)?.status).toBe(403);
+    for (const country of ["IN", "PK", "BD", "VN", "IL", "US", "HK", "TW", "MO", "XX", "T1"]) {
       const req = new Request("https://torahforthetable.com/", { headers: { accept: "text/html", "cf-ipcountry": country, "cf-connecting-ip": "198.51.100.7" } });
       expect(checkCountryBlock(req)).toBeNull();
     }

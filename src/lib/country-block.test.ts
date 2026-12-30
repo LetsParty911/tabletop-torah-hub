@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkCountryBlock } from "./country-block.server";
 
-describe("no country restriction for public visitors", () => {
-  const countries = ["IN", "PK", "BD", "VN", "CN", "IL", "US", "GB", "TW", "HK", "RU", "IR", "", "XX", "T1", "ZZ", "in"];
+describe("no country restriction except the owner-authorized temporary CN rule", () => {
+  const countries = ["IN", "PK", "BD", "VN", "IL", "US", "GB", "TW", "HK", "RU", "IR", "", "XX", "T1", "ZZ", "in"];
   const paths = ["/", "/archive", "/view/id/pdf", "/view/id/download", "/view/id/print", "/api/events", "/_serverFn/action", "/beit"];
   it.each(countries)("allows every path and method from %j", (country) => {
     for (const path of paths) {
@@ -18,6 +18,23 @@ describe("no country restriction for public visitors", () => {
     expect(checkCountryBlock(new Request("https://example.test/"))).toBeNull();
     expect(checkCountryBlock(new Request("https://example.test/view/id/pdf", {
       headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1" },
+    }))).toBeNull();
+  });
+});
+
+describe("temporary CN-only country restriction", () => {
+  it.each(["CN", "cn", " CN "])("denies %j even without a client IP", (country) => {
+    for (const path of ["/", "/originals", "/archive", "/admin", "/api/events", "/_serverFn/action", "/view/id/pdf", "/view/id/download", "/view/id/print", "/assets/app.js", "/robots.txt"]) {
+      for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+        const response = checkCountryBlock(new Request("https://example.test" + path, { method, headers: { "cf-ipcountry": country } }));
+        expect(response?.status).toBe(403);
+        expect(response?.headers.get("cache-control")).toContain("no-store");
+      }
+    }
+  });
+  it("does not mistake browser locale or untrusted country claims for edge CN", () => {
+    expect(checkCountryBlock(new Request("https://example.test/", {
+      headers: { "cf-ipcountry": "US", "accept-language": "zh-CN", "x-vercel-ip-country": "CN" },
     }))).toBeNull();
   });
 });
@@ -49,7 +66,7 @@ describe("early exact-IP abuse denial", () => {
     for (const path of ["/", "/api/events", "/_serverFn/action", "/view/id", "/view/id/pdf", "/admin"]) {
       for (const method of ["GET", "HEAD", "POST"]) {
         const result = checkCountryBlock(new Request("https://example.test" + path, {
-          method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "CN", "user-agent": "arbitrary browser" },
+          method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "US", "user-agent": "arbitrary browser" },
         }));
         expect(result?.status).toBe(403);
         expect(result?.headers.get("cache-control")).toContain("no-store");
@@ -57,7 +74,7 @@ describe("early exact-IP abuse denial", () => {
     }
   });
   it.each(["222.141.5.7", "222.141.5.11", "222.141.5.62", "222.141.5.75"])("allows adjacent address %s", (ip) => {
-    expect(checkCountryBlock(new Request("https://example.test/", { headers: { "cf-connecting-ip": ip, "cf-ipcountry": "CN" } }))).toBeNull();
+    expect(checkCountryBlock(new Request("https://example.test/", { headers: { "cf-connecting-ip": ip, "cf-ipcountry": "US" } }))).toBeNull();
   });
   it("allows nearby addresses and ignores untrusted forwarded IP claims", () => {
     expect(checkCountryBlock(new Request("https://example.test/", { headers: {
@@ -93,7 +110,7 @@ describe("temporary exact-IP abuse denials", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(expiresAt - 1);
     try {
       for (const ip of ["43.172.194.215", "43.173.180.251", "161.120.182.164", "222.141.5.1", "222.141.5.11", "222.141.5.26", "222.141.5.62"]) {
-        expect(checkCountryBlock(new Request("https://example.test/", {headers: {"cf-connecting-ip": ip, "cf-ipcountry": "CN"}}))).toBeNull();
+        expect(checkCountryBlock(new Request("https://example.test/", {headers: {"cf-connecting-ip": ip, "cf-ipcountry": "US"}}))).toBeNull();
       }
       now.mockReturnValue(expiresAt + 1);
       for (const ip of ["1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64"]) {

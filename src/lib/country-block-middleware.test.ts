@@ -48,11 +48,20 @@ describe("real Start registration", () => {
     } finally { fetchSpy.mockRestore(); }
   });
 
-  it.each(["IN", "PK", "BD", "VN", "CN", "IL", "US", "XX"])("serves visitors from %s and keeps downstream processing", async (country) => {
+  it.each(["IN", "PK", "BD", "VN", "IL", "US", "HK", "TW", "MO", "XX"])("serves visitors from %s and keeps downstream processing", async (country) => {
     const response = await run(new Request("https://torahforthetable.com/", { headers: { "cf-ipcountry": country, "cf-connecting-ip": "203.0.113.9" } }));
     expect(response.status).toBe(200);
     expect(mocks.endpoint).toHaveBeenCalledOnce();
     expect(mocks.maintenance).toHaveBeenCalledOnce();
+  });
+
+  it.each(paths.flatMap((path) => ["GET", "HEAD", "POST"].map((method) => [path, method])))("rejects edge CN on %s %s before all downstream middleware", async (path, method) => {
+    const response = await run(new Request(`https://torahforthetable.com${path}`, { method, headers: { "cf-ipcountry": "CN" } }));
+    expect(response.status).toBe(403);
+    expect(mocks.vpn).not.toHaveBeenCalled();
+    expect(mocks.geo).not.toHaveBeenCalled();
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    expect(mocks.endpoint).not.toHaveBeenCalled();
   });
 
   it("serves a visitor with no location headers", async () => {

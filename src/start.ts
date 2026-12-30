@@ -6,8 +6,8 @@ import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { serverFnFetch } from "@/lib/server-fn-fetch";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
-// First gate for every request reaching Start: exact abuse-IP denials only.
-// Visitors are never refused by country. Also owns the PDF timing headers.
+// First gate for every request reaching Start: exact abuse-IP denials and the
+// owner-authorized temporary CN-only emergency rule. Also owns PDF timing headers.
 const countryGate = createMiddleware().server(async ({ next, request }) => {
   const started = performance.now();
   const timings = beginPdfTiming(request);

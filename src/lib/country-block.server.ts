@@ -1,9 +1,9 @@
 /**
  * Origin-level policy, not an upstream WAF.
  *
- * Owner decision 2026-12-23: public visitors are no longer denied by country.
- * This gate keeps only the exact-IP abuse denials below. Do not add country,
- * region, city, unknown-location, VPN, proxy or relay rules here.
+ * Owner emergency decision 2026-12-30: temporarily refuse requests whose
+ * hosting edge supplies mainland China (CN). Do not block any other country,
+ * city, unknown location, VPN, proxy or relay. Existing exact-IP denials remain.
  */
 // Owner-authorized exact-IP abuse denials. Check at the first request gate,
 // before auth, geolocation, VPN lookups, analytics or any database writes.
@@ -44,12 +44,19 @@ const TEMPORARY_ABUSE_IPS: ReadonlySet<string> = new Set([
   "43.173.182.90",
 ]);
 
+// Owner-authorized temporary CN-only emergency rule. Disable this switch to lift
+// the country-wide rule without altering any existing exact-IP denials.
+export const TEMPORARY_CN_BLOCK_ENABLED = true;
+
 export function checkCountryBlock(request: Request): Response | null {
-  // Exact edge-supplied address only; the visitor's country is never consulted.
+  // This header is supplied by the Lovable/Cloudflare hosting edge in production.
+  // Never use browser locale, a request body or a visitor-supplied forwarded IP.
+  const countryDenied = TEMPORARY_CN_BLOCK_ENABLED &&
+    request.headers.get("cf-ipcountry")?.trim().toUpperCase() === "CN";
   const ip = request.headers.get("cf-connecting-ip");
-  if (ip === null) return null;
-  const temporarilyDenied = Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
-  if (!DENIED_ABUSE_IPS.has(ip) && !temporarilyDenied) return null;
+  const temporarilyDenied = ip !== null && Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
+  const exactIpDenied = ip !== null && DENIED_ABUSE_IPS.has(ip);
+  if (!countryDenied && !exactIpDenied && !temporarilyDenied) return null;
 
   const path = new URL(request.url).pathname;
   const machineResponse = path === "/api" || path.startsWith("/api/") ||
