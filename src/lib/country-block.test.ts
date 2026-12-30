@@ -45,7 +45,7 @@ describe("abuse IP denial response", () => {
 });
 
 describe("early exact-IP abuse denial", () => {
-  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207"] )("denies %s on pages and APIs", (ip) => {
+  it.each(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74"] )("denies %s on pages and APIs", (ip) => {
     for (const path of ["/", "/api/events", "/_serverFn/action", "/admin"]) {
       for (const method of ["GET", "HEAD", "POST"]) {
         const result = checkCountryBlock(new Request("https://example.test" + path, {
@@ -55,6 +55,9 @@ describe("early exact-IP abuse denial", () => {
         expect(result?.headers.get("cache-control")).toContain("no-store");
       }
     }
+  });
+  it.each(["222.141.5.7", "222.141.5.11", "222.141.5.62", "222.141.5.75"])("allows adjacent address %s", (ip) => {
+    expect(checkCountryBlock(new Request("https://example.test/", { headers: { "cf-connecting-ip": ip, "cf-ipcountry": "CN" } }))).toBeNull();
   });
   it("allows nearby addresses and ignores untrusted forwarded IP claims", () => {
     expect(checkCountryBlock(new Request("https://example.test/", { headers: {
