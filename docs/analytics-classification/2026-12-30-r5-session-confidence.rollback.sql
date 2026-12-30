@@ -2,8 +2,77 @@
 -- definition read on 2026-12-30 (md5 of pg_get_viewdef(...,true) = e94327eb81dfcb7f0087a39a55e40fa3,
 -- 19 columns, reloptions null). Owner authorization required. Grants are left as they are
 -- (CREATE OR REPLACE keeps them); dependent views keep working because the columns match.
+-- Also restores reporting.traffic_quality_daily_v1 (md5 fe965c0874c9b3e6d5ed7543829eeba1).
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+
+-- Quality report: restore the exact live definition read on 2026-12-30
+-- (md5 of pg_get_viewdef(...,true) = fe965c0874c9b3e6d5ed7543829eeba1, security_invoker kept).
+CREATE OR REPLACE VIEW reporting.traffic_quality_daily_v1 WITH (security_invoker = true) AS
+ WITH first_start AS (
+         SELECT DISTINCT ON (e.session_id) e.session_id,
+            e.visitor_id,
+            e.occurred_at AS session_started_at,
+            e.referrer_host,
+            e.utm_source,
+            e.source_group
+           FROM public.analytics_events e
+          WHERE e.event_name = 'session_start'::text AND e.session_id IS NOT NULL
+          ORDER BY e.session_id, e.occurred_at, e.id
+        ), session_activity AS (
+         SELECT e.session_id,
+            count(*) FILTER (WHERE e.event_name = 'publication_click'::text) AS publication_clicks,
+            count(*) FILTER (WHERE e.event_name = 'pdf_open'::text) AS pdf_open_events,
+            count(*) FILTER (WHERE e.event_name = 'signup'::text AND COALESCE(e.metadata ->> 'already_subscribed'::text, 'false'::text) = 'false'::text) AS signup_events
+           FROM public.analytics_events e
+          WHERE e.session_id IS NOT NULL
+          GROUP BY e.session_id
+        ), labeled AS (
+         SELECT (s.session_started_at AT TIME ZONE 'America/New_York'::text)::date AS report_date_et,
+                CASE
+                    WHEN lower(COALESCE(s.utm_source, ''::text)) = 'sender.net'::text THEN 'Sender.net'::text
+                    WHEN lower(COALESCE(s.utm_source, ''::text)) = 'ourkehilla'::text THEN 'OurKehilla'::text
+                    WHEN lower(COALESCE(s.utm_source, ''::text)) = 'whatsapp'::text THEN 'WhatsApp'::text
+                    WHEN lower(COALESCE(s.referrer_host, ''::text)) ~~ '%google.%'::text THEN 'Google'::text
+                    WHEN lower(COALESCE(s.referrer_host, ''::text)) ~~ '%bing.com'::text THEN 'Bing'::text
+                    WHEN s.referrer_host = 'r.email1.shopfeed.com'::text THEN 'Shopfeed email redirect'::text
+                    WHEN s.referrer_host = 'r.email1.kosherpress.com'::text THEN 'Kosherpress email redirect'::text
+                    ELSE COALESCE(NULLIF(s.utm_source, ''::text), NULLIF(s.referrer_host, ''::text), NULLIF(s.source_group, ''::text), 'Direct / unknown'::text)
+                END AS source,
+                CASE
+                    WHEN COALESCE(c.is_internal, false) THEN 'internal'::text
+                    WHEN (s.referrer_host = ANY (ARRAY['r.email1.shopfeed.com'::text, 'r.email1.kosherpress.com'::text])) OR c.traffic_class = 'likely_automated'::text THEN 'suspected_automation'::text
+                    WHEN (COALESCE(a.publication_clicks, 0::bigint) + COALESCE(a.pdf_open_events, 0::bigint) + COALESCE(a.signup_events, 0::bigint)) > 0 THEN 'engagement_evidence'::text
+                    ELSE 'unclassified'::text
+                END AS quality,
+            s.session_id,
+            NULLIF(s.visitor_id, ''::text) AS browser_id,
+            COALESCE(a.publication_clicks, 0::bigint) AS publication_clicks,
+            COALESCE(a.pdf_open_events, 0::bigint) AS pdf_open_events,
+            COALESCE(a.signup_events, 0::bigint) AS signup_events
+           FROM first_start s
+             LEFT JOIN public.analytics_sessions_classified c ON c.session_id = s.session_id AND NOT c.visitor_id IS DISTINCT FROM s.visitor_id
+             LEFT JOIN session_activity a ON a.session_id = s.session_id
+        )
+ SELECT report_date_et,
+    source,
+    quality,
+    count(*) AS sessions,
+    count(DISTINCT browser_id) AS browser_ids,
+    count(*) FILTER (WHERE publication_clicks > 0) AS publication_click_sessions,
+    COALESCE(sum(publication_clicks), 0::numeric)::bigint AS publication_click_events,
+    COALESCE(sum(pdf_open_events), 0::numeric)::bigint AS pdf_open_events,
+    COALESCE(sum(signup_events), 0::numeric)::bigint AS signup_events
+   FROM labeled
+  WHERE quality <> 'internal'::text
+  GROUP BY report_date_et, source, quality;
+
+DO $$
+BEGIN
+  IF md5(pg_get_viewdef('reporting.traffic_quality_daily_v1'::regclass, true)) <> 'fe965c0874c9b3e6d5ed7543829eeba1' THEN
+    RAISE EXCEPTION 'rollback did not restore the 2026-12-30 quality view';
+  END IF;
+END $$;
 
 CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
  WITH s AS (

@@ -194,3 +194,49 @@ describe("Beijing / Shanghai / Miami regressions (country-neutral)", () => {
     expect(r.humanIds.has("home")).toBe(false);
   });
 });
+
+// Quality report (reporting.traffic_quality_daily_v1): the app hides internal_test
+// sessions (builder QA networks, owner-confirmed QA sessions); the report must hide
+// the same ones. The candidate maps internal_test to traffic_class 'internal', so the
+// report reads traffic_class as well as the raw is_internal flag.
+const TQ_LIVE_MD5 = "fe965c0874c9b3e6d5ed7543829eeba1";
+const tqBody = (sql: string) => {
+  const start = sql.indexOf("VIEW reporting.traffic_quality_daily_v1");
+  return sql.slice(start, sql.indexOf("GROUP BY report_date_et, source, quality;", start));
+};
+
+describe("Quality report hides the same test sessions as the app", () => {
+  it("a session is internal when is_internal OR traffic_class = 'internal'", () => {
+    expect(tqBody(candidate)).toContain(
+      "WHEN COALESCE(c.is_internal, false) OR c.traffic_class = 'internal'::text THEN 'internal'::text",
+    );
+    expect(tqBody(candidate)).toContain("WHERE quality <> 'internal'::text");
+    expect(candidate).toMatch(/WHEN l\.confidence = 'internal_test' THEN 'internal'::text/);
+  });
+  it("changes exactly one line of the live definition, guarded and reversible", () => {
+    const after = tqBody(candidate).split("\n");
+    const before = tqBody(rollback).split("\n");
+    expect(after).toHaveLength(before.length);
+    const changed = after.filter((line, i) => line !== before[i]);
+    expect(changed).toEqual([
+      "                    WHEN COALESCE(c.is_internal, false) OR c.traffic_class = 'internal'::text THEN 'internal'::text",
+    ]);
+    expect(candidate).toContain(TQ_LIVE_MD5);
+    expect(rollback).toContain(TQ_LIVE_MD5);
+    expect(candidate).toContain("traffic_quality_daily_v1 WITH (security_invoker = true)");
+    expect(rollback).toContain("traffic_quality_daily_v1 WITH (security_invoker = true)");
+    expect(candidate.indexOf("traffic_quality_daily_v1 WITH")).toBeLessThan(
+      candidate.lastIndexOf("COMMIT;"),
+    );
+  });
+  it("builder QA and owner-confirmed QA are internal_test in the app, ordinary readers are not", () => {
+    const r = classifySessions([
+      ...reader("qa-net", { as_organization: QA_TEST_ORGANIZATIONS[0] }),
+      ...reader("497fe6bd-d9d4-495c-a9a9-a0da36c012f0", {}),
+      ...reader("real", { as_organization: "Comcast Cable" }),
+    ]);
+    expect(r.confidence.get("qa-net")).toBe("internal_test");
+    expect(r.confidence.get("497fe6bd-d9d4-495c-a9a9-a0da36c012f0")).toBe("internal_test");
+    expect(r.confidence.get("real")).not.toBe("internal_test");
+  });
+});
