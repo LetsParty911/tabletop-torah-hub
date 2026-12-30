@@ -1,4 +1,4 @@
-import { summarizeFeatureAdoption } from "@/lib/feature-adoption";
+import { summarizeFeatureAdoption, summarizeInstallCalendar } from "@/lib/feature-adoption";
 import { buildCollectionWindowsR3, comparisonUnavailableText, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
 import { summarizePdfDeliveryStages } from "@/lib/pdf-delivery-stages";
@@ -662,6 +662,11 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       for (const [sid, list] of rowsBySession) if (usedTorahQualification(list)) qualified.add(sid);
       return qualified;
     })()),
+    // Uncertain, non-rule-flagged activity stays a diagnostic, never a reader count.
+    unqualifiedInstallCalendar: summarizeInstallCalendar(rows.filter(row => {
+      const sid = row.session_id?.trim();
+      return !!sid && confidenceBySession.get(sid) === "uncertain" && !classified.ruleFlagged.has(sid);
+    })),
     originalsReadership: summarizeOriginalsReadership(
       keptRows,
       new Set([...confidenceBySession.entries()].filter(([, level]) => level === "high_confidence_human").map(([id]) => id)),

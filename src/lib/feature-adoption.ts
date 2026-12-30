@@ -1,3 +1,6 @@
+import { canonicalInstallMetadata } from "./pwa-install-controller";
+import { canonicalCalendarMetadata } from "./calendar-tracking";
+
 // Pure helpers for reader-feature tracking: My Shabbos Table print copies,
 // My Favorites and the extra link tags carried by shared links.
 //
@@ -57,6 +60,7 @@ export type FeatureAdoption = {
   favorites: { saves: number; removes: number; viewOpens: number; sessions: number };
   tableUse: { exposedSessions: number; addSessions: number; openSessions: number; nonemptyOpenSessions: number; pdfOptionsSessions: number };
   tablePdf: { attempts: number; ready: number; failed: number; opened: number; saved: number; sessions: number };
+  installCalendar: InstallCalendarSummary;
   linkTags: { refs: Count[]; clickIds: Count[]; terms: Count[]; ids: Count[] };
   /**
    * R3: sessions that used Favorites or My Shabbos Table, split by whether the
@@ -147,6 +151,7 @@ export function summarizeFeatureAdoption(rows: readonly FeatureAdoptionRow[], qu
     ...(qualifiedSessions
       ? { segments: { featureSessions: featureSessions.size, qualifiedFeatureSessions: qualifiedFeature, featureOnlySessions: featureSessions.size - qualifiedFeature } }
       : {}),
+    installCalendar: summarizeInstallCalendar(rows),
     favorites: { saves, removes, viewOpens, sessions: favoriteSessions.size },
     tableUse: { exposedSessions: exposed.size, addSessions: added.size, openSessions: opened.size, nonemptyOpenSessions: nonempty.size, pdfOptionsSessions: pdfOptions.size },
     tablePdf: {
@@ -320,4 +325,46 @@ export function summarizeReaderAdoption(rows: readonly ReaderAdoptionRow[]): Rea
       successRate: finished ? steps.ready.size / finished : null,
     },
   };
+}
+
+/** Observations, not proof of calendar save or manual PWA install. null means no telemetry. */
+export type InstallCalendarSummary = {
+  install: null | { ctaClicks: number; promptAccepted: number; promptDismissed: number; browserInstalled: number };
+  calendar: null | { googleRequests: number; icsRequests: number };
+};
+
+export function summarizeInstallCalendar(rows: readonly FeatureAdoptionRow[]): InstallCalendarSummary {
+  const seen = new Set<string>();
+  const install = { ctaClicks: 0, promptAccepted: 0, promptDismissed: 0, browserInstalled: 0 };
+  const calendar = { googleRequests: 0, icsRequests: 0 };
+  let hasInstall = false, hasCalendar = false;
+  for (const row of rows) {
+    const id = text(row.event_id);
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    const meta = row.metadata ?? {};
+    if (row.event_name === "app_install") {
+      const normalized = canonicalInstallMetadata(meta);
+      if (!normalized) continue;
+      switch (normalized.action) {
+        case "click": install.ctaClicks++; break;
+        case "prompt_accepted": install.promptAccepted++; break;
+        case "prompt_dismissed": install.promptDismissed++; break;
+        case "browser_installed": install.browserInstalled++; break;
+        default: break;
+      }
+      hasInstall = true;
+    } else if (row.event_name === "calendar_reminder") {
+      const normalized = canonicalCalendarMetadata(meta);
+      // Pre-reconciliation R2 telemetry may have no placement; historical read-only
+      // reporting accepts a provider request with an unambiguous valid method.
+      const provider = normalized?.action === "request" ? normalized.provider :
+        meta.action === "request" && meta.placement == null && meta.provider == null ? meta.method : null;
+      if (provider === "google") calendar.googleRequests++;
+      else if (provider === "ics") calendar.icsRequests++;
+      else if (!normalized) continue;
+      hasCalendar = true;
+    }
+  }
+  return { install: hasInstall ? install : null, calendar: hasCalendar ? calendar : null };
 }

@@ -14,6 +14,8 @@ const items = [{ id: "a", title: "Sheet A", page_count: 4 }];
 const table = {
   items, ids: ["a"], open: true, setOpen: () => {}, persistent: true, announcement: "",
   move: () => {}, toggle: () => {}, clear: () => {}, unavailable: [], earlier: [], lists: [],
+  // Match the real hook contract; the dialog restores focus on teardown.
+  returnFocus: { current: null },
 } as unknown as Table;
 
 async function prepare(userAgent: string) {

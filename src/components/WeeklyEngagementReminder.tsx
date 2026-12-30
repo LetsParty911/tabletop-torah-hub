@@ -1,3 +1,5 @@
+import { trackFp } from "@/lib/first-party-analytics";
+import { recordCalendarAction } from "@/lib/calendar-tracking";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Mail, X } from "lucide-react";
 import {
@@ -116,6 +118,7 @@ export function WeeklyEngagementReminder({
           <a
             href={calendarHref}
             download="tftt-weekly-collection.ics"
+            onClick={() => recordCalendarAction(trackFp, { action: "provider_click", placement: "pdf_return", provider: "ics" })}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />

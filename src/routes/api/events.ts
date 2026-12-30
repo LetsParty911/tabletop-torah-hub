@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { canonicalCalendarMetadata } from "@/lib/calendar-tracking";
+import { canonicalInstallMetadata } from "@/lib/pwa-install-controller";
 import { storeEventRows } from "@/lib/analytics-store.server";
 import { isShulPosterSource } from "@/lib/source-group";
 import { isTestSiteRequest } from "@/lib/test-traffic";
@@ -66,6 +68,8 @@ export const ALLOWED_EVENTS = new Set([
   "my_table_close",
   "contact_submit",
   "contact_failure",
+  "app_install",
+  "calendar_reminder",
   "song_impression",
   "song_page_view",
   "song_select",
@@ -215,6 +219,21 @@ export const Route = createFileRoute("/api/events")({
                   .map(([k, v]) => [k.slice(0, 40), typeof v === "string" ? v.slice(0, 300) : v]),
               );
             }
+
+            if (eventName === "app_install") {
+              const sanitized = canonicalInstallMetadata(metadata);
+              if (!sanitized) continue;
+              metadata = sanitized;
+            }
+
+            if (eventName === "calendar_reminder") {
+              const sanitized = canonicalCalendarMetadata(metadata);
+              if (!sanitized) continue;
+              metadata = sanitized;
+            }
+
+            if (eventName === "download" && (typeof metadata.correlation_state !== "string" || !["untagged", "cookie_match", "cookie_unavailable"].includes(metadata.correlation_state)))
+              delete metadata.correlation_state;
 
             rows.push({
               event_id: eventId,

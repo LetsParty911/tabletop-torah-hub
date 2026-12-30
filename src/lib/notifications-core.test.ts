@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   DEFAULT_SETTINGS, DELIBERATE_EVENTS, MAX_ATTEMPTS, MemoryOutbox, campaignChannel, campaignKey,
-  dispatchBatch, engagedEligible, engagedKey, gate, maskEmail, normalizeSettings, subscriberKey, subscriberMessage,
+  dispatchBatch, engagedEligible, engagedKey, gate, actionLabel, maskEmail, normalizeSettings, subscriberKey, subscriberMessage,
   type Settings,
 } from "./notifications/core";
 import { MEANINGFUL_INTENT } from "./human-sessions";
@@ -68,11 +68,20 @@ describe("engaged eligibility", () => {
     for (const ev of ["pdf_open", "heartbeat", "page_view", "human_signal", "download_served", "scroll_depth"])
       expect(engagedEligible({ ...row, trigger_event_name: ev }, "likely_human").ok).toBe(false);
   });
-  it("excludes internal and suspected automation; allows uncertain deliberate action", () => {
+  it("requires the same qualified confidence as the report", () => {
     expect(engagedEligible({ ...row, is_internal: true }, "likely_human").ok).toBe(false);
     expect(engagedEligible(row, "suspected_automation").ok).toBe(false);
     expect(engagedEligible(row, "internal_test").ok).toBe(false);
-    expect(engagedEligible(row, "uncertain").ok).toBe(true);
+    expect(engagedEligible(row, "uncertain").ok).toBe(false);
+    expect(engagedEligible(row, null).ok).toBe(false);
+    expect(engagedEligible(row, "likely_human").ok).toBe(true);
+    expect(engagedEligible(row, "high_confidence_human").ok).toBe(true);
+    for (const ev of ["app_install", "calendar_reminder"])
+      expect(engagedEligible({...row, trigger_event_name: ev}, "likely_human").ok).toBe(false);
+  });
+  it("PDF request wording never claims transfer or reading", () => {
+    expect(actionLabel(row)).toBe("Requested to open a PDF");
+    expect(actionLabel({...row, trigger_event_name:"download"})).toBe("Requested a PDF download");
   });
   it("one engaged alert per session", () => {
     const o = new MemoryOutbox();
