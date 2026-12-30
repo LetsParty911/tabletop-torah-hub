@@ -24,6 +24,7 @@ export default defineConfig({
     "src/integrations/supabase/returning-completeness.test.ts",
     "src/integrations/supabase/funnel-returning-visitors.test.ts",
     "src/lib/notifications/engaged-ingest.test.ts", "src/lib/notifications-core.test.ts",
+    "src/lib/notifications/mature.test.ts", "src/lib/notifications/visitor-alert-v11-miami.test.ts",
     "src/integrations/supabase/admin-report-completeness.test.ts",
     "src/integrations/supabase/reporting-boundaries.test.ts",
     "src/integrations/supabase/newcomer-compact.test.ts",
