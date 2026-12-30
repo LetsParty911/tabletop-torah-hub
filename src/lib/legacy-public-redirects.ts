@@ -90,6 +90,9 @@ export function getLegacyPublicRedirect(
   if (cleaned === "/k") {
     return { status: 302, location: K_REDIRECT_TARGET };
   }
+  if (cleaned === "/amazing") {
+    return { status: 302, location: SITE + "/?utm_source=amazing&utm_medium=referral&utm_campaign=amazing" };
+  }
   if (cleaned === "/sn") {
     return { status: 302, location: LEGACY_SENDER_TARGET };
   }
@@ -170,7 +173,7 @@ export function recoveredLinkKind(requestUrl: string): "short_link" | "page" | u
   const requested = new URL(requestUrl).pathname.replace(/\/$/, "").toLowerCase();
   const cleaned = stripSharedLinkSuffix(withoutUnseenCharacters(requested));
   if (cleaned === requested) return undefined;
-  const short = cleaned === "/k" || cleaned === "/sn" || /^\/(?:sn|k)-miketz-5787$/.test(cleaned)
+  const short = cleaned === "/k" || cleaned === "/amazing" || cleaned === "/sn" || /^\/(?:sn|k)-miketz-5787$/.test(cleaned)
     || SHORT_LINK_PATHS.has(cleaned) || BEIT_SHEMESH_SOURCES.has(cleaned);
   return short ? "short_link" : "page";
 }
