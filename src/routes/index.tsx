@@ -1186,7 +1186,7 @@ function Index() {
         )}
 
         <section aria-label="More ways to use this collection" className="order-1 text-center px-2">
-            <nav aria-label="Explore this collection" className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-1.5">
+            <nav aria-label="Explore this collection" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1.5">
               <a
                 href="#homepage-weekly-reminders"
                 className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
