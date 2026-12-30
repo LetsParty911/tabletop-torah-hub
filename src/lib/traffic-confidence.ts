@@ -43,6 +43,16 @@ export type ConfidenceInput = {
   /** Rendered publication cards seen in the session. */
   impressions: number;
   durationMs: number;
+  /**
+   * Passive desktop PDF reader (owner decision, 29 Dec 2026): the embedded viewer
+   * loaded (pdf_open) and the page stayed visible and focused afterwards, shown
+   * by a heartbeat at least PASSIVE_READER_MIN_VIEW_MS after the load, on an
+   * ordinary network with no declared agent, no 29 Dec Chrome 152 cluster
+   * signature and at most PASSIVE_READER_MAX_VIEWER_OPENS viewer loads.
+   * Computed in human-sessions.ts (passiveReaderEvidence); never true on
+   * infrastructure networks, which return before this rule is read.
+   */
+  passivePdfReader?: boolean;
 };
 
 /**
@@ -253,6 +263,10 @@ export function classifySession(input: ConfidenceInput): TrafficConfidence {
 
   if (input.humanSignal) return "likely_human";
   if (input.flaggedAutomation) return "suspected_automation";
+
+  // Passive desktop reader: the PDF viewer loaded and stayed on screen. Phones
+  // never send pdf_open, so this only ever applies to embedded desktop viewing.
+  if (input.passivePdfReader) return "likely_human";
 
   // Only genuinely distinct navigated URLs qualify as sustained browsing.
   // Repeated page_view events on the same URL, impressions and heartbeat

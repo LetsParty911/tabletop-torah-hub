@@ -62,6 +62,32 @@ export function withClassifierColumns(columns = ""): string {
   return [...new Set([...own, ...CLASSIFIER_COLUMNS])].join(", ");
 }
 
+/** Passive reader: the viewer page stayed visible and focused this long after the load ... */
+export const PASSIVE_READER_MIN_VIEW_MS = 15_000;
+/** ... in a visit with no more than this many viewer loads. */
+export const PASSIVE_READER_MAX_VIEWER_OPENS = 3;
+
+/** Exact user agent of the 29 Dec 2026 unidentified automation cluster (P11). */
+export const CLUSTER_152_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
+
+const DECLARED_AGENT_UA =
+  /(chatgpt-user|chatgpt-agent|claude-user|claude-agent|perplexity-user|oai-searchbot|gptbot|claudebot|claude-searchbot|googlebot|bingbot|applebot|duckduckbot|yandex|facebookexternalhit|whatsapp|telegrambot|slackbot|discordbot|twitterbot|linkedinbot|headless|python|curl|wget|bot\b|crawl|spider)/i;
+
+/** True when a user agent declares itself a crawler, link-preview fetcher or AI agent. */
+export function isDeclaredAgentUserAgent(userAgent: string | null | undefined): boolean {
+  return !!userAgent && DECLARED_AGENT_UA.test(userAgent);
+}
+
+/** Passive-reader evidence for one session (see ConfidenceInput.passivePdfReader). */
+export function passiveReaderEvidence(session: SessionAgg): boolean {
+  if (session.viewerOpens < 1 || session.viewerOpens > PASSIVE_READER_MAX_VIEWER_OPENS)
+    return false;
+  if (session.declaredAgentUserAgent || session.clusterSignature) return false;
+  if (session.firstViewerOpenAt == null || session.lastHeartbeatAt == null) return false;
+  return session.lastHeartbeatAt - session.firstViewerOpenAt >= PASSIVE_READER_MIN_VIEW_MS;
+}
+
 /** 10 or more different Open PDF taps inside one second ... */
 export const OPEN_PDF_BURST_COUNT = 10;
 export const OPEN_PDF_BURST_WINDOW_MS = 1_000;
@@ -109,6 +135,14 @@ export type SessionAgg = {
   /** Why the session is internal / test; null for every other session. */
   internalOrigin: InternalOrigin | null;
   asOrganization: string | null;
+  /** Embedded viewer loads (pdf_open), first load time, and latest heartbeat time. */
+  viewerOpens: number;
+  firstViewerOpenAt: number | null;
+  lastHeartbeatAt: number | null;
+  /** A declared crawler, preview fetcher or AI agent user agent was seen. */
+  declaredAgentUserAgent: boolean;
+  /** The 29 Dec 2026 cluster signature: exact Windows Chrome 152 UA on a Cloudflare network. */
+  clusterSignature: boolean;
 };
 
 // Deliberate client actions. Passive viewer loads and server-side redirects are
@@ -182,6 +216,11 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         markedInternal: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
         internalOrigin: KNOWN_OWNER_QA_SESSION_IDS.has(sid) ? "owner_confirmed_qa" : null,
         asOrganization: null,
+        viewerOpens: 0,
+        firstViewerOpenAt: null,
+        lastHeartbeatAt: null,
+        declaredAgentUserAgent: false,
+        clusterSignature: false,
       };
       sessions.set(sid, session);
     }
@@ -225,7 +264,24 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
       if (last > session.lastAt) session.lastAt = last;
     }
 
+    if (isDeclaredAgentUserAgent(row.user_agent)) session.declaredAgentUserAgent = true;
+    if (
+      row.user_agent === CLUSTER_152_USER_AGENT &&
+      /cloudflare/.test(row.as_organization?.toLowerCase() ?? "")
+    )
+      session.clusterSignature = true;
+
     const name = row.event_name ?? "";
+    if (name === "pdf_open" && time) {
+      session.viewerOpens += count;
+      if (session.firstViewerOpenAt == null || time < session.firstViewerOpenAt)
+        session.firstViewerOpenAt = time;
+    }
+    if (name === "heartbeat" && time) {
+      const last = row.last_occurred_at ? Date.parse(row.last_occurred_at) : time;
+      if (session.lastHeartbeatAt == null || last > session.lastHeartbeatAt)
+        session.lastHeartbeatAt = last;
+    }
     if (name === "page_view") {
       session.pageviews += count;
       if (row.path?.trim()) session.pagePaths.add(row.path.trim());
@@ -329,6 +385,8 @@ export type SessionClassification = {
   ruleFlagged: Set<string>;
   /** Sessions rejected by the Open PDF burst rule, for diagnostics. */
   openPdfBursts: Set<string>;
+  /** Headline sessions counted only by the passive desktop reader rule (a subset of humanIds). */
+  passiveReaderIds: Set<string>;
 };
 
 export type ClassifyOptions = {
@@ -346,6 +404,7 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
   const internalOrigins = emptyInternalOriginCounts();
   const humanIds = new Set<string>();
   const openPdfBursts = new Set<string>();
+  const passiveReaderIds = new Set<string>();
 
   for (const session of list) {
     const suspectedEmailScanner = isSuspiciousEmailScannerOrigin(session.referrerHost, session.asOrganization);
@@ -369,7 +428,7 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       session.pagePaths.size >= 2 &&
       session.scrollSignals > 0 &&
       session.heartbeats > 0;
-    const label = classifySession({
+    const input = {
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),
       infrastructureNetwork: isInfrastructureOrganization(session.asOrganization),
@@ -383,12 +442,28 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       distinctPagePaths: session.pagePaths.size || undefined,
       impressions: session.impressions,
       durationMs,
-    });
+    };
+    const passivePdfReader = passiveReaderEvidence(session);
+    const label = classifySession({ ...input, passivePdfReader });
     confidence.set(session.id, label);
     counts[label] += 1;
     if (label === "internal_test") internalOrigins[session.internalOrigin ?? "owner_confirmed_qa"] += 1;
-    if (isHeadlineConfidence(label)) humanIds.add(session.id);
+    if (isHeadlineConfidence(label)) {
+      humanIds.add(session.id);
+      // Reported separately so dashboards can show how many readers the passive rule added.
+      if (passivePdfReader && !isHeadlineConfidence(classifySession(input)))
+        passiveReaderIds.add(session.id);
+    }
   }
 
-  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged, openPdfBursts };
+  return {
+    sessions,
+    confidence,
+    counts,
+    internalOrigins,
+    humanIds,
+    ruleFlagged,
+    openPdfBursts,
+    passiveReaderIds,
+  };
 }
