@@ -4,6 +4,7 @@ import { recoveryCookie } from "@/lib/link-recovery";
 import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { serverFnFetch } from "@/lib/server-fn-fetch";
+import { applyDocumentSecurityHeaders } from "@/lib/security-headers";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
 // First gate for every request reaching Start: exact abuse-IP denials and the
@@ -82,6 +83,7 @@ const cacheControl = createMiddleware().server(async ({ next, request }) => {
     headers.set("Cache-Control", "private, no-store, max-age=0");
     headers.set("Pragma", "no-cache");
     headers.set("Expires", "0");
+    if (isDocument) applyDocumentSecurityHeaders(headers, new URL(request.url).hostname);
   } else if (isImmutable && response.ok) {
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
   } else {

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/hidden-gems")({
       { property: "og:description", content: HIDDEN_GEMS_TAGLINE },
       { property: "og:url", content: "https://torahforthetable.com/hidden-gems" },
       { property: "og:site_name", content: "Torah For The Table" },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
     ],
     scripts: [collectionSchema("Hidden Gems of the Parsha", "https://torahforthetable.com/hidden-gems",
         (loaderData?.editions ?? []).map(gem => ({ name: gem.title, url: `https://torahforthetable.com/hidden-gems/${gem.slug}` })))],
@@ -52,7 +52,7 @@ function HiddenGemsArchive() {
             <h2 className="mt-2 font-serif text-2xl font-bold text-primary">{gem.title}</h2>
             <p className="mt-3 text-sm text-foreground">{gem.opening}</p>
             <GematriaMotif gem={gem} compact />
-            <Button asChild className="min-h-11"><Link to="/hidden-gems/$slug" params={{ slug: gem.slug }} aria-label={`Read and print ${gem.title}`}>Read &amp; Print <ArrowRight aria-hidden="true" /></Link></Button>
+            <Button asChild className="min-h-11"><Link to="/hidden-gems/$slug" params={{ slug: gem.slug }} aria-label={`Read & Print: ${gem.title}`}>Read &amp; Print <ArrowRight aria-hidden="true" /></Link></Button>
           </article>
         ))}
         <nav aria-label="Editorial archive pages" className="mt-6 flex justify-between">

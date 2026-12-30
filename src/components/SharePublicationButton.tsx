@@ -116,7 +116,7 @@ export function SharePublicationButton({
           type="button"
           onClick={handleShare}
           className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-accent/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent/10 transition-colors"
-          aria-label={`Share ${title} on WhatsApp`}
+          aria-label={`Share on WhatsApp: ${title}`}
         >
           <Share2 className="h-4 w-4" />
           Share on WhatsApp
@@ -149,7 +149,7 @@ export function SharePublicationButton({
         type="button"
         onClick={handleShare}
         className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
-        aria-label={`Share ${title} on WhatsApp`}
+        aria-label={`Share on WhatsApp: ${title}`}
       >
         <Share2 className="h-3.5 w-3.5" />
         Share

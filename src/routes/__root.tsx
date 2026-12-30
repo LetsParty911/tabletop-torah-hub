@@ -49,6 +49,7 @@ import { getSafePostLoginRedirect, POST_LOGIN_REDIRECT_KEY } from "@/lib/auth-re
 
 // GTM is now the sole analytics path. GA4 is loaded via GTM (container GTM-WMVV6CJ7).
 const GTM_CONTAINER_ID = "GTM-WMVV6CJ7";
+const GTM_IDLE_FALLBACK_MS = 8000;
 
 declare global {
   interface Window {
@@ -82,17 +83,33 @@ function GoogleAnalytics() {
     if (!GTM_CONTAINER_ID) return;
     if (document.getElementById("gtm-src")) return;
 
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({
-      "gtm.start": new Date().getTime(),
-      event: "gtm.js",
-    });
-
-    const s = document.createElement("script");
-    s.id = "gtm-src";
-    s.async = true;
-    s.src = `https://www.googletagmanager.com/gtm.js?id=${GTM_CONTAINER_ID}`;
-    document.head.appendChild(s);
+    // P22: GTM (and the tags it loads) waits for the reader's first interaction,
+    // or GTM_IDLE_FALLBACK_MS, so it stays off the first paint. First-party
+    // analytics is unaffected.
+    let started = false;
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    const start = () => {
+      if (started || document.getElementById("gtm-src")) return;
+      started = true;
+      cleanup();
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        "gtm.start": new Date().getTime(),
+        event: "gtm.js",
+      });
+      const s = document.createElement("script");
+      s.id = "gtm-src";
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtm.js?id=${GTM_CONTAINER_ID}`;
+      document.head.appendChild(s);
+    };
+    const timer = window.setTimeout(start, GTM_IDLE_FALLBACK_MS);
+    function cleanup() {
+      window.clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, start);
+    }
+    for (const e of events) window.addEventListener(e, start, { once: true, passive: true });
+    return cleanup;
   }, [isAdmin, internalStatus]);
 
   if (isAdmin || !GTM_CONTAINER_ID || internalStatus !== "external") return null;
@@ -267,6 +284,10 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { property: "og:type", content: "website" },
+      // P22: brand share card for pages without their own image (child routes override).
+      { property: "og:image", content: "https://torahforthetable.com/brand/f3-v2/social-share.jpg" },
+      { property: "og:image:alt", content: "Torah For The Table" },
+      { name: "twitter:image", content: "https://torahforthetable.com/brand/f3-v2/social-share.jpg" },
       { name: "theme-color", content: "#09213C" },
       { name: "application-name", content: "Torah For The Table" },
       { name: "apple-mobile-web-app-capable", content: "yes" },

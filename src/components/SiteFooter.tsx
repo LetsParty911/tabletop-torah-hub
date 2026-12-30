@@ -7,7 +7,7 @@ export function SiteFooter() {
     "flex min-h-11 min-w-0 items-center justify-center rounded-sm px-1 py-1 hover:text-primary hover:underline transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0 sm:px-0 sm:py-0";
 
   return (
-    <footer id="site-footer" role="contentinfo" className="space-y-1.5 px-4 pb-6 pt-2.5 sm:pb-8 md:pb-10">
+    <footer id="site-footer" className="space-y-1.5 px-4 pb-6 pt-2.5 sm:pb-8 md:pb-10">
       <Link
         to="/"
         aria-label="Torah For The Table — home"

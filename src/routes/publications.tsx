@@ -24,7 +24,7 @@ export const Route = createFileRoute("/publications")({
         { property: "og:title", content: "Browse Torah Publications" },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary" },
+        { name: "twitter:card", content: "summary_large_image" },
         { property: "og:url", content: url },
         { property: "og:site_name", content: "Torah For The Table" },
       ],
@@ -52,7 +52,7 @@ function PublicationsPage() {
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <Link
           to="/archive"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Archive
@@ -79,7 +79,7 @@ function PublicationsPage() {
           <section className="mt-8" aria-labelledby="original-series-heading">
             <h2 id="original-series-heading" className="font-serif text-2xl font-bold text-primary">Our Originals</h2>
             <p className="mt-1 text-sm text-muted-foreground">Torah For The Table original publications prepared for the Shabbos table, ready to read or print.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {renderPublicationCards(originalPublications)}
             </div>
           </section>
@@ -87,7 +87,7 @@ function PublicationsPage() {
         {otherPublications.length > 0 && <section className="mt-8" aria-labelledby="other-publications-heading">
           <h2 id="other-publications-heading" className="font-serif text-2xl font-bold text-primary">More Torah Publications</h2>
           <p className="mt-1 text-sm text-muted-foreground">Browse other available publications and their earlier editions.</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {renderPublicationCards(otherPublications)}
           </div>
         </section>}

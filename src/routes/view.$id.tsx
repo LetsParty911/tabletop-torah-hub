@@ -387,7 +387,7 @@ function ViewPdf() {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-start gap-3">
           <DownloadToPrintButton
             href={`/view/${pdf.id}/pdf`}
             publicationId={pdf.id}
@@ -437,7 +437,7 @@ function ViewPdf() {
                 key={pdf.id}
                 src={viewerSrc}
                 title={`Embedded PDF viewer: ${pdf.title}`}
-                className="w-full border-0 bg-muted h-[80vh] rounded-lg"
+                className="w-full border-0 bg-muted h-[70vh] max-h-[860px] rounded-lg"
                 ref={iframeRef}
                 onLoad={() => {
                   setIframeLoaded(true);
@@ -474,9 +474,13 @@ function ViewPdf() {
                 <img
                   src={detailThumbnailUrl}
                   alt={isTorahWellsprings ? "Torah Wellsprings permanent cover" : isMiKaamcha ? "Mi Ka'amcha Yisroel permanent cover" : `First page preview of ${pdf.title}`}
-                  loading="lazy"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  width={384}
+                  height={497}
                   onError={() => setThumbFailed(true)}
-                  className="mx-auto mt-3 w-full max-w-sm rounded-md border border-accent/40 bg-background shadow-sm"
+                  className="mx-auto mt-3 h-auto w-full max-w-sm rounded-md border border-accent/40 bg-background shadow-sm"
                 />
               ) : (
                 <p className="mt-3 text-sm text-foreground/80">

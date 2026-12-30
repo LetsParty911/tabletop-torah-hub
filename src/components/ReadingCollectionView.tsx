@@ -84,7 +84,7 @@ export function ReadingCollectionView({
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <Link
           to="/archive"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Archive
@@ -218,14 +218,14 @@ export function ReadingCollectionView({
                   <PdfCoverThumbnail pdfId={resource.id} seriesPublicationId={resource.publication_id} thumbnailUrl={resource.thumb_url} title={resource.title} publicationName={resource.publication_name} publisher={resource.publisher} parsha={resource.parsha_key} jewishYear={resource.jewish_year} />
                   <div className="min-w-0 flex-1">
                     <h2 className="font-serif text-lg font-bold leading-snug text-primary">
-                      <Link to="/view/$id" params={{ id: resource.id }} state={{ tfttReaderOrigin: readerOrigin(resource.id) }} className="hover:text-accent hover:underline">
+                      <Link to="/view/$id" params={{ id: resource.id }} state={{ tfttReaderOrigin: readerOrigin(resource.id) }} className="inline-block py-0.5 hover:text-accent hover:underline">
                         {resource.title}
                       </Link>
                     </h2>
                     {resource.publication_name && resource.publication_slug && resource.publication_name !== resource.title && (
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         From{" "}
-                        <Link to="/publication/$slug" params={{ slug: resource.publication_slug }} className="hover:text-accent hover:underline">
+                        <Link to="/publication/$slug" params={{ slug: resource.publication_slug }} className="inline-block py-0.5 hover:text-accent hover:underline">
                           {resource.publication_name}
                         </Link>
                       </p>

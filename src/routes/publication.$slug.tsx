@@ -144,7 +144,7 @@ function PublicationPage() {
             <Link
               to="/parsha/$slug"
               params={{ slug: readingSlug(edition.parsha_key) }}
-              className="underline decoration-accent/60 underline-offset-4 hover:text-primary"
+              className="inline-block py-1 underline decoration-accent/60 underline-offset-4 hover:text-primary"
             >
               {label}
             </Link>
@@ -153,8 +153,10 @@ function PublicationPage() {
           )}
         </p>
         <h3 className="mt-1 font-serif text-lg sm:text-xl font-bold text-primary leading-snug">
-          <Link to="/view/$id" params={{ id: edition.id }} className="hover:text-accent hover:underline">
+          <Link to="/view/$id" params={{ id: edition.id }} className="inline-block py-0.5 hover:text-accent hover:underline">
             {editionTitle}
+            {/* P22: each edition heading is unique for screen readers. */}
+            {label && <span className="sr-only">{` — ${label}`}</span>}
           </Link>
         </h3>
         {meta && <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{meta}</p>}
@@ -181,7 +183,7 @@ function PublicationPage() {
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <Link
           to="/archive"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Archive
