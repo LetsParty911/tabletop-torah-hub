@@ -1,94 +1,106 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Download } from "lucide-react";
+import { createInstallController, installSteps, type InstallPrompt } from "@/lib/pwa-install-controller";
 
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
+type BeforeInstallPromptEvent = Event & InstallPrompt;
+const Context = createContext<ReturnType<typeof createInstallController> | null>(null);
 
-function installSteps() {
-  const ua = navigator.userAgent;
-  const isApple =
-    /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (isApple) return 'Tap the Share button, then "Add to Home Screen".';
-  if (/Android/.test(ua)) return 'Open your browser menu, then tap "Add to Home screen".';
-  return 'Open your browser menu and look for "Install" or "Add to Dock". If you don\'t see it, bookmark this page.';
-}
-
-export function InstallAppButton({ compact = false }: { compact?: boolean }) {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [hidden, setHidden] = useState(true);
-  const [help, setHelp] = useState<string | null>(null);
-
+/** Own browser listeners once across the header and signup placements.
+ * Do not wire telemetry until the separate analytics contract is verified.
+ */
+export function InstallAppProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  const [controller] = useState(() => createInstallController(() => {}));
   useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferred(e as BeforeInstallPromptEvent);
+    if (!enabled) return;
+    const media = window.matchMedia?.("(display-mode: standalone)");
+    const standalone = () => Boolean(media?.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      controller.receivePrompt(event as BeforeInstallPromptEvent);
     };
-    const onInstalled = () => {
-      setDeferred(null);
-      setHidden(true);
-    };
+    const onInstalled = () => controller.installed();
+    const onMode = () => controller.displayMode(standalone());
+    controller.activate(standalone());
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    // Show only in a browser tab, not when already running as an installed app
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    setHidden(standalone);
+    media?.addEventListener?.("change", onMode);
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
+      media?.removeEventListener?.("change", onMode);
+      controller.deactivate();
     };
-  }, []);
+  }, [controller, enabled]);
+  return <Context.Provider value={enabled ? controller : null}>{children}</Context.Provider>;
+}
 
-  if (hidden) return null;
+export function InstallAppButton({ compact = false }: { compact?: boolean }) {
+  const controller = useContext(Context);
+  if (!controller) return null;
+  return <InstallControl controller={controller} compact={compact} />;
+}
+
+function InstallControl({ controller, compact }: { controller: ReturnType<typeof createInstallController>; compact: boolean }) {
+  const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.serverSnapshot);
+  const placement = compact ? "header" : "signup";
+  const help = state.help === placement ? installSteps(navigator.userAgent, navigator.maxTouchPoints) : null;
+  const helpId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeHelp = () => {
+    controller.close();
+    trigger.current?.focus();
+  };
+
+  if (!state.ready || state.hidden) return null;
 
   return (
     <div
       className={
         compact
-          ? "relative ml-auto shrink-0 md:ml-0"
+          ? "ml-auto max-w-full shrink-0 lg:relative lg:ml-0"
           : "flex flex-col items-center gap-2 text-center"
       }
+      onKeyDown={(event) => {
+        if (help && event.key === "Escape") {
+          event.stopPropagation();
+          closeHelp();
+        }
+      }}
     >
       <button
+        ref={trigger}
         type="button"
-        onClick={async () => {
-          if (!deferred) {
-            setHelp((current) => (current ? null : installSteps()));
-            return;
-          }
-          try {
-            await deferred.prompt();
-            const choice = await deferred.userChoice;
-            if (choice.outcome === "accepted") setHidden(true);
-            setDeferred(null);
-          } catch {
-            /* ignore */
-          }
-        }}
+        disabled={state.busy}
+        aria-expanded={state.hasPrompt ? undefined : help !== null}
+        aria-controls={help ? helpId : undefined}
+        onClick={() => { void controller.click(placement); }}
         className={
           compact
-            ? "inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full bg-[#D4AF37] px-3 text-xs font-bold text-[#09213C] shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A365D]"
-            : "inline-flex items-center gap-1.5 rounded-full border-2 border-[#D4AF37] bg-[#1A365D] px-4 py-2 text-sm font-semibold text-[#FAF6EC] shadow-lg shadow-black/30 ring-1 ring-black/10 transition-transform hover:scale-[1.03] hover:bg-[#22406F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+            ? "inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#14243B] bg-white px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#14243B] shadow-sm transition-colors hover:bg-[#E9EEF3] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70 dark:border-white max-[359px]:max-w-[6rem]"
+            : "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border-2 border-[#D4AF37] bg-[#1A365D] px-4 py-2 text-sm font-semibold text-[#FAF6EC] shadow-lg shadow-black/30 ring-1 ring-black/10 transition-transform hover:scale-[1.03] hover:bg-[#22406F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] disabled:opacity-70"
         }
       >
-        <Download className={compact ? "h-4 w-4" : "h-4 w-4 text-[#D4AF37]"} aria-hidden="true" />
-        {compact ? "Install App" : "Add to Home Screen"}
+        <Download className={compact ? "h-4 w-4 shrink-0" : "h-4 w-4 shrink-0 text-[#D4AF37]"} aria-hidden="true" />
+        <span className="min-w-0">{compact ? "Install App" : "Add to Home Screen"}</span>
       </button>
       {help && (
-        <p
-          role="status"
-          onClick={() => setHelp(null)}
+        <div
+          id={helpId}
           className={
             compact
-              ? "absolute right-0 top-11 z-50 w-64 rounded-lg border border-accent/40 bg-background p-3 text-sm text-foreground shadow-lg"
+              ? "absolute inset-x-3 top-full z-50 mt-1 rounded-lg border border-accent/40 bg-background p-3 text-sm text-foreground shadow-lg sm:left-auto sm:w-64 lg:right-0"
               : "max-w-sm text-sm text-foreground"
           }
         >
-          {help}
-        </p>
+          <p role="status">{help}</p>
+          <button
+            type="button"
+            onClick={closeHelp}
+            className="mt-1 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Done
+          </button>
+        </div>
       )}
     </div>
   );
