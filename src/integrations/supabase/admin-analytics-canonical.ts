@@ -143,7 +143,7 @@ const BASE_COLUMNS =
 // Newer columns. Some environments may not have every one of them yet, so the
 // first query probes once and the answer is cached for the worker instance.
 const EXTRA_COLUMNS =
-  "utm_content, is_internal, geo_source, geo_provider, geo_reliability, network_type, as_organization, accept_language";
+  "utm_content, is_internal, geo_source, geo_provider, geo_reliability, network_type, as_organization, accept_language, ip_address";
 
 // Only these may be left out, and only when the database says the column does
 // not exist. Everything the classifier reads is required.

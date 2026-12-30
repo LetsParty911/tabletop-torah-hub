@@ -130,6 +130,23 @@ export function isQaTestOrganization(org: string | null | undefined): boolean {
 }
 
 /**
+ * Darka Agent's own server, which runs the owner's commissioned site checks
+ * (owner-approved 2026-12-30). Matched as the EXACT address only: never a
+ * neighbouring address, the network (AS20473), the city or the provider.
+ * Reporting-only: visits from it are still served and stored like any other.
+ */
+export const DARKA_AGENT_IPS: readonly string[] = ["45.63.18.99"];
+
+export function isDarkaAgentAddress(ip: string | null | undefined): boolean {
+  if (typeof ip !== "string") return false;
+  const value = ip
+    .trim()
+    .toLowerCase()
+    .replace(/^::ffff:/, "");
+  return value !== "" && DARKA_AGENT_IPS.includes(value);
+}
+
+/**
  * Why a session was set aside as internal / test. Reporting-only: nothing is
  * written back to the rows, and every raw event stays available for audits.
  */
