@@ -18,7 +18,7 @@ export function AddToCalendarButton({
 
   return (
     <details className="mx-auto mt-2 max-w-md text-center">
-      <summary className="inline-flex min-h-11 min-w-11 max-w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-full border-2 border-[#176B45] bg-[#176B45] px-4 py-2 text-center text-sm font-semibold leading-tight text-white shadow-sm transition-colors hover:border-[#125237] hover:bg-[#125237] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-white [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-11 min-w-11 max-w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm font-semibold leading-tight text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-white [&::-webkit-details-marker]:hidden">
         <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0">Add Thursday reminder to calendar</span>
       </summary>

@@ -32,7 +32,6 @@ import { trackFp } from "@/lib/first-party-analytics";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
 import { HomepageShare } from "@/components/HomepageShare";
-import { homepageTopWhatsAppHref } from "@/lib/homepage-share-links";
 
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -1056,25 +1055,24 @@ function Index() {
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? `${availableEditionLabel} — Weekly Divrei Torah`
+                ? <><span className="block">{availableEditionLabel}</span><span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
                   ? sukkosSeasonTitle
                   : isFallback
                     ? `${currentLabel} — This Week's Parsha`
-                    : <><span className="block sm:inline">{currentLabel}</span><span className="hidden sm:inline"> — </span><span className="block text-base sm:inline sm:text-inherit">Weekly Divrei Torah</span></>}
+                    : <><span className="block">{currentLabel}</span><span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>}
             </h1>
-            <AddToCalendarButton readingDate={readingDate} now={collectionCheckedAt} />
             {resources.length > 0 && (
               <div className="mt-2 sm:mt-3">
                 <div className="sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
-                <Button onClick={browseAllSelections} className="hidden h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2.5 font-serif text-base font-semibold sm:inline-flex">
+                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full bg-primary px-5 py-2.5 font-serif text-base font-semibold text-primary-foreground hover:bg-primary/90">
                   {isFallback
                     ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
-                      : "Browse This Week's Printables"}
+                      : `Browse this week's ${resources.length} ${resources.length === 1 ? "publication" : "publications"}`}
                 </Button>
                 {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
@@ -1092,11 +1090,6 @@ function Index() {
                 </p>
               </div>
             )}
-            {!isCurrentYomKippur && (
-              <p className="mx-auto mt-1 hidden max-w-3xl text-sm font-medium leading-snug text-primary sm:block">
-                Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
-              </p>
-            )}
             {(isFallback || postShabbos || resources.length === 0) && (
               <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {isFallback
@@ -1109,47 +1102,10 @@ function Index() {
             {heroDateLine && (
               <p className="mt-1 text-sm font-medium text-primary">{hasAvailableFallback ? `Upcoming reading: ${heroDateLine}` : heroDateLine}</p>
             )}
-            {showWeeklyStatus && collectionComplete && (
-              <p role="status" aria-label="Weekly collection status" className="mx-auto mt-2 max-w-xl text-sm font-semibold leading-relaxed text-primary">
-                This week's collection is complete.
-              </p>
-            )}
-            {showWeeklyStatus && !collectionComplete && (beforeRelease || expectedPublicationCount > 0) && (
-              <p role="status" aria-label="Upcoming Divrei Torah" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-primary">
-                {expectedPublicationCount > 0 && (
-                  <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
-                )}
-                {beforeRelease ? (
-                  <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
-                ) : (
-                  <span className={expectedPublicationCount > 0 ? "hidden sm:inline" : undefined}>Updated throughout the week. Additional selections will appear as they become available.</span>
-                )}
-              </p>
-            )}
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2">
-            <a
-              href={homepageTopWhatsAppHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
-                trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
-              }}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#075E54] px-4 text-sm font-semibold text-white hover:bg-[#064a42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Share<span className="hidden sm:inline"> with your group</span> on WhatsApp</span>
-            </a>
-            {resources.length > 0 && (featuredPick || starterSelections.length > 0) && (
-              <a href="#start-here" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 sm:hidden">Not sure where to start?</a>
-            )}
-            </div>
           </div>
         </section>
-        <div className="order-3 flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
-        <IntroVideoCta placement="homepage" />
         {(featuredPick || starterSelections.length > 0) && (
-          <section id="start-here" aria-labelledby="start-here-heading" className="scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
+          <section id="start-here" aria-labelledby="start-here-heading" className="order-1 scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-base font-bold text-primary sm:text-xl">
               Not Sure Where to Start?
             </h2>
@@ -1229,20 +1185,17 @@ function Index() {
           </section>
         )}
 
-        <section aria-label="More ways to use this collection" className="text-center px-2">
-            <div className="sm:mt-2">
+        <section aria-label="More ways to use this collection" className="order-1 text-center px-2">
+            <nav aria-label="Explore this collection" className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-1.5">
               <a
                 href="#homepage-weekly-reminders"
-                className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border-2 border-accent/80 bg-background px-5 py-2 text-center font-serif text-base font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Get Weekly Reminders
               </a>
-              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:text-sm">Never miss a new weekly collection.</p>
-            </div>
             {resources.length > 0 && (
-              <div>
-                <nav aria-label="Explore this collection" className="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-1.5 sm:mt-3">
+              <>
                   {!isCurrentYomKippur && [
                     { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
                     { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
@@ -1256,7 +1209,6 @@ function Index() {
                       {item.label}
                     </a>
                   ))}
-                  <Link to="/archive" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2">Past editions</Link>
                   <div ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} /></div>
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
@@ -1265,25 +1217,37 @@ function Index() {
                       {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
                     </Button>
                   )}
-                </nav>
-                {(hasSavableSeries || favoriteIds.length > 0) && <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">{favoritesPersistent ? "Tap a heart to save a series in this browser. Favorites do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</p>}
-              </div>
+              </>
+            )}
+            </nav>
+            {showWeeklyStatus && collectionComplete && (
+              <p role="status" aria-label="Weekly collection status" className="mx-auto mt-1.5 max-w-xl text-xs font-semibold leading-relaxed text-primary sm:text-sm">
+                This week's collection is complete.
+              </p>
+            )}
+            {showWeeklyStatus && !collectionComplete && (beforeRelease || expectedPublicationCount > 0) && (
+              <p role="status" aria-label="Upcoming Divrei Torah" className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                {expectedPublicationCount > 0 && (
+                  <><strong>{expectedPublicationCount} more {expectedPublicationCount === 1 ? "publication" : "publications"} expected.</strong>{" "}</>
+                )}
+                {beforeRelease ? (
+                  <>Most selections are targeted for <strong className="font-semibold">{releaseDateLabel} at 8 PM ET</strong>.</>
+                ) : (
+                  <span className={expectedPublicationCount > 0 ? "hidden sm:inline" : undefined}>Updated throughout the week. Additional selections will appear as they become available.</span>
+                )}
+              </p>
             )}
         </section>
-        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (
+        <div className="order-3 flex flex-col gap-3 sm:block sm:space-y-4 md:space-y-5">
+        {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (hasSavableSeries || favoriteIds.length > 0) && (
           <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
             <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
             <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
             <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 sm:gap-4">
-              <div className="rounded-lg border border-accent/30 px-3 py-2">
-                <h3 className="text-sm font-semibold text-primary">My Shabbos Table</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Add your selections and prepare one PDF to print together.</p>
-                <button type="button" onClick={() => { browseAllSelections(); }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">Choose your publications</button>
-              </div>
+            <div className="mx-auto mt-2 grid max-w-md gap-2">
               {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
                 <h3 className="flex items-center gap-1 text-sm font-semibold text-primary"><Heart className="h-4 w-4" aria-hidden="true" /> My Favorites</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series in this browser and find its weekly editions again. Favorites do not sync across devices.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Tap a heart to save a favorite series and find its weekly editions again.</p>
                 <button type="button" onClick={() => { if (favoriteIds.length > 0) { clearFilters(); setFavoritesOnly(true); setShowAllResources(true); setCollectionScrollRequest(n => n + 1); trackFp("filter_change", { metadata: { filter: "favorites", value: true, placement: "feature_announcement" } }); } else { browseAllSelections(); } }} className="min-h-11 text-sm font-semibold text-primary underline underline-offset-2">{favoriteIds.length > 0 ? "View my favorites" : "Find a favorite series"}</button>
               </div>}
             </div>
@@ -1384,6 +1348,7 @@ function Index() {
                   <p className="mt-2 flex flex-wrap items-center gap-x-3 px-1 text-sm font-semibold text-primary">
                     <span>Showing My Favorites only</span>
                     <button type="button" onClick={() => setFavoritesOnly(false)} className="min-h-11 underline underline-offset-2">Show all</button>
+                    <span className="basis-full text-xs font-normal text-muted-foreground">{favoritesPersistent ? "Favorites are saved in this browser and do not sync across devices." : "Favorites can be saved for this visit only; browser storage is unavailable."}</span>
                   </p>
                 )}
                 <p className={`mt-1 flex flex-wrap items-center justify-between gap-x-2 px-1 text-xs text-muted-foreground ${searchText || !isDefaultWeeklyPreferences(preferences) || !collectionFiltersOpen ? "" : "sm:hidden"}`}>
@@ -1758,7 +1723,7 @@ function Index() {
         </div>
 
         {!isCurrentYomKippur && (
-          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary sm:hidden">
+          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary">
             Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
           </p>
         )}
@@ -1771,6 +1736,7 @@ function Index() {
             ctaLabel="Email reminders — available now"
             description="Get a weekly email when the new collection is ready. Read and print the Divrei Torah on our website."
           />
+          <AddToCalendarButton readingDate={readingDate} now={collectionCheckedAt} />
           <InstallAppButton />
           {!isFallback && !isYomTovCollection && loaderData.upcomingAfterYomTovKey && loaderData.nextReadingDate && (
             <aside aria-label="Coming Next Week" className="mt-3 rounded-lg border border-accent/30 bg-background/70 px-3 py-3 text-center">
@@ -1780,6 +1746,8 @@ function Index() {
             </aside>
           )}
         </section>
+
+        <IntroVideoCta placement="homepage" />
 
         {hasOriginals && (
           <section
