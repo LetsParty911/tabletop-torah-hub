@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { Copy, Share2 } from "lucide-react";
+import { Copy, MessageCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { homepageCopyUrl, homepageWhatsAppHref } from "@/lib/homepage-share-links";
+import { homepageCopyUrl, homepageWhatsAppHref, homepageTopWhatsAppHref } from "@/lib/homepage-share-links";
 import { trackFp } from "@/lib/first-party-analytics";
 
 export function HomepageShare({ onWhatsApp }: { onWhatsApp: () => void }) {
@@ -40,4 +40,13 @@ export function HomepageShare({ onWhatsApp }: { onWhatsApp: () => void }) {
       )}
     </section>
   );
+}
+
+/** P28 compact mobile entry point; campaign and report placement remain canonical. */
+export function HomepageTopShare({ onWhatsApp }: { onWhatsApp: () => void }) {
+  return <a href={homepageTopWhatsAppHref} target="_blank" rel="noopener noreferrer"
+    aria-label="Share on WhatsApp from the homepage" data-p28-hero-share="" onClick={onWhatsApp}
+    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#075E54] px-2.5 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden">
+    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />WhatsApp
+  </a>;
 }

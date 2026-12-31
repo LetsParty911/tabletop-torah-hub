@@ -1,12 +1,14 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-vi.mock("@tanstack/react-router", () => ({ Link: (p: { children: unknown }) => <a href="#">{p.children as never}</a> }));
+vi.mock("@tanstack/react-router", () => ({ Link: (p: { children: unknown; "aria-label"?: string }) => <a href="#" aria-label={p["aria-label"]}>{p.children as never}</a> }));
 vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
 vi.mock("@/integrations/supabase/api.functions", () => ({}));
 
 import { ReadyInMinutes } from "./ReadyInMinutes";
+import { ParshaIntroCard } from "./ParshaIntroCard";
+import { parshaIntroFor } from "@/lib/parsha-intros";
 import { pickWeeklySelection } from "@/lib/weekly-selection";
 
 afterEach(cleanup);
@@ -23,11 +25,34 @@ describe("Ready in Minutes", () => {
     const list = screen.getByRole("list", { name: "This week's selection" });
     const items = within(list).getAllByRole("listitem");
     expect(items.map(li => li.textContent)).toEqual([
-      expect.stringContaining("DiscussParsha Questions & Answers"),
-      expect.stringContaining("InspireStories for the Shabbos Table"),
-      expect.stringContaining("LearnParsha Pearls from the Ramban"),
+      expect.stringContaining("Parsha Q&A"),
+      expect.stringContaining("Stories for the Table"),
+      expect.stringContaining("Ramban Pearls"),
     ]);
+    expect(within(list).getByRole("link", { name: "Discuss: Parsha Q&A — Parsha Questions & Answers, 2 pages" })).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Learn: Ramban Pearls — Parsha Pearls from the Ramban, 1 page" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Print this week's selection \(6 pages\)/ })).toBeTruthy();
     expect(screen.getByText("One PDF, ready to print. Free, no account.")).toBeTruthy();
+  });
+});
+
+
+describe("P28 mobile parsha intro disclosure", () => {
+  it("opens and closes the full approved content without changing the parsha page", () => {
+    const intro = parshaIntroFor("Shemos", 5787)!;
+    const { rerender } = render(<ParshaIntroCard intro={intro} label="Parshas Shemos" compactOnPhone />);
+    const toggle = screen.getByRole("button", { name: "Read more" });
+    const content = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(content.classList.contains("hidden")).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(content.classList.contains("hidden")).toBe(false);
+    expect(content.querySelector("details")?.open).toBe(true);
+    expect(content.textContent).toContain(intro.question);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    rerender(<ParshaIntroCard intro={intro} label="Parshas Shemos" />);
+    expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
   });
 });

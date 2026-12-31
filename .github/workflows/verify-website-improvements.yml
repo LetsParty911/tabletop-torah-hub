@@ -144,6 +144,8 @@ jobs:
         run: bunx vitest run src/lib/maintenance.test.ts src/lib/vpn-block.test.ts src/lib/ip-geo.test.ts
       - name: Verify seasonal homepage expiry and calendar rollover
         run: bunx vitest run --config vitest.ux.config.ts src/lib/seasonal-homepage.test.ts
+      - name: Verify compact homepage selection and parsha disclosure
+        run: bunx vitest run --config vitest.ux.config.ts src/components/ReadyInMinutes.test.tsx
       - name: Run isolated homepage interaction smoke tests
         run: bunx vitest run --config vitest.signup.config.ts src/tests/homepage.smoke.test.tsx
       - name: Verify Originals catalog and real publication ownership

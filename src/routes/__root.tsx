@@ -477,8 +477,8 @@ function SiteNav() {
     >
       <nav aria-label="Primary" className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex items-center justify-between gap-1 py-1.5 sm:gap-3 md:py-2.5">
-          <Link to="/" aria-label="Torah For The Table — home" className="shrink-0">
-            <SiteLogoHorizontal className="max-sm:!w-[190px]" />
+          <Link to="/" aria-label="Torah For The Table — home" className="min-w-0 shrink-0 max-sm:shrink">
+            <SiteLogoHorizontal className="max-sm:!w-[clamp(125px,43vw,190px)] max-sm:!max-w-full" />
           </Link>
 
           <InstallAppButton compact />

@@ -153,6 +153,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("homepage publication and discovery smoke test with isolated data", () => {
+  it("P28 keeps a single Browse route and tracks the compact WhatsApp share with the existing campaign", () => {
+    setHomepage(false);
+    render(<Homepage />);
+    expect(document.querySelector("[data-phone-collection-jump]")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Browse this week's \d+ publications?$/ })).toHaveLength(1);
+    const share = screen.getByRole("link", { name: "Share on WhatsApp from the homepage" });
+    const message = new URL(share.getAttribute("href") ?? "").searchParams.get("text") ?? "";
+    expect(message).toContain("utm_content=home-top");
+    fireEvent.click(share);
+    expect(trackFp).toHaveBeenCalledWith("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
+    expect(document.getElementById("weekly-live-search")).toBeTruthy();
+  });
   it("keeps Noach PDFs available while countdown represents unpublished Lech-Lecha", () => {
     setHomepage(true);
     render(<Homepage />);
