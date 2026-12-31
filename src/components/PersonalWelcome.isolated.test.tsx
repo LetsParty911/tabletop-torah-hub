@@ -39,10 +39,15 @@ describe('Concept A actual React welcome with isolated storage',()=>{
     first.unmount();render(<PersonalWelcome {...props} publishedIds={['a','b']}/>);
     await waitFor(()=>expect(welcome().getByText(/Welcome back/)).toBeTruthy());expect(news()).toBeNull();
   });
-  it.each([['stale',{catalogueFresh:false}],['fallback',{catalogueFresh:false,readingKey:'Vayechi'}],['holiday',{catalogueFresh:false,holidayCollection:true}],['no publications',{publishedIds:[]}],['new week',{readingDate:'2027-01-09',readingKey:'Vaera'}],['same-date override',{readingKey:'Vaera'}]])('suppresses additions for %s',async(_label,delta)=>{
+  it.each([['stale',{catalogueFresh:false}],['fallback',{catalogueFresh:false,readingKey:'Vayechi'}],['holiday',{catalogueFresh:false,holidayCollection:true}],['no publications',{publishedIds:[]}],['same-date override',{readingKey:'Vaera'}]])('suppresses additions for %s',async(_label,delta)=>{
     visited();render(<PersonalWelcome {...props} {...delta}/>);
     await waitFor(()=>expect(welcome().getByText(/Welcome back/)).toBeTruthy());
     expect(news()).toBeNull();
+  });
+  it('P27 part 4: last visit in an earlier week counts this week as new for its reading',async()=>{
+    visited();render(<PersonalWelcome {...props} readingDate='2027-01-09' readingKey="Va'eira" publishedIds={['x','y','z']}/>);
+    expect(await welcome().findByText("3 new publications for Va'eira since your last visit.")).toBeTruthy();
+    expect(welcome().getByText(/Welcome back/)).toBeTruthy();
   });
   it('does not erase prior ids when an older response arrives',async()=>{
     localStorage.setItem(HISTORY_KEY,JSON.stringify(makeSnapshot(props.readingDate,props.readingKey,['a','b','c','d'])));

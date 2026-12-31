@@ -21,7 +21,7 @@ const deviceStorage = {
   removeItem: (key: string) => window.localStorage.removeItem(key),
 };
 
-type TableOpenPlacement = "collection_nav" | "ready_made_selection" | "shared_link" | "sticky_review" | "menu" | "menu_link";
+type TableOpenPlacement = "collection_nav" | "ready_made_selection" | "last_week_series" | "shared_link" | "sticky_review" | "menu" | "menu_link";
 
 export function useShabbosTable(week: string, issues: TableIssue[], label = "") {
   const [saved, setSaved] = useState<{ week: string; lists: SavedList[] }>({ week: "", lists: [] });
@@ -117,7 +117,7 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
     } else if (!nextOpen && open) trackFp("my_table_close", { metadata: { feature: "shabbos_table", count: ids.length } });
     setOpen(nextOpen);
   }
-  function addSelection(selection: TableIssue[]) {
+  function addSelection(selection: TableIssue[], placement: "ready_made_selection" | "last_week_series" = "ready_made_selection") {
     const base = current();
     const have = new Set(base.map(item => item.id));
     const added = [...new Set(selection.map(item => item.id))].filter(id => !have.has(id));
@@ -126,10 +126,10 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
       setCleared(null);
       save([...base, ...added.map(id => ({ id }))]);
       for (const id of added) {
-        trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement: "ready_made_selection" } });
+        trackFp("my_table_add", { metadata: { feature: "shabbos_table", issue_id: id, placement } });
       }
     }
-    openTable(true, "ready_made_selection", ids.length + added.filter(id => byId.has(id)).length);
+    openTable(true, placement, ids.length + added.filter(id => byId.has(id)).length);
   }
   function move(index: number, direction: -1 | 1) {
     const base = current();
@@ -339,7 +339,7 @@ function ShareTable({ items, edition }: { items: TableIssue[]; edition: string }
 }
 
 /** "vayigash-5787" → "Parshas Vayigash 5787", for lists saved before a label was kept. */
-function weekName(week: string) {
+export function weekName(week: string) {
   const match = /^(.*?)-(5\d{3})$/.exec(week);
   const name = match ? match[1]! : week.replace(/-\d{4}-\d{2}-\d{2}$/, "");
   // Week keys are stored in lower case; use the site's own spelling of the reading.

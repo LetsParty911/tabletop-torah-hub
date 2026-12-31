@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { additions, greeting, HISTORY_KEY, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot, type Snapshot } from "@/lib/personal-welcome";
+import { displayReadingName } from "@/lib/parshiyos";
+import { additions, crossWeekAdditions, greeting, newForReadingLine, HISTORY_KEY, localClock, makeSnapshot, mergeSnapshot, newPublicationsLine, readSnapshot, type Snapshot } from "@/lib/personal-welcome";
 
 type Props = {
   readingDate: string | null;
@@ -96,7 +97,12 @@ export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalog
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, [referenceTime]);
 
-  const news = currentSignature && verifiedSignature === currentSignature ? newPublicationsLine(additions(previous, current)) : null;
+  const verified = !!currentSignature && verifiedSignature === currentSignature;
+  // Same week: "N new publications since your last visit". Last visit in an earlier week (P27 part 4):
+  // "N new publications for Va'eira since your last visit". Both only once the stored history is verified.
+  const news = verified
+    ? newPublicationsLine(additions(previous, current)) ?? newForReadingLine(crossWeekAdditions(previous, current), readingKey ? displayReadingName(readingKey) : null)
+    : null;
   return (
     <div className="mx-auto mb-1 max-w-xl text-center print:hidden" role="region" aria-label="Welcome">
       <p className="min-h-[1rem] text-[13px] font-medium leading-tight text-muted-foreground">
