@@ -1084,7 +1084,7 @@ function Index() {
                     ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
-                      : <>Browse <span className="hidden sm:inline">this week's</span> {resources.length} {resources.length === 1 ? "publication" : "publications"}</>}
+                      : <span>Browse <span className="hidden sm:inline">this week's</span> {resources.length} {resources.length === 1 ? "publication" : "publications"}</span>}
                 </Button>
                 {featuredPick && (
                   // One tap from the hero to this week's one-page PDF, beside Browse.
@@ -1695,7 +1695,7 @@ function Index() {
                           </Button>
                         )}
                         <TableChoice table={table} id={r.id} title={displayTitle(r)}
-                          className={`grow whitespace-normal text-center ${listView ? "max-sm:px-1.5 max-sm:text-xs max-sm:[&>svg]:h-3.5 max-sm:[&>svg]:w-3.5" : "duo:min-w-0 duo:basis-0 duo:px-1 duo:text-xs duo:[&>svg]:h-3.5 duo:[&>svg]:w-3.5"}`} />
+                          className={`grow basis-full whitespace-normal text-center ${listView ? "max-sm:px-1.5 max-sm:text-xs max-sm:[&>svg]:h-3.5 max-sm:[&>svg]:w-3.5" : "duo:min-w-0 duo:basis-0 duo:px-1 duo:text-xs duo:[&>svg]:h-3.5 duo:[&>svg]:w-3.5"}`} />
                       </div>
                       </div>
                     </PublicationCardTracker>
