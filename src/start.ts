@@ -15,6 +15,14 @@ const countryGate = createMiddleware().server(async ({ next, request }) => {
   try {
     const { checkCountryBlock } = await import("@/lib/country-block.server");
     const denied = checkCountryBlock(request);
+    if (denied?.status === 403) {
+      try {
+        const { auditIpDenial } = await import("@/lib/country-block.server");
+        await auditIpDenial(request, "origin");
+      } catch {
+        console.error("[ip-audit] module unavailable");
+      }
+    }
     if (denied) return { response: denied } as never;
     const result = await next();
     // Only the outermost middleware writes headers. Inner response
@@ -107,6 +115,14 @@ const geoBlock = createMiddleware().server(async ({ next, request }) => {
   const { checkGeoBlock } = await import("@/lib/geo-block.server");
   const blocked = await checkGeoBlock(request);
   const duration = performance.now() - started;
+  if (blocked?.status === 403 && blocked.headers.get("X-TFTT-Gate") !== "temporary-known-bot") {
+    try {
+      const { auditIpDenial } = await import("@/lib/country-block.server");
+      await auditIpDenial(request, "geo");
+    } catch {
+      console.error("[ip-audit] module unavailable");
+    }
+  }
   if (blocked) return { response: blocked } as never;
   recordPdfTiming(request, "geo_gate", duration);
   return next();
@@ -121,6 +137,14 @@ const vpnGate = createMiddleware().server(async ({ next, request }) => {
   const { checkVpnBlock } = await import("@/lib/vpn-block.server");
   const denied = await checkVpnBlock(request);
   const duration = performance.now() - started;
+  if (denied?.status === 403) {
+    try {
+      const { auditIpDenial } = await import("@/lib/country-block.server");
+      await auditIpDenial(request, "vpn");
+    } catch {
+      console.error("[ip-audit] module unavailable");
+    }
+  }
   if (denied) return { response: denied } as never;
   recordPdfTiming(request, "vpn_gate", duration);
   return next();
