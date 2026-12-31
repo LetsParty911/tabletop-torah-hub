@@ -1772,12 +1772,6 @@ function Index() {
         )}
         </div>
 
-        {!isCurrentYomKippur && (
-          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary">
-            Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
-          </p>
-        )}
-
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
           <WeeklyEmailSignup
@@ -1796,8 +1790,6 @@ function Index() {
             </aside>
           )}
         </section>
-
-        <IntroVideoCta placement="homepage" />
 
         {hasOriginals && (
           <section
@@ -1896,6 +1888,18 @@ function Index() {
           )}
         </section>
 
+
+        {/* P29: one About section near the end (mission, introduction video, link to the About page). */}
+        <section id="about-torah-for-the-table" aria-labelledby="about-tftt-heading" className="mx-auto w-full max-w-2xl scroll-mt-24 px-2 text-center">
+          <h2 id="about-tftt-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">About Torah For The Table</h2>
+          {!isCurrentYomKippur && (
+            <p className="mx-auto mt-1 max-w-xl text-pretty text-base leading-relaxed text-foreground">
+              Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
+            </p>
+          )}
+          <IntroVideoCta placement="homepage" className="mx-auto mt-3 max-w-xl text-left" />
+          <Link to="/about" className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">More about us</Link>
+        </section>
 
         <section className="parchment-frame max-w-2xl mx-auto">
           <div
