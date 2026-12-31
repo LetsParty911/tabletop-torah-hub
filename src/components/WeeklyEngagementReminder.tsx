@@ -3,7 +3,9 @@ import { recordCalendarAction } from "@/lib/calendar-tracking";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Mail, X } from "lucide-react";
 import {
+  PACKET_READY_EVENT,
   WEEKLY_SUBSCRIBED_EVENT,
+  dismissWeeklyReminder,
   markWeeklyReminderShown,
   shouldShowWeeklyReminder,
   weeklyReminderCalendar,
@@ -72,15 +74,23 @@ export function WeeklyEngagementReminder({
       }
     };
 
+    // P27: also right after a print copy is ready and after the print dialog closes.
+    const onPacketReady = () => reveal();
+    const onAfterPrint = () => reveal();
+
     document.addEventListener("click", armReturn, true);
     document.addEventListener("click", onClick);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener(WEEKLY_SUBSCRIBED_EVENT, onSubscribed);
+    window.addEventListener(PACKET_READY_EVENT, onPacketReady);
+    window.addEventListener("afterprint", onAfterPrint);
     return () => {
       document.removeEventListener("click", armReturn, true);
       document.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener(WEEKLY_SUBSCRIBED_EVENT, onSubscribed);
+      window.removeEventListener(PACKET_READY_EVENT, onPacketReady);
+      window.removeEventListener("afterprint", onAfterPrint);
     };
   }, [weekKey]);
 
@@ -94,13 +104,16 @@ export function WeeklyEngagementReminder({
     >
       <div className="flex items-start gap-2">
         <Mail className="mt-1 h-5 w-5 shrink-0 text-accent-readable" aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-primary">
-          New Divrei Torah every Thursday. Full collection available by 8 PM ET.
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="font-serif text-base font-bold leading-snug text-primary">Get this every week</p>
+          <p className="text-sm leading-snug text-muted-foreground">
+            A new collection comes out every Thursday at 8 PM Eastern. We'll remind you at 8:30 PM, in time to print before Shabbos.
+          </p>
+        </div>
         <button
           type="button"
           aria-label="Dismiss weekly reminder"
-          onClick={() => setVisible(false)}
+          onClick={() => { dismissWeeklyReminder(); setVisible(false); }}
           className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -112,7 +125,7 @@ export function WeeklyEngagementReminder({
           onClick={() => setVisible(false)}
           className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          Get weekly emails
+          Email me weekly
         </a>
         {calendarHref && (
           <a
@@ -122,7 +135,7 @@ export function WeeklyEngagementReminder({
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Add to calendar
+            Add a Thursday 8:30 PM reminder
           </a>
         )}
       </div>

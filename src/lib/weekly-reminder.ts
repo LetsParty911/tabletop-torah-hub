@@ -3,6 +3,11 @@ import { weeklyReleaseAt } from "@/lib/weekly-release";
 export const WEEKLY_REMINDER_SHOWN_KEY = "tftt:weekly-reminder-shown:v1";
 export const WEEKLY_SUBSCRIBER_KNOWN_KEY = "tftt:weekly-subscriber-known:v1";
 export const WEEKLY_SUBSCRIBED_EVENT = "tftt:weekly-subscribed";
+/** Fired when a print copy (My Shabbos Table or the weekly selection) is ready. */
+export const PACKET_READY_EVENT = "tftt:packet-ready";
+/** P27: "×" on the weekly reminder hides it for four weeks. */
+export const WEEKLY_REMINDER_DISMISSED_KEY = "tftt:weekly-reminder-dismissed-until:v1";
+export const WEEKLY_REMINDER_DISMISS_MS = 28 * 24 * 60 * 60 * 1000;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
@@ -18,6 +23,19 @@ function browserStorage(): StorageLike | null {
 export function markKnownWeeklySubscriber(storage: StorageLike | null = browserStorage()): void {
   try {
     storage?.setItem(WEEKLY_SUBSCRIBER_KNOWN_KEY, "confirmed");
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
+function now(): number {
+  return Date.now();
+}
+
+/** Hide the weekly reminder for four weeks (the reader pressed ×). */
+export function dismissWeeklyReminder(storage: StorageLike | null = browserStorage(), at: number = now()): void {
+  try {
+    storage?.setItem(WEEKLY_REMINDER_DISMISSED_KEY, String(at + WEEKLY_REMINDER_DISMISS_MS));
   } catch {
     /* Storage is optional. */
   }
@@ -41,6 +59,8 @@ export function shouldShowWeeklyReminder(
   if (!weekKey || !storage) return false;
   try {
     if (storage.getItem(WEEKLY_SUBSCRIBER_KNOWN_KEY) === "confirmed") return false;
+    const until = Number(storage.getItem(WEEKLY_REMINDER_DISMISSED_KEY));
+    if (Number.isFinite(until) && until > now()) return false;
     return storage.getItem(WEEKLY_REMINDER_SHOWN_KEY) !== weekKey;
   } catch {
     return false;
