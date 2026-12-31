@@ -21,7 +21,7 @@ import { DEFAULT_WEEKLY_PREFERENCES, isDefaultWeeklyPreferences, matchesWeeklySe
 import { isPostShabbosWindow } from "@/lib/post-shabbos";
 import { weeklyReleaseAt } from "@/lib/weekly-release";
 import { restoreHomepageFilters, type ReaderListOrigin } from "@/lib/reading-collection-navigation";
-import { MessageCircle, Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronDown, ChevronRight, FileText, Heart, LayoutGrid, Lightbulb, List, MessagesSquare, Search, SlidersHorizontal, X } from "lucide-react";
 import { ThursdayProgressMeter } from "@/components/ThursdayProgressMeter";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { UpdateCountdown } from "@/components/UpdateCountdown";
@@ -36,8 +36,7 @@ import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
 import { trackFp } from "@/lib/first-party-analytics";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
-import { HomepageShare } from "@/components/HomepageShare";
-import { homepageTopWhatsAppHref } from "@/lib/homepage-share-links";
+import { HomepageShare, HomepageTopShare } from "@/components/HomepageShare";
 
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -1113,10 +1112,10 @@ function Index() {
                     One-page pick <span className="max-sm:sr-only">(PDF)</span>
                   </a>
                 )}
-                <a href={homepageTopWhatsAppHref} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp from the homepage" data-p28-hero-share="" onClick={() => {
+                <HomepageTopShare onWhatsApp={() => {
                   trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
                   trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
-                }} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#075E54] px-2.5 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"><MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />WhatsApp</a>
+                }} />
                 {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
