@@ -543,13 +543,13 @@ export function TableReview({ table }: { table: Table }) {
     <div className="pointer-events-none sticky bottom-3 z-30 mx-auto mt-4 flex justify-center px-3 [body:has([data-weekly-reminder])_&]:hidden">
       <div className="pointer-events-auto flex max-w-full items-center rounded-2xl border border-accent bg-primary text-primary-foreground shadow-lg">
         <button type="button" aria-haspopup="dialog" onClick={() => table.setOpen(true, "sticky_review")}
-          className="flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-l-2xl px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
-          <span>Review my table</span>
+          className="flex min-h-12 min-w-0 items-center justify-center gap-x-2 whitespace-nowrap rounded-l-2xl px-3 py-2 text-sm font-semibold max-sm:gap-x-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+          <span>Review{" "}<span className="max-sm:sr-only">my table</span></span>
           <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>
         </button>
         <button type="button" onClick={table.openToPrint} aria-label={`Print my table: ${table.items.length} ${table.items.length === 1 ? "selection" : "selections"} as one PDF`}
           className="flex min-h-12 shrink-0 items-center gap-1.5 border-l border-primary-foreground/30 px-3 text-sm font-semibold hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
-          <Printer aria-hidden="true" className="h-4 w-4" />Print
+          <Printer aria-hidden="true" className="h-4 w-4" /><span className="max-[359px]:sr-only">Print</span>
         </button>
         <button type="button" aria-label="Hide review button; keep my selections" title="Hide review button" onClick={table.dismissReview}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-r-2xl border-l border-primary-foreground/30 hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
