@@ -1772,12 +1772,6 @@ function Index() {
         )}
         </div>
 
-        {!isCurrentYomKippur && (
-          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary">
-            Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
-          </p>
-        )}
-
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
           <WeeklyEmailSignup
@@ -1940,6 +1934,11 @@ function Index() {
           <p className="mx-auto mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">Dedicate a week of Divrei Torah in honor or in memory of someone dear, and help bring Torah to more Shabbos tables.</p>
           <Link to="/contact" hash="contact-form" className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
         </section>
+        {!isCurrentYomKippur && (
+          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary">
+            Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
+          </p>
+        )}
         <SiteFooter />
       </div>
     </div>
