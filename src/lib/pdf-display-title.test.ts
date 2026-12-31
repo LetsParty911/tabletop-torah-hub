@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkedIndividualChecklistPublicationId, pdfDisplayTitle, suggestedPdfUploadTitle } from "./pdf-display-title";
+import { FRANKENHUIS_PUBLICATION_ID, FRANKENHUIS_AUTHOR, frankenhuisUploadTitleError, linkedIndividualChecklistPublicationId, pdfDisplayTitle, suggestedPdfUploadTitle } from "./pdf-display-title";
 
 describe("individual weekly article titles", () => {
   it("shows each week's uploaded title, not the recurring slot name", () => {
@@ -81,5 +81,45 @@ describe("Nissi's checklist upload titles", () => {
     const klein = "4d5f000c-6e90-4d58-aa9f-fd73fc005115";
     expect(suggestedPdfUploadTitle("An_Article - R' Yehuda Zev Klein.pdf", klein, "Vayigash")).toBe("An Article - R' Yehuda Zev Klein");
     expect(suggestedPdfUploadTitle("Other_File.pdf", null, "Vayigash")).toBe("Other File");
+  });
+});
+
+describe("Frankenhuis individual weekly uploads", () => {
+  const id = FRANKENHUIS_PUBLICATION_ID;
+  it.each([
+    ["Shemos 5787 - Inspired by Time.pdf", "Shemos", "Inspired by Time"],
+    ["Vayechi_5787_Inspired_by_Time.pdf", "Vayechi", "Inspired by Time"],
+    ["A Well-Deserved Rest - Vaera 5787.PDF", "Vaera", "A Well-Deserved Rest"],
+    ["2027 - Vaera - A Lesson in Hope.pdf", "Vaera", "A Lesson in Hope"],
+    ["Inspired by Time - R' Yehoshua Frankenhuis - Shemos 5787.pdf", "Shemos", "Inspired by Time"],
+    ["Lessons from Vaera in Our Lives.pdf", "Vaera", "Lessons from Vaera in Our Lives"],
+    ["A Story in 2027 and Beyond.pdf", "Vaera", "A Story in 2027 and Beyond"],
+  ])("formats %s", (file, parsha, heading) => {
+    expect(suggestedPdfUploadTitle(file, id, parsha)).toBe(heading + " – " + FRANKENHUIS_AUTHOR);
+  });
+  it("keeps a mismatched parsha visible for review and requires a real heading", () => {
+    expect(suggestedPdfUploadTitle("Shemos 5787 - A Story.pdf", id, "Vaera")).toBe("Shemos 5787 - A Story – " + FRANKENHUIS_AUTHOR);
+    expect(suggestedPdfUploadTitle("Vaera 5787.pdf", id, "Vaera")).toBe("");
+  });
+  it("uses the actual article title and resolves the linked checklist slot", () => {
+    const title = "Inspired by Time – " + FRANKENHUIS_AUTHOR;
+    expect(pdfDisplayTitle(title, FRANKENHUIS_AUTHOR, id)).toBe(title);
+    expect(linkedIndividualChecklistPublicationId(FRANKENHUIS_AUTHOR,
+      [{title: FRANKENHUIS_AUTHOR, publication_id: id, active: true}], [{id, active: true}])).toBe(id);
+  });
+});
+
+describe("Frankenhuis filename-authoritative validation", () => {
+  const id = FRANKENHUIS_PUBLICATION_ID;
+  const file = "Shemos 5787 - Inspired by Time.pdf";
+  it("accepts the exact requested en-dash format and rejects manual overrides", () => {
+    expect(frankenhuisUploadTitleError(file, id, "Shemos", "Inspired by Time – R' Yehoshua Frankenhuis")).toBeNull();
+    expect(frankenhuisUploadTitleError(file, id, "Shemos", "Inspired by Time - R' Yehoshua Frankenhuis")).not.toBeNull();
+    expect(frankenhuisUploadTitleError(file, id, "Shemos", "Wrong title – R' Yehoshua Frankenhuis")).not.toBeNull();
+  });
+  it("rejects a missing heading but does not change Klein or other uploads", () => {
+    expect(frankenhuisUploadTitleError("Shemos 5787.pdf", id, "Shemos", "Anything")).not.toBeNull();
+    expect(frankenhuisUploadTitleError(file, "4d5f000c-6e90-4d58-aa9f-fd73fc005115", "Shemos", "Whatever Klein title")).toBeNull();
+    expect(frankenhuisUploadTitleError(file, null, "Shemos", "Other title")).toBeNull();
   });
 });

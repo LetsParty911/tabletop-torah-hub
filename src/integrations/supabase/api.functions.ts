@@ -15,7 +15,7 @@ import { toParshaComparableKey, toParshaComparableKeys } from "@/lib/parsha-norm
 import { fetchHebcalShabbatData, resolveReadingFromHebcal } from "@/lib/hebcal";
 
 import { standardizeCopy } from "@/lib/standardize-copy";
-import { pdfDisplayTitle } from "@/lib/pdf-display-title";
+import { pdfDisplayTitle, frankenhuisUploadTitleError } from "@/lib/pdf-display-title";
 import { purgePdfEdgeCache, warmPdfEdgeCache } from "@/lib/pdf-edge-cache";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isOverrideCurrent, validateParshaOverride } from "@/lib/parsha-override";
@@ -1495,7 +1495,7 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { userId, email } = await requireAdmin(data.accessToken);
     const admin = getSupabaseAdmin();
-    const associationError = originalPublicationError(data.title, data.publicationId);
+    const associationError = frankenhuisUploadTitleError(data.fileName, data.publicationId, data.parshaKey, data.title) ?? originalPublicationError(data.title, data.publicationId);
     if (associationError) throw new Error(associationError);
     if (data.published) {
       const qualityError = publicationQualityError({

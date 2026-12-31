@@ -1,5 +1,5 @@
 import { renameLegacySeriesText, tfttOriginalSeriesById } from "@/lib/tftt-originals";
-import { isNissiUploadSlot } from "@/lib/pdf-display-title";
+import { FRANKENHUIS_AUTHOR, isFrankenhuisUploadSlot, isNissiUploadSlot } from "@/lib/pdf-display-title";
 
 /** Reader-facing publication/source facet.
  *
@@ -38,6 +38,11 @@ export function publicationFilterName(r: PublicationFilterResource): string | nu
   const publication = tfttOriginalSeriesById(publicationId)?.title || r.publication_name?.trim() || r.publication?.trim() || "";
   const publicationKey = normalized(publication);
 
+  if (isFrankenhuisUploadSlot(publicationId) || publicationKey === normalized(FRANKENHUIS_AUTHOR) ||
+      (!publicationId && !publication && /(?:ryehoshuafrankenhuis|rabbiyehoshuafrankenhuis)$/.test(normalized(r.title)))) {
+    return FRANKENHUIS_AUTHOR;
+  }
+
   if (
     KLEIN_UPLOAD_SLOT_IDS.has(publicationId) ||
     /^ryehudazevkleindvartorah[12]$/.test(publicationKey) ||
@@ -60,7 +65,7 @@ export function weeklyPublicationFilterName(r: PublicationFilterResource): strin
   // canonical catalog names use legacy poetry upload slots.
   const heading = r.title?.trim() ?? "";
   if (/^(?:The Parsha in Rhyme|Parsha Inspiration in Poetry)(?:\s*[—–-]\s*.*)?$/i.test(heading)) return heading;
-  if (series === KLEIN_PUBLICATION_FILTER || isNissiUploadSlot(r.publication_id) || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
+  if (series === KLEIN_PUBLICATION_FILTER || series === FRANKENHUIS_AUTHOR || isNissiUploadSlot(r.publication_id) || /^(?:nissimerenstein)?parshainpoetry[12]$/.test(normalized(series))) {
     return renameLegacySeriesText(r.title?.trim() || "") || series;
   }
   return series;
