@@ -1891,8 +1891,6 @@ function Index() {
 
 
 
-        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
-        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
         <div aria-hidden="true" className="mx-auto flex w-full max-w-xs items-center gap-3 py-1 text-accent"><span className="h-px flex-1 bg-accent/50" /><span className="text-xs">✦</span><span className="h-px flex-1 bg-accent/50" /></div>
         {/* P29: one About section near the end (mission, introduction video, link to the About page). */}
         <section id="about-torah-for-the-table" aria-labelledby="about-tftt-heading" className="mx-auto w-full max-w-2xl scroll-mt-24 px-2 text-center">
@@ -1945,6 +1943,8 @@ function Index() {
             </div>
           </div>
         </section>
+        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
         <SiteFooter />
       </div>
     </div>
