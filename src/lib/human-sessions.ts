@@ -10,6 +10,7 @@ import {
   isInfrastructureOrganization,
   isMobileRelayOrganization,
   isOwnerExcludedNetwork,
+  isDarkaAgentAddress,
   isQaTestOrganization,
   strongerInternalOrigin,
   isSuspiciousEmailScannerOrigin,
@@ -32,6 +33,7 @@ export type SessionEventRow = {
   user_agent?: string | null;
   is_internal?: boolean | null;
   as_organization?: string | null;
+  ip_address?: string | null;
   city?: string | null;
   region?: string | null;
   country?: string | null;
@@ -53,7 +55,7 @@ export type SessionEventRow = {
 export const CLASSIFIER_COLUMNS = [
   "event_name", "occurred_at", "path", "visitor_id", "session_id", "device_type",
   "source_group", "referrer_host", "user_agent", "is_internal", "as_organization",
-  "city", "region", "country", "metadata",
+  "city", "region", "country", "metadata", "ip_address",
 ] as const;
 
 /** A select list holding every classifier column plus the report's own columns. */
@@ -204,6 +206,11 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     if (isQaTestOrganization(row.as_organization)) {
       session.internalTestTraffic = true;
       session.internalOrigin = strongerInternalOrigin(session.internalOrigin, "qa_automation");
+    }
+    // Darka Agent's own server (owner-approved checks), exact address only.
+    if (isDarkaAgentAddress(row.ip_address)) {
+      session.internalTestTraffic = true;
+      session.internalOrigin = strongerInternalOrigin(session.internalOrigin, "owner_confirmed_qa");
     }
     // Lovable editor/preview traffic is internal testing, not public readership.
     const referrerHost = row.referrer_host?.trim().toLowerCase() ?? "";

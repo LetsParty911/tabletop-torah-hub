@@ -9,7 +9,7 @@ export default defineConfig({
       "src/lib/visitor-classification-policy.test.ts",
       "src/integrations/supabase/newcomer-card.test.ts",
       "src/lib/seasonal-homepage.test.ts", "src/lib/weekly-navigation.test.ts", "src/lib/reading-library.test.ts",
-    "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts", "src/lib/antwerp-redirects.test.ts", "src/lib/human-sessions.test.ts", "src/components/admin/OwnerSummary.retention.test.tsx", "src/hooks/use-homepage-section-impression.test.ts",
+    "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts", "src/lib/antwerp-redirects.test.ts", "src/lib/human-sessions.test.ts", "src/lib/darka-agent-address.test.ts", "src/components/admin/OwnerSummary.retention.test.tsx", "src/hooks/use-homepage-section-impression.test.ts",
     "src/lib/public-label-sizing.test.ts",
     "src/lib/publication-thumbnail-fit.test.ts",
     "src/lib/view-description.test.ts", "src/components/SmallPdfImage.test.tsx",
