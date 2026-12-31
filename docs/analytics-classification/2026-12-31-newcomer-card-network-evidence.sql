@@ -21,7 +21,7 @@
 -- Undo: 2026-12-28-newcomer-card-data.rollback.sql
 BEGIN;
 SET LOCAL lock_timeout = '5s';
-DO $ BEGIN IF md5(pg_get_functiondef('public.tftt_newcomer_card_v1(timestamptz)'::regprocedure)) <> '6b21aa3c9d0935c43f665fb453f83828' THEN RAISE EXCEPTION 'Newcomer function changed; stop'; END IF; END $;
+DO $$ BEGIN IF md5(pg_get_functiondef('public.tftt_newcomer_card_v1(timestamptz)'::regprocedure)) <> '6b21aa3c9d0935c43f665fb453f83828' THEN RAISE EXCEPTION 'Newcomer function changed; stop'; END IF; END $$;
 
 CREATE OR REPLACE FUNCTION public.tftt_newcomer_card_v1(p_since timestamptz)
 RETURNS jsonb
