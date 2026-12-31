@@ -10,7 +10,7 @@ export function ParshaIntroCard({ intro, label, showRefs = true, compactOnPhone 
       <p className="text-[13px] font-bold uppercase tracking-wide text-accent-readable">{label} in a minute</p>
       <h2 id="parsha-intro-heading" className="sr-only">{label} in a minute</h2>
       {compactOnPhone && <div className="sm:hidden">
-        {!expanded && <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-foreground">{intro.theme}</p>}
+        {!expanded && <p className="mt-0.5 line-clamp-2 text-base leading-snug text-foreground">{intro.theme}</p>}
         <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2">{expanded ? "Read less" : "Read more"}</button>
       </div>}
       <div id={contentId} className={compactOnPhone && !expanded ? "hidden sm:block" : undefined}>
