@@ -263,6 +263,7 @@ export function ReadingCollectionView({
                   <div className="mt-2 flex justify-center">
                     <SharePublicationButton
                       pdfId={resource.id}
+                      jewishYear={resource.jewish_year ?? null}
                       title={resource.publication_name || resource.title}
                       parsha={resource.parsha_key}
                     />

@@ -736,6 +736,7 @@ function ArchivePage() {
                               publication_series={r.publication ?? null}
                               publisher={r.publisher ?? null}
                               parsha={p.parshaKey ?? null}
+                              jewish_year={y.year ?? null}
                             >
                               <div className="flex items-start gap-2.5 sm:gap-3">
                                 <PdfCoverThumbnail pdfId={r.id} coverContext="archive" thumbnailUrl={r.thumb_url} smallThumbnailUrl={r.small_thumb_url} title={r.title} publicationName={r.publication} publisher={r.publisher} parsha={p.parshaKey} jewishYear={y.year} />

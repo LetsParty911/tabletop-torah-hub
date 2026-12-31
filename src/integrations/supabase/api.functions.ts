@@ -261,6 +261,8 @@ async function resolveCurrentFeatured(): Promise<{
 type PdfResource = {
   id: string;
   parsha_key: string | null;
+  /** Edition year; already returned at runtime, now typed (P33). */
+  jewish_year?: number | null;
   file_size?: number | null;
   title: string;
   publisher: string | null;
