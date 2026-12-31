@@ -1,4 +1,5 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { canonicalParshaRouteSlug } from "@/lib/parsha-route-alias";
 import { ArrowLeft, FileText } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DownloadToPrintButton } from "@/components/DownloadToPrintButton";
@@ -25,6 +26,10 @@ function seferForParsha(parshaKey: string): string {
 
 export const Route = createFileRoute("/parsha/$slug")({
   loader: async ({ params }) => {
+    const canonical = canonicalParshaRouteSlug(params.slug);
+    if (canonical) {
+      throw redirect({ to: "/parsha/$slug", params: { slug: canonical }, statusCode: 301, replace: true });
+    }
     const page = await getParshaSeoPage({ data: { slug: params.slug } });
     if (!page) throw notFound();
     return page;

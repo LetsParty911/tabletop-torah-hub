@@ -68,14 +68,37 @@ export const PARSHA_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>> 
   "Shavuos": ["shavuot", "shavuous", "shvuos", "shavuoth", "shavuois", "shevuos"],
 };
 
+/** Hebrew names readers type (with or without nikud; nikud and geresh are
+ * folded away). Search and /parsha routes both use them. */
+export const PARSHA_HEBREW_NAMES: Readonly<Record<string, readonly string[]>> = {
+  "Bereishis": ["בראשית"], "Noach": ["נח"], "Lech Lecha": ["לך לך"], "Vayeira": ["וירא"],
+  "Chayei Sarah": ["חיי שרה"], "Toldos": ["תולדות"], "Vayetzei": ["ויצא"], "Vayishlach": ["וישלח"],
+  "Vayeishev": ["וישב"], "Mikeitz": ["מקץ"], "Vayigash": ["ויגש"], "Vayechi": ["ויחי"],
+  "Shemos": ["שמות"], "Va'eira": ["וארא"], "Bo": ["בא"], "Beshalach": ["בשלח"], "Yisro": ["יתרו"],
+  "Mishpatim": ["משפטים"], "Terumah": ["תרומה"], "Tetzaveh": ["תצוה", "תצווה"], "Ki Sisa": ["כי תשא"],
+  "Vayakhel": ["ויקהל"], "Pekudei": ["פקודי"], "Vayikra": ["ויקרא"], "Tzav": ["צו"], "Shemini": ["שמיני"],
+  "Tazria": ["תזריע"], "Metzora": ["מצורע"], "Acharei Mos": ["אחרי מות"], "Kedoshim": ["קדושים"],
+  "Emor": ["אמור"], "Behar": ["בהר"], "Bechukosai": ["בחוקותי", "בחקתי", "בחקותי"], "Bamidbar": ["במדבר"],
+  "Naso": ["נשא"], "Beha'aloscha": ["בהעלותך"], "Shelach": ["שלח", "שלח לך"], "Korach": ["קרח", "קורח"],
+  "Chukas": ["חקת", "חוקת"], "Balak": ["בלק"], "Pinchas": ["פנחס", "פינחס"], "Matos": ["מטות"],
+  "Masei": ["מסעי"], "Devarim": ["דברים"], "Va'eschanan": ["ואתחנן"], "Eikev": ["עקב"], "Re'eh": ["ראה"],
+  "Shoftim": ["שופטים", "שפטים"], "Ki Seitzei": ["כי תצא"], "Ki Savo": ["כי תבוא", "כי תבא"],
+  "Nitzavim": ["נצבים", "ניצבים"], "Vayeilech": ["וילך"], "Ha'azinu": ["האזינו"],
+  "Vezos Habrachah": ["וזאת הברכה"], "Rosh Hashanah": ["ראש השנה"],
+  "Yom Kippur": ["יום כפור", "יום כיפור", "יום הכפורים", "יום הכיפורים"], "Sukkos": ["סוכות", "סכות"],
+  "Shemini Atzeres": ["שמיני עצרת"], "Simchas Torah": ["שמחת תורה"], "Pesach": ["פסח"], "Shavuos": ["שבועות"],
+};
+
 /** Lower-case, strip accents and apostrophes, treat hyphens as spaces. */
 export function foldSearchText(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
+    // Hebrew nikud and cantillation marks; maqaf counts as a hyphen.
+    .replace(/[\u0591-\u05BD\u05BF-\u05C7]/g, "")
     .toLowerCase()
-    .replace(/['’‘`ʼ]/g, "")
-    .replace(/[-‐‑–—]/g, " ")
+    .replace(/['’‘`ʼ\u05F3\u05F4"״]/g, "")
+    .replace(/[-‐‑–—\u05BE]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -87,7 +110,7 @@ const DISPLAY: Entry[] = [];
 for (const [display, variants] of Object.entries(PARSHA_SEARCH_ALIASES)) {
   const entry = { display, folded: foldSearchText(display) };
   DISPLAY.push(entry);
-  for (const variant of variants) {
+  for (const variant of [...variants, ...(PARSHA_HEBREW_NAMES[display] ?? [])]) {
     const v = foldSearchText(variant);
     if (v && v !== entry.folded && !VARIANTS.has(v)) VARIANTS.set(v, entry);
   }
@@ -95,10 +118,19 @@ for (const [display, variants] of Object.entries(PARSHA_SEARCH_ALIASES)) {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Longest first, so "acharei mot" wins over "acharei".
+// Unicode-aware word edges: \\b does not see Hebrew letters as word characters.
 const VARIANT_RE = new RegExp(
-  `\\b(?:${[...VARIANTS.keys()].sort((a, b) => b.length - a.length).map(escape).join("|")})\\b`,
-  "g",
+  `(?<![\\p{L}\\p{N}_])(?:${[...VARIANTS.keys()].sort((a, b) => b.length - a.length).map(escape).join("|")})(?![\\p{L}\\p{N}_])`,
+  "gu",
 );
+
+/** The display name a whole string names (any spelling or Hebrew), or null. */
+export function readingNameFor(text: string): string | null {
+  const folded = foldSearchText(text).replace(/^(?:parshas|parashat|parshat|parsha|פרשת)\s+/, "");
+  if (!folded) return null;
+  const exact = DISPLAY.find((entry) => entry.folded === folded);
+  return exact?.display ?? VARIANTS.get(folded)?.display ?? null;
+}
 
 /** Folded text with every known variant replaced by the display spelling. */
 export function foldParshaSpellings(text: string): string {
