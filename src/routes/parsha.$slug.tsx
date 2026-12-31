@@ -171,7 +171,7 @@ function PermanentParshaPage() {
               <p className="mt-2 text-base leading-relaxed text-foreground">{summary.summary}</p>
             </div>
           )}
-          {intro && <div className="mx-auto mt-3 max-w-3xl"><ParshaIntroCard intro={intro} label={page.label} /></div>}
+          {intro && <div className="mx-auto mt-3 max-w-3xl"><ParshaIntroCard intro={intro} label={page.label} showRefs={!summary} /></div>}
         </header>
 
         <section id="parsha-printables" className="mt-4 scroll-mt-24">
