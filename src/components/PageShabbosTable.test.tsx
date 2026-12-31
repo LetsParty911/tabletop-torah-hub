@@ -24,7 +24,7 @@ describe("My Shabbos Table on publication and reader pages", () => {
   it("adds to the table saved on the homepage without losing what is there", async () => {
     localStorage.setItem("tftt.shabbos-table.v1", JSON.stringify({ week: "vayechi-5787", ids: [id(2)] }));
     render(<PageShabbosTable pdfId={id(1)} />);
-    fireEvent.click(await screen.findByRole("button", { name: "My Shabbos Table: Sheet 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to My Shabbos Table: Sheet 1" }));
     expect(saved()).toEqual({ week: "vayechi-5787", ids: [id(2), id(1)] });
     expect(screen.getByRole("button", { name: /Review my table/ }).textContent).toContain("2 selected · 3 pages");
   });

@@ -37,9 +37,9 @@ function Harness({ week, issues }: { week: string; issues: typeof thisWeek }) {
   );
 }
 const choose = (title: string) =>
-  fireEvent.click(screen.getByRole("button", { name: `My Shabbos Table: ${title}` }));
+  fireEvent.click(screen.getByRole("button", { name: `Add to My Shabbos Table: ${title}` }));
 const openTable = () =>
-  fireEvent.click(screen.getByRole("button", { name: /^My Shabbos Table(?: \(\d+\))?$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Open My Shabbos Table(?: \(\d+\))?$/ }));
 const stored = () =>
   JSON.parse(localStorage.getItem(TABLE_KEY_V2)!).lists as Array<{
     week: string;
@@ -150,7 +150,7 @@ describe("My Shabbos Table persistence", () => {
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", { key: TABLE_KEY_V2 }));
     });
-    expect(screen.getByRole("button", { name: "My Shabbos Table (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open My Shabbos Table (2)" })).toBeTruthy();
   });
 
   it("explains damaged data and still works", () => {
@@ -227,7 +227,7 @@ describe("full storage", () => {
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", { key: TABLE_KEY_V2 }));
     });
-    expect(screen.getByRole("button", { name: "My Shabbos Table (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open My Shabbos Table (2)" })).toBeTruthy();
     expect(idsFor("vayechi-5787")).toEqual(["c"]);
     refuse.mockRestore();
     choose("Chizkuni");

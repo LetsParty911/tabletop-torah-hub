@@ -868,7 +868,7 @@ it("keeps My Shabbos Table in selection order across filters and scopes it to th
   window.localStorage.removeItem("tftt.shabbos-table.v1");
   setHomepage(false);
   const view = render(<Homepage />);
-  const pick = (n: number) => screen.getByRole("button", { name: "My Shabbos Table: Sample Torah Sheet " + n });
+  const pick = (n: number) => screen.getByRole("button", { name: "Add to My Shabbos Table: Sample Torah Sheet " + n });
   fireEvent.click(pick(2));
   fireEvent.click(pick(1));
   fireEvent.click(within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", { name: "Children" }));
@@ -898,7 +898,7 @@ it("adds complete weekly sets once, preserving the reader's own choices and page
   }));
   render(<Homepage />);
   const button = (name: string | RegExp) => screen.getByRole("button", { name });
-  fireEvent.click(button("My Shabbos Table: Parsha Puzzles"));
+  fireEvent.click(button("Add to My Shabbos Table: Parsha Puzzles"));
   fireEvent.click(button(/^Ready-made Shabbos selections/));
   const sets = within(screen.getByRole("region", { name: "Ready-made Shabbos selections" }));
   expect(sets.getAllByRole("listitem")).toHaveLength(5);
@@ -951,7 +951,7 @@ it("reorders My Shabbos Table with the arrow controls and keeps that order", () 
   window.localStorage.removeItem("tftt.shabbos-table.v1");
   setHomepage(false);
   render(<Homepage />);
-  for (const n of [1, 2, 3]) fireEvent.click(screen.getByRole("button", { name: "My Shabbos Table: Sample Torah Sheet " + n }));
+  for (const n of [1, 2, 3]) fireEvent.click(screen.getByRole("button", { name: "Add to My Shabbos Table: Sample Torah Sheet " + n }));
   fireEvent.click(screen.getByRole("button", { name: /Review my table/ }));
   const dialog = within(screen.getByRole("dialog"));
   const order = () => within(dialog.getByRole("list", { name: "Packet order" })).getAllByRole("link").map(el => el.textContent);

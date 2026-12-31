@@ -1074,8 +1074,31 @@ function Index() {
                     ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
-                      : `Browse this week's ${resources.length} ${resources.length === 1 ? "publication" : "publications"}`}
+                      : <>Browse <span className="hidden sm:inline">this week's</span> {resources.length} {resources.length === 1 ? "publication" : "publications"}</>}
                 </Button>
+                {featuredPick && (
+                  // One tap from the hero to this week's one-page PDF, beside Browse.
+                  <a
+                    href={pdfActionHrefs(featuredPick.id).open}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    aria-label={`Open the one-page pick (PDF): ${displayTitle(featuredPick)}`}
+                    {...pdfLinkHandlers(pdfActionHrefs(featuredPick.id).open, event => recordPdfAction(event, "open_pdf", pdfActionHrefs(featuredPick.id).open, {
+                      publicationId: featuredPick.id,
+                      publicationName: displayPublicationName(featuredPick),
+                      publicationTitle: displayTitle(featuredPick),
+                      publicationSeries: featuredPick.publication,
+                      publisher: featuredPick.publisher,
+                      parsha: featuredPick.parsha_key ?? displayedParshaKey,
+                      jewishYear: featuredPick.jewish_year ?? null,
+                    }))}
+                    data-hero-one-page-pick=""
+                    className="mt-2 inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-background px-4 py-2 text-center text-sm font-semibold text-primary transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-0"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    One-page pick (PDF)
+                  </a>
+                )}
                 {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
@@ -1566,7 +1589,7 @@ function Index() {
                   </>
                 )}
 
-                <p className="mt-2 text-center text-sm text-muted-foreground">Tap “+ Shabbos Table” on your picks to print them together as one PDF.</p>
+                <p className="mt-2 text-center text-sm text-muted-foreground">Tap “Add to My Shabbos Table” on your picks to print them together as one PDF.</p>
 
                 <div id="weekly-publication-list" data-view={preferences.view} className={`mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 ${listView ? "" : "duo:grid-cols-2 sm:grid-cols-2 sm:gap-4"}`}>
                   {weeklyResourceGroups.map((group) => (
@@ -1660,7 +1683,7 @@ function Index() {
                           </Button>
                         )}
                         <TableChoice table={table} id={r.id} title={displayTitle(r)}
-                          className={`grow whitespace-nowrap ${listView ? "max-sm:px-1.5 max-sm:text-xs max-sm:[&>svg]:h-3.5 max-sm:[&>svg]:w-3.5" : "duo:min-w-0 duo:basis-0 duo:px-1 duo:text-xs duo:[&>svg]:h-3.5 duo:[&>svg]:w-3.5"}`} />
+                          className={`grow whitespace-normal text-center ${listView ? "max-sm:px-1.5 max-sm:text-xs max-sm:[&>svg]:h-3.5 max-sm:[&>svg]:w-3.5" : "duo:min-w-0 duo:basis-0 duo:px-1 duo:text-xs duo:[&>svg]:h-3.5 duo:[&>svg]:w-3.5"}`} />
                       </div>
                       </div>
                     </PublicationCardTracker>

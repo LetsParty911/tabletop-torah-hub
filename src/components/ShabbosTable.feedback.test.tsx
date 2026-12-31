@@ -27,19 +27,19 @@ describe("picks feedback (P25)", () => {
     expect(prepareTable).toHaveBeenCalledOnce();
     expect(clearPrintIntent).toHaveBeenCalledOnce();
   });
-  it("shows Added briefly after a tap, then the usual label", () => {
+  it("shows ✓ Added for as long as it is on the table, with one accessible name", () => {
     vi.useFakeTimers();
     let ids: string[] = [];
     const table = () => ({ ids, toggle: (id: string) => { ids = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; } }) as unknown as Table;
     const { rerender } = render(<TableChoice table={table()} id="a" title="Sheet A" />);
-    const btn = screen.getByRole("button", { name: "My Shabbos Table: Sheet A" });
+    const btn = screen.getByRole("button", { name: "Add to My Shabbos Table: Sheet A" });
     fireEvent.click(btn); rerender(<TableChoice table={table()} id="a" title="Sheet A" />);
     expect(btn.textContent).toBe("Added");
     expect(btn.getAttribute("aria-pressed")).toBe("true");
     act(() => { vi.advanceTimersByTime(1700); });
-    expect(btn.textContent).toBe("Shabbos Table");
+    expect(btn.textContent).toBe("Added");
     fireEvent.click(btn); rerender(<TableChoice table={table()} id="a" title="Sheet A" />);
-    expect(btn.textContent).toBe("Shabbos Table");
+    expect(btn.textContent).toBe("Add to My Shabbos Table");
     expect(btn.getAttribute("aria-pressed")).toBe("false");
   });
 });
