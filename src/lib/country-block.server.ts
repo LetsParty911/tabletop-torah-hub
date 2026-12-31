@@ -1,9 +1,10 @@
 /**
  * Origin-level policy, not an upstream WAF.
  *
- * Owner emergency decision 2026-12-30: temporarily refuse requests whose
- * hosting edge supplies mainland China (CN). Do not block any other country,
- * city, unknown location, VPN, proxy or relay. Existing exact-IP denials remain.
+ * Owner emergency decisions: temporarily refuse requests whose hosting edge
+ * supplies mainland China (CN, 2026-12-30) or Singapore (SG, 2026-12-31).
+ * Each country has its own switch. Do not block any other country, city,
+ * unknown location, VPN, proxy or relay. Existing exact-IP denials remain.
  */
 // Owner-authorized exact-IP abuse denials. Check at the first request gate,
 // before auth, geolocation, VPN lookups, analytics or any database writes.
@@ -46,17 +47,23 @@ const TEMPORARY_ABUSE_IPS: ReadonlySet<string> = new Set([
   "43.173.182.90",
 ]);
 
-// Owner-authorized temporary CN-only emergency rule. Disable this switch to lift
-// the country-wide rule without altering any existing exact-IP denials.
+// Owner-authorized temporary country emergency rules. Disable a single switch to
+// lift that country's rule without altering any existing exact-IP denials.
 export const TEMPORARY_CN_BLOCK_ENABLED = true;
+export const TEMPORARY_SG_BLOCK_ENABLED = true;
+
+const TEMPORARY_DENIED_COUNTRIES: ReadonlyMap<string, boolean> = new Map([
+  ["CN", TEMPORARY_CN_BLOCK_ENABLED],
+  ["SG", TEMPORARY_SG_BLOCK_ENABLED],
+]);
 
 const SINGLE_IP_CUTOFF = Date.parse("2027-01-01T12:22:01.422Z");
 
 export function checkCountryBlock(request: Request): Response | null {
   // This header is supplied by the Lovable/Cloudflare hosting edge in production.
   // Never use browser locale, a request body or a visitor-supplied forwarded IP.
-  const countryDenied = TEMPORARY_CN_BLOCK_ENABLED &&
-    request.headers.get("cf-ipcountry")?.trim().toUpperCase() === "CN";
+  const edgeCountry = request.headers.get("cf-ipcountry")?.trim().toUpperCase() ?? "";
+  const countryDenied = TEMPORARY_DENIED_COUNTRIES.get(edgeCountry) === true;
   const ip = request.headers.get("cf-connecting-ip");
   const temporarilyDenied = ip !== null && Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
   const exactIpDenied = ip !== null && DENIED_ABUSE_IPS.has(ip);

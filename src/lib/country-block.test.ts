@@ -39,6 +39,30 @@ describe("temporary CN-only country restriction", () => {
   });
 });
 
+describe("temporary SG-only country restriction", () => {
+  it.each(["SG", "sg", " SG "])("denies %j even without a client IP", (country) => {
+    for (const path of ["/", "/originals", "/archive", "/admin", "/api/events", "/_serverFn/action", "/view/id/pdf", "/view/id/download", "/view/id/print", "/assets/app.js", "/robots.txt"]) {
+      for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+        const response = checkCountryBlock(new Request("https://example.test" + path, { method, headers: { "cf-ipcountry": country } }));
+        expect(response?.status).toBe(403);
+        expect(response?.headers.get("cache-control")).toContain("no-store");
+      }
+    }
+  });
+  it("does not mistake browser locale or untrusted country claims for edge SG", () => {
+    expect(checkCountryBlock(new Request("https://example.test/", {
+      headers: { "cf-ipcountry": "US", "accept-language": "en-SG", "x-vercel-ip-country": "SG" },
+    }))).toBeNull();
+  });
+  it("keeps every other country allowed while SG is denied", () => {
+    for (const country of ["US", "IL", "GB", "CA", "AU", "HK", "TW", "MO", "XX", ""]) {
+      expect(checkCountryBlock(new Request("https://example.test/", {
+        headers: { "cf-ipcountry": country, "cf-connecting-ip": "203.0.113.7" },
+      }))).toBeNull();
+    }
+  });
+});
+
 describe("abuse IP denial response", () => {
   const denied = (path: string, init: RequestInit = {}) => checkCountryBlock(new Request(`https://example.test${path}`, {
     ...init, headers: { "cf-connecting-ip": "47.253.4.207", accept: "text/html", ...(init.headers ?? {}) },
@@ -92,7 +116,7 @@ describe("temporary exact-IP abuse denials", () => {
     try {
       for (const path of ["/", "/api/events", "/_serverFn/action", "/view/id/pdf", "/admin"]) {
         for (const method of ["GET", "HEAD", "POST"]) {
-          const req = new Request("https://example.test" + path, { method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "SG" } });
+          const req = new Request("https://example.test" + path, { method, headers: { "cf-connecting-ip": ip, "cf-ipcountry": "US" } });
           now.mockReturnValue(expiresAt - 1);
           const res = checkCountryBlock(req);
           expect(res?.status).toBe(403);

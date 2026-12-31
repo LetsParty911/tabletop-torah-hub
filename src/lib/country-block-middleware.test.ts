@@ -9,6 +9,13 @@ vi.mock("@/integrations/supabase/auth-attacher", () => ({ attachSupabaseAuth: {}
 vi.mock("@/lib/vpn-block.server", () => ({ checkVpnBlock: mocks.vpn }));
 vi.mock("@/lib/geo-block.server", () => ({ checkGeoBlock: mocks.geo }));
 vi.mock("@/lib/maintenance-traffic.server", () => ({ recordMaintenanceVisitFromMiddleware: mocks.maintenance }));
+// The denial audit writes to the backend; keep it in-process so the suite
+// never makes a real network call to the live project.
+vi.mock("@/integrations/supabase/ext.server", () => ({
+  getSupabaseAdmin: () => ({
+    from: () => ({ insert: () => ({ abortSignal: () => Promise.resolve({ error: null }) }) }),
+  }),
+}));
 import { startInstance } from "../start";
 
 type Result = { response: Response };
@@ -57,6 +64,15 @@ describe("real Start registration", () => {
 
   it.each(paths.flatMap((path) => ["GET", "HEAD", "POST"].map((method) => [path, method])))("rejects edge CN on %s %s before all downstream middleware", async (path, method) => {
     const response = await run(new Request(`https://torahforthetable.com${path}`, { method, headers: { "cf-ipcountry": "CN" } }));
+    expect(response.status).toBe(403);
+    expect(mocks.vpn).not.toHaveBeenCalled();
+    expect(mocks.geo).not.toHaveBeenCalled();
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    expect(mocks.endpoint).not.toHaveBeenCalled();
+  });
+
+  it.each(paths.flatMap((path) => ["GET", "HEAD", "POST"].map((method) => [path, method])))("rejects edge SG on %s %s before all downstream middleware", async (path, method) => {
+    const response = await run(new Request(`https://torahforthetable.com${path}`, { method, headers: { "cf-ipcountry": "SG" } }));
     expect(response.status).toBe(403);
     expect(mocks.vpn).not.toHaveBeenCalled();
     expect(mocks.geo).not.toHaveBeenCalled();
