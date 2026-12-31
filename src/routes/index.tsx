@@ -1065,7 +1065,7 @@ function Index() {
               yomKippur={isCurrentYomKippur}
               countPossible={!isFallback && !isYomTovCollection && !!readingDate && !!currentParshaKey}
             />
-            <p className="font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable max-sm:sr-only sm:text-xs">
+            <p className={`font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs ${hasAvailableFallback || isCurrentYomKippur || resources.length === 0 ? "" : "max-sm:sr-only"}`}>
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
@@ -1237,12 +1237,12 @@ function Index() {
         )}
 
         <section aria-label="More ways to use this collection" className="order-1 text-center px-2">
-            <nav aria-label="Explore this collection" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+            <nav aria-label="Explore this collection" className={`mx-auto max-w-4xl items-center justify-center gap-1 sm:flex sm:flex-wrap sm:gap-1.5 ${resources.length > 0 && (hasSavableSeries || favoriteIds.length > 0) ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]" : "flex flex-wrap"}`}>
               <a
                 href="#homepage-weekly-reminders"
                 className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full border border-accent/45 bg-background px-2 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:gap-1.5 sm:px-3"
               >
-                <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Bell className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
                 <span className="max-sm:sr-only">Get Weekly </span>Reminders
               </a>
             {resources.length > 0 && (
@@ -1260,11 +1260,11 @@ function Index() {
                       {item.label}
                     </a>
                   ))}
-                  <div ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} compactOnPhone /></div>
+                  <div className="min-w-0" ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} compactOnPhone /></div>
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
-                      className={`min-h-11 gap-1 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${publicFilterTone(favoritesOnly)}`}>
-                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> <span className="max-sm:sr-only">My </span>Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
+                      className={`min-h-11 min-w-0 flex-wrap gap-x-0.5 gap-y-0 whitespace-normal rounded-lg border px-1 text-xs font-semibold leading-tight sm:flex-nowrap sm:gap-1 sm:px-3 ${publicFilterTone(favoritesOnly)}`}>
+                      <Heart className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> <span className="max-sm:sr-only">My </span>Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
                       {showPersonalizationNew && <span aria-hidden="true" className="hidden rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary sm:inline">New</span>}
                     </Button>
                   )}

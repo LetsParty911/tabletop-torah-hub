@@ -5,6 +5,13 @@ import { ROLE_LABEL, ROLE_LINE, totalPages, type SelectionCandidate, type Select
 
 type Pickable = SelectionCandidate & { small_thumb_url?: string | null };
 
+// Compact aliases for the approved original series; other titles may wrap.
+const SHORT_PICK_TITLE: Record<string, string> = {
+  "Parsha Questions & Answers": "Parsha Q&A",
+  "Stories for the Shabbos Table": "Stories for the Table",
+  "Parsha Pearls from the Ramban": "Ramban Pearls",
+};
+
 /** P27 part 1: three picks for one table and one button that prints them as one PDF
  * (the My Shabbos Table packet engine, tracked with source "selection"). */
 export function ReadyInMinutes<T extends Pickable>({ picks, edition, titleOf }: {
@@ -32,9 +39,9 @@ export function ReadyInMinutes<T extends Pickable>({ picks, edition, titleOf }: 
             )}
             <div className="min-w-0 flex-1">
               <h3 className="font-serif text-sm font-bold leading-snug text-primary sm:text-base">
-                <Link to="/view/$id" params={{ id: resource.id }} aria-label={titleOf(resource)} className="flex min-h-11 items-center gap-1 hover:text-accent hover:underline sm:block sm:min-h-0">
+                <Link to="/view/$id" params={{ id: resource.id }} aria-label={`${ROLE_LABEL[role]}: ${titleOf(resource)}${resource.page_count ? `, ${resource.page_count} ${resource.page_count === 1 ? "page" : "pages"}` : ""}`} className="flex min-h-11 items-center gap-1 hover:text-accent hover:underline sm:block sm:min-h-0">
                   <span className="shrink-0 font-sans text-xs font-bold text-accent-readable sm:block sm:text-[13px] sm:uppercase sm:tracking-wide">{ROLE_LABEL[role]}<span aria-hidden="true" className="after:content-['·'] sm:hidden" /></span>
-                  <span className="min-w-0 flex-1 truncate sm:whitespace-normal" title={titleOf(resource)}>{titleOf(resource)}</span>
+                  <span className="min-w-0 flex-1 break-words">{SHORT_PICK_TITLE[titleOf(resource)] ? <><span className="sm:hidden">{SHORT_PICK_TITLE[titleOf(resource)]}</span><span className="hidden sm:inline">{titleOf(resource)}</span></> : titleOf(resource)}</span>
                   {resource.page_count ? <span className="shrink-0 font-sans text-xs font-normal text-muted-foreground sm:hidden">{resource.page_count}p</span> : null}
                 </Link>
               </h3>
