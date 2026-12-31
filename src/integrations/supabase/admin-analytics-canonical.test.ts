@@ -113,3 +113,20 @@ describe("canonical since-last PDF activity summary", () => {
     expect(summary.downloadActions).toBe(1);
   });
 });
+
+describe("Antwerp referral reporting alias", () => {
+  it("coalesces both referral spellings in aggregate reports without mutating history or merging Bulletin media", () => {
+    const campaign = "antwerp_launch_5787";
+    const rows = [
+      event({ event_id: "old", utm_source: "antwerp_groskopf", utm_medium: "referral", utm_campaign: campaign }),
+      event({ event_id: "new", utm_source: "antwerp_glaskopf", utm_medium: "referral", utm_campaign: campaign }),
+      event({ event_id: "bulletin", visitor_id: "visitor-2", session_id: "session-2", utm_source: "antwerp_bulletin", utm_medium: "whatsapp", utm_campaign: campaign }),
+    ];
+    const report = buildAnalyticsReport(rows, new Set());
+    expect(report.campaigns.filter(row => row.label.includes("antwerp_glaskopf"))).toHaveLength(1);
+    expect(report.campaigns.find(row => row.label.includes("antwerp_glaskopf"))?.sessions).toBe(1);
+    expect(report.campaigns.some(row => row.label.includes("antwerp_groskopf"))).toBe(false);
+    expect(report.campaigns.some(row => row.label.includes("antwerp_bulletin / whatsapp"))).toBe(true);
+    expect(rows[0]?.utm_source).toBe("antwerp_groskopf");
+  });
+});

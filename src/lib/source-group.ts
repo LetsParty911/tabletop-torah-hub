@@ -31,3 +31,12 @@ export function normalizeSourceGroup(input: SourceGroupInput): string {
   if (hasCampaign) return "Other Campaign";
   return "Other Referral";
 }
+
+/** Reporting-only alias for the owner-corrected /ag Antwerp referral. Raw UTM evidence stays unchanged. */
+export function campaignSourceLabel(input: { utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null }): string | null {
+  const source = input.utm_source?.trim() || null;
+  if (source && ["antwerp_groskopf", "antwerp_glaskopf"].includes(source.toLowerCase()) &&
+      input.utm_medium?.trim().toLowerCase() === "referral" &&
+      input.utm_campaign?.trim().toLowerCase() === "antwerp_launch_5787") return "antwerp_glaskopf";
+  return source;
+}
