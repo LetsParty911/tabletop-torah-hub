@@ -540,8 +540,10 @@ it("lists only existing individual issues in an earlier edition", () => {
 
 it("places edition-specific Start Here links before signup and tracks deliberate PDF opens", () => {
   setHomepage(false);
+  const storyId = "16c4aa36-b60c-4801-9edb-49eece0cfcb0";
   state.loader.resources = ORIGINAL_PROMOTION_SERIES.map((series, index) => ({
     ...example(index + 1, "Lech-Lecha"),
+    ...(index === 3 ? { id: storyId } : {}),
     title: series.title,
     publication_id: series.publicationId,
     jewish_year: 5787,
@@ -558,7 +560,7 @@ it("places edition-specific Start Here links before signup and tracks deliberate
     "This Week's Hidden Gem Insights from the Chizkuni — open PDF",
   ]);
   expect(links.map(link => link.getAttribute("href"))).toEqual([
-    "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-8/pdf",
+    "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-3/pdf", `/view/${storyId}/pdf`, "/view/example-8/pdf",
   ]);
   const originals = screen.getByRole("region", { name: "Our Originals by Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
@@ -572,14 +574,26 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   expect(region.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(0);
   links[3]!.addEventListener("click", event => event.preventDefault());
-  fireEvent.click(links[3]!);
+  // Mirror the real tracker: return the exact payload identity synchronously.
+  // This must drive the link correlation, not an unrelated session getter.
+  vi.mocked(trackFp).mockImplementation((name, _input, onIdentity) => {
+    if (name === "publication_click") onIdentity?.({ visitorId: "smoke-visitor", sessionId: "smoke-session" });
+  });
+  try { fireEvent.click(links[3]!); }
+  finally { vi.mocked(trackFp).mockImplementation(() => undefined); }
   expect(trackFp).toHaveBeenCalledWith("publication_click", expect.objectContaining({
-    publication_id: "example-4",
+    publication_id: storyId,
     parsha: "Lech-Lecha",
     jewish_year: 5787,
-    metadata: expect.objectContaining({ action: "open_pdf" }),
+    metadata: expect.objectContaining({ action: "open_pdf", action_id: expect.stringMatching(/^[0-9a-f-]{36}$/i) }),
   }), expect.any(Function));
-  expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(1);
+  const clicks = vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click");
+  expect(clicks).toHaveLength(1);
+  const href = new URL((links[3] as HTMLAnchorElement).href);
+  expect(href.pathname).toBe(`/view/${storyId}/pdf`);
+  expect(href.searchParams.get("a")).toBe(clicks[0]?.[1]?.metadata?.action_id);
+  expect(href.searchParams.get("v")).toBe("smoke-visitor");
+  expect(href.searchParams.get("s")).toBe("smoke-session");
 });
 
 it("never labels an available previous-week one-page PDF as this week's pick", () => {
