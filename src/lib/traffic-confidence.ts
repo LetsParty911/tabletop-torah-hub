@@ -33,6 +33,8 @@ export type ConfidenceInput = {
   openPdfBurst?: boolean;
   /** A fresh one-page direct desktop session with only sub-100ms passive evidence. */
   rapidPassiveStart?: boolean;
+  /** Observed rotating Tencent session with rapid passive-only evidence. */
+  rotatingTencent?: boolean;
   /** At least 20 publication clicks within five seconds without human signal or heartbeat. */
   rapidPublicationBurst?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
@@ -248,7 +250,7 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
  */
 export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.internal) return "internal_test";
-  if (input.ownerExcludedNetwork) return "suspected_automation";
+  if (input.ownerExcludedNetwork || input.rotatingTencent) return "suspected_automation";
 
   // Headless email-link scanners can execute JS, scroll, and click publications.
   // Preserve the events for auditing, but do not call these sessions human.
