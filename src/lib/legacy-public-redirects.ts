@@ -27,7 +27,7 @@ type LegacyRedirect = { status: 301 | 302; location: string };
 // with punctuation glued on is sent to the clean address, so that handler and
 // its click record run once, exactly as for an untouched link.
 const SHORT_LINK_PATHS = new Set([
-  "/wa", "/st", "/l", "/wap", "/wam", "/waz", "/s", "/j", "/r", "/aw", "/ae",
+  "/wa", "/st", "/l", "/wap", "/wam", "/waz", "/s", "/j", "/r", "/aw", "/ae", "/aisleone",
   "/sn-family", "/sn-children", "/sn-deeper", "/sn-main", "/sn-footer",
 ]);
 
