@@ -578,7 +578,7 @@ it("places edition-specific Start Here links before signup and tracks deliberate
     parsha: "Lech-Lecha",
     jewish_year: 5787,
     metadata: expect.objectContaining({ action: "open_pdf" }),
-  }));
+  }), expect.any(Function));
   expect(vi.mocked(trackFp).mock.calls.filter(call => call[0] === "publication_click")).toHaveLength(1);
 });
 
