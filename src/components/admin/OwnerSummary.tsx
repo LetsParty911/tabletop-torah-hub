@@ -286,6 +286,11 @@ export default function OwnerSummary({
                 value={adoption.tablePdf.opened}
                 note={`${adoption.tablePdf.saved} save requests · not proof of saving or printing`}
               />
+              <Stat label="App install observed" value={adoption.installCalendar?.install?.browserInstalled ?? "Not observed"} note="Qualified sessions; browser appinstalled event only, not manual installs" />
+              <Stat label="Install prompt accepted" value={adoption.installCalendar?.install?.promptAccepted ?? "Not observed"} note="Acceptance is not proof of installation" />
+              <Stat label="Calendar requests" value={adoption.installCalendar?.calendar ? adoption.installCalendar.calendar.googleRequests + adoption.installCalendar.calendar.icsRequests : "Not observed"} note="Qualified sessions; request only, not proof of a saved event" />
+              <Stat label="Unqualified install observations" value={report.unqualifiedInstallCalendar?.install ? report.unqualifiedInstallCalendar.install.browserInstalled : "Not observed"} note="Diagnostic only; not counted as readers" />
+              <Stat label="Unqualified calendar requests" value={report.unqualifiedInstallCalendar?.calendar ? report.unqualifiedInstallCalendar.calendar.googleRequests + report.unqualifiedInstallCalendar.calendar.icsRequests : "Not observed"} note="Diagnostic only; not counted as readers" />
               <Stat
                 label="Favorites saved"
                 value={adoption.favorites.saves}

@@ -54,6 +54,8 @@ export type FpEventName =
   | "intro_video"
   | "contact_submit"
   | "contact_failure"
+  | "app_install"
+  | "calendar_reminder"
   | import("./song-tracker").SongEventName
   | "error";
 
@@ -553,6 +555,8 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "weekly_collection_cta_click",
   // Ensure share clicks are recorded even when WhatsApp opens immediately.
   "share_click",
+  "app_install",
+  "calendar_reminder",
   // Sent right away: the browser is usually about to leave the site.
   "outbound_click",
   // Same-site SPA navigation can occur before a batched event is delivered.

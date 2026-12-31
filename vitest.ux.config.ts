@@ -6,7 +6,7 @@ export default defineConfig({
   test: { environment: "jsdom", include: [
     "src/lib/pdf-thumb.test.ts", "src/components/ShabbosTable.print-copy.test.tsx", "src/components/ShabbosTable.feedback.test.tsx", "src/lib/pdf-size.test.ts", "src/components/PageShabbosTable.test.tsx", "src/lib/length-filter.test.ts", "src/lib/weekly-discovery.test.ts", "src/lib/parsha-search-aliases.test.ts", "src/lib/public-filter-styles.test.ts", "src/lib/shabbos-table-sharing.test.ts", "src/lib/feature-adoption.test.ts", "src/lib/test-traffic.test.ts", "src/lib/analytics-repair.test.ts", "src/lib/song-report.test.ts", "src/lib/song-tracker.test.ts", "src/lib/script-errors.test.ts", "src/lib/reader-adoption-repeat.test.ts", "src/lib/not-found-context.test.ts", "src/lib/engagement-report.test.ts", "src/lib/analytics-display-extras.test.ts", "src/lib/security-headers.test.ts", "src/lib/analytics-health-daily.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts", "src/components/admin/VideoEngagementSection.test.tsx", "src/components/TrafficAnalytics.min-shared-time.test.tsx", "src/lib/shabbos-table-store.test.ts", "src/components/ShabbosTable.persistence.test.tsx",
     "src/lib/geo-block-rules.test.ts", "src/lib/geo-block-page.test.ts",
-      "src/lib/visitor-classification-policy.test.ts",
+      "src/lib/visitor-classification-policy.test.ts", "src/lib/classifier-sql-parity.test.ts",
       "src/integrations/supabase/newcomer-card.test.ts",
       "src/lib/seasonal-homepage.test.ts", "src/lib/weekly-navigation.test.ts", "src/lib/reading-library.test.ts",
     "src/lib/sitemap-lastmod.test.ts", "src/lib/legacy-public-redirects.test.ts", "src/lib/antwerp-redirects.test.ts", "src/lib/human-sessions.test.ts", "src/lib/darka-agent-address.test.ts", "src/components/admin/OwnerSummary.retention.test.tsx", "src/hooks/use-homepage-section-impression.test.ts",
@@ -23,7 +23,8 @@ export default defineConfig({
     "src/integrations/supabase/visitor-activity.test.ts",
     "src/integrations/supabase/returning-completeness.test.ts",
     "src/integrations/supabase/funnel-returning-visitors.test.ts",
-    "src/lib/notifications/engaged-ingest.test.ts",
+    "src/lib/notifications/engaged-ingest.test.ts", "src/lib/notifications-core.test.ts",
+    "src/lib/notifications/mature.test.ts", "src/lib/notifications/visitor-alert-v11-miami.test.ts",
     "src/integrations/supabase/admin-report-completeness.test.ts",
     "src/integrations/supabase/reporting-boundaries.test.ts",
     "src/integrations/supabase/newcomer-compact.test.ts",

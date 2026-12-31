@@ -70,6 +70,9 @@ export const OPEN_PDF_BURST_WINDOW_MS = 1_000;
 /** ... in a visit with no human signal that lasted 3 seconds or less. */
 export const OPEN_PDF_BURST_MAX_SPAN_SECONDS = 3;
 
+export const RAPID_PUBLICATION_CLICK_COUNT = 20;
+export const RAPID_PUBLICATION_MAX_SPAN_MS = 5_000;
+
 const ACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** True when any rolling window (both ends included) holds the burst count. */
@@ -98,6 +101,7 @@ export type SessionAgg = {
   firstAt: number;
   lastAt: number;
   heartbeats: number;
+  untaggedPublicationClicks: Map<string, number>;
   impressions: number;
   humanSignal: boolean;
   sessionStarted?: boolean;
@@ -178,6 +182,7 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         firstAt: time,
         lastAt: time,
         heartbeats: 0,
+        untaggedPublicationClicks: new Map(),
         impressions: 0,
         humanSignal: false,
         meaningfulIntent: false,
@@ -254,7 +259,12 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     if (name === "publication_click" && time) {
       const meta = (row.metadata ?? null) as Record<string, unknown> | null;
       const actionId = meta?.["action_id"];
-      if (isOpenPdfClick({ event_name: name, metadata: meta }) && typeof actionId === "string" && ACTION_ID.test(actionId)) {
+      const tagged = isOpenPdfClick({ event_name: name, metadata: meta });
+      if (!tagged) {
+        const key = vid ?? "";
+        session.untaggedPublicationClicks.set(key, (session.untaggedPublicationClicks.get(key) ?? 0) + count);
+      }
+      if (tagged && typeof actionId === "string" && ACTION_ID.test(actionId)) {
         const taps = session.openPdfTaps.get(vid ?? "") ?? new Map<string, number>();
         const key = actionId.toLowerCase();
         taps.set(key, Math.min(time, taps.get(key) ?? time));
@@ -341,6 +351,7 @@ export type SessionClassification = {
   ruleFlagged: Set<string>;
   /** Sessions rejected by the Open PDF burst rule, for diagnostics. */
   openPdfBursts: Set<string>;
+  rapidPublicationBursts: Set<string>;
 };
 
 export type ClassifyOptions = {
@@ -358,11 +369,22 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
   const internalOrigins = emptyInternalOriginCounts();
   const humanIds = new Set<string>();
   const openPdfBursts = new Set<string>();
+  const rapidPublicationBursts = new Set<string>();
 
   for (const session of list) {
     const suspectedEmailScanner = isSuspiciousEmailScannerOrigin(session.referrerHost, session.asOrganization);
     if (suspectedEmailScanner) ruleFlagged.add(session.id);
     const durationMs = Math.max(0, session.lastAt - session.firstAt);
+    // Count a valid tagged tap once per visitor; ignore malformed tagged IDs.
+    // Never sum two visitors' taps to manufacture an impossible cadence.
+    const clickVisitors = new Set([...session.untaggedPublicationClicks.keys(), ...session.openPdfTaps.keys()]);
+    const rapidPublicationBurst = !session.humanSignal && session.heartbeats === 0 &&
+      durationMs <= RAPID_PUBLICATION_MAX_SPAN_MS && [...clickVisitors].some(vid =>
+        (session.untaggedPublicationClicks.get(vid) ?? 0) + (session.openPdfTaps.get(vid)?.size ?? 0) >= RAPID_PUBLICATION_CLICK_COUNT);
+    if (rapidPublicationBurst) {
+      rapidPublicationBursts.add(session.id);
+      ruleFlagged.add(session.id);
+    }
     const openPdfBurst =
       !session.humanSignal &&
       Math.round(durationMs / 1000) <= OPEN_PDF_BURST_MAX_SPAN_SECONDS &&
@@ -396,6 +418,7 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       suspectedEmailScanner,
       ownerExcludedNetwork: session.ownerExcludedNetwork,
       openPdfBurst,
+      rapidPublicationBurst,
       corroboratedMobileRelay,
       humanSignal: session.humanSignal,
       meaningfulIntent: session.meaningfulIntent,
@@ -410,5 +433,5 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
     if (isHeadlineConfidence(label)) humanIds.add(session.id);
   }
 
-  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged, openPdfBursts };
+  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged, openPdfBursts, rapidPublicationBursts };
 }
