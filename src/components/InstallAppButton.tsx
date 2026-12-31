@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Download } from "lucide-react";
-import { trackFp } from "@/lib/first-party-analytics";
+import { peekActiveSessionId, trackFp } from "@/lib/first-party-analytics";
+import { claimCtaImpression, useCtaImpression } from "@/lib/cta-impression";
 import { createInstallController, installSteps, type InstallPrompt } from "@/lib/pwa-install-controller";
 
 type BeforeInstallPromptEvent = Event & InstallPrompt;
@@ -12,9 +13,24 @@ const Context = createContext<ReturnType<typeof createInstallController> | null>
  * P16/R5: telemetry wired to the R4 ingest contract (app_install); requires
  * labeled guest emission verification before release.
  */
+/** One launch per visit; storage failures fall back to the in-memory claim. */
+function claimLaunch(): boolean {
+  const sessionId = peekActiveSessionId();
+  if (!sessionId) return true; // trackFp starts the visit itself
+  let storage: Storage | null = null;
+  try {
+    storage = window.sessionStorage;
+  } catch {
+    storage = null;
+  }
+  return claimCtaImpression(sessionId, "install_app:launch", storage);
+}
+
 export function InstallAppProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [controller] = useState(() =>
     createInstallController((metadata) => {
+      // P23: a home-screen launch counts once per visit, not once per page load.
+      if (metadata.action === "opened_from_app" && !claimLaunch()) return;
       trackFp("app_install", { metadata });
     }),
   );
@@ -54,6 +70,11 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
   const help = state.help === placement ? installSteps(navigator.userAgent, navigator.maxTouchPoints) : null;
   const helpId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const seen = useCtaImpression<HTMLDivElement>(
+    "install_app",
+    compact ? "header" : "homepage",
+    state.ready && !state.hidden,
+  );
   const closeHelp = () => {
     controller.close();
     trigger.current?.focus();
@@ -63,6 +84,7 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
 
   return (
     <div
+      ref={seen}
       className={
         compact
           ? "ml-auto max-w-full shrink-0 lg:relative lg:ml-0"

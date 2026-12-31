@@ -56,6 +56,7 @@ export type FpEventName =
   | "contact_failure"
   | "app_install"
   | "calendar_reminder"
+  | "cta_impression"
   | import("./song-tracker").SongEventName
   | "error";
 
@@ -70,6 +71,12 @@ export type PublicationContext = {
 
 export type FpEventInput = PublicationContext & {
   metadata?: Record<string, unknown>;
+  /**
+   * P23: passive CTA impressions only. Stamps the row with the time of the page
+   * view it belongs to (never later than now), so an impression can never
+   * lengthen a visit or change how the visit is classified.
+   */
+  pageViewTime?: boolean;
 };
 
 const VISITOR_COOKIE = "tftt_vid";
@@ -629,7 +636,10 @@ export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
     const payload: WirePayload = {
       event_id: randomId(),
       event_name: name,
-      occurred_at: new Date().toISOString(),
+      occurred_at:
+        input.pageViewTime && currentPageViewAt && currentPageViewAt <= Date.now()
+          ? new Date(currentPageViewAt).toISOString()
+          : new Date().toISOString(),
       visitor_id: visitorId,
       session_id: sessionId,
       is_new_visitor: isNewVisitorSession(sessionId),
@@ -712,8 +722,19 @@ const seenImpressions = new Set<string>();
 // One id per client-side route view. Scroll milestones are deduplicated per
 // page view with it, so scrolling back and forth can never inflate counts.
 let currentPageViewId = "";
+let currentPageViewAt = 0;
 export function getPageViewId(): string {
   return currentPageViewId;
+}
+
+/**
+ * P23: the current session id only while it is still active. Never starts,
+ * extends or rolls over a session, so a passive signal cannot create a visit.
+ */
+export function peekActiveSessionId(now: number = Date.now()): string | null {
+  if (typeof window === "undefined") return null;
+  const session = readSession();
+  return session && now - session.last < SESSION_IDLE_MS ? session.id : null;
 }
 
 /**
@@ -735,7 +756,13 @@ export function trackRouteView(path: string): void {
   ensureSessionStart(path, visitorId, sessionId);
 
   const recovered = takeRecoveryMarker();
-  trackFp("page_view", recovered ? { metadata: { link_recovered: recovered } } : {});
+  // P23: page_view and its CTA impressions share one timestamp, taken after
+  // session_start, so impressions never move a visit's first or last moment.
+  currentPageViewAt = Date.now();
+  trackFp("page_view", {
+    ...(recovered ? { metadata: { link_recovered: recovered } } : {}),
+    pageViewTime: true,
+  });
 }
 
 /** Fires publication_impression at most once per publication per page view. */

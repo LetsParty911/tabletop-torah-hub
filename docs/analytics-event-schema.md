@@ -50,6 +50,7 @@ Admin routes are excluded on both client and ingest server. `/admin`, `/admin/*`
 | `signup`                 | Successful weekly-email subscription; email address is not stored in analytics_events                   |
 | `heartbeat`              | Active-time sample while visible and focused                                                            |
 | `human_signal`           | First trusted pointer, keyboard, touch, or scroll interaction in the session                              |
+| `cta_impression`         | Install App or calendar reminder button seen (50% for 1s), once per visit per placement; never starts a visit; see `docs/analytics/install-calendar-tracking.md` |
 | `outbound_click`         | Click on a link to another host; metadata `target_host`, `target_path` (no query/fragment), `new_tab`     |
 | `download_served`        | Server-side: the application validated the publication and issued the redirect to the file              |
 | `error`                  | Sanitized meaningful site error                                                                         |
