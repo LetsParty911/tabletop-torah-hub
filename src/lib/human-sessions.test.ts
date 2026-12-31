@@ -350,3 +350,39 @@ describe("Nov 5 Shopfeed email scanner reporting regression", () => {
     }
   });
 });
+
+describe("Dec 31 rotating Tencent reporting-only rule", () => {
+  const base = { asn: 132203, device_type: "desktop", source_group: "Direct", ip_address: "192.0.2.1" };
+  const rotating = (duration: number, change: Partial<SessionEventRow> = {}) => [
+    ev("rot", "session_start", 0, { ...base, ...change }),
+    ev("rot", "page_view", 2, { ...base, ...change, ip_address: "192.0.2.2" }),
+    ev("rot", "human_signal", duration, { ...base, ...change, ip_address: "192.0.2.2" }),
+  ];
+  for (const ms of [52, 135, 142, 215, 250]) {
+    it(`sets aside verified pattern at ${ms} ms and preserves every row`, () => {
+      const rows = rotating(ms);
+      const r = classifySessions(rows);
+      expect(r.confidence.get("rot")).toBe("suspected_automation");
+      expect(r.humanIds.has("rot")).toBe(false);
+      expect(r.sessions.get("rot")?.events).toBe(3);
+    });
+  }
+  it("does not exclude a single-address reader, another provider, or a longer session", () => {
+    expect(classifySessions(rotating(215).map(row => ({...row, ip_address: "192.0.2.1"}))).humanIds.has("rot")).toBe(true);
+    expect(classifySessions(rotating(215, {asn: 12322})).humanIds.has("rot")).toBe(true);
+    expect(classifySessions(rotating(251)).humanIds.has("rot")).toBe(true);
+  });
+  it("preserves mobile, non-direct, deliberate actions, served downloads and heartbeat evidence", () => {
+    expect(classifySessions(rotating(215,{device_type:"mobile"})).humanIds.has("rot")).toBe(true);
+    expect(classifySessions(rotating(215,{source_group:"WhatsApp"})).humanIds.has("rot")).toBe(true);
+    for (const name of ["publication_click","download","heartbeat","download_served"]) {
+      expect(classifySessions([...rotating(215),ev("rot",name,220,base)]).humanIds.has("rot")).toBe(true);
+    }
+  });
+  it("normalizes mapped addresses and does not infer IP rotation from address formatting", () => {
+    expect(classifySessions(rotating(215).map((row,i)=>({...row,ip_address:i ? "::ffff:192.0.2.1/32":"192.0.2.1"}))).humanIds.has("rot")).toBe(true);
+  });
+  it("internal traffic still wins", () => {
+    expect(classifySessions(rotating(215,{is_internal:true})).confidence.get("rot")).toBe("internal_test");
+  });
+});
