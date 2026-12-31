@@ -7,6 +7,23 @@ describe("private welcome", () => {
     expect(localClock(new Date("2026-12-29T12:00:00Z"), 0)).toBeNull();
     expect(greeting(null, false)).toBe("Welcome! We're glad you're here.");
   });
+  it("takes the greeting hour from the same clock as the date line", () => {
+    const at = (iso: string) => localClock(new Date(iso), new Date(iso).getTime());
+    const late = new Date(2026, 11, 31, 2, 39);
+    const clock = localClock(late, late.getTime())!;
+    expect(clock.label).toBe("Thursday, Dec 31 · 2:39 AM");
+    expect(clock).toMatchObject({ day: 4, hour: 2 });
+    expect(greeting(clock, false)).toBe("Hello! We're glad you're here.");
+    const evening = new Date(2026, 11, 30, 21, 43);
+    const e = localClock(evening, evening.getTime())!;
+    expect(e.label).toBe("Wednesday, Dec 30 · 9:43 PM");
+    expect(greeting(e, true)).toBe("Good evening! Welcome back!");
+    const noon = new Date(2026, 11, 30, 12, 5);
+    expect(localClock(noon, noon.getTime())).toMatchObject({ day: 3, hour: 12 });
+    const midnight = new Date(2026, 11, 30, 0, 5);
+    expect(localClock(midnight, midnight.getTime())).toMatchObject({ hour: 0, label: "Wednesday, Dec 30 · 12:05 AM" });
+    expect(at("bad")).toBeNull();
+  });
   it("handles all weekdays without guessing sunset or holiday", () => {
     for (let day = 0; day < 7; day++) for (let hour = 0; hour < 24; hour++) {
       const result = greeting({ day, hour, label: "" }, false);
