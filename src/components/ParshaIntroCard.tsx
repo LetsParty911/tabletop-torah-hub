@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import type { ParshaIntro } from "@/lib/parsha-intros";
+import { trackCtaClick } from "@/lib/first-party-analytics";
 
 /** P27 part 2: this week's parsha in a minute. Theme and table question show; the rest opens on tap. */
-export function ParshaIntroCard({ intro, label, showRefs = true, compactOnPhone = false }: { intro: ParshaIntro; label: string; showRefs?: boolean; compactOnPhone?: boolean }) {
+export function ParshaIntroCard({ intro, label, showRefs = true, compactOnPhone = false, placement = "unknown" }: { intro: ParshaIntro; label: string; showRefs?: boolean; compactOnPhone?: boolean; placement?: string }) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   return (
@@ -11,7 +12,7 @@ export function ParshaIntroCard({ intro, label, showRefs = true, compactOnPhone 
       <h2 id="parsha-intro-heading" className="sr-only">{label} in a minute</h2>
       {compactOnPhone && <div className="sm:hidden">
         {!expanded && <p className="mt-0.5 line-clamp-2 text-base leading-snug text-foreground">{intro.theme}</p>}
-        <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2">{expanded ? "Read less" : "Read more"}</button>
+        <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => { trackCtaClick("read_more", placement, { action: expanded ? "collapse" : "expand" }); setExpanded(value => !value); }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2">{expanded ? "Read less" : "Read more"}</button>
       </div>}
       <div id={contentId} className={compactOnPhone && !expanded ? "hidden sm:block" : undefined}>
       {showRefs && <p className="mt-0.5 text-sm font-semibold text-primary">{intro.refs}</p>}
@@ -21,7 +22,7 @@ export function ParshaIntroCard({ intro, label, showRefs = true, compactOnPhone 
         {intro.question}
       </p>
       <details className="mt-2 group" open={compactOnPhone && expanded ? true : undefined}>
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-2">What happens, and why it matters to families</summary>
+        <summary onClick={(e) => { const open = (e.currentTarget.parentElement as HTMLDetailsElement | null)?.open; trackCtaClick("parsha_intro_details", placement, { action: open ? "collapse" : "expand" }); }} className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-2">What happens, and why it matters to families</summary>
         <p className="mt-1 text-base leading-relaxed text-foreground"><span className="font-semibold text-primary">What happens.</span> {intro.whatHappens}</p>
         <p className="mt-2 text-base leading-relaxed text-foreground"><span className="font-semibold text-primary">Why it matters to families.</span> {intro.forFamilies}</p>
       </details>

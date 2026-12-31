@@ -35,7 +35,7 @@ import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";
 import { PublicationQuickFacts } from "@/components/PublicationQuickFacts";
-import { trackFp } from "@/lib/first-party-analytics";
+import { trackCtaClick, trackFp } from "@/lib/first-party-analytics";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
 import { HomepageShare, HomepageTopShare } from "@/components/HomepageShare";
@@ -1248,7 +1248,7 @@ function Index() {
         )}
 
         {parshaIntro && (
-          <div className="order-1"><ParshaIntroCard intro={parshaIntro} label={currentLabel} compactOnPhone /></div>
+          <div className="order-1"><ParshaIntroCard intro={parshaIntro} label={currentLabel} compactOnPhone placement="homepage" /></div>
         )}
 
         <section aria-label="More ways to use this collection" className="order-1 text-center px-2">
@@ -1715,6 +1715,7 @@ function Index() {
                           title={r.title}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
                           variant="menu"
+                          placement="homepage_weekly"
                           className="w-11 px-0 [&>span]:sr-only"
                         />
                         {validFavoriteSeriesId(r.publication_id) && (
@@ -1898,7 +1899,7 @@ function Index() {
             </p>
           )}
           <IntroVideoCta placement="homepage" className="mx-auto mt-3 max-w-xl text-left" />
-          <Link to="/about" className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">More about us</Link>
+          <Link to="/about" onClick={() => trackCtaClick("more_about_us", "homepage", { target_path: "/about" })} className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">More about us</Link>
         </section>
 
         <section className="parchment-frame max-w-2xl mx-auto">
@@ -1936,13 +1937,13 @@ function Index() {
           </div>
         </section>
 
-        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
+        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} placement="homepage" />
         <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
         {/* Sponsorship block (P25; wording awaiting owner approval). Replaces the one-line footer note. */}
         <section aria-labelledby="sponsor-week-heading" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/70 px-4 py-4 text-center shadow-sm sm:px-6">
           <h2 id="sponsor-week-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Sponsor a Week</h2>
           <p className="mx-auto mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">Dedicate a week of Divrei Torah in honor or in memory of someone dear, and help bring Torah to more Shabbos tables.</p>
-          <Link to="/contact" hash="contact-form" className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
+          <Link to="/contact" hash="contact-form" onClick={() => trackCtaClick("sponsor_week", "homepage", { target_path: "/contact#contact-form" })} className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
         </section>
         <SiteFooter />
       </div>

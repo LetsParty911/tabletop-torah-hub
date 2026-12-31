@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-router", async () => {
 });
 vi.mock("@/integrations/supabase/archive-all.functions", () => ({ listArchiveAll: vi.fn() }));
 vi.mock("@/lib/site-analytics", () => ({ trackSearch: vi.fn() }));
-vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
+vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), trackCtaClick: vi.fn() }));
 vi.mock("@/hooks/use-prewarm-downloads", () => ({ usePrewarmDownloads: () => undefined }));
 vi.mock("@/components/PdfCoverThumbnail", () => ({ PdfCoverThumbnail: () => null }));
 vi.mock("@/components/DownloadAndPrintButtons", () => ({ DownloadAndPrintButtons: () => null }));

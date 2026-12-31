@@ -57,6 +57,7 @@ export type FpEventName =
   | "app_install"
   | "calendar_reminder"
   | "cta_impression"
+  | "cta_click"
   | import("./song-tracker").SongEventName
   | "error";
 
@@ -564,6 +565,8 @@ const IMMEDIATE: ReadonlySet<string> = new Set<string>([
   "share_click",
   "app_install",
   "calendar_reminder",
+  // Most CTA clicks navigate or scroll away at once.
+  "cta_click",
   // Sent right away: the browser is usually about to leave the site.
   "outbound_click",
   // Same-site SPA navigation can occur before a batched event is delivered.
@@ -743,6 +746,20 @@ export function peekActiveSessionId(now: number = Date.now()): string | null {
  * Called on every real client-side route view. Fires session_start once per
  * session, then page_view, and resets per-page-view impression de-duplication.
  */
+/**
+ * A click on a small call to action that has no event of its own (sponsor link,
+ * "More about us", back to top, read more/less). Recorded for reporting only:
+ * it is deliberately NOT a meaningful-intent or human-classification event, so
+ * qualified-reader counts do not change.
+ */
+export function trackCtaClick(
+  cta: string,
+  placement: string,
+  extra: { target_path?: string; action?: string } = {},
+): void {
+  trackFp("cta_click", { metadata: { cta, placement, ...extra } });
+}
+
 export function trackRouteView(path: string): void {
   if (typeof window === "undefined") return;
   setCurrentPath(path);

@@ -16,6 +16,8 @@ type Props = {
   /** "menu" = compact share menu, "card" = subordinate actions, "inline" = reader actions */
   variant?: "card" | "inline" | "menu";
   className?: string;
+  /** Where the button sits, recorded with share_click (e.g. "homepage_weekly", "archive"). */
+  placement?: string;
 };
 
 // Always the canonical public origin — preview hosts are access-gated.
@@ -30,6 +32,7 @@ export function SharePublicationButton({
   year,
   variant = "card",
   className = "",
+  placement,
 }: Props) {
   const [copied, setCopied] = useState(false);
 
@@ -64,8 +67,9 @@ export function SharePublicationButton({
       file_id: pdfId,
       file_title: title,
       parsha: parsha ?? undefined,
+      placement,
     });
-    trackFp("share_click", { ...shareContext, metadata: { share_method: "whatsapp" } });
+    trackFp("share_click", { ...shareContext, metadata: { share_method: "whatsapp", ...(placement ? { placement } : {}) } });
     window.open(
       `https://wa.me/?text=${encodeURIComponent(message)}`,
       "_blank",
@@ -81,8 +85,9 @@ export function SharePublicationButton({
         file_id: pdfId,
         file_title: title,
         parsha: parsha ?? undefined,
+        placement,
       });
-      trackFp("share_click", { ...shareContext, metadata: { share_method: "copy_link" } });
+      trackFp("share_click", { ...shareContext, metadata: { share_method: "copy_link", ...(placement ? { placement } : {}) } });
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Fallback: do nothing if clipboard is unavailable.

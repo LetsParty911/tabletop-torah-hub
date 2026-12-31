@@ -265,6 +265,7 @@ export function ReadingCollectionView({
                       pdfId={resource.id}
                       title={resource.publication_name || resource.title}
                       parsha={resource.parsha_key}
+                      placement="reading_library_item"
                     />
                   </div>
                 </div>

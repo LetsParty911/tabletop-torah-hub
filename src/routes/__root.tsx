@@ -371,13 +371,15 @@ function PwaRegistrar() {
 function PageViewTracker() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Query-only navigation can carry a new campaign while pathname stays "/".
-  // React to the URL as well so the canonical stream records that arrival.
-  const locationHref = useRouterState({ select: (s) => s.location.href });
+  // React to the query as well so the canonical stream records that arrival.
+  // A hash-only change (an in-page anchor such as #homepage-weekly-reminders)
+  // is not a new page and must not record a second page_view.
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   useEffect(() => {
     captureAttribution(pathname);
     trackPageView(pathname);
     trackRouteView(pathname);
-  }, [pathname, locationHref]);
+  }, [pathname, searchStr]);
 
   useEffect(() => startHeartbeat(), []);
   useEffect(() => startHumanSignalWatcher(), []);
