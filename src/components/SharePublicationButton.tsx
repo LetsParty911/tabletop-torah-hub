@@ -13,10 +13,21 @@ type Props = {
   parsha?: string | null;
   /** Jewish year, so the same series in another year reads differently to screen readers. */
   year?: number | string | null;
+  /** Edition year for analytics only (never shown or read aloud). Falls back to a numeric `year`. */
+  jewishYear?: number | null;
   /** "menu" = compact share menu, "card" = subordinate actions, "inline" = reader actions */
   variant?: "card" | "inline" | "menu";
   className?: string;
 };
+
+/** A positive whole edition year, or null; never guessed from today's date. */
+export function analyticsJewishYear(jewishYear?: number | null, year?: number | string | null): number | null {
+  for (const candidate of [jewishYear, year]) {
+    const n = typeof candidate === "string" ? Number(candidate.trim()) : candidate;
+    if (typeof n === "number" && Number.isInteger(n) && n > 0) return n;
+  }
+  return null;
+}
 
 // Always the canonical public origin — preview hosts are access-gated.
 function buildViewUrl(pdfId: string) {
@@ -28,6 +39,7 @@ export function SharePublicationButton({
   title,
   parsha,
   year,
+  jewishYear,
   variant = "card",
   className = "",
 }: Props) {
@@ -49,6 +61,7 @@ export function SharePublicationButton({
     publication_id: pdfId,
     publication_title: title,
     parsha: parsha ?? null,
+    jewish_year: analyticsJewishYear(jewishYear, year),
   };
 
   // Shared links carry attribution; copied links stay canonical and untagged.

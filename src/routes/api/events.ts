@@ -313,16 +313,29 @@ export const Route = createFileRoute("/api/events")({
           const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
           const supabase = getSupabaseAdmin();
 
+          // P33: a publication event without its edition year (or parsha) gets
+          // it from the catalogue row for that publication_id. Values the
+          // browser sent are kept; failures store the rows unchanged.
+          let stored = rows;
+          try {
+            const ctx = await import("@/lib/event-publication-context.server");
+            const ids = ctx.idsNeedingContext(rows);
+            if (ids.length) {
+              const catalog = await ctx.resolveCatalogContext(ids, ctx.pdfsCatalogReader(supabase));
+              stored = ctx.fillPublicationContext(rows, catalog);
+            }
+          } catch { /* Never lose events over the fallback. */ }
+
           // event_id is unique, so a resent event collapses onto one row.
           const result = await storeEventRows(
             (payload) =>
               supabase
                 .from("analytics_events")
                 .upsert(payload, { onConflict: "event_id", ignoreDuplicates: true }),
-            rows,
+            stored,
           );
           if (!result.stored) {
-            console.error("[api/events] insert failed", rows.length, "event(s):", result.reason);
+            console.error("[api/events] insert failed", stored.length, "event(s):", result.reason);
             return retryLater(503, 5);
           }
 

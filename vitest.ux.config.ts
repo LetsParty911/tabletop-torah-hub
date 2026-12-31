@@ -58,5 +58,6 @@ export default defineConfig({
     "src/components/WeeklyEngagementReminder.test.tsx",
     "src/lib/cta-impression.test.ts", "src/lib/first-party-analytics.p23.test.ts", "src/lib/install-calendar-report.test.ts", "src/routes/api/-events.p23.test.ts", "src/components/InstallCalendar.p23.test.tsx", "src/components/admin/InstallCalendarPanel.test.tsx",
     "src/lib/pdf-analytics-remediation.test.ts", "src/lib/pdf-content-search.test.ts", "src/components/PdfContentSearch.test.tsx",
+    "src/lib/event-publication-context.server.test.ts", "src/routes/api/-events.p33.test.ts", "src/tests/p33-jewish-year-clicks.test.tsx",
   ] },
 });

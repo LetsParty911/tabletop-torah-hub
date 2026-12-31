@@ -1653,6 +1653,7 @@ function Index() {
                       publication_series={r.publication ?? null}
                       publisher={r.publisher ?? null}
                       parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey ?? null}
+                      jewish_year={r.jewish_year ?? null}
                       favoriteSeries={isFavorite(r)}
                       favoritesView={favoritesOnly}
                     >
@@ -1714,6 +1715,7 @@ function Index() {
                           pdfId={r.id}
                           title={r.title}
                           parsha={(r as { parsha_key?: string | null }).parsha_key ?? displayedParshaKey}
+                          jewishYear={r.jewish_year ?? null}
                           variant="menu"
                           className="w-11 px-0 [&>span]:sr-only"
                         />

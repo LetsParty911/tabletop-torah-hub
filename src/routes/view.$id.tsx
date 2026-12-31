@@ -404,6 +404,7 @@ function ViewPdf() {
             pdfId={pdf.id}
             title={pdf.title}
             parsha={pdf.parsha_key}
+            jewishYear={pdf.jewish_year ?? null}
             variant="inline"
           />
         </div>

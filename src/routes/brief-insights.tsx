@@ -19,6 +19,7 @@ type BriefInsightsPdf = {
   publisher: string | null;
   parsha_key: string | null;
   publication_name: string | null;
+  jewish_year: number | null;
 };
 
 type LoaderData = {
@@ -85,6 +86,7 @@ async function loadVortsWeek(): Promise<LoaderData> {
         publisher: r.publisher ?? null,
         parsha_key: r.parsha_key ?? null,
         publication_name: r.publication_name ?? r.publication ?? null,
+        jewish_year: typeof r.jewish_year === "number" ? r.jewish_year : null,
       }));
     } catch {
       // Keep the archive link and existing authored HTML available on a failed load.
@@ -242,7 +244,7 @@ function ParshaSection({
                   {pdf.publisher && <p className="text-sm text-muted-foreground">By {pdf.publisher}</p>}
                   {pdf.description && <p className="text-base leading-relaxed text-muted-foreground">{pdf.description}</p>}
                   <div className="mt-auto pt-2">
-                    <DownloadToPrintButton href={`/view/${pdf.id}/pdf`} publicationId={pdf.id} publicationTitle={pdf.title} publisher={pdf.publisher} parsha={pdf.parsha_key} publicationSeries={pdf.publication_name} />
+                    <DownloadToPrintButton href={`/view/${pdf.id}/pdf`} publicationId={pdf.id} publicationTitle={pdf.title} publisher={pdf.publisher} parsha={pdf.parsha_key} jewishYear={pdf.jewish_year} publicationSeries={pdf.publication_name} />
                   </div>
                 </article>
               ))}
