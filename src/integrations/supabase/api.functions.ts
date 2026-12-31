@@ -1,4 +1,5 @@
 import { originalLaunchBadge, type LaunchEditionRow } from "@/lib/original-launch-badge";
+import { publicPdfSize } from "@/lib/pdf-size";
 import { readAllRows } from "@/lib/read-all-rows";
 import { newYorkDayKey, startOfNewYorkDay } from "@/lib/admin-reports";
 import { TFTT_ORIGINAL_EDITION_SERIES, editorialSortValue, tfttOriginalSeriesById, renameLegacySeriesText, originalDescriptionFallback } from "@/lib/tftt-originals";
@@ -260,6 +261,7 @@ async function resolveCurrentFeatured(): Promise<{
 type PdfResource = {
   id: string;
   parsha_key: string | null;
+  file_size?: number | null;
   title: string;
   publisher: string | null;
   subtitle: string | null;
@@ -401,12 +403,17 @@ async function buildResources(
     return displayTitle(a).localeCompare(displayTitle(b));
   });
 
+  const storageBase = (process.env.EXT_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/$/, "");
   return Promise.all(
     sorted.map(async (r: any) => {
+      const fileSize = storageBase && typeof r.file_path === "string" && r.file_path
+        ? await publicPdfSize(`${storageBase}/storage/v1/object/public/pdfs/${r.file_path.split("/").map(encodeURIComponent).join("/")}`)
+        : null;
       return {
         id: r.id,
         parsha_key: (r.parsha_key as string | null) ?? null,
         jewish_year: typeof r.jewish_year === 'number' ? r.jewish_year : null,
+        file_size: fileSize,
         title: displayTitle(r),
         publisher: canonical.get(r.id as string)?.publisher ?? null,
         subtitle: renameLegacySeriesText(standardizeCopy(r.subtitle)),

@@ -198,7 +198,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(document.querySelectorAll("#this-weeks-collection")).toHaveLength(1);
     expect(screen.queryByText(/Also Available This Week/)).toBeNull();
     expect(screen.queryByText(/Recommended Picks/)).toBeNull();
-    const promotion = screen.getByRole("region", { name: "Our Original Series" });
+    const promotion = screen.getByRole("region", { name: "Our Originals by Series" });
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
     expect(document.querySelectorAll("#our-originals")).toHaveLength(1);
     const collection = document.getElementById("this-weeks-collection");
@@ -215,10 +215,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(reminder.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.getElementById("homepage-weekly-reminders")?.contains(screen.getByRole("form", { name: /Weekly Torah signup/i }))).toBe(true);
     expect(screen.queryByRole("link", { name: "Our Seven Original Series" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Our Original Publications" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Our Originals" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "More Divrei Torah for Your Table" })).toBeTruthy();
     expect(screen.queryByText("Introducing Three New Weekly Series")).toBeNull();
-    expect(screen.getByRole("link", { name: "Explore Our Original Series" }).getAttribute("href")).toBe("/originals");
+    expect(screen.getByRole("link", { name: "Explore Our Originals" }).getAttribute("href")).toBe("/originals");
   });
 
   it("does not render bundle or promotional artwork when no original issues are available", () => {
@@ -226,7 +226,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     state.loader.resources = [example(1, "Lech-Lecha")];
     render(<Homepage />);
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Our Original Series" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Our Originals by Series" })).toBeNull();
     expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   });
 
@@ -259,7 +259,7 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     const finalOriginal = weekly.getByRole("heading", { name: "In the Margins" }).closest("article");
     // Nine cards center the final original on the two-column grid.
     expect(finalOriginal?.className).toContain("sm:justify-self-center");
-    const titles = within(weekly.getByRole("heading", { name: "Our Original Publications" }).parentElement!).getAllByRole("heading", { level: 4 }).map(h => h.textContent?.trim());
+    const titles = within(weekly.getByRole("heading", { name: "Our Originals" }).parentElement!).getAllByRole("heading", { level: 4 }).map(h => h.textContent?.trim());
     expect(titles.slice(0, 4)).toEqual(["The Illustrated Parsha", "Parsha Questions & Answers", "Parsha Puzzles", "Stories for the Shabbos Table"]);
     expect(screen.queryByRole("region", { name: "Choose Your Shabbos Bundle" })).toBeNull();
   });
@@ -560,7 +560,7 @@ it("places edition-specific Start Here links before signup and tracks deliberate
   expect(links.map(link => link.getAttribute("href"))).toEqual([
     "/view/example-1/pdf", "/view/example-2/pdf", "/view/example-3/pdf", "/view/example-4/pdf", "/view/example-8/pdf",
   ]);
-  const originals = screen.getByRole("region", { name: "Our Original Series" });
+  const originals = screen.getByRole("region", { name: "Our Originals by Series" });
   const signup = screen.getByRole("form", { name: /Weekly Torah signup/i });
   expect(region.compareDocumentPosition(originals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(region.compareDocumentPosition(document.getElementById("this-weeks-collection")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -971,7 +971,7 @@ it("searches the weekly collection as the reader types and offers past editions 
   setHomepage(false);
   render(<Homepage />);
   const all = screen.getAllByRole("link", { name: "Open PDF" }).length;
-  const box = screen.getByRole("searchbox", { name: /Search this collection/ });
+  const box = screen.getByRole("searchbox", { name: /Search this week.s publications/ });
   fireEvent.change(box, { target: { value: "Sheet 2" } });
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   fireEvent.change(box, { target: { value: "zzzz nothing" } });
@@ -1019,9 +1019,9 @@ it("starts phones with twelve publications and shows the rest on request or whil
   const list = document.getElementById("weekly-publication-list")!;
   const hidden = () => Array.from(list.querySelectorAll("article")).filter(card => card.className.includes("max-sm:!hidden")).length;
   expect(hidden()).toBe(3);
-  fireEvent.change(screen.getByRole("searchbox", { name: /Search this collection/ }), { target: { value: "a" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: /Search this week.s publications/ }), { target: { value: "a" } });
   expect(hidden()).toBe(0);
-  fireEvent.change(screen.getByRole("searchbox", { name: /Search this collection/ }), { target: { value: "" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: /Search this week.s publications/ }), { target: { value: "" } });
   fireEvent.click(screen.getByRole("button", { name: "Show more (3)" }));
   expect(hidden()).toBe(0);
   expect(screen.queryByRole("button", { name: /^Show more/ })).toBeNull();

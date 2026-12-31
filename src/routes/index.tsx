@@ -9,6 +9,7 @@ import { currentReadingIds } from "@/lib/personal-welcome";
 import { ReadyMadeSelections } from "@/components/ReadyMadeSelections";
 import { IntroVideoCta } from "@/components/IntroVideoCta";
 import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { withPdfSize } from "@/lib/pdf-size";
 import { ShabbosTable, SharedTableNotice, TableChoice, TableReview, useShabbosTable } from "@/components/ShabbosTable";
 import { tableWeekKey } from "@/lib/shabbos-table-store";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -99,6 +100,7 @@ type Resource = {
   audience: string | null;
   format_type: string | null;
   page_count: number | null;
+  file_size?: number | null;
   badge: string | null;
   featured_slot: string | null;
   thumb_url?: string | null;
@@ -883,7 +885,7 @@ function Index() {
   const weeklyResourceGroups = isCurrentYomKippur
     ? [{ key: "all", heading: null, items: filteredResources }]
     : [
-        { key: "originals", heading: "Our Original Publications", items: filteredResources.filter(isTfttOriginal) },
+        { key: "originals", heading: "Our Originals", items: filteredResources.filter(isTfttOriginal) },
         { key: "seasonal", heading: seasonalTopics.length === 1 ? `Special ${seasonalTopics[0]} Selections` : "Special Yom Tov Selections", items: seasonalResources },
         { key: "additional", heading: "More Divrei Torah for Your Table", items: regularAdditional },
       ].filter((group) => group.items.length > 0);
@@ -1197,7 +1199,7 @@ function Index() {
             {resources.length > 0 && (
               <>
                   {!isCurrentYomKippur && [
-                    { id: "weekly-original-publications", label: "Our original publications", count: allOriginalCount },
+                    { id: "weekly-original-publications", label: "Our Originals", count: allOriginalCount },
                     { id: "weekly-seasonal-selections", label: allSeasonalTopics.length === 1 ? `${allSeasonalTopics[0]} selections` : "Yom Tov selections", count: allSeasonal.length },
                     { id: "weekly-additional-publications", label: "Other publications", count: allAdditionalCount },
                   ].filter(item => item.count > 0).map(item => (
@@ -1323,9 +1325,9 @@ function Index() {
                       maxLength={WEEKLY_SEARCH_MAX_LENGTH}
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
-                      placeholder="Search this collection"
+                      placeholder="Search this week's publications"
                       title="Search by title, author, parsha or topic"
-                      aria-label="Search this collection by title, author, parsha or topic"
+                      aria-label="Search this week's publications by title, author, parsha or topic"
                       className={`h-11 w-full rounded-full border pl-9 text-base sm:text-sm sm:placeholder:text-transparent [&::-webkit-search-cancel-button]:appearance-none ${searchQuery ? "pr-11" : "pr-3"} ${PUBLIC_FILTER_FIELD_TONE}`}
                     />
                     {!searchQuery && <span aria-hidden="true" className="pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 truncate text-sm text-muted-foreground sm:block">Search by title, author, parsha or topic</span>}
@@ -1617,7 +1619,7 @@ function Index() {
                           <PublicationQuickFacts
                             audience={audienceDisplay(r.audience, displayTitle(r), r.publication_id)}
                             format={resourceContentType(r)}
-                            length={pageCountLabel(r)}
+                            length={withPdfSize(pageCountLabel(r), r.file_size)}
                           />
                           {(() => {
                             const summary = homepageCardDescription(r);
@@ -1738,13 +1740,13 @@ function Index() {
             aria-labelledby="starter-selections-heading"
             className="relative scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-4 py-3 text-center sm:px-5"
           >
-            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Original Series</h2>
+            <h2 id="starter-selections-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Our Originals by Series</h2>
             <p className="mt-1 text-sm text-muted-foreground">{TFTT_ORIGINAL_EDITION_SERIES.length} original weekly publications for children, families, and deeper learning.</p>
             <Link
               to="/originals"
               className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Explore Our Original Series
+              Explore Our Originals
             </Link>
             {!isFallback && canShowOriginalsLaunch(resources.flatMap((resource) => resource.publication_id ? [resource.publication_id] : [])) && (
               <aside aria-label="New original series" className="mx-auto mt-3 max-w-xl border-t border-accent/30 pt-3">
@@ -1865,7 +1867,12 @@ function Index() {
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
-        <div className="text-balance text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables.{" "}<span className="block whitespace-nowrap sm:inline-block"><Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</span></div>
+        {/* Sponsorship block (P25; wording awaiting owner approval). Replaces the one-line footer note. */}
+        <section aria-labelledby="sponsor-week-heading" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/70 px-4 py-4 text-center shadow-sm sm:px-6">
+          <h2 id="sponsor-week-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Sponsor a Week</h2>
+          <p className="mx-auto mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">Dedicate a week of Divrei Torah in honor or in memory of someone dear, and help bring Torah to more Shabbos tables.</p>
+          <Link to="/contact" hash="contact-form" className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
+        </section>
         <SiteFooter />
       </div>
     </div>

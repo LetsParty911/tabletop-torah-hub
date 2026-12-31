@@ -265,7 +265,7 @@ function PublicationPage() {
                 <li key={related.id}><Link to="/publication/$slug" params={{ slug: related.slug }} className="inline-flex min-h-11 items-center rounded-full border border-accent/40 px-3 text-sm font-semibold text-primary hover:bg-accent/10">{related.title}</Link></li>
               ))}
             </ul>
-            <Link to="/divrei-torah-parsha" className="mt-4 inline-block text-sm font-medium text-primary underline">Browse Divrei Torah by Parsha</Link>
+            <Link to="/divrei-torah-parsha" className="mt-4 inline-block text-sm font-medium text-primary underline">Browse by Parsha</Link>
           </section>
         )}
 

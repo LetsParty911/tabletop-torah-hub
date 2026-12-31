@@ -801,6 +801,7 @@ function ArchivePage() {
                                     pdfId={r.id}
                                     title={r.title}
                                     parsha={p.parshaKey}
+                                    year={y.year}
                                   />
                                 </div>
                               </div>

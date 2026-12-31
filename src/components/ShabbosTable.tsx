@@ -32,6 +32,8 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
   const unsaved = useRef<SavedList | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
+  // Set by the Print shortcut on the review bar: the dialog opens and starts the print copy at once.
+  const [printIntent, setPrintIntent] = useState(false);
   const [reviewDismissed, setReviewDismissed] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   // A list someone sent: read once from the address, never applied without a tap.
@@ -204,25 +206,35 @@ export function useShabbosTable(week: string, issues: TableIssue[], label = "") 
     sharedIds: sharedParam === null ? [] : parseSharedTableParam(sharedParam).ids,
     clear, undo, undoable: cleared ? "cleared" as const : replaced ? "replaced" as const : null, removeEarlier, damaged, returnFocus,
     open, setOpen: openTable, requestOpen, persistent, reviewDismissed, dismissReview: () => setReviewDismissed(true),
+    printIntent, clearPrintIntent: () => setPrintIntent(false),
+    openToPrint: () => { setPrintIntent(true); openTable(true, "sticky_review"); },
   };
 }
 export type Table = ReturnType<typeof useShabbosTable>;
 
 export function TableChoice({ table, id, title, className = "" }: { table: Table; id: string; title: string; className?: string }) {
   const selected = table.ids.includes(id);
+  // A short "Added" confirms the tap; the review bar below shows the running count.
+  const [justAdded, setJustAdded] = useState(false);
+  useEffect(() => {
+    if (!justAdded) return;
+    const t = setTimeout(() => setJustAdded(false), 1600);
+    return () => clearTimeout(t);
+  }, [justAdded]);
+  useEffect(() => { if (!selected) setJustAdded(false); }, [selected]);
   const Icon = selected ? Check : Plus;
   return (
     <button type="button" aria-pressed={selected} aria-label={`My Shabbos Table: ${title}`}
       title={selected ? "Remove from My Shabbos Table" : "Add to My Shabbos Table"}
-      onClick={() => table.toggle(id)}
+      onClick={() => { if (!selected) setJustAdded(true); table.toggle(id); }}
       className={`flex min-h-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-semibold leading-tight ${selected ? "border-primary bg-primary text-primary-foreground" : "border-accent/45 bg-background text-primary hover:bg-accent/10"} ${className}`}>
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      Shabbos Table
+      {justAdded && selected ? "Added" : "Shabbos Table"}
     </button>
   );
 }
 
-function PrintCopy({ items, edition, source }: { items: TableIssue[]; edition: string; source?: "earlier_week" }) {
+function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: { items: TableIssue[]; edition: string; source?: "earlier_week"; autoStart?: boolean; onAutoStart?: () => void }) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState<{ url: string; pages: number } | null>(null);
@@ -236,6 +248,12 @@ function PrintCopy({ items, edition, source }: { items: TableIssue[]; edition: s
     task.current?.abort();
     if (url.current) URL.revokeObjectURL(url.current);
   }, []);
+  useEffect(() => {
+    if (!autoStart) return;
+    onAutoStart?.();
+    void prepare();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
   async function prepare() {
     if (task.current) return;
     const controller = new AbortController();
@@ -486,7 +504,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
             </ol>
             <p aria-live="polite" className="sr-only">{table.announcement}</p>
             <p className="text-sm text-muted-foreground">{table.persistent ? "This list is saved on this device. Earlier weeks are kept below." : "Storage is unavailable. This list lasts until you leave the page."} Your print copy is prepared on this device.</p>
-            {open && <PrintCopy key={JSON.stringify(ids)} items={items} edition={edition} />}
+            {open && <PrintCopy key={JSON.stringify(ids)} items={items} edition={edition} autoStart={table.printIntent} onAutoStart={table.clearPrintIntent} />}
             <ShareTable items={items} edition={edition} />
           </>
         )}
@@ -528,6 +546,10 @@ export function TableReview({ table }: { table: Table }) {
           className="flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-l-2xl px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
           <span>Review my table</span>
           <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>
+        </button>
+        <button type="button" onClick={table.openToPrint} aria-label={`Print my table: ${table.items.length} ${table.items.length === 1 ? "selection" : "selections"} as one PDF`}
+          className="flex min-h-12 shrink-0 items-center gap-1.5 border-l border-primary-foreground/30 px-3 text-sm font-semibold hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+          <Printer aria-hidden="true" className="h-4 w-4" />Print
         </button>
         <button type="button" aria-label="Hide review button; keep my selections" title="Hide review button" onClick={table.dismissReview}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-r-2xl border-l border-primary-foreground/30 hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
