@@ -1,4 +1,4 @@
--- R5 CANDIDATE (P16, 2026-12-30). NOT EXECUTED. Requires Daniel's explicit approval
+-- R5 CANDIDATE (P16, 2026-12-30; rebased 2026-12-31 on live md5 3179574d). NOT EXECUTED. Requires Daniel's explicit approval
 -- and an independent review before it is run anywhere but an isolated database.
 --
 -- What it does: analytics_sessions_classified keeps its exact 19-column contract
@@ -13,7 +13,10 @@
 --   uncertain            -> traffic_class 'unclassified',     counts NULL (never human)
 -- Rapid publication bursts (>=20 clicks in <=5 s, no human signal/heartbeat) and
 -- Open PDF tap bursts (10 distinct taps within 1 s, <3.5 s, no human signal) are
--- uncertain, so they are never counted. No rule uses country, region or city except
+-- uncertain, so they are never counted. So are rapid passive starts (Direct desktop,
+-- one page, a human signal, no action, no heartbeat, <=100 ms; the rule already live
+-- since 30 Dec). Internal also covers Darka's own address 45.63.18.99 (exact match,
+-- ::ffff: prefix removed) and the owner-confirmed QA sessions 08010a70 and 7ab3d940. No rule uses country, region or city except
 -- the owner's existing single Des Moines/Microsoft exclusion.
 --
 -- Read-only evidence (30 Dec 2026, BEGIN READ ONLY ... ROLLBACK on production):
@@ -29,6 +32,15 @@
 -- dependent views. reloptions stay null, as today. Rollback: the .rollback.sql file.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+
+-- Pre-guard: abort unless the live view is still the one the rollback restores
+-- (rapid-passive-start version, read 2026-12-31, md5 3179574dc55e6a045c475db7f33f14ea).
+DO $$
+BEGIN
+  IF md5(pg_get_viewdef('public.analytics_sessions_classified'::regclass, true)) <> '3179574dc55e6a045c475db7f33f14ea' THEN
+    RAISE EXCEPTION 'analytics_sessions_classified changed since 2026-12-31; re-read before applying';
+  END IF;
+END $$;
 
 CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
 WITH s AS (
@@ -60,7 +72,8 @@ WITH s AS (
             regexp_replace(replace(lower(btrim(COALESCE(e.as_organization, ''))), ',', ''), '[[:space:]]+', ' ', 'g') AS org,
             lower(btrim(COALESCE(e.referrer_host, ''))) AS ref,
             NULLIF(btrim(e.source_group), '') AS src,
-            NULLIF(btrim(e.device_type), '') AS dev
+            NULLIF(btrim(e.device_type), '') AS dev,
+            regexp_replace(regexp_replace(lower(btrim(COALESCE(e.ip_address::text, ''))), '^::ffff:', ''), '/(32|128)$', '') AS ip
            FROM public.analytics_events e
           WHERE e.session_id IS NOT NULL AND btrim(e.session_id) <> ''
 ), agg AS (
@@ -74,10 +87,12 @@ WITH s AS (
             count(*) FILTER (WHERE ev.event_name = 'publication_impression') AS impressions,
             count(*) FILTER (WHERE ev.event_name = 'human_signal') AS human_signals,
             count(*) FILTER (WHERE ev.event_name = 'heartbeat') AS heartbeats,
+            count(*) FILTER (WHERE ev.event_name = 'session_start') AS session_starts,
             count(*) FILTER (WHERE ev.event_name = 'scroll_depth') AS scrolls,
             COALESCE(bool_or(ev.event_name = ANY (ARRAY['download', 'publication_click', 'filter_change', 'search', 'share_click', 'signup', 'print_click', 'chooser_select', 'recommendation_click', 'my_table_add', 'my_table_remove', 'my_table_open'])), false) AS intent,
             COALESCE(bool_or(COALESCE(ev.is_internal, false) OR ev.org = ANY (ARRAY['lovable infra', 'lovable sandbox'])
-               OR ev.sid = ANY (ARRAY['497fe6bd-d9d4-495c-a9a9-a0da36c012f0'])
+               OR ev.sid = ANY (ARRAY['497fe6bd-d9d4-495c-a9a9-a0da36c012f0', '08010a70-0f60-4321-816e-b5053a84e23c', '7ab3d940-ee5a-444e-9431-e3e1a5aea619'])
+               OR ev.ip = ANY (ARRAY['45.63.18.99'])
                OR ev.ref = ANY (ARRAY['lovable.dev', 'lovable.app']) OR ev.ref LIKE '%.lovable.dev' OR ev.ref LIKE '%.lovable.app'
                OR lower(COALESCE(ev.user_agent, '')) LIKE '%lovableapp/%'), false) AS internal,
             COALESCE(bool_or(lower(btrim(COALESCE(ev.city, ''))) = 'des moines' AND lower(btrim(COALESCE(ev.region, ''))) = 'iowa'
@@ -123,6 +138,8 @@ WITH s AS (
               AND a.pageviews >= 2 AND a.paths >= 2 AND a.scrolls > 0 AND a.heartbeats > 0 AS relay,
             a.human_signals = 0 AND a.duration_ms < 3500 AND COALESCE(b.tagged_burst, false) AS open_pdf_burst,
             COALESCE(m.max_valid_clicks, 0) >= 20 AND a.duration_ms <= 5000 AND a.human_signals = 0 AND a.heartbeats = 0 AS rapid_publication_burst,
+            a.session_starts > 0 AND a.source = 'Direct' AND a.device = 'desktop' AND a.pageviews = 1 AND a.human_signals > 0
+              AND NOT a.intent AND a.heartbeats = 0 AND a.duration_ms <= 100 AS rapid_passive_start,
             NOT a.intent AND a.human_signals = 0 AND a.source = 'Direct' AND a.device = 'desktop' AND (
                  (a.duration_ms <= 60000 AND a.heartbeats >= 10)
               OR (a.duration_ms <= 2000 AND a.pageviews <= 1 AND COALESCE(o.n, 0) >= 8)
@@ -139,7 +156,7 @@ WITH s AS (
                     WHEN p.internal THEN 'internal_test'
                     WHEN p.owner_excluded THEN 'suspected_automation'
                     WHEN p.scanner THEN CASE WHEN p.intent OR p.human_signals > 0 THEN 'uncertain' ELSE 'suspected_automation' END
-                    WHEN p.open_pdf_burst OR p.rapid_publication_burst THEN 'uncertain'
+                    WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst THEN 'uncertain'
                     WHEN p.intent THEN CASE WHEN p.human_signals > 0 THEN 'high_confidence_human' ELSE 'likely_human' END
                     WHEN p.cloud AND p.relay THEN 'likely_human'
                     WHEN p.cloud AND (p.passive_automation OR (p.human_signals = 0 AND p.pageviews <= 1 AND p.impressions = 0 AND p.duration_ms < 30000)) THEN 'suspected_automation'

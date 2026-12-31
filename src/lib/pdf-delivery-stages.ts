@@ -9,6 +9,9 @@
 //                           a click (larger screens only).
 //   4. Observable delivery- a My Shabbos Table print copy was assembled in the
 //                           browser, which requires every file to have arrived.
+//   5. Save/print presses - TFTT's own Save PDF, Open (print copy), Print
+//                           buttons and the iPhone save/print help. A press,
+//                           never a confirmed save or print.
 // A saved file, a native-viewer download and printing are not observable.
 //
 // One action ID is shared by the browser record and the server record, so a
@@ -37,6 +40,8 @@ export type StageCounts = {
   downloadRedirects: number;
   /** Explicit requests whose action ID also has a recorded redirect. */
   requestsWithRedirect: number;
+  /** Open PDF presses whose action ID also has a recorded redirect (Open PDF only). */
+  openRequestsWithRedirect: number;
   /** Explicit requests with no recorded redirect for the same action ID. */
   requestsWithoutRedirect: number;
   /** Redirects with no recorded request for the same action ID. Never added to requests. */
@@ -49,6 +54,12 @@ export type StageCounts = {
   printCopiesReady: number;
   /** Presses of Save PDF on an assembled print copy. The save itself is not observable. */
   printCopySavePresses: number;
+  /** Presses of Open on an assembled print copy (the reader prints from the viewer). */
+  printCopyOpens: number;
+  /** Presses of TFTT's own Print buttons (My Shabbos Table review bar, Hidden Gems). Printing itself is not observable. */
+  printClicks: number;
+  /** Openings of the "Saving or printing on iPhone or iPad?" help under Download PDF. */
+  saveHelpOpens: number;
   /** Visits with at least one of the above. */
   visits: number;
   /** Distinct readers with at least one of the above. */
@@ -67,7 +78,7 @@ export type PdfDeliveryStages = {
   missingPublicationId: number;
 };
 
-type Stage = "openRequests" | "downloadRequests" | "openRedirects" | "downloadRedirects" | "viewerLoads" | "routeFailures" | "printCopiesReady" | "printCopySavePresses";
+type Stage = "openRequests" | "downloadRequests" | "openRedirects" | "downloadRedirects" | "viewerLoads" | "routeFailures" | "printCopiesReady" | "printCopySavePresses" | "printCopyOpens" | "printClicks" | "saveHelpOpens";
 type Fact = { stage: Stage; actionId: string; sessionId: string; visitorId: string; publicationId: string; title: string };
 
 const DEVICE_ORDER = ["mobile", "tablet", "desktop"];
@@ -79,8 +90,9 @@ function text(value: unknown): string {
 function emptyCounts(): StageCounts {
   return {
     openRequests: 0, downloadRequests: 0, openRedirects: 0, downloadRedirects: 0,
-    requestsWithRedirect: 0, requestsWithoutRedirect: 0, redirectsWithoutRequest: 0,
-    viewerLoads: 0, routeFailures: 0, printCopiesReady: 0, printCopySavePresses: 0, visits: 0, visitors: 0,
+    requestsWithRedirect: 0, openRequestsWithRedirect: 0, requestsWithoutRedirect: 0, redirectsWithoutRequest: 0,
+    viewerLoads: 0, routeFailures: 0, printCopiesReady: 0, printCopySavePresses: 0,
+    printCopyOpens: 0, printClicks: 0, saveHelpOpens: 0, visits: 0, visitors: 0,
   };
 }
 
@@ -112,8 +124,13 @@ function classify(row: StageRow): { stage: Stage; dedupe: string; actionId: stri
       const attempt = text(meta["attempt_id"]) || fallback;
       if (action === "ready") return { stage: "printCopiesReady", dedupe: attempt, actionId: "" };
       if (action === "save") return { stage: "printCopySavePresses", dedupe: attempt, actionId: "" };
+      if (action === "open") return { stage: "printCopyOpens", dedupe: attempt, actionId: "" };
       return null;
     }
+    case "print_click":
+      return { stage: "printClicks", dedupe: fallback, actionId: "" };
+    case "pdf_options_click":
+      return text(meta["action"]) === "save_print_help" ? { stage: "saveHelpOpens", dedupe: fallback, actionId: "" } : null;
     default:
       return null;
   }
@@ -165,8 +182,10 @@ export function summarizePdfDeliveryStages(
   const apply = (entry: Bucket, fact: Fact) => {
     entry.counts[fact.stage] += 1;
     if (fact.stage === "openRequests" || fact.stage === "downloadRequests") {
-      if (fact.actionId && redirectActions.has(fact.actionId)) entry.counts.requestsWithRedirect += 1;
-      else entry.counts.requestsWithoutRedirect += 1;
+      if (fact.actionId && redirectActions.has(fact.actionId)) {
+        entry.counts.requestsWithRedirect += 1;
+        if (fact.stage === "openRequests") entry.counts.openRequestsWithRedirect += 1;
+      } else entry.counts.requestsWithoutRedirect += 1;
     } else if ((fact.stage === "openRedirects" || fact.stage === "downloadRedirects") && !(fact.actionId && requestActions.has(fact.actionId))) {
       entry.counts.redirectsWithoutRequest += 1;
     }
@@ -184,14 +203,15 @@ export function summarizePdfDeliveryStages(
   for (const fact of facts) {
     const session = sessionById.get(fact.sessionId)!;
     apply(total, fact);
-    const isTableCopy = fact.stage === "printCopiesReady" || fact.stage === "printCopySavePresses";
+    const isTableCopy = fact.stage === "printCopiesReady" || fact.stage === "printCopySavePresses" || fact.stage === "printCopyOpens";
+    const noPublication = fact.stage === "viewerLoads" || fact.stage === "routeFailures" || fact.stage === "printClicks" || fact.stage === "saveHelpOpens";
     if (!isTableCopy) {
       // A combined print copy holds several publications and names none of them.
       if (fact.publicationId) {
         const entry = bucket(publications, fact.publicationId, fact.title || fact.publicationId);
         if (fact.title) entry.label = fact.title;
         apply(entry, fact);
-      } else if (fact.stage !== "viewerLoads" && fact.stage !== "routeFailures") {
+      } else if (!noPublication) {
         missingPublicationId += 1;
       }
     }

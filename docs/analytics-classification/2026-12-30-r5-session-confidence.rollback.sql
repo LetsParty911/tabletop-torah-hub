@@ -1,5 +1,6 @@
 -- Undo for 2026-12-30-r5-session-confidence.sql: restores the exact live view
--- definition read on 2026-12-30 (md5 of pg_get_viewdef(...,true) = e94327eb81dfcb7f0087a39a55e40fa3,
+-- definition read on 2026-12-31 (md5 of pg_get_viewdef(...,true) = 3179574dc55e6a045c475db7f33f14ea, the 2026-12-30
+-- rapid-passive-start version now live;
 -- 19 columns, reloptions null). Owner authorization required. Grants are left as they are
 -- (CREATE OR REPLACE keeps them); dependent views keep working because the columns match.
 -- Also restores reporting.traffic_quality_daily_v1 (md5 fe965c0874c9b3e6d5ed7543829eeba1).
@@ -85,6 +86,7 @@ CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
             count(DISTINCT NULLIF(btrim(e.path), ''::text)) FILTER (WHERE e.event_name = 'page_view'::text) AS distinct_page_paths,
             count(*) FILTER (WHERE e.event_name = 'publication_impression'::text) AS impressions,
             count(*) FILTER (WHERE e.event_name = 'human_signal'::text) AS human_signals,
+            count(*) FILTER (WHERE e.event_name = 'session_start'::text) AS session_starts,
             count(*) FILTER (WHERE e.event_name = 'scroll_depth'::text) AS scroll_signals,
             count(*) FILTER (WHERE e.event_name = 'heartbeat'::text) AS heartbeat_signals,
             count(DISTINCT COALESCE(e.metadata ->> 'action_id'::text, e.id::text)) FILTER (WHERE e.event_name = 'download_served'::text) AS download_actions,
@@ -110,6 +112,7 @@ CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
             s.distinct_page_paths,
             s.impressions,
             s.human_signals,
+            s.session_starts > 0 AND s.source_group = 'Direct'::text AND s.device_type = 'desktop'::text AND s.page_views = 1 AND s.human_signals > 0 AND s.interaction_actions = 0 AND s.heartbeat_signals = 0 AND (s.ended_at - s.started_at) <= '00:00:00.1'::interval AS rapid_passive_start,
             s.scroll_signals,
             s.heartbeat_signals,
             s.download_actions,
@@ -145,6 +148,7 @@ CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
         CASE
             WHEN is_internal THEN 'internal'::text
             WHEN lower(COALESCE(city, ''::text)) = 'des moines'::text AND lower(COALESCE(region, ''::text)) = 'iowa'::text AND upper(COALESCE(country, ''::text)) = 'US'::text AND as_organization = 'Microsoft Corporation'::text THEN 'likely_automated'::text
+            WHEN rapid_passive_start THEN 'unclassified'::text
             WHEN interaction_actions > 0 THEN 'qualified_human'::text
             WHEN is_cloud_infrastructure_org(as_organization) AND page_views <= 1 AND human_signals = 0 AND impressions = 0 AND active_span_seconds < 30 THEN 'likely_automated'::text
             WHEN corroborated_mobile_relay_activity THEN 'likely_human'::text
@@ -157,6 +161,7 @@ CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
         CASE
             WHEN is_internal THEN false
             WHEN lower(COALESCE(city, ''::text)) = 'des moines'::text AND lower(COALESCE(region, ''::text)) = 'iowa'::text AND upper(COALESCE(country, ''::text)) = 'US'::text AND as_organization = 'Microsoft Corporation'::text THEN false
+            WHEN rapid_passive_start THEN false
             WHEN interaction_actions > 0 THEN true
             WHEN corroborated_mobile_relay_activity THEN true
             WHEN is_cloud_infrastructure_org(as_organization) THEN false
@@ -169,8 +174,8 @@ CREATE OR REPLACE VIEW public.analytics_sessions_classified AS
 
 DO $$
 BEGIN
-  IF md5(pg_get_viewdef('public.analytics_sessions_classified'::regclass, true)) <> 'e94327eb81dfcb7f0087a39a55e40fa3' THEN
-    RAISE EXCEPTION 'rollback did not restore the 2026-12-30 definition';
+  IF md5(pg_get_viewdef('public.analytics_sessions_classified'::regclass, true)) <> '3179574dc55e6a045c475db7f33f14ea' THEN
+    RAISE EXCEPTION 'rollback did not restore the 2026-12-31 definition';
   END IF;
 END $$;
 

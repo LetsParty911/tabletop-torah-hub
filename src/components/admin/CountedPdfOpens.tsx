@@ -1,4 +1,5 @@
 import PublicationPdfActivity from "./PublicationPdfActivity";
+import PdfHeadlineNumbers from "./PdfHeadlineNumbers";
 import PdfDeliveryStages from "./PdfDeliveryStages";
 import type { adminAnalyticsReport } from "@/integrations/supabase/admin-analytics-canonical";
 import { csvCell } from "@/lib/open-pdf-clicks";
@@ -46,6 +47,7 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
           Deliberate Open PDF clicks plus historical download actions, from likely-human visitors only, with no per-visitor action limit across visits and PDFs. Attempted opens — not proof the file loaded or was read. Automatic desktop viewer loads ({access.automaticPreviews}) are never counted.
         </p>
       </div>
+      {stages && <PdfHeadlineNumbers totals={stages.totals} windowLabel={etWindowLabel(data.windowStart, data.windowEnd)} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Fig label="Counted PDF attempted opens" value={m.countedPdfOpens} />
         <Fig label="Visitors with attempted opens" value={m.countedPdfOpenVisitors} />
@@ -125,6 +127,13 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
       </div>
     </section>
   );
+}
+
+/** The report window in New York time, e.g. "Dec 30, 12:00 AM – Dec 31, 4:25 AM ET". */
+export function etWindowLabel(start?: string, end?: string): string | undefined {
+  if (!start || !end || Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) return undefined;
+  const fmt = (v: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(v));
+  return `${fmt(start)} – ${fmt(end)} ET`;
 }
 
 function Fig({ label, value, note }: { label: string; value: number | string; note?: string }) {

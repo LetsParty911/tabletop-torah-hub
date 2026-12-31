@@ -12,7 +12,7 @@ import {
   RAPID_PUBLICATION_MAX_SPAN_MS,
   type SessionEventRow,
 } from "./human-sessions";
-import { INFRASTRUCTURE_ORGANIZATIONS, QA_TEST_ORGANIZATIONS } from "./traffic-confidence";
+import { DARKA_AGENT_IPS, INFRASTRUCTURE_ORGANIZATIONS, QA_TEST_ORGANIZATIONS } from "./traffic-confidence";
 
 const DIR = "docs/analytics-classification/";
 const candidate = readFileSync(DIR + "2026-12-30-r5-session-confidence.sql", "utf8");
@@ -53,8 +53,8 @@ describe("R5 view candidate keeps the 19-column contract", () => {
     expect(names).toEqual(CONTRACT);
     expect(candidate).toContain("RAISE EXCEPTION 'analytics_sessions_classified contract changed");
   });
-  it("rollback restores the definition recorded on 2026-12-30 and checks it", () => {
-    expect(rollback).toContain("e94327eb81dfcb7f0087a39a55e40fa3");
+  it("rollback restores the definition recorded on 2026-12-31 and checks it", () => {
+    expect(rollback).toContain("3179574dc55e6a045c475db7f33f14ea");
     expect(rollback).toContain("FROM evidence;");
     expect(rollback).not.toMatch(/REVOKE|DROP /);
   });
@@ -82,6 +82,23 @@ describe("R5 view candidate uses the app's policy constants", () => {
     );
     for (const id of ids.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g) ?? [])
       expect(candidate).toContain(`'${id}'`);
+  });
+  it("same Darka agent addresses, exact match with the ::ffff: prefix removed", () => {
+    const m = candidate.match(/ev\.ip = ANY \(ARRAY\[([^\]]+)\]\)/);
+    expect(new Set(m?.[1].split(",").map((s) => s.trim().replace(/'/g, "")))).toEqual(new Set(DARKA_AGENT_IPS));
+    expect(candidate).toContain("'^::ffff:'");
+    expect(candidate).not.toMatch(/ev\.ip (LIKE|~|<<)/);
+  });
+  it("same rapid passive start rule as the app (and as the live view since 30 Dec), uncertain", () => {
+    expect(appSource).toContain("durationMs <= 100");
+    expect(candidate).toMatch(/a\.session_starts > 0 AND a\.source = 'Direct' AND a\.device = 'desktop' AND a\.pageviews = 1 AND a\.human_signals > 0\s+AND NOT a\.intent AND a\.heartbeats = 0 AND a\.duration_ms <= 100 AS rapid_passive_start/);
+    expect(candidate).toContain("WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst THEN 'uncertain'");
+  });
+  it("applies only on top of the live definition the rollback restores", () => {
+    const pre = candidate.indexOf("3179574dc55e6a045c475db7f33f14ea");
+    expect(pre).toBeGreaterThan(-1);
+    expect(pre).toBeLessThan(candidate.indexOf("CREATE OR REPLACE VIEW public.analytics_sessions_classified"));
+    expect(rollback).toContain("rapid_passive_start");
   });
   it("same deliberate-action events", () => {
     const m = candidate.match(/bool_or\(ev\.event_name = ANY \(ARRAY\[([^\]]*)\]\)\)/);

@@ -5,7 +5,7 @@
 -- "btrim(s.session_id)", without the semicolon) where it says <CANDIDATE>.
 
 -- 1. Live definition still the one the rollback restores.
-SELECT md5(pg_get_viewdef('public.analytics_sessions_classified'::regclass, true)) = 'e94327eb81dfcb7f0087a39a55e40fa3' AS rollback_matches_live;
+SELECT md5(pg_get_viewdef('public.analytics_sessions_classified'::regclass, true)) = '3179574dc55e6a045c475db7f33f14ea' AS rollback_matches_live;
 
 -- 2. Contract: same rows, same pairing, same types; transition matrix legacy -> candidate.
 WITH cand AS (<CANDIDATE>), old AS (SELECT * FROM public.analytics_sessions_classified),

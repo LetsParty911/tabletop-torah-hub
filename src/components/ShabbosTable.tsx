@@ -547,7 +547,11 @@ export function TableReview({ table }: { table: Table }) {
           <span>Review{" "}<span className="max-sm:sr-only">my table</span></span>
           <span aria-live="polite" className="text-xs tabular-nums">{table.items.length} selected · {pageSummary(table.items)}</span>
         </button>
-        <button type="button" onClick={table.openToPrint} aria-label={`Print my table: ${table.items.length} ${table.items.length === 1 ? "selection" : "selections"} as one PDF`}
+        <button type="button" onClick={() => {
+          // Counted as a press of TFTT's own Print button; printing itself is not observable. Never blocks.
+          try { trackFp("print_click", { metadata: { feature: "shabbos_table", placement: "my_table_review_bar", count: table.items.length } }); } catch { /* ignore */ }
+          table.openToPrint();
+        }} aria-label={`Print my table: ${table.items.length} ${table.items.length === 1 ? "selection" : "selections"} as one PDF`}
           className="flex min-h-12 shrink-0 items-center gap-1.5 border-l border-primary-foreground/30 px-3 text-sm font-semibold hover:bg-primary-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
           <Printer aria-hidden="true" className="h-4 w-4" /><span className="max-[359px]:sr-only">Print</span>
         </button>

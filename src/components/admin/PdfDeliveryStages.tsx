@@ -41,7 +41,7 @@ export default function PdfDeliveryStages({ stages, windowStart }: { stages: Sta
     <div>
       <h4 className="text-sm font-semibold">PDF requests, redirects and loads — what the website can observe</h4>
       <p className="mt-1 text-xs text-muted-foreground">
-        A <strong>request</strong> is a reader pressing Open PDF or Download PDF. A <strong>redirect</strong> is the server checking the publication and sending the browser on to the file; it is not a finished transfer. A <strong>viewer load</strong> happens automatically on a publication’s own page on larger screens, without a press, so phones never show one. Download PDF is offered only on a publication’s own page, so its numbers are small beside Open PDF. Saved files and printing cannot be observed.
+        A <strong>request</strong> is a reader pressing Open PDF or Download PDF. A <strong>redirect</strong> is the server checking the publication and sending the browser on to the file; it is not a finished transfer. A <strong>viewer load</strong> happens automatically on a publication’s own page on larger screens, without a press, so phones never show one. Download PDF is offered only on a publication’s own page, so its numbers are small beside Open PDF. Saved files and printing cannot be observed. Presses of TFTT’s own Save PDF, Print and save/print help buttons are counted as presses only.
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
         <Stat label="Open PDF requests" value={t.openRequests} />
@@ -52,6 +52,9 @@ export default function PdfDeliveryStages({ stages, windowStart }: { stages: Sta
         <Stat label="Download redirects issued" value={t.downloadRedirects} />
         <Stat label="Viewer loads (automatic)" value={t.viewerLoads} />
         <Stat label="Print copies assembled" value={t.printCopiesReady} note={`${t.printCopySavePresses} Save PDF presses`} />
+        <Stat label="Print copy opened" value={t.printCopyOpens} note="Open on an assembled copy" />
+        <Stat label="Print button presses" value={t.printClicks} note="A press, not a confirmed print" />
+        <Stat label="Save/print help opened" value={t.saveHelpOpens} note="iPhone/iPad help under Download PDF" />
       </dl>
       <div role="group" aria-label="Break down PDF stages" className="mt-3 flex flex-wrap gap-2">
         {VIEWS.map((v) => (

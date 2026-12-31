@@ -145,3 +145,28 @@ describe("repeat taps on Download are one request", () => {
     expect(track).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("TFTT's own save/print help is counted as a press, never blocks", () => {
+  it("opening 'Saving or printing on iPhone or iPad?' sends one pdf_options_click with no new personal data; closing sends nothing", () => {
+    renderReader();
+    const details = screen.getByText(/Saving or printing on iPhone or iPad\?/).closest("details") as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    expect(track).toHaveBeenCalledTimes(1);
+    const [name, payload] = track.mock.calls[0]!;
+    expect(name).toBe("pdf_options_click");
+    expect(payload).toEqual({ publication_id: ID, publication_title: "Against All Odds", metadata: { action: "save_print_help", placement: "publication_page" } });
+    details.open = false;
+    fireEvent(details, new Event("toggle"));
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("the help still opens when tracking throws", () => {
+    track.mockImplementationOnce(() => { throw new Error("analytics down"); });
+    renderReader();
+    const details = screen.getByText(/Saving or printing on iPhone or iPad\?/).closest("details") as HTMLDetailsElement;
+    details.open = true;
+    expect(() => fireEvent(details, new Event("toggle"))).not.toThrow();
+    expect(details.open).toBe(true);
+  });
+});

@@ -62,6 +62,25 @@ describe("summarizePdfDeliveryStages", () => {
     expect(result.missingPublicationId).toBe(0);
   });
 
+  it("counts TFTT's own save/print presses (print copy Open, Print buttons, iPhone save/print help) as presses, never as opens", () => {
+    const table = (action: string, attempt: string) => row("my_table_pdf", "m1", { publication_id: null, publication_title: null, metadata: { action, attempt_id: attempt } });
+    const result = summarizePdfDeliveryStages(sessions, [
+      table("ready", "t1"), table("open", "t1"), table("open", "t1"),
+      row("print_click", "m1", { publication_id: null, publication_title: null, metadata: { placement: "my_table_review_bar" } }),
+      row("print_click", "d1", { publication_id: null, metadata: { placement: "hidden_gem" } }),
+      row("pdf_options_click", "d1", { metadata: { action: "save_print_help", placement: "publication_page" } }),
+      row("pdf_options_click", "d1", { metadata: { action: "something_else" } }),
+    ], new Set());
+    expect(result.totals).toMatchObject({ printCopiesReady: 1, printCopyOpens: 1, printClicks: 2, saveHelpOpens: 1, openRequests: 0, downloadRequests: 0 });
+    expect(result.missingPublicationId).toBe(0);
+    expect(result.byDevice.map((g) => [g.key, g.printClicks])).toEqual([["mobile", 1], ["desktop", 1]]);
+  });
+
+  it("ignores save/print presses from visits the report does not keep", () => {
+    const result = summarizePdfDeliveryStages(sessions, [row("print_click", "internal-visit", { metadata: {} })], new Set());
+    expect(result.totals.printClicks).toBe(0);
+  });
+
   it("splits by publication, device, new or returning reader and source", () => {
     const result = summarizePdfDeliveryStages(sessions, [
       open("m1", "a1"), redirect("m1", "a1"),

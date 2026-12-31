@@ -30,7 +30,7 @@ export default defineConfig({
     "src/integrations/supabase/newcomer-compact.test.ts",
     "src/lib/verified-thumbnails.test.ts", "src/lib/pdf-display-title.test.ts",
     "src/pwa-register.test.ts", "src/lib/site-freshness.test.ts", "src/components/PdfCoverThumbnail.test.tsx",
-    "src/lib/open-pdf-clicks.test.ts", "src/lib/pdf-route-diagnostics.test.ts", "src/lib/pdf-view-route.test.ts", "src/lib/pdf-direct-routes.test.ts", "src/lib/pdf-access.test.ts", "src/lib/pdf-device-reach.test.ts", "src/lib/pdf-delivery-stages.test.ts", "src/components/admin/PdfDeliveryStages.test.tsx", "src/lib/pdf-reporting.test.ts", "src/lib/pdf-object-check.server.test.ts", "src/lib/pdf-preview-frame.test.ts",
+    "src/lib/open-pdf-clicks.test.ts", "src/lib/pdf-route-diagnostics.test.ts", "src/lib/pdf-view-route.test.ts", "src/lib/pdf-direct-routes.test.ts", "src/lib/pdf-access.test.ts", "src/lib/pdf-device-reach.test.ts", "src/lib/pdf-delivery-stages.test.ts", "src/components/admin/PdfDeliveryStages.test.tsx", "src/components/admin/PdfHeadlineNumbers.test.tsx", "src/components/ShabbosTable.print-tracking.test.tsx", "src/lib/pdf-reporting.test.ts", "src/lib/pdf-object-check.server.test.ts", "src/lib/pdf-preview-frame.test.ts",
     "src/integrations/supabase/counted-pdf-opens-report.test.ts",
     "src/integrations/supabase/report-consistency.test.ts",
     "src/lib/pdf-attribution-context.server.test.ts",
