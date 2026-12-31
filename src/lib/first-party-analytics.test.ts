@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   captureEventAttribution,
   captureFirstTouch,
   getFirstTouch,
   getSessionId,
+  trackFp,
+  setCurrentPath,
 } from "./first-party-analytics";
 
 const emailUrl =
@@ -71,5 +73,28 @@ describe("campaign attribution after an existing Direct first touch", () => {
     });
     // First-touch attribution remains unchanged for session-level reports.
     expect(getFirstTouch()?.utm_campaign).toBe("chayei_sarah_5787");
+  });
+});
+
+
+describe("PDF action correlation uses the queued event identity", () => {
+  it("matches the actual keepalive payload even if transport rolls the browser session", async () => {
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => {
+      sent.push(...JSON.parse(String(init.body)).events);
+      const old = JSON.parse(localStorage.getItem("tftt:fp-session")!);
+      localStorage.setItem("tftt:fp-session", JSON.stringify({ ...old, id: "rotated-session" }));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }));
+    try {
+      setCurrentPath("/");
+      const identity = vi.fn();
+      trackFp("publication_click", { metadata: { action: "open_pdf", action_id: "synthetic-click" } }, identity);
+      await Promise.resolve();
+      const click = sent.find(e => e.event_name === "publication_click");
+      expect(click).toBeDefined();
+      expect(identity).toHaveBeenCalledTimes(1);
+      expect(identity).toHaveBeenCalledWith({ visitorId: click!.visitor_id, sessionId: click!.session_id });
+    } finally { vi.unstubAllGlobals(); }
   });
 });

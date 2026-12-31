@@ -610,7 +610,9 @@ export function setCurrentPath(path: string): void {
   currentPath = path;
 }
 
-export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
+/** Identity of the exact queued event; not a delivery acknowledgement. */
+export type FpEventIdentity = { visitorId: string; sessionId: string };
+export function trackFp(name: FpEventName, input: FpEventInput = {}, onEventIdentity?: (identity: FpEventIdentity) => void): void {
   try {
     if (typeof window === "undefined") return;
     const path = currentPath || window.location.pathname;
@@ -660,6 +662,7 @@ export function trackFp(name: FpEventName, input: FpEventInput = {}): void {
     };
 
     enqueue(payload, IMMEDIATE.has(name));
+    onEventIdentity?.({ visitorId, sessionId });
   } catch {
     /* silent */
   }

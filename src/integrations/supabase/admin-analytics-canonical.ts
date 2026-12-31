@@ -1,3 +1,4 @@
+import { campaignSourceLabel } from "@/lib/source-group";
 import { summarizeFeatureAdoption, summarizeInstallCalendar } from "@/lib/feature-adoption";
 import { buildCollectionWindowsR3, comparisonUnavailableText, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
@@ -530,7 +531,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
     const sid = row.session_id?.trim();
     if (!sid) continue;
 
-    const utmSource = row.utm_source?.trim().toLowerCase();
+    const utmSource = campaignSourceLabel(row)?.toLowerCase();
     if (utmSource) {
       const label = row.utm_medium?.trim()
         ? `${utmSource} / ${row.utm_medium.trim().toLowerCase()}`
@@ -542,7 +543,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
 
     // Same source/medium/campaign always groups together; utm_content is kept
     // as a variant breakdown underneath it, never as a separate campaign.
-    const campaignParts = [row.utm_source, row.utm_medium, row.utm_campaign]
+    const campaignParts = [campaignSourceLabel(row), row.utm_medium, row.utm_campaign]
       .map((part) => part?.trim()).filter(Boolean);
     if (campaignParts.length) {
       const label = campaignParts.join(" / ");
@@ -635,7 +636,7 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
   for (const a of pdfAccess.countedActions) {
     const src = a.row.source_group?.trim() || "Direct";
     pdfBySource.set(src, (pdfBySource.get(src) ?? 0) + 1);
-    const camp = [a.row.utm_source, a.row.utm_medium, a.row.utm_campaign].map((p) => p?.trim()).filter(Boolean).join(" / ");
+    const camp = [campaignSourceLabel(a.row), a.row.utm_medium, a.row.utm_campaign].map((p) => p?.trim()).filter(Boolean).join(" / ");
     if (camp) pdfByCampaign.set(camp, (pdfByCampaign.get(camp) ?? 0) + 1);
   }
   const toCountRows = (m: Map<string, number>) => [...m.entries()].map(([label, opens]) => ({ label, opens })).sort((a, b) => b.opens - a.opens || a.label.localeCompare(b.label));
