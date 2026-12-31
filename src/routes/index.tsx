@@ -1,6 +1,8 @@
 import { ParshaIntroCard } from "@/components/ParshaIntroCard";
 import { parshaIntroFor } from "@/lib/parsha-intros";
 import { ReadyInMinutes } from "@/components/ReadyInMinutes";
+import { WelcomeBackTable } from "@/components/WelcomeBackTable";
+import { rememberSeries } from "@/lib/welcome-back";
 import { pickWeeklySelection } from "@/lib/weekly-selection";
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
 import { withNavigationTimeout } from "@/lib/navigation-recovery";
@@ -780,6 +782,19 @@ function Index() {
     sortedResources.map(r => ({ id: r.id, title: displayTitle(r), page_count: r.page_count })),
     availableEditionLabel,
   );
+  // P27 part 4: this week's issues with their series, and which series are on this week's table (kept on this device only).
+  const welcomeBackWeek = table.ready && !isFallback && !isYomTovCollection && !isCurrentYomKippur && reminderWeekKey ? tableWeekKey(displayedParshaKey!, sortedResources[0]!.jewish_year!) : null;
+  const thisWeekSeriesKey = sortedResources.map(r => `${r.id}:${r.publication_id ?? ""}`).join();
+  const thisWeekSeries = useMemo(() => sortedResources.map(r => ({ id: r.id, title: displayTitle(r), publication_id: r.publication_id ?? null, page_count: r.page_count ?? null })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [thisWeekSeriesKey]);
+  const tableIdsKey = table.ids.join();
+  useEffect(() => {
+    if (!tableIdsKey) return;
+    const byId = new Map(thisWeekSeries.map(r => [r.id, r.publication_id] as const));
+    rememberSeries({ getItem: k => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) },
+      tableIdsKey.split(",").map(id => [id, byId.get(id)] as const));
+  }, [tableIdsKey, thisWeekSeries]);
   const displayPublicationName = (r: Resource) =>
     promotionSeriesById(r.publication_id)?.title ??
       (isHaazinuWeek && r.title === "Parsha Questions & Answers"
@@ -1151,6 +1166,7 @@ function Index() {
             )}
           </div>
         </section>
+        {welcomeBackWeek && <div className="order-1"><WelcomeBackTable table={table} week={welcomeBackWeek} thisWeek={thisWeekSeries} /></div>}
         {(readySelection || featuredPick || starterSelections.length > 0) && (
           <section id="start-here" aria-labelledby="start-here-heading" className="order-1 scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-base font-bold text-primary sm:text-xl">

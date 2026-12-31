@@ -44,6 +44,18 @@ export function additions(previous: Snapshot | null, current: Snapshot | null): 
   const known = new Set(previous.ids);
   return current.ids.filter(id => !known.has(id)).length;
 }
+/** P27 part 4: the last visit was in an earlier week. Everything in this week's
+ * collection that was not known then is new for this reader. Never for an older or
+ * same-date collection (that stays neutral, as above). */
+export function crossWeekAdditions(previous: Snapshot | null, current: Snapshot | null): number | null {
+  if (!previous || !current || previous.week >= current.week || previous.reading === current.reading) return null;
+  const known = new Set(previous.ids);
+  return current.ids.filter(id => !known.has(id)).length;
+}
+export function newForReadingLine(count: number | null, readingName: string | null): string | null {
+  if (count === null || count <= 0 || !readingName) return null;
+  return `${count} new ${count === 1 ? "publication" : "publications"} for ${readingName} since your last visit.`;
+}
 /** A stale tab cannot erase known IDs or newer reading history. An override on
  * the same date stays neutral until a new week, instead of guessing an identity. */
 export function mergeSnapshot(stored: Snapshot | null, current: Snapshot): Snapshot | null {
