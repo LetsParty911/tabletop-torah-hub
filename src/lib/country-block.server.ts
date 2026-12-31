@@ -58,7 +58,8 @@ export function checkCountryBlock(request: Request): Response | null {
   const ip = request.headers.get("cf-connecting-ip");
   const temporarilyDenied = ip !== null && Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
   const exactIpDenied = ip !== null && DENIED_ABUSE_IPS.has(ip);
-  if (!countryDenied && !exactIpDenied && !temporarilyDenied) return null;
+  const cloudflareIpDenied = ip === "104.28.166.238" && Date.now() < Date.parse("2027-01-01T12:22:01.422Z");
+  if (!cloudflareIpDenied && !countryDenied && !exactIpDenied && !temporarilyDenied) return null;
 
   const path = new URL(request.url).pathname;
   const machineResponse = path === "/api" || path.startsWith("/api/") ||
