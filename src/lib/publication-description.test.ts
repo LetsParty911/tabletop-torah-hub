@@ -40,7 +40,8 @@ describe("file-name leftovers in descriptions", () => {
   it("drops a stray 'Corrected' after the title but keeps the author's wording", () => {
     const title = "From Leitzanei HaDor to Modern Cynics Trolls Bloggers R Yehuda Zev Klein";
     expect(leadWithPublicationTitle(title, `${title} Corrected explores the destructive nature of cynicism.`))
-      .toBe(`${title} explores the destructive nature of cynicism.`);
+      // P26 item 6: the shown title gets its byline tidied ("— R' …"); the author's wording stays.
+      .toBe("From Leitzanei HaDor to Modern Cynics Trolls Bloggers — R' Yehuda Zev Klein explores the destructive nature of cynicism.");
     expect(leadWithPublicationTitle("Surround Yourself", "Corrected explores the impact of friends."))
       .toBe("Surround Yourself explores the impact of friends.");
   });

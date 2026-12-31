@@ -1,4 +1,4 @@
-import { cleanUploadedDisplayTitle, cleanUploadedTitlePrefix } from "@/lib/pdf-display-title";
+import { cleanUploadedDisplayTitle, cleanUploadedTitlePrefix, tidyFilenameLikeTitle } from "@/lib/pdf-display-title";
 import { standardizeCopy } from "@/lib/standardize-copy";
 import { TFTT_ORIGINAL_SERIES, FORTHCOMING_TFTT_ORIGINALS } from "@/lib/tftt-originals";
 
@@ -48,6 +48,17 @@ export function leadWithPublicationTitle(
     body.slice(0, name.length).toLocaleLowerCase() === name.toLocaleLowerCase() &&
     (body.length === name.length || /^[\s,.:;!?—–-]/.test(body.slice(name.length)));
   if (alreadyNamed) return name + stripFileArtifact(body.slice(name.length));
+
+  // The copy may open with the title as it was uploaded, before the display tidy
+  // (P26 item 6: "… R Yehuda Zev Klein Shemos 5787 explores …"). Take the longest
+  // opening that tidies to the shown name, so the name is never written twice.
+  const lowerName = name.toLocaleLowerCase();
+  let uploadedEnd = -1;
+  for (let i = 1; i <= Math.min(body.length, name.length + 40); i++) {
+    if (i < body.length && !/[\s,.:;!?]/.test(body[i]!)) continue;
+    if (tidyFilenameLikeTitle(body.slice(0, i)).toLocaleLowerCase() === lowerName) uploadedEnd = i;
+  }
+  if (uploadedEnd > 0) return name + stripFileArtifact(body.slice(uploadedEnd));
 
   // A description that opens with the leftover file-name word ("Corrected explores…").
   if (FILE_ARTIFACT_LEAD.test(" " + body)) return name + stripFileArtifact(" " + body);

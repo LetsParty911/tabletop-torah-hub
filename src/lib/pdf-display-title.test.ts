@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkedIndividualChecklistPublicationId, pdfDisplayTitle, suggestedPdfUploadTitle } from "./pdf-display-title";
+import { linkedIndividualChecklistPublicationId, pdfDisplayTitle, suggestedPdfUploadTitle, tidyFilenameLikeTitle, cleanUploadedDisplayTitle } from "./pdf-display-title";
 
 describe("individual weekly article titles", () => {
   it("shows each week's uploaded title, not the recurring slot name", () => {
@@ -81,5 +81,34 @@ describe("Nissi's checklist upload titles", () => {
     const klein = "4d5f000c-6e90-4d58-aa9f-fd73fc005115";
     expect(suggestedPdfUploadTitle("An_Article - R' Yehuda Zev Klein.pdf", klein, "Vayigash")).toBe("An Article - R' Yehuda Zev Klein");
     expect(suggestedPdfUploadTitle("Other_File.pdf", null, "Vayigash")).toBe("Other File");
+  });
+});
+
+describe("P26 item 6: filename-like titles, display only", () => {
+  it.each([
+    ["The Dead Man Started Talking R Yehuda Zev Klein Shemos 5787", "The Dead Man Started Talking — R' Yehuda Zev Klein"],
+    ["The Dead Man Started Talking R Yehuda Zev Klein", "The Dead Man Started Talking — R' Yehuda Zev Klein"],
+    ["A Green Suit in Williamsburg - R’ Yehuda Zev Klein", "A Green Suit in Williamsburg — R’ Yehuda Zev Klein"],
+    ["Some Story - R Yehuda Zev Klein", "Some Story — R' Yehuda Zev Klein"],
+    ["Kindness at Home - Vayechi 5787", "Kindness at Home"],
+    ["Kindness at Home Lech Lecha 5787", "Kindness at Home"],
+    ["Grain and Famine Shemot 5787", "Grain and Famine"],
+    ["Gratitude- Nissi Merenstein", "Gratitude — Nissi Merenstein"],
+  ])("%s", (input, expected) => {
+    expect(tidyFilenameLikeTitle(input)).toBe(expected);
+    expect(cleanUploadedDisplayTitle(input)).toBe(expected);
+  });
+  it.each([
+    "Parsha Questions & Answers – Haazinu",
+    "Vayakhel-Pekudei: Building Together",
+    "Torah For The Table Originals: Stories",
+    "The Year 5787 in Review",
+    "Shemos 5787",
+    "R Yehuda's Corner",
+    "Bereishis",
+  ])("leaves %s readable as it was", (input) => {
+    const out = tidyFilenameLikeTitle(input);
+    expect(out.length).toBeGreaterThan(0);
+    if (input === "Shemos 5787" || input === "Bereishis" || input === "Vayakhel-Pekudei: Building Together" || input === "The Year 5787 in Review" || input === "R Yehuda's Corner") expect(out).toBe(input);
   });
 });
