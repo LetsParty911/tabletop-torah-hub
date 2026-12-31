@@ -125,7 +125,7 @@ function PermanentParshaPage() {
   const sefer = seferForParsha(page.parsha_key);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="parsha-print-page min-h-screen bg-background">
       <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6 sm:py-6">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">

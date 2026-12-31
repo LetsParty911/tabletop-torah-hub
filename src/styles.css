@@ -255,6 +255,29 @@
 .hidden-gem-print h1, .hidden-gem-print h2, .hidden-gem-print .font-serif { letter-spacing: 0; }
 .gem-hebrew { unicode-bidi: isolate; }
 @page hidden-gem-letter { size: letter; margin: 0.55in; }
+/* P26 item 20: the parsha page prints in black on white with little ink:
+   no fills, shadows or site chrome, links as plain text. */
+@media print {
+  body:has(.parsha-print-page) { background: #fff; }
+  body:has(.parsha-print-page) > header,
+  body:has(.parsha-print-page) nav,
+  body:has(.parsha-print-page) #site-footer,
+  body:has(.parsha-print-page) [role="banner"],
+  .parsha-print-page button,
+  .parsha-print-page nav[aria-label="Adjacent parshiyos"] { display: none !important; }
+  .parsha-print-page,
+  .parsha-print-page * {
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    border-color: #999 !important;
+  }
+  .parsha-print-page a { text-decoration: none; }
+  .parsha-print-page img { max-height: 1.5in; }
+  .parsha-print-page h2, .parsha-print-page h3 { break-after: avoid; }
+  .parsha-print-page li, .parsha-print-page article { break-inside: avoid; }
+}
+
 @media print {
   body:has(.hidden-gem-page) { background: var(--background); padding: 0; }
   body:has(.hidden-gem-page) nav,
