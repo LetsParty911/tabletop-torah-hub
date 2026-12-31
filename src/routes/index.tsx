@@ -37,6 +37,7 @@ import { trackFp } from "@/lib/first-party-analytics";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { SITE_URL } from "@/lib/site-url";
 import { HomepageShare } from "@/components/HomepageShare";
+import { homepageTopWhatsAppHref } from "@/lib/homepage-share-links";
 
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -1064,39 +1065,30 @@ function Index() {
               yomKippur={isCurrentYomKippur}
               countPossible={!isFallback && !isYomTovCollection && !!readingDate && !!currentParshaKey}
             />
-            {resources.length > 0 && (
-              // Phones: a plain jump past the welcome and picks, straight to the list.
-              <a href="#this-weeks-collection" data-phone-collection-jump="" onClick={event => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                browseAllSelections();
-              }} className="mx-auto inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:hidden">
-                Jump to this week's collection <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
-            <p className="font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
+            <p className="font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable max-sm:sr-only sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
               {hasAvailableFallback
-                ? <><span className="block">{availableEditionLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>
+                ? <><span className="block">{availableEditionLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base max-sm:sr-only sm:text-xl">Weekly Divrei Torah</span></>
                 : isCurrentYomKippur
                 ? "Yom Kippur Divrei Torah"
                 : isSukkosSeason
                   ? sukkosSeasonTitle
                   : isFallback
                     ? `${currentLabel} — This Week's Parsha`
-                    : <><span className="block">{currentLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base sm:text-xl">Weekly Divrei Torah</span></>}
+                    : <><span className="block">{currentLabel}</span>{" "}<span className="sr-only">—</span>{" "}<span className="mt-0.5 block text-base max-sm:sr-only sm:text-xl">Weekly Divrei Torah</span></>}
             </h1>
             {resources.length > 0 && (
-              <div className="mt-2 sm:mt-3">
-                <div className="sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
-                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full bg-primary px-5 py-2.5 font-serif text-base font-semibold text-primary-foreground hover:bg-primary/90">
+              <div className="mt-1 sm:mt-3">
+                <p className="mb-1 text-sm font-semibold text-primary sm:hidden">{resources.length} free printable {resources.length === 1 ? "publication" : "publications"}</p>
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                <Button onClick={browseAllSelections} className="h-auto min-h-11 max-w-full whitespace-normal rounded-full bg-primary px-3 py-2 font-serif text-base font-semibold text-primary-foreground hover:bg-primary/90 sm:px-5 sm:py-2.5">
                   {isFallback
                     ? `Browse Latest Collection: ${availableEditionLabel}`
                     : isCurrentYomKippur
                       ? "Browse Yom Kippur Printables"
-                      : <span>Browse <span className="hidden sm:inline">this week's</span> {resources.length} {resources.length === 1 ? "publication" : "publications"}</span>}
+                      : <span>Browse <span className="max-sm:sr-only">this week's {resources.length} {resources.length === 1 ? "publication" : "publications"}</span></span>}
                 </Button>
                 {featuredPick && (
                   // One tap from the hero to this week's one-page PDF, beside Browse.
@@ -1115,12 +1107,16 @@ function Index() {
                       jewishYear: featuredPick.jewish_year ?? null,
                     }))}
                     data-hero-one-page-pick=""
-                    className="mt-2 inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-background px-4 py-2 text-center text-sm font-semibold text-primary transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-0"
+                    className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 rounded-full border-2 border-primary bg-background px-2.5 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:gap-1.5 sm:px-4 sm:text-sm"
                   >
                     <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    One-page pick (PDF)
+                    One-page pick <span className="max-sm:sr-only">(PDF)</span>
                   </a>
                 )}
+                <a href={homepageTopWhatsAppHref} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp from the homepage" data-p28-hero-share="" onClick={() => {
+                  trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
+                  trackFp("share_click", { metadata: { placement: "homepage_top", share_method: "whatsapp" } });
+                }} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#075E54] px-2.5 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"><MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />WhatsApp</a>
                 {!isCurrentYomKippur && <div role="group" aria-label="Choose an audience" className="hidden flex-wrap justify-center gap-1.5 sm:flex">
                   {(["Children", "Families", "Adults"] as const).filter(choice => sortedResources.some(r => matchesAudience(r, choice))).map(choice => (
                     <Button key={choice} type="button" variant="ghost" aria-label={`Browse ${audienceLabel(choice)} selections`} aria-pressed={audienceFilter === choice} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${publicFilterTone(audienceFilter === choice)}`} onClick={() => {
@@ -1131,9 +1127,9 @@ function Index() {
                 </div>}
                 </div>
                 <p className="mt-1.5 text-sm font-medium text-foreground">
-                  <span className="block sm:inline">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</span>
+                  <span className="hidden sm:inline">{resources.length} {resources.length === 1 ? "selection" : "selections"} available for {availableEditionLabel}</span>
                   <span className="hidden sm:inline" aria-hidden="true"> · </span>
-                  <span className="mt-0.5 block font-normal text-muted-foreground sm:mt-0 sm:inline">Free to read and print. No account required.</span>
+                  <span className="block text-xs font-normal text-muted-foreground sm:hidden">No account required.</span><span className="hidden font-normal text-muted-foreground sm:inline">Free to read and print. No account required.</span>
                 </p>
               </div>
             )}
@@ -1237,17 +1233,17 @@ function Index() {
         )}
 
         {parshaIntro && (
-          <div className="order-1"><ParshaIntroCard intro={parshaIntro} label={currentLabel} /></div>
+          <div className="order-1"><ParshaIntroCard intro={parshaIntro} label={currentLabel} compactOnPhone /></div>
         )}
 
         <section aria-label="More ways to use this collection" className="order-1 text-center px-2">
-            <nav aria-label="Explore this collection" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1.5">
+            <nav aria-label="Explore this collection" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1 sm:gap-1.5">
               <a
                 href="#homepage-weekly-reminders"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/45 bg-background px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full border border-accent/45 bg-background px-2 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:gap-1.5 sm:px-3"
               >
                 <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Get Weekly Reminders
+                <span className="max-sm:sr-only">Get Weekly </span>Reminders
               </a>
             {resources.length > 0 && (
               <>
@@ -1264,12 +1260,12 @@ function Index() {
                       {item.label}
                     </a>
                   ))}
-                  <div ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} /></div>
+                  <div ref={myTableRef}><ShabbosTable table={table} edition={availableEditionLabel} showNew={showPersonalizationNew} compactOnPhone /></div>
                   {(hasSavableSeries || favoriteIds.length > 0) && (
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
-                      className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
-                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
-                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary">New</span>}
+                      className={`min-h-11 gap-1 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${publicFilterTone(favoritesOnly)}`}>
+                      <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> <span className="max-sm:sr-only">My </span>Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
+                      {showPersonalizationNew && <span aria-hidden="true" className="hidden rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary sm:inline">New</span>}
                     </Button>
                   )}
               </>
@@ -1330,12 +1326,12 @@ function Index() {
         {(resources.length === 0 || showCompleteCollection) && (
         <section id="this-weeks-collection" tabIndex={-1} className="order-2 scroll-mt-24 sm:order-none">
           <div className="px-1 sm:px-2">
-            <h2 ref={weeklyHeadingRef} className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-primary text-center">
+            <h2 ref={weeklyHeadingRef} className="font-serif text-base sm:text-2xl md:text-3xl font-bold text-primary text-center">
               {isFallback
                 ? `Latest Available Collection — ${availableEditionLabel}`
                 : isCurrentYomKippur
                   ? "Yom Kippur Divrei Torah and preparation"
-                  : "Choose a Publication"}
+                  : <><span className="sm:hidden">This week’s publications</span><span className="hidden sm:inline">Choose a Publication</span></>}
             </h2>
             {(isFallback || !isCurrentYomKippur) && (
               <p className={`mx-auto mt-2 max-w-2xl text-center text-sm text-muted-foreground ${isFallback ? "" : "hidden sm:block"}`}>
@@ -1352,7 +1348,7 @@ function Index() {
             ) : showCompleteCollection ? (
               <>
                 <SharedTableNotice table={table} />
-                <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4 sm:flex-nowrap">
+                <div className="mt-1 flex flex-wrap items-center gap-2 sm:mt-4 sm:flex-nowrap">
                   {(sortedResources.length >= 6 || favoritesOnly || shortReadingCount > 0) && (
                     <Button
                       variant="ghost"
@@ -1621,7 +1617,7 @@ function Index() {
                   </>
                 )}
 
-                <p className="mt-2 text-center text-sm text-muted-foreground">Tap “Add to My Shabbos Table” on your picks to print them together as one PDF.</p>
+                <p className="mt-2 text-center text-sm text-muted-foreground max-sm:sr-only">Tap “Add to My Shabbos Table” on your picks to print them together as one PDF.</p>
 
                 <div id="weekly-publication-list" data-view={preferences.view} className={`mt-3 scroll-mt-24 grid grid-cols-1 gap-2 sm:mt-6 ${listView ? "" : "duo:grid-cols-2 sm:grid-cols-2 sm:gap-4"}`}>
                   {weeklyResourceGroups.map((group) => (

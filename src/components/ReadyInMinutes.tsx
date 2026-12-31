@@ -16,36 +16,39 @@ export function ReadyInMinutes<T extends Pickable>({ picks, edition, titleOf }: 
   const items = picks.map(({ resource }) => ({ id: resource.id, title: titleOf(resource), page_count: resource.page_count }));
   return (
     <div data-ready-in-minutes="">
-      <p className="mt-1 text-center text-sm text-muted-foreground sm:text-base">
+      <p className="mt-1 hidden text-center text-sm text-muted-foreground sm:block sm:text-base">
         Three picks for one table: something to discuss, a story, and one deeper idea.{pages > 0 ? ` ${pages} pages in all.` : ""}
       </p>
-      <ul aria-label="This week's selection" className="mt-2 grid gap-2 sm:grid-cols-3">
+      <ul aria-label="This week's selection" className="mt-1 grid gap-1 sm:mt-2 sm:grid-cols-3 sm:gap-2">
         {picks.map(({ role, resource }) => (
-          <li key={resource.id} className="flex min-w-0 gap-3 rounded-lg border border-accent/30 bg-background px-3 py-2 text-left sm:flex-col">
+          <li key={resource.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-accent/30 bg-background px-2 text-left sm:flex-col sm:items-stretch sm:gap-3 sm:px-3 sm:py-2">
             {resource.small_thumb_url ? (
               <img src={resource.small_thumb_url} alt="" loading="lazy" width={56} height={72}
-                className="h-[72px] w-14 shrink-0 rounded border border-accent/20 bg-white object-cover object-top sm:h-28 sm:w-full" />
+                className="h-8 w-6 shrink-0 rounded border border-accent/20 bg-white object-cover object-top sm:h-28 sm:w-full" />
             ) : (
-              <span className="flex h-[72px] w-14 shrink-0 items-center justify-center rounded bg-accent/10 sm:h-28 sm:w-full" aria-hidden="true">
+              <span className="flex h-8 w-6 shrink-0 items-center justify-center rounded bg-accent/10 sm:h-28 sm:w-full" aria-hidden="true">
                 <FileText className="h-6 w-6 text-accent-readable" />
               </span>
             )}
-            <div className="min-w-0">
-              <p className="text-[13px] font-bold uppercase tracking-wide text-accent-readable">{ROLE_LABEL[role]}</p>
-              <h3 className="font-serif text-base font-bold leading-snug text-primary">
-                <Link to="/view/$id" params={{ id: resource.id }} className="hover:text-accent hover:underline">{titleOf(resource)}</Link>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-serif text-sm font-bold leading-snug text-primary sm:text-base">
+                <Link to="/view/$id" params={{ id: resource.id }} aria-label={titleOf(resource)} className="flex min-h-11 items-center gap-1 hover:text-accent hover:underline sm:block sm:min-h-0">
+                  <span className="shrink-0 font-sans text-xs font-bold text-accent-readable sm:block sm:text-[13px] sm:uppercase sm:tracking-wide">{ROLE_LABEL[role]}<span aria-hidden="true" className="after:content-['·'] sm:hidden" /></span>
+                  <span className="min-w-0 flex-1 truncate sm:whitespace-normal" title={titleOf(resource)}>{titleOf(resource)}</span>
+                  {resource.page_count ? <span className="shrink-0 font-sans text-xs font-normal text-muted-foreground sm:hidden">{resource.page_count}p</span> : null}
+                </Link>
               </h3>
-              <p className="text-sm leading-snug text-muted-foreground">
+              <p className="hidden text-sm leading-snug text-muted-foreground sm:block">
                 {ROLE_LINE[role]}{resource.page_count ? ` ${resource.page_count} ${resource.page_count === 1 ? "page" : "pages"}.` : ""}
               </p>
             </div>
           </li>
         ))}
       </ul>
-      <div className="mx-auto mt-3 max-w-md">
+      <div className="mx-auto mt-2 max-w-md sm:mt-3">
         <PrintCopy items={items} edition={edition} source="selection"
           prepareLabel={`Print this week's selection${pages > 0 ? ` (${pages} pages)` : ""}`} />
-        <p className="mt-1 text-center text-[13px] text-muted-foreground">One PDF, ready to print. Free, no account.</p>
+        <p className="mt-1 hidden text-center text-[13px] text-muted-foreground sm:block">One PDF, ready to print. Free, no account.</p>
       </div>
     </div>
   );
