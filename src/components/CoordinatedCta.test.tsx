@@ -146,16 +146,17 @@ describe("coordinated Option A Thursday reminder", () => {
       "a[href^='https://calendar.google.com/']",
     )!;
     const href = new URL(google.href);
-    expect(href.searchParams.get("dates")).toBe("20261231T090000/20261231T091500");
+    expect(href.searchParams.get("dates")).toBe("20261231T203000/20261231T204500");
     expect(href.searchParams.get("ctz")).toBe("America/New_York");
     expect(href.searchParams.get("recur")).toBe("RRULE:FREQ=WEEKLY;BYDAY=TH");
     expect(google.target).toBe("_blank");
     expect(google.rel).toContain("noopener");
     const ics = details.querySelector<HTMLAnchorElement>("a[download]")!;
     expect(ics.download).toBe("tftt-weekly-collection.ics");
-    expect(decodeURIComponent(ics.href)).toContain("DTSTART;TZID=America/New_York:20261231T090000");
+    expect(decodeURIComponent(ics.href)).toContain("DTSTART;TZID=America/New_York:20261231T203000");
     expect(decodeURIComponent(ics.href)).toContain("RRULE:FREQ=WEEKLY;BYDAY=TH");
     expect(container.querySelector("form")).toBeNull();
+    expect(details.textContent).toContain("every Thursday at 8:30 PM Eastern, after the weekly release");
   });
 
   it("keeps invalid or missing reading dates suppressed", () => {
