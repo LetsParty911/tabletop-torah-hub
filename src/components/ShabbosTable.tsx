@@ -468,8 +468,8 @@ export function ShabbosTable({ table, edition, showNew = false, compactOnPhone =
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 ${compactOnPhone ? "max-sm:w-full max-sm:min-w-0 max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-xs max-sm:leading-tight" : ""}`}>
-          <Printer className={`h-4 w-4 shrink-0 ${compactOnPhone ? "max-sm:hidden" : ""}`} aria-hidden="true" /><span><span className={compactOnPhone ? "max-sm:sr-only" : undefined}>Open </span>My Shabbos Table{count > 0 && ` (${count})`}</span>
+        <button type="button" aria-label={`Open My Shabbos Table${count > 0 ? ` (${count})` : ""}`} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 ${compactOnPhone ? "max-sm:w-full max-sm:min-w-0 max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-xs max-sm:leading-tight" : ""}`}>
+          <Printer className={`h-4 w-4 shrink-0 ${compactOnPhone ? "max-sm:hidden" : ""}`} aria-hidden="true" /><span><span className={compactOnPhone ? "max-sm:sr-only" : undefined}>Open</span>{" "}My Shabbos Table{count > 0 && ` (${count})`}</span>
           {showNew && <span aria-hidden="true" className={`rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary ${compactOnPhone ? "max-sm:hidden" : ""}`}>New</span>}
         </button>
       </DialogTrigger>

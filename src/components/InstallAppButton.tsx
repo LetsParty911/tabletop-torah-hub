@@ -78,6 +78,7 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
       <button
         ref={trigger}
         type="button"
+        aria-label={compact ? "Install App" : "Add to Home Screen"}
         disabled={state.busy}
         aria-expanded={state.hasPrompt ? undefined : help !== null}
         aria-controls={help ? helpId : undefined}
@@ -93,7 +94,7 @@ function InstallControl({ controller, compact }: { controller: ReturnType<typeof
           aria-hidden="true"
         />
         <span className="min-w-0">
-          {compact ? <>Install<span className="max-sm:sr-only"> App</span></> : "Add to Home Screen"}
+          {compact ? <>Install{" "}<span className="max-sm:sr-only">App</span></> : "Add to Home Screen"}
         </span>
       </button>
       {help && (
