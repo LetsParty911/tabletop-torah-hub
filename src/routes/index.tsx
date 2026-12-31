@@ -1772,11 +1772,28 @@ function Index() {
         )}
         </div>
 
-        {!isCurrentYomKippur && (
-          <p className="mx-auto max-w-xl px-2 text-center text-sm font-medium leading-snug text-primary">
-            Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
-          </p>
+        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
+          <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
+            <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
+            <details className="mt-2">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
+              <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                {missingPublications.map((title) => (
+                  <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
+                ))}
+              </ul>
+            </details>
+          </section>
         )}
+        <ThursdayProgressMeter
+          readingDate={readingDate}
+          isFallback={isFallback}
+          currentPublishedCount={currentPublishedCount}
+          progressFillStep={progressFillStep}
+          progressEta={progressEta}
+          isYomTov={isYomTovCollection}
+          initialNow={loaderData.renderedAt}
+        />
 
         <section id="homepage-weekly-reminders" aria-label="Stay connected" className="scroll-mt-24 mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/60 px-3 py-3 sm:px-5">
           <h2 className="mb-3 text-center font-serif text-lg font-bold text-primary sm:text-xl">Never Miss a Week</h2>
@@ -1796,8 +1813,6 @@ function Index() {
             </aside>
           )}
         </section>
-
-        <IntroVideoCta placement="homepage" />
 
         {hasOriginals && (
           <section
@@ -1825,28 +1840,6 @@ function Index() {
           </section>
         )}
 
-        {missingPublications.length > 0 && !collectionComplete && !postShabbos && !isYomTovCollection && !isPastReading(readingDate) && (
-          <section aria-labelledby="coming-this-week-heading" className="mx-auto w-full max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-4 sm:px-6">
-            <h2 id="coming-this-week-heading" className="font-serif text-lg font-bold text-primary">Coming this week</h2>
-            <details className="mt-2">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">See expected publications</summary>
-              <ul className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {missingPublications.map((title) => (
-                  <li key={title} className="border-t border-accent/20 py-1 text-sm text-foreground">{title}</li>
-                ))}
-              </ul>
-            </details>
-          </section>
-        )}
-        <ThursdayProgressMeter
-          readingDate={readingDate}
-          isFallback={isFallback}
-          currentPublishedCount={currentPublishedCount}
-          progressFillStep={progressFillStep}
-          progressEta={progressEta}
-          isYomTov={isYomTovCollection}
-          initialNow={loaderData.renderedAt}
-        />
 
         <HomepageShare onWhatsApp={() => {
           trackEvent("share_whatsapp", { parsha: displayedParshaKey ?? displayedLabel, count: resources.length });
@@ -1897,6 +1890,27 @@ function Index() {
         </section>
 
 
+
+        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
+        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
+        <div aria-hidden="true" className="mx-auto flex w-full max-w-xs items-center gap-3 py-1 text-accent"><span className="h-px flex-1 bg-accent/50" /><span className="text-xs">✦</span><span className="h-px flex-1 bg-accent/50" /></div>
+        {/* P29: one About section near the end (mission, introduction video, link to the About page). */}
+        <section id="about-torah-for-the-table" aria-labelledby="about-tftt-heading" className="mx-auto w-full max-w-2xl scroll-mt-24 px-2 text-center">
+          <h2 id="about-tftt-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">About Torah For The Table</h2>
+          {!isCurrentYomKippur && (
+            <p className="mx-auto mt-1 max-w-xl text-pretty text-base leading-relaxed text-foreground">
+              Torah For The Table is a nonprofit online Torah library offering nine original weekly Torah series and printable Divrei Torah for children, families and deeper learning at the Shabbos table.
+            </p>
+          )}
+          <IntroVideoCta placement="homepage" className="mx-auto mt-3 max-w-xl text-left" />
+          <Link to="/about" className="mt-1 inline-flex min-h-11 items-center justify-center px-3 font-serif text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">More about us</Link>
+        </section>
+        {/* Sponsorship block (P25; wording awaiting owner approval). Replaces the one-line footer note. */}
+        <section aria-labelledby="sponsor-week-heading" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/70 px-4 py-4 text-center shadow-sm sm:px-6">
+          <h2 id="sponsor-week-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Sponsor a Week</h2>
+          <p className="mx-auto mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">Dedicate a week of Divrei Torah in honor or in memory of someone dear, and help bring Torah to more Shabbos tables.</p>
+          <Link to="/contact" hash="contact-form" className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
+        </section>
         <section className="parchment-frame max-w-2xl mx-auto">
           <div
             className="parchment-panel text-center bg-card shadow-sm"
@@ -1930,15 +1944,6 @@ function Index() {
               <p>שרה סעדה בת אסתר ע"ה</p>
             </div>
           </div>
-        </section>
-
-        <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
-        <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
-        {/* Sponsorship block (P25; wording awaiting owner approval). Replaces the one-line footer note. */}
-        <section aria-labelledby="sponsor-week-heading" className="mx-auto w-full max-w-2xl rounded-xl border border-accent/40 bg-card/70 px-4 py-4 text-center shadow-sm sm:px-6">
-          <h2 id="sponsor-week-heading" className="font-serif text-lg font-bold text-primary sm:text-xl">Sponsor a Week</h2>
-          <p className="mx-auto mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">Dedicate a week of Divrei Torah in honor or in memory of someone dear, and help bring Torah to more Shabbos tables.</p>
-          <Link to="/contact" hash="contact-form" className="mt-3 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Ask about sponsoring a week</Link>
         </section>
         <SiteFooter />
       </div>
