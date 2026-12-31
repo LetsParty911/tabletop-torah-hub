@@ -693,7 +693,10 @@ it("provides a single audience filter and keeps distinct content shortcuts synch
   expect(within(quick).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(2);
   expect(screen.getByText("2 of 6 selections")).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Not Sure Where to Start?" })).toBeTruthy();
+  // P27: a Q&A plus a story make a weekly selection, so Start Here becomes "Ready in Minutes".
+  const ready = screen.getByRole("region", { name: "Your Shabbos Table, Ready in Minutes" });
+  expect(within(ready).getByRole("list", { name: "This week's selection" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Not Sure Where to Start?" })).toBeNull();
   expect(screen.getByText("Filter by audience — Children")).toBeTruthy();
   expect(within(document.getElementById("weekly-publication-list")!).getByRole("link", { name: "Stories for the Shabbos Table" })).toBeTruthy();
   expect(within(guide).queryByRole("button", { name: "Guide: Quick Vort" })).toBeNull();

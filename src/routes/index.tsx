@@ -1,3 +1,7 @@
+import { ParshaIntroCard } from "@/components/ParshaIntroCard";
+import { parshaIntroFor } from "@/lib/parsha-intros";
+import { ReadyInMinutes } from "@/components/ReadyInMinutes";
+import { pickWeeklySelection } from "@/lib/weekly-selection";
 import { optionalRead, failureKind } from "@/lib/weekly-reliability";
 import { withNavigationTimeout } from "@/lib/navigation-recovery";
 import { ATTEMPT_TIMEOUT_MS, latestWeek, readOverride, readWeek, recallWeek, rememberWeek, shabbosOf, WeeklyLoadError, withClientRetry } from "@/lib/weekly-client-recovery";
@@ -731,6 +735,14 @@ function Index() {
   // A current-week one-page pick lives inside the existing Start Here section.
   // Never present a previous-week fallback as this week's pick.
   const featuredPick = !isFallback && !isCurrentYomKippur ? pickWeeklyOnePage(sortedResources) : null;
+  // P27: the owner-approved parsha intro for this week (static content), shown with the drop.
+  const parshaIntro = !isFallback && !isCurrentYomKippur && !isYomTovCollection
+    ? parshaIntroFor(currentParshaKey, sortedResources[0]?.jewish_year ?? null)
+    : null;
+  // P27: the weekly "Ready in Minutes" selection replaces the Start Here picks when it has 2+ picks.
+  const readySelection = !isFallback && !isCurrentYomKippur && !isYomTovCollection
+    ? pickWeeklySelection(sortedResources, currentParshaKey, sortedResources[0]?.jewish_year ?? null)
+    : null;
   const discussionQuestion = currentDiscussionQuestion(sortedResources, currentParshaKey, isFallback);
   const discussionResource = discussionQuestion ? sortedResources.find(r => r.id === discussionQuestion.pdfId) : null;
   const remainingStarterSelections = featuredPick
@@ -1139,11 +1151,14 @@ function Index() {
             )}
           </div>
         </section>
-        {(featuredPick || starterSelections.length > 0) && (
+        {(readySelection || featuredPick || starterSelections.length > 0) && (
           <section id="start-here" aria-labelledby="start-here-heading" className="order-1 scroll-mt-24 rounded-xl border border-accent/35 bg-card/60 px-3 py-2 sm:px-4 sm:py-3">
             <h2 id="start-here-heading" className="text-center font-serif text-base font-bold text-primary sm:text-xl">
-              Not Sure Where to Start?
+              {readySelection ? "Your Shabbos Table, Ready in Minutes" : "Not Sure Where to Start?"}
             </h2>
+            {readySelection ? (
+              <ReadyInMinutes picks={readySelection} edition={availableEditionLabel} titleOf={displayTitle} />
+            ) : (<>
             <p className="mt-1 hidden text-center text-xs text-muted-foreground sm:block sm:text-sm">
               Handpicked from {availableEditionLabel}. Open a PDF or browse the collection below.
             </p>
@@ -1210,6 +1225,7 @@ function Index() {
                 })}
               </ul>
             )}
+            </>)}
             {discussionQuestion && discussionResource && (
               <aside aria-label="A Question for Your Shabbos Table" className="mt-2 border-t border-accent/30 px-1 pt-2 text-center">
                 <p className="text-xs font-semibold uppercase tracking-wide text-accent-readable">A Question for Your Shabbos Table</p>
@@ -1218,6 +1234,10 @@ function Index() {
               </aside>
             )}
           </section>
+        )}
+
+        {parshaIntro && (
+          <div className="order-1"><ParshaIntroCard intro={parshaIntro} label={currentLabel} /></div>
         )}
 
         <section aria-label="More ways to use this collection" className="order-1 text-center px-2">

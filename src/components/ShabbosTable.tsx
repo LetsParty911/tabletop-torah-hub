@@ -1,3 +1,4 @@
+import { PACKET_READY_EVENT } from "@/lib/weekly-reminder";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Link2, MessageCircle, Plus, Printer, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -228,7 +229,8 @@ export function TableChoice({ table, id, title, className = "" }: { table: Table
   );
 }
 
-function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: { items: TableIssue[]; edition: string; source?: "earlier_week"; autoStart?: boolean; onAutoStart?: () => void }) {
+/** Exported for the weekly "Ready in Minutes" selection (P27): same engine, own source and button label. */
+export function PrintCopy({ items, edition, source, autoStart = false, onAutoStart, prepareLabel = "Prepare PDF to print" }: { items: TableIssue[]; edition: string; source?: "earlier_week" | "selection"; autoStart?: boolean; onAutoStart?: () => void; prepareLabel?: string }) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState<{ url: string; pages: number } | null>(null);
@@ -263,6 +265,8 @@ function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: {
       url.current = URL.createObjectURL(result.blob);
       setReady({ url: url.current, pages: result.pages });
       track("ready", { pages: result.pages, duration_ms: Date.now() - started });
+      // Lets the weekly reminder offer "Get this every week" right after a print copy is ready.
+      try { window.dispatchEvent(new Event(PACKET_READY_EVENT)); } catch { /* optional */ }
     } catch (e) {
       if (!controller.signal.aborted) track("failed", { reason: tablePdfFailureReason(e), duration_ms: Date.now() - started });
       if (!controller.signal.aborted) setError(e instanceof Error && e.message.startsWith("Couldn’t prepare") ? e.message : "Couldn’t create the print copy. Try fewer selections or open them individually.");
@@ -301,7 +305,7 @@ function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: {
       {progress && <p role="status" className="break-words text-sm">{progress}</p>}
       {/* Not a live region: the status above already announces each step. */}
       {progress && <p data-packet-wait="" className="text-sm text-muted-foreground">Putting your pages together, a few seconds.</p>}
-      <button type="button" className={primary} disabled={!!progress} onClick={prepare}><Printer aria-hidden="true" className="h-4 w-4" />{progress ? "Preparing…" : "Prepare PDF to print"}</button>
+      <button type="button" className={primary} disabled={!!progress} onClick={prepare}><Printer aria-hidden="true" className="h-4 w-4" />{progress ? "Preparing…" : prepareLabel}</button>
     </div>
   );
 }
