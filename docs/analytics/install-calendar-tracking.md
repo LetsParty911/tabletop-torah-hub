@@ -49,8 +49,12 @@ What the numbers never claim:
   Shabbos), all time (from 25 Dec 2026).
 - Visitors are unique browser ids; "taps" and "visits" lines say so.
 
+- Conversion rates count unique exposed visitors who acted in the same visit at or after the recorded page-view time. Unmatched taps count in totals, not conversion.
+- New = a counted first visit in the selected period, not any prior period. Tracking dates other than the Google launch are the first stored signals, not verified deployment times.
+- The existing intake may discard internal or preview traffic before storage. Reporting never deletes stored rows.
+
 ## Rollback
 
-Revert the P23 commit. There is no database change to undo. Stored `cta_impression` rows stay
+Revert all P23-only commits in reverse order, stopping before P16 (fdb2aa47). There is no database change to undo. Stored `cta_impression` rows stay
 harmless (no report reads them once reverted); the calendar link loses its tag; WhatsApp share
 tracking and the P16 install/calendar events are untouched.

@@ -37,11 +37,13 @@ describe("P23 passive impressions in the tracker", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T15:00:00.000Z"));
     trackRouteView("/");
+    const before = localStorage.getItem("tftt:fp-session");
     vi.setSystemTime(new Date("2026-12-31T15:00:09.000Z"));
     trackFp("cta_impression", {
       metadata: { feature: "install_app", placement: "header" },
       pageViewTime: true,
     });
+    expect(localStorage.getItem("tftt:fp-session")).toBe(before);
     trackFp("app_install", { metadata: { action: "button_click" } });
     flushEvents();
     vi.useRealTimers();

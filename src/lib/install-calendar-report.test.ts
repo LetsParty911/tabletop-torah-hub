@@ -315,3 +315,32 @@ describe("P23 impressions never inflate visitors", () => {
     expect(today.setAside.automated + today.setAside.unverified).toBe(1);
   });
 });
+
+describe("P23 historic and current coverage", () => {
+  it("counts taps without exposure but never adds them to conversions", () => {
+    const at = "2026-12-31T14:00:00Z";
+    const rows = [
+      ...visit("a", at),
+      ...visit("b", at).filter((r) => r.event_name !== "cta_impression"),
+      row("b", "outbound_click", at, { metadata: { target_host: "calendar.google.com" } }),
+      row("b", "app_install", at, { metadata: { action: "button_click", placement: "header" } }),
+      row("a", "calendar_reminder", at, {
+        metadata: { action: "provider_click", provider: "google", placement: "homepage" },
+      }),
+      row("a", "outbound_click", at, { metadata: { target_host: "calendar.google.com" } }),
+    ];
+    const r = report(rows);
+    expect(r.trackingSince.calendarChoices).toBeNull();
+    expect(r.ranges.today.totals.calendar).toMatchObject({ choiceRate: 1, googleTaps: 2 });
+    expect(r.ranges.today.totals.install).toMatchObject({ tapRate: 0, taps: 1 });
+    expect(r.ranges.today.rawRecords).toBe(6);
+  });
+  it("a browser new yesterday can return today", () => {
+    const days = report([
+      ...visit("one", "2026-12-30T14:00:00Z"),
+      ...visit("two", "2026-12-31T14:00:00Z", { visitor_id: "v-one", is_new_visitor: false }),
+    ]).ranges;
+    expect(days.yesterday.byVisitorType.map((g) => g.label)).toEqual(["New"]);
+    expect(days.today.byVisitorType.map((g) => g.label)).toEqual(["Returning"]);
+  });
+});

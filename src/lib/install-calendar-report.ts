@@ -153,6 +153,19 @@ const isInstallSeen = (placement?: string) => (kind: Kind) =>
 function metrics(items: Tagged[]) {
   const choice = (kind: Kind) =>
     kind.feature === "calendar" && (kind.step === "google" || kind.step === "ics");
+  // Conversions must follow an observed exposure in the same visit.
+  // Historical outbound taps and fast taps still count, but never inflate rates.
+  const converted = (exposure: (k: Kind) => boolean, action: (k: Kind) => boolean) => {
+    const first = new Map<string, number>();
+    for (const i of items) {
+      if (exposure(i.kind)) first.set(i.session, Math.min(i.at, first.get(i.session) ?? Infinity));
+    }
+    return new Set(
+      items
+        .filter((i) => action(i.kind) && i.at >= (first.get(i.session) ?? Infinity))
+        .map((i) => i.visitor),
+    ).size;
+  };
   const installSeen = visitorsOf(items, isInstallSeen()).size;
   const installTapped = visitorsOf(items, isInstall("click")).size;
   const calendarSeen = visitorsOf(items, isCal("seen")).size;
@@ -174,7 +187,7 @@ function metrics(items: Tagged[]) {
       launchVisits: new Set(
         items.filter((i) => isInstall("opened_from_app")(i.kind)).map((i) => i.session),
       ).size,
-      tapRate: rate(installTapped, installSeen),
+      tapRate: rate(converted(isInstallSeen(), isInstall("click")), installSeen),
     },
     calendar: {
       seenVisitors: calendarSeen,
@@ -191,7 +204,7 @@ function metrics(items: Tagged[]) {
       returnVisitors: visitorsOf(items, isCal("return")).size,
       returnVisits: new Set(items.filter((i) => isCal("return")(i.kind)).map((i) => i.session))
         .size,
-      choiceRate: rate(calendarChose, calendarSeen),
+      choiceRate: rate(converted(isCal("seen"), choice), calendarSeen),
     },
   };
 }
@@ -232,20 +245,20 @@ export function buildInstallCalendarReport(
   }
   const all = dedupeGoogleTaps(tagged);
 
-  const newVisitors = new Set(
+  const newSessions = new Set(
     sessionRows
       .filter((row) => row.is_new_visitor)
-      .map((row) => text(row.visitor_id))
+      .map((row) => text(row.session_id))
       .filter(Boolean),
   );
   const firstOf = (test: (kind: Kind) => boolean) => {
     const times = all.filter((i) => test(i.kind)).map((i) => i.at);
-    return times.length ? new Date(Math.min(...times)).toISOString() : null;
+    return times.length ? new Date(times.reduce((a, b) => Math.min(a, b))).toISOString() : null;
   };
   const trackingSince = {
     googleTaps: GOOGLE_CLICKS_SINCE_ISO,
     installTaps: firstOf((k) => k.feature === "install"),
-    calendarChoices: firstOf((k) => k.feature === "calendar" && k.via === "event"),
+    calendarChoices: firstOf((k) => isCal("ics")(k)),
     impressions: firstOf(
       (k) => k.feature === "install_seen" || (k.feature === "calendar" && k.step === "seen"),
     ),
@@ -257,6 +270,9 @@ export function buildInstallCalendarReport(
     const { start, end } = ranges[key];
     const inRange = all.filter((i) => (start === null || i.at >= start) && i.at < end);
     const counted = inRange.filter((i) => humanIds.has(i.session));
+    const newVisitors = new Set(
+      counted.filter((i) => newSessions.has(i.session)).map((i) => i.visitor),
+    );
     const countedVisitors = new Set(counted.map((i) => i.visitor));
     const setAside = {
       internal: new Set<string>(),
@@ -275,7 +291,9 @@ export function buildInstallCalendarReport(
       const groups = new Map<string, Tagged[]>();
       for (const item of counted) {
         const name = label(item);
-        groups.set(name, [...(groups.get(name) ?? []), item]);
+        const bucket = groups.get(name);
+        if (bucket) bucket.push(item);
+        else groups.set(name, [item]);
       }
       return [...groups]
         .map(([name, list]) => {
@@ -305,7 +323,7 @@ export function buildInstallCalendarReport(
         automated: setAside.automated.size,
         unverified: setAside.unverified.size,
       },
-      rawRecords: inRange.length,
+      rawRecords: tagged.filter((i) => (start === null || i.at >= start) && i.at < end).length,
       byVisitorType: group((i) => (newVisitors.has(i.visitor) ? "New" : "Returning")),
       byDevice: group((i) => capital(text(i.row.device_type) ?? "unknown")),
       byOs: group((i) => ua(i).os),
