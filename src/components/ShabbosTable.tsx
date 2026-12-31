@@ -470,7 +470,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
       <DialogTrigger asChild>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
           <Printer className="h-4 w-4" aria-hidden="true" />My Shabbos Table{count > 0 && ` (${count})`}
-          {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
+          {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary">New</span>}
         </button>
       </DialogTrigger>
       <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl p-5 text-left"

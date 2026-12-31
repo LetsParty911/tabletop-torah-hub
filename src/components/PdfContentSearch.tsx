@@ -68,7 +68,7 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={submit}>
         <label className="flex-1 text-sm font-medium text-primary">
           Words to find inside PDFs
-          <input type="search" className="mt-1 block min-h-11 w-full rounded-md border border-accent/40 bg-background px-3 py-2 text-foreground" value={query} maxLength={CONTENT_SEARCH_MAX_LENGTH}
+          <input type="search" className="mt-1 block min-h-11 w-full rounded-md border border-accent/40 bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground" value={query} maxLength={CONTENT_SEARCH_MAX_LENGTH}
             placeholder="e.g. grain famine" disabled={status === "loading"} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <button className="min-h-11 rounded-md border border-accent bg-accent/15 px-4 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-[#4f5a64]" type="submit" disabled={status === "loading" || !query.trim()}>

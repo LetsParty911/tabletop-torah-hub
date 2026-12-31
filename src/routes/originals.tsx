@@ -188,7 +188,7 @@ function EditionCover({ edition, group, historical = false }: { edition: Origina
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-card to-background px-3 text-center">
             <BookOpen className="h-6 w-6 text-accent" aria-hidden="true" />
             <span className="font-serif text-sm font-bold leading-snug text-primary">{seriesTitle}</span>
-            <span className="text-[11px] text-muted-foreground">{group.label}</span>
+            <span className="text-[13px] text-muted-foreground">{group.label}</span>
           </div>
         )}
       </div>

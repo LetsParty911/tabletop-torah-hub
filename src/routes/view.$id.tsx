@@ -349,14 +349,14 @@ function ViewPdf() {
                 {pdf.title}
               </h1>
               {pdf.badge && !(isOriginal && /^tftt original$/i.test(pdf.badge.trim())) && (
-                <span className="mt-1 shrink-0 rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
+                <span className="mt-1 shrink-0 rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[13px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
                   {pdf.badge}
                 </span>
               )}
             </div>
             {isOriginal ? (
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary">TFTT Original</span>
+                <span className="rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-primary">TFTT Original</span>
                 <p className="text-sm font-normal text-muted-foreground">By Torah For The Table</p>
               </div>
             ) : (publication?.publisher || pdf.publisher) && (
@@ -493,7 +493,7 @@ function ViewPdf() {
 
         {pdf.description && (
           <section className="mt-5 rounded-xl border border-accent/30 bg-accent/5 p-4 sm:p-5">
-            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable">
+            <p className="font-sans text-[13px] font-bold uppercase tracking-[0.18em] text-accent-readable">
               What you'll find
             </p>
             <p className="mt-2 font-serif text-base leading-relaxed text-primary/85">
@@ -506,7 +506,7 @@ function ViewPdf() {
           <section aria-labelledby="pdf-summary-heading" className="mt-5 rounded-xl border border-accent/30 bg-background p-4 sm:p-5">
             <h2
               id="pdf-summary-heading"
-              className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable"
+              className="font-sans text-[13px] font-bold uppercase tracking-[0.18em] text-accent-readable"
             >
               Summary
             </h2>
@@ -518,7 +518,7 @@ function ViewPdf() {
 
         {originalHtml?.text && (
           <section aria-labelledby="original-text-heading" className="mt-5 rounded-xl border border-accent/30 bg-background p-4 sm:p-5">
-            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable">
+            <p className="font-sans text-[13px] font-bold uppercase tracking-[0.18em] text-accent-readable">
               Torah For The Table Original
             </p>
             <h2 id="original-text-heading" className="mt-2 font-serif text-xl font-bold text-primary">
@@ -549,7 +549,7 @@ function ViewPdf() {
 
         {relatedParsha.length === 0 && pdf.parsha_key && !isYomTovReading(pdf.parsha_key) && (
           <section className="mt-5 rounded-xl border border-accent/30 bg-background p-4 sm:p-5">
-            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable">
+            <p className="font-sans text-[13px] font-bold uppercase tracking-[0.18em] text-accent-readable">
               More on this parsha
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -568,7 +568,7 @@ function ViewPdf() {
 
         {relatedParsha.length > 0 && (
           <section className="mt-9 border-t border-accent/25 pt-7">
-            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-accent-readable">
+            <p className="font-sans text-[13px] font-bold uppercase tracking-[0.18em] text-accent-readable">
               More Torah for this parsha
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">

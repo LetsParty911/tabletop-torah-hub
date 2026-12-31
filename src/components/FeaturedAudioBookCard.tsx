@@ -33,7 +33,7 @@ export function FeaturedAudioBookCard({ book }: { book: AudioBook }) {
         </div>
         <div className="min-w-0 space-y-2 text-center sm:text-left">
           <div className="flex justify-center sm:justify-start">
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/60 bg-accent/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+            <span className="inline-flex items-center gap-2 rounded-full border border-accent/60 bg-accent/15 px-3 py-1 text-[13px] font-bold uppercase tracking-[0.12em] text-primary">
               <Headphones size={15} aria-hidden="true" />
               New Audio Series
             </span>

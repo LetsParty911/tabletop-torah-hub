@@ -1052,7 +1052,7 @@ function Index() {
               yomKippur={isCurrentYomKippur}
               countPossible={!isFallback && !isYomTovCollection && !!readingDate && !!currentParshaKey}
             />
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
+            <p className="font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
             <h1 className="mt-1 text-balance font-serif text-xl font-bold leading-tight text-primary sm:text-3xl">
@@ -1117,7 +1117,7 @@ function Index() {
             {featuredPick && (
               <article aria-label="This week's one-page pick" className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent/40 bg-background px-3 py-1.5 text-left sm:mt-2 sm:py-2">
                 <div className="min-w-0 flex-1 basis-32">
-                  <p className="font-sans text-[11px] font-bold uppercase tracking-wide text-accent-readable">This week’s one-page pick</p>
+                  <p className="font-sans text-[13px] font-bold uppercase tracking-wide text-accent-readable">This week’s one-page pick</p>
                   <h3 className="mt-0.5 break-words font-serif text-base font-bold leading-snug text-primary">{displayTitle(featuredPick)}</h3>
                 </div>
                   <a
@@ -1216,7 +1216,7 @@ function Index() {
                     <Button type="button" variant="ghost" aria-pressed={favoritesOnly} onClick={browseFavorites}
                       className={`min-h-11 gap-1 rounded-lg border px-3 text-xs font-semibold ${publicFilterTone(favoritesOnly)}`}>
                       <Heart className="h-4 w-4 shrink-0" aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} /> My Favorites {favoriteIds.length > 0 && <span className="tabular-nums">({favoriteAvailableCount})</span>}
-                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
+                      {showPersonalizationNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary">New</span>}
                     </Button>
                   )}
               </>
@@ -1244,7 +1244,7 @@ function Index() {
         {showPersonalizationNew && !personalizationDismissed && resources.length > 0 && (hasSavableSeries || favoriteIds.length > 0) && (
           <section aria-labelledby="personalization-announcement-heading" className="relative rounded-xl border border-accent/40 bg-card px-4 py-3 sm:px-5">
             <button type="button" aria-label="Dismiss new features announcement" onClick={dismissPersonalization} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2"><span aria-hidden="true" className="text-xl">×</span></button>
-            <p className="text-center text-[11px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
+            <p className="text-center text-[13px] font-bold uppercase tracking-wide text-accent-readable">New features</p>
             <h2 id="personalization-announcement-heading" className="px-8 text-center font-serif text-lg font-bold text-primary sm:text-xl">Make Our Table Your Table</h2>
             <div className="mx-auto mt-2 grid max-w-md gap-2">
               {(hasSavableSeries || favoriteIds.length > 0) && <div className="rounded-lg border border-accent/30 px-3 py-2">
@@ -1501,7 +1501,7 @@ function Index() {
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
                     {publicationOptions.length > 0 && (
                       <div>
-                        <label htmlFor="weekly-publication-filter" className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By publication</label>
+                        <label htmlFor="weekly-publication-filter" className="block text-left text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By publication</label>
                         <select
                           id="weekly-publication-filter"
                           value={publicationFilter}
@@ -1522,7 +1522,7 @@ function Index() {
 
                     {contentTypeHasChoice && (
                       <div>
-                        <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By content type</span>
+                        <span className="block text-left text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By content type</span>
                         <div className="mt-1.5 flex flex-wrap justify-start gap-2">
                           {[
                             { key: "All", label: "All types", count: contentTypeScoped.length },
@@ -1624,7 +1624,7 @@ function Index() {
                           {(() => {
                             const summary = homepageCardDescription(r);
                             return summary ? (
-                              <p className={listView ? "mt-1 hidden break-words text-sm leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:line-clamp-3 duo:text-sm duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
+                              <p className={listView ? "mt-1 hidden break-words text-base leading-snug text-muted-foreground sm:line-clamp-1" : "mt-1 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground duo:line-clamp-3 duo:leading-snug sm:mt-2 sm:line-clamp-none"}>{summary}</p>
                             ) : null;
                           })()}
                         </div>
@@ -1838,7 +1838,7 @@ function Index() {
           >
             <div className="flex items-center justify-center gap-3 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-12 bg-accent/60" />
-              <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.3em]" dir="ltr">Dedication</span>
+              <span className="font-sans text-[13px] sm:text-xs uppercase tracking-[0.3em]" dir="ltr">Dedication</span>
               <span aria-hidden className="h-px w-8 sm:w-12 bg-accent/60" />
             </div>
             <h2 dir="rtl" lang="he" className="mt-5 font-serif font-semibold text-primary" style={{ fontSize: "1.25rem", letterSpacing: "0.04em" }}>

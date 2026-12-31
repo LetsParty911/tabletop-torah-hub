@@ -8,6 +8,13 @@
    From 430px: at 390px the "+ Shabbos Table" label overflowed its pill. */
 @custom-variant duo (@media (min-width: 430px) and (max-width: 639.98px));
 
+/* P26 font floor: the smallest utility (text-xs) is 13px, not 12px, so labels,
+   date lines and eyebrows stay readable for older readers. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
