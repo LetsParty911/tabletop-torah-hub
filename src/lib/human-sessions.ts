@@ -121,6 +121,8 @@ export type SessionAgg = {
   tencentAsn: boolean;
   networkAddresses: Set<string>;
   servedDownload: boolean;
+  /** Recorded route outcome, not proof of delivery or human interaction. */
+  routeEvidence?: boolean;
 };
 
 // Deliberate client actions. Passive viewer loads and server-side redirects are
@@ -201,6 +203,7 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         tencentAsn: false,
         networkAddresses: new Set<string>(),
         servedDownload: false,
+        routeEvidence: false,
       };
       sessions.set(sid, session);
     }
@@ -210,6 +213,9 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     const address = row.ip_address?.trim().toLowerCase().replace(/^::ffff:/, "").replace(/\/(32|128)$/, "");
     if (address) session.networkAddresses.add(address);
     if (row.event_name === "download_served") session.servedDownload = true;
+    // Match SQL jsonb scalar equality: arrays, objects, booleans and other strings are not a route outcome.
+    const routeStatus = (row.metadata as Record<string, unknown> | null)?.http_status;
+    if (row.event_name === "download_served" || (row.event_name === "pdf_route_result" && (routeStatus === 302 || routeStatus === "302"))) session.routeEvidence = true;
     session.events += count;
     if (!session.visitorId && vid) session.visitorId = vid;
     if (session.source === "Direct" && row.source_group?.trim()) session.source = row.source_group.trim();
@@ -428,7 +434,13 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       session.humanSignal && !session.meaningfulIntent && !session.servedDownload &&
       session.heartbeats === 0 && durationMs <= 250;
     if (rapidPassiveStart || rotatingTencent) ruleFlagged.add(session.id);
+    // R5.1 narrow reconciliation: preserve the live rotating Tencent safeguard.
+    // An intent-only short visit is uncertain, not blocked and not proven automated.
+    const rapidUncorroboratedIntent = session.meaningfulIntent && !session.humanSignal &&
+      session.heartbeats === 0 && session.scrollSignals === 0 && session.pageviews <= 1 &&
+      durationMs < 3500 && !session.routeEvidence;
     const label = classifySession({
+      rapidUncorroboratedIntent,
       rapidPassiveStart,
       rotatingTencent,
       internal: session.internalTestTraffic,
