@@ -37,6 +37,8 @@ export type ConfidenceInput = {
   rotatingTencent?: boolean;
   /** At least 20 publication clicks within five seconds without human signal or heartbeat. */
   rapidPublicationBurst?: boolean;
+  /** Rapid single-page intent, without corroborating activity or recorded route outcome. */
+  rapidUncorroboratedIntent?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
   corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
@@ -239,7 +241,7 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
  * 2. the owner's excluded network location is set aside;
  * 3. a narrowly observed email-scanner origin cannot qualify from simulated
  *    clicks or scrolling (passive = suspected, interactive = uncertain);
- * 4. an impossible Open PDF or rapid publication-click burst is uncertain;
+ * 4. an impossible Open PDF or rapid publication-click burst, or uncorroborated short intent, is uncertain;
  * 5. deliberate actions protect other sessions, including cloud networks;
  * 6. on known cloud/security infrastructure without a deliberate action, a
  *    corroborated mobile privacy-relay reader is likely human; automation
@@ -257,7 +259,7 @@ export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.suspectedEmailScanner)
     return input.meaningfulIntent || input.humanSignal ? "uncertain" : "suspected_automation";
 
-  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst) return "uncertain";
+  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst || input.rapidUncorroboratedIntent) return "uncertain";
 
   if (input.meaningfulIntent) return input.humanSignal ? "high_confidence_human" : "likely_human";
 
