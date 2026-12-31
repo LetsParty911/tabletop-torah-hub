@@ -29,8 +29,8 @@ describe("Ready in Minutes", () => {
       expect.stringContaining("Stories for the Table"),
       expect.stringContaining("Ramban Pearls"),
     ]);
-    expect(within(list).getByRole("link", { name: "Discuss: Parsha Questions & Answers, 2 pages" })).toBeTruthy();
-    expect(within(list).getByRole("link", { name: "Learn: Parsha Pearls from the Ramban, 1 page" })).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Discuss: Parsha Q&A — Parsha Questions & Answers, 2 pages" })).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Learn: Ramban Pearls — Parsha Pearls from the Ramban, 1 page" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Print this week's selection \(6 pages\)/ })).toBeTruthy();
     expect(screen.getByText("One PDF, ready to print. Free, no account.")).toBeTruthy();
   });
