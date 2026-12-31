@@ -13,7 +13,7 @@ describe("announcement banner display", () => {
     expect(resolveAnnouncementDisplay(null)).toBeNull();
   });
   it("shows the saved text exactly (trimmed) with no link", () => {
-    expect(resolveAnnouncementDisplay({ ...base, text: "  Hello  " })).toEqual({ text: "Hello", linkUrl: null, linkLabel: null, isExternal: false });
+    expect(resolveAnnouncementDisplay({ ...base, text: "  Hello  " })).toEqual({ text: "Hello", linkUrl: null, linkLabel: null, isExternal: false, shortcut: false });
   });
   it("normalizes the former series name in public text without changing the saved URL", () => {
     const saved = { ...base, text: "Read The Parsha in Pictures", linkLabel: "The Parsha in Pictures", linkUrl: "/publication/parsha-in-pictures" };
@@ -26,5 +26,16 @@ describe("announcement banner display", () => {
   });
   it("adds Subscribe link only for email/subscribe text without a saved link", () => {
     expect(resolveAnnouncementDisplay({ ...base, text: "Get the weekly email" })).toMatchObject({ linkUrl: "#weekly-email-signup", linkLabel: "Subscribe", isExternal: false });
+  });
+});
+
+describe("P26 packet shortcut", () => {
+  it("shows the print-your-picks promo as a plain shortcut without NEW", () => {
+    const d = resolveAnnouncementDisplay({ enabled: true, text: "NEW: Print your picks as one PDF", linkUrl: "/#my-table", linkLabel: "Open" });
+    expect(d).toMatchObject({ shortcut: true, text: "Print your picks as one PDF", linkUrl: "/#my-table", linkLabel: "Open" });
+  });
+  it("leaves other announcements as they are", () => {
+    const d = resolveAnnouncementDisplay({ enabled: true, text: "NEW: Stories series this week", linkUrl: null, linkLabel: null });
+    expect(d).toMatchObject({ shortcut: false, text: "NEW: Stories series this week" });
   });
 });

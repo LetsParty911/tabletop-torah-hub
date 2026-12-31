@@ -173,6 +173,7 @@ export function OriginalBundleChooser({
                 <p className="mb-2 text-center text-sm font-medium text-muted-foreground" aria-live="polite">
                   {preparation.status === "preparing" ? preparation.progress : availability}
                 </p>
+                {preparation.status === "preparing" && <p data-packet-wait="" className="-mt-1 mb-2 text-center text-sm text-muted-foreground">Putting your pages together, a few seconds.</p>}
                 {preparation.status === "ready" && preparation.url ? (
                   <>
                     <a

@@ -1052,6 +1052,16 @@ function Index() {
               yomKippur={isCurrentYomKippur}
               countPossible={!isFallback && !isYomTovCollection && !!readingDate && !!currentParshaKey}
             />
+            {resources.length > 0 && (
+              // Phones: a plain jump past the welcome and picks, straight to the list.
+              <a href="#this-weeks-collection" data-phone-collection-jump="" onClick={event => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                browseAllSelections();
+              }} className="mx-auto inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:hidden">
+                Jump to this week's collection <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </a>
+            )}
             <p className="font-sans text-[13px] font-semibold uppercase tracking-[0.16em] text-accent-readable sm:text-xs">
               {hasAvailableFallback ? "Latest Available Collection" : isCurrentYomKippur ? "Yom Kippur Resources" : resources.length === 0 ? "Upcoming Parsha" : "This Week's Parsha"}
             </p>
@@ -1363,8 +1373,10 @@ function Index() {
                   <div role="group" aria-label="Publication layout" className="ml-auto inline-flex shrink-0 sm:ml-0 rounded-full border border-accent/50 bg-background">
                     {([["card", "Card view", LayoutGrid], ["list", "List view", List]] as const).map(([view, label, Icon]) => (
                       <button key={view} type="button" aria-pressed={preferences.view === view} aria-label={label} title={label} onClick={() => chooseView(view)}
-                        className={`grid h-11 w-11 place-items-center rounded-full ${preferences.view === view ? "bg-primary text-primary-foreground" : "text-primary hover:bg-accent/10"}`}>
+                        className={`inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${preferences.view === view ? "bg-primary text-primary-foreground" : "text-primary hover:bg-accent/10"}`}>
                         <Icon className="h-4 w-4" aria-hidden="true" />
+                        {/* Visible words make the compact list easy to find; the name stays "Card view" / "List view". */}
+                        <span>{view === "card" ? "Card" : "List"}</span>
                       </button>
                     ))}
                   </div>

@@ -1,4 +1,4 @@
-import { Megaphone } from "lucide-react";
+import { Megaphone, Printer } from "lucide-react";
 import type { AnnouncementBanner as Banner } from "@/integrations/supabase/api.functions";
 import { resolveAnnouncementDisplay } from "@/lib/announcement-display";
 
@@ -6,6 +6,24 @@ export function AnnouncementBanner({ initialBanner }: { initialBanner: Banner })
   // The admin-saved setting is authoritative; hidden when off or empty.
   const d = resolveAnnouncementDisplay(initialBanner);
   if (!d) return null;
+
+  if (d.shortcut) {
+    // P26: the packet promo is a plain, persistent shortcut, not a navy "NEW" banner.
+    const body = <>
+      <Printer className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+      <span className="min-w-0 text-sm font-medium text-foreground">{d.text}</span>
+      {d.linkUrl && d.linkLabel && <span className="shrink-0 text-sm font-semibold text-accent underline underline-offset-2">{d.linkLabel}</span>}
+    </>;
+    const row = "mx-auto flex min-h-11 max-w-5xl flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 py-1.5 text-center";
+    return (
+      <div data-announcement-shortcut="" className="border-b border-accent/30 bg-card/60">
+        {d.linkUrl && d.linkLabel ? (
+          <a href={d.linkUrl} target={d.isExternal ? "_blank" : undefined} rel={d.isExternal ? "noopener noreferrer" : undefined}
+            className={`${row} hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary`}>{body}</a>
+        ) : <div className={row}>{body}</div>}
+      </div>
+    );
+  }
 
   const text = (
     <p className="truncate text-[13px] font-semibold leading-snug tracking-wide text-primary-foreground sm:text-base sm:leading-normal">

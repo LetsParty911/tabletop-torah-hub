@@ -299,6 +299,8 @@ function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: {
     <div className="space-y-2">
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       {progress && <p role="status" className="break-words text-sm">{progress}</p>}
+      {/* Not a live region: the status above already announces each step. */}
+      {progress && <p data-packet-wait="" className="text-sm text-muted-foreground">Putting your pages together, a few seconds.</p>}
       <button type="button" className={primary} disabled={!!progress} onClick={prepare}><Printer aria-hidden="true" className="h-4 w-4" />{progress ? "Preparing…" : "Prepare PDF to print"}</button>
     </div>
   );
