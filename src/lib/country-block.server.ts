@@ -9,13 +9,15 @@
 // before auth, geolocation, VPN lookups, analytics or any database writes.
 const DENIED_ABUSE_IPS: ReadonlySet<string> = new Set(["47.253.4.207", "47.253.152.120", "140.143.132.23", "180.153.197.207", "222.141.5.6", "222.141.5.10", "222.141.5.63", "222.141.5.74", "1.92.199.47", "222.141.5.32", "222.141.5.56", "222.141.5.54", "222.141.5.64", "222.141.5.25", "222.141.5.61"]);
 
-// Owner-authorized 24-hour exact-IP denial for the observed rotating Tencent
+// Owner-authorized temporary exact-IP denial (24-hour extension approved Dec 31) for the observed rotating Tencent
 // crawler addresses. No ASN, prefix, country or provider-wide blocking.
-// Automatically expires without another deployment (2026-12-31 6:25 PM ET).
-const TEMPORARY_ABUSE_DENIAL_EXPIRES_AT = Date.parse("2026-12-31T23:25:00Z");
+// Automatically expires without another deployment (2027-01-01 6:25 PM ET).
+const TEMPORARY_ABUSE_DENIAL_EXPIRES_AT = Date.parse("2027-01-01T23:25:00Z");
 const TEMPORARY_ABUSE_IPS: ReadonlySet<string> = new Set([
   "161.120.182.163",
   "161.120.184.251",
+  "43.172.194.134",
+  "43.172.195.66",
   "43.172.194.214",
   "43.172.194.248",
   "43.172.195.232",

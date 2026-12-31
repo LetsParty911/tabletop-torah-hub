@@ -72,8 +72,9 @@ describe("Darka Agent's own server address (P21)", () => {
     expect(classifySessions(rows).sessions.get("both")?.internalOrigin).toBe("owner_device");
   });
 
-  it("loaders read the address, the newcomer card's database grouping is unchanged", () => {
+  it("loaders read the address, the newcomer card preserves the address and ASN", () => {
     expect(CLASSIFIER_COLUMNS).toContain("ip_address");
-    expect(COMBINE_ON).not.toContain("ip_address");
+    expect(COMBINE_ON).toContain("ip_address");
+    expect(COMBINE_ON).toContain("asn");
   });
 });
