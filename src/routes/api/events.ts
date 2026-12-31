@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { canonicalCalendarMetadata } from "@/lib/calendar-tracking";
+import { sanitizeCtaImpression } from "@/lib/cta-impression-contract";
 import { canonicalInstallMetadata } from "@/lib/pwa-install-controller";
 import { storeEventRows } from "@/lib/analytics-store.server";
 import { isShulPosterSource } from "@/lib/source-group";
@@ -70,6 +71,7 @@ export const ALLOWED_EVENTS = new Set([
   "contact_failure",
   "app_install",
   "calendar_reminder",
+  "cta_impression",
   "song_impression",
   "song_page_view",
   "song_select",
@@ -228,6 +230,13 @@ export const Route = createFileRoute("/api/events")({
 
             if (eventName === "calendar_reminder") {
               const sanitized = canonicalCalendarMetadata(metadata);
+              if (!sanitized) continue;
+              metadata = sanitized;
+            }
+
+            // P23: feature + placement only; anything else is dropped, never stored.
+            if (eventName === "cta_impression") {
+              const sanitized = sanitizeCtaImpression(metadata);
               if (!sanitized) continue;
               metadata = sanitized;
             }

@@ -1,5 +1,6 @@
 import { trackFp } from "@/lib/first-party-analytics";
 import { recordCalendarAction } from "@/lib/calendar-tracking";
+import { useCtaImpression } from "@/lib/cta-impression";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Mail, X } from "lucide-react";
 import {
@@ -94,6 +95,7 @@ export function WeeklyEngagementReminder({
     };
   }, [weekKey]);
 
+  const seen = useCtaImpression<HTMLAnchorElement>("calendar_reminder", "pdf_return", visible && Boolean(calendarHref));
   if (!visible) return null;
 
   return (
@@ -129,6 +131,7 @@ export function WeeklyEngagementReminder({
         </a>
         {calendarHref && (
           <a
+            ref={seen}
             href={calendarHref}
             download="tftt-weekly-collection.ics"
             onClick={() => recordCalendarAction(trackFp, { action: "provider_click", placement: "pdf_return", provider: "ics" })}

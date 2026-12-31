@@ -88,7 +88,11 @@ function icsTimestamp(date: Date): string {
 }
 
 const CALENDAR_TITLE = "Print Divrei Torah for Shabbos";
-const CALENDAR_DETAILS = "Check the website for this week's Divrei Torah: https://torahforthetable.com/";
+/** P23: the link inside new calendar events carries a source tag, so a visit that
+ * comes from the reminder can be counted. Events saved earlier keep the plain link. */
+export const CALENDAR_RETURN_URL =
+  "https://torahforthetable.com/?utm_source=calendar&utm_medium=reminder&utm_campaign=thursday_reminder";
+const CALENDAR_DETAILS = `Check the website for this week's Divrei Torah: ${CALENDAR_RETURN_URL}`;
 const CALENDAR_ZONE = "America/New_York";
 const WEEKLY_RULE = "FREQ=WEEKLY;BYDAY=TH";
 /** Owner decision (31 Dec 2026): Thursday 8:30 PM Eastern, half an hour after the 8 PM release. */
@@ -157,7 +161,7 @@ export function weeklyReminderCalendar(readingDate: string | null, now: number):
     `RRULE:${WEEKLY_RULE}`,
     `SUMMARY:${CALENDAR_TITLE}`,
     `DESCRIPTION:${CALENDAR_DETAILS}`,
-    "URL:https://torahforthetable.com/",
+    `URL:${CALENDAR_RETURN_URL}`,
     "TRANSP:TRANSPARENT",
     "BEGIN:VALARM",
     "ACTION:DISPLAY",

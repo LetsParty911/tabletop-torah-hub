@@ -1,5 +1,6 @@
 import { trackFp } from "@/lib/first-party-analytics";
 import { recordCalendarAction } from "@/lib/calendar-tracking";
+import { useCtaImpression } from "@/lib/cta-impression";
 import { CalendarPlus } from "lucide-react";
 import { WEEKLY_REMINDER_TEXT, weeklyReminderCalendar, weeklyReminderGoogleUrl } from "@/lib/weekly-reminder";
 
@@ -16,11 +17,17 @@ export function AddToCalendarButton({
 }) {
   const calendar = weeklyReminderCalendar(readingDate, now);
   const googleUrl = weeklyReminderGoogleUrl(readingDate, now);
+  const seen = useCtaImpression<HTMLElement>(
+    "calendar_reminder",
+    "homepage",
+    Boolean(calendar && googleUrl),
+  );
   if (!calendar || !googleUrl) return null;
 
   return (
     <details className="mx-auto mt-2 max-w-md text-center">
       <summary
+        ref={seen}
         onClick={(event) => {
           if (!(event.currentTarget.parentElement as HTMLDetailsElement | null)?.open)
             recordCalendarAction(trackFp, { action: "options_open", placement: "homepage" });
