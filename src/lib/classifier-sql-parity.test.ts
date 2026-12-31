@@ -92,7 +92,7 @@ describe("R5 view candidate uses the app's policy constants", () => {
   it("same rapid passive start rule as the app (and as the live view since 30 Dec), uncertain", () => {
     expect(appSource).toContain("durationMs <= 100");
     expect(candidate).toMatch(/a\.session_starts > 0 AND a\.source = 'Direct' AND a\.device = 'desktop' AND a\.pageviews = 1 AND a\.human_signals > 0\s+AND NOT a\.intent AND a\.heartbeats = 0 AND a\.duration_ms <= 100 AS rapid_passive_start/);
-    expect(candidate).toContain("WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst THEN 'uncertain'");
+    expect(candidate).toContain("WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst OR p.rapid_uncorroborated_intent THEN 'uncertain'");
   });
   it("applies only on top of the live definition the rollback restores", () => {
     const pre = candidate.indexOf("3179574dc55e6a045c475db7f33f14ea");
@@ -255,5 +255,20 @@ describe("Quality report hides the same test sessions as the app", () => {
     expect(r.confidence.get("qa-net")).toBe("internal_test");
     expect(r.confidence.get("497fe6bd-d9d4-495c-a9a9-a0da36c012f0")).toBe("internal_test");
     expect(r.confidence.get("real")).not.toBe("internal_test");
+  });
+});
+
+
+describe("R5.1 rapid uncorroborated intent", () => {
+  it("short single-page download without server outcome is uncertain independent of geography", () => {
+    for (const geo of [BEIJING, SHANGHAI, MIAMI, {country:"US",city:"Brooklyn"}]) {
+      const r = classifySessions([ev("x", "page_view", 0, geo), ev("x", "download", 2500, geo)]);
+      expect(r.confidence.get("x")).toBe("uncertain");
+    }
+  });
+  it("keeps a corroborated quick route or a human signal eligible", () => {
+    const r = classifySessions([ev("x","page_view",0),ev("x","publication_click",100),ev("x","pdf_route_result",300,{metadata:{http_status:302}}),ev("y","page_view",0),ev("y","human_signal",100),ev("y","download",200)]);
+    expect(r.humanIds.has("x")).toBe(true);
+    expect(r.humanIds.has("y")).toBe(true);
   });
 });

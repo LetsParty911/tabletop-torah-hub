@@ -1,3 +1,5 @@
+-- R5.1 CANDIDATE: rapid uncorroborated short intent remains uncertain.
+-- Historical replay figures below describe R5 baseline, not the R5.1 extension.
 -- R5 CANDIDATE (P16, 2026-12-30; rebased 2026-12-31 on live md5 3179574d). NOT EXECUTED. Requires Daniel's explicit approval
 -- and an independent review before it is run anywhere but an isolated database.
 --
@@ -90,6 +92,7 @@ WITH s AS (
             count(*) FILTER (WHERE ev.event_name = 'session_start') AS session_starts,
             count(*) FILTER (WHERE ev.event_name = 'scroll_depth') AS scrolls,
             COALESCE(bool_or(ev.event_name = ANY (ARRAY['download', 'publication_click', 'filter_change', 'search', 'share_click', 'signup', 'print_click', 'chooser_select', 'recommendation_click', 'my_table_add', 'my_table_remove', 'my_table_open'])), false) AS intent,
+            count(*) FILTER (WHERE ev.event_name = 'download_served' OR (ev.event_name = 'pdf_route_result' AND ev.metadata ->> 'http_status' = '302')) AS route_evidence,
             COALESCE(bool_or(COALESCE(ev.is_internal, false) OR ev.org = ANY (ARRAY['lovable infra', 'lovable sandbox'])
                OR ev.sid = ANY (ARRAY['497fe6bd-d9d4-495c-a9a9-a0da36c012f0', '08010a70-0f60-4321-816e-b5053a84e23c', '7ab3d940-ee5a-444e-9431-e3e1a5aea619'])
                OR ev.ip = ANY (ARRAY['45.63.18.99'])
@@ -140,6 +143,7 @@ WITH s AS (
             COALESCE(m.max_valid_clicks, 0) >= 20 AND a.duration_ms <= 5000 AND a.human_signals = 0 AND a.heartbeats = 0 AS rapid_publication_burst,
             a.session_starts > 0 AND a.source = 'Direct' AND a.device = 'desktop' AND a.pageviews = 1 AND a.human_signals > 0
               AND NOT a.intent AND a.heartbeats = 0 AND a.duration_ms <= 100 AS rapid_passive_start,
+            a.intent AND a.human_signals = 0 AND a.heartbeats = 0 AND a.scrolls = 0 AND a.pageviews <= 1 AND a.duration_ms < 3500 AND a.route_evidence = 0 AS rapid_uncorroborated_intent,
             NOT a.intent AND a.human_signals = 0 AND a.source = 'Direct' AND a.device = 'desktop' AND (
                  (a.duration_ms <= 60000 AND a.heartbeats >= 10)
               OR (a.duration_ms <= 2000 AND a.pageviews <= 1 AND COALESCE(o.n, 0) >= 8)
@@ -156,7 +160,7 @@ WITH s AS (
                     WHEN p.internal THEN 'internal_test'
                     WHEN p.owner_excluded THEN 'suspected_automation'
                     WHEN p.scanner THEN CASE WHEN p.intent OR p.human_signals > 0 THEN 'uncertain' ELSE 'suspected_automation' END
-                    WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst THEN 'uncertain'
+                    WHEN p.open_pdf_burst OR p.rapid_passive_start OR p.rapid_publication_burst OR p.rapid_uncorroborated_intent THEN 'uncertain'
                     WHEN p.intent THEN CASE WHEN p.human_signals > 0 THEN 'high_confidence_human' ELSE 'likely_human' END
                     WHEN p.cloud AND p.relay THEN 'likely_human'
                     WHEN p.cloud AND (p.passive_automation OR (p.human_signals = 0 AND p.pageviews <= 1 AND p.impressions = 0 AND p.duration_ms < 30000)) THEN 'suspected_automation'

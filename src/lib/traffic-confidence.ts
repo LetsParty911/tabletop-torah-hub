@@ -35,6 +35,8 @@ export type ConfidenceInput = {
   rapidPassiveStart?: boolean;
   /** At least 20 publication clicks within five seconds without human signal or heartbeat. */
   rapidPublicationBurst?: boolean;
+  /** Short one-page intent lacking independent activity or successful route evidence. */
+  rapidUncorroboratedIntent?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
   corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
@@ -255,7 +257,7 @@ export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.suspectedEmailScanner)
     return input.meaningfulIntent || input.humanSignal ? "uncertain" : "suspected_automation";
 
-  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst) return "uncertain";
+  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst || input.rapidUncorroboratedIntent) return "uncertain";
 
   if (input.meaningfulIntent) return input.humanSignal ? "high_confidence_human" : "likely_human";
 

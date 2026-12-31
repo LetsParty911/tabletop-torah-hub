@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AG_REDIRECT_TARGET } from "@/lib/antwerp-redirects";
 
-/** /ag — Antwerp Glaskopf campaign referral. */
+/** /ag — Antwerp Groskopf campaign referral. */
 export const Route = createFileRoute("/ag")({
   server: {
     handlers: {
@@ -8,7 +9,7 @@ export const Route = createFileRoute("/ag")({
         new Response(null, {
           status: 302,
           headers: {
-            Location: "https://torahforthetable.com/?utm_source=antwerp_glaskopf&utm_medium=referral&utm_campaign=antwerp_launch_5787",
+            Location: AG_REDIRECT_TARGET,
             "Cache-Control": "no-store",
             "X-Robots-Tag": "noindex",
           },

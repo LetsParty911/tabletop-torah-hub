@@ -23,3 +23,12 @@ export function correlatedPdfHref(href: string, origin: string, action: string, 
     return url.pathname + url.search + url.hash;
   } catch { return null; }
 }
+
+/** Diagnostic only; never expose the cookie or change delivery/correlation authorization. */
+export function pdfCorrelationState(action: string | null, visitor: string, cookieHeader: string): "untagged" | "cookie_match" | "cookie_unavailable" {
+  if (!action) return "untagged";
+  try {
+    const raw = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("tftt_vid="));
+    return raw && visitor && decodeURIComponent(raw.slice("tftt_vid=".length)) === visitor ? "cookie_match" : "cookie_unavailable";
+  } catch { return "cookie_unavailable"; }
+}

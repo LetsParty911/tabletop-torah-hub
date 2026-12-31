@@ -107,6 +107,7 @@ export type SessionAgg = {
   sessionStarted?: boolean;
   meaningfulIntent: boolean;
   scrollSignals: number;
+  routeEvidence: boolean;
   /** Open PDF taps: first time seen per visitor and validated action ID. */
   openPdfTaps: Map<string, Map<string, number>>;
   /** At least one event came from the owner's excluded network location. */
@@ -187,6 +188,7 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         humanSignal: false,
         meaningfulIntent: false,
         scrollSignals: 0,
+        routeEvidence: false,
         openPdfTaps: new Map(),
         ownerExcludedNetwork: false,
         internalTestTraffic: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
@@ -251,6 +253,7 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     if (name === "session_start") session.sessionStarted = true;
     if (name === "human_signal") session.humanSignal = true;
     if (name === "scroll_depth") session.scrollSignals += count;
+    if (name === "download_served" || (name === "pdf_route_result" && String((row.metadata as Record<string, unknown> | null)?.http_status) === "302")) session.routeEvidence = true;
     if (
       !session.ownerExcludedNetwork &&
       isOwnerExcludedNetwork({ city: row.city, region: row.region, country: row.country, organization: row.as_organization })
@@ -410,7 +413,14 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       session.device === "desktop" && session.pageviews === 1 && session.humanSignal &&
       !session.meaningfulIntent && session.heartbeats === 0 && durationMs <= 100;
     if (rapidPassiveStart) ruleFlagged.add(session.id);
+    // Very short, single-page intent with no independent activity or server route evidence.
+    // Uncertain, not automated; reassess as additional events arrive.
+    const rapidUncorroboratedIntent = session.meaningfulIntent && !session.humanSignal &&
+      session.heartbeats === 0 && session.scrollSignals === 0 && session.pageviews <= 1 &&
+      durationMs < 3500 && !session.routeEvidence;
+    if (rapidUncorroboratedIntent) ruleFlagged.add(session.id);
     const label = classifySession({
+      rapidUncorroboratedIntent,
       rapidPassiveStart,
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),

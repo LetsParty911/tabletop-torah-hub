@@ -3,7 +3,7 @@ import { pdfActionLabel } from "@/lib/pdf-action-label";
 import { getSessionId, getVisitorId, trackFp } from "@/lib/first-party-analytics";
 import { pdfActionHrefs } from "@/lib/collection-status";
 import { pdfLinkHandlers } from "@/lib/pdf-link-handlers";
-import { correlatedPdfHref, createPdfActionId } from "@/lib/pdf-action-correlation";
+import { correlatedPdfHref, createPdfActionId, pdfCorrelationState } from "@/lib/pdf-action-correlation";
 
 type DownloadToPrintButtonProps = {
   href: string;
@@ -50,6 +50,7 @@ export function recordPdfAction(
   // Restore the original destination even if tracking cannot run on this click.
   event.currentTarget.href = destination;
   let action: string | null = null;
+  let correlationVisitor = "";
   let repeat = false;
   try {
     const link = event.currentTarget;
@@ -60,6 +61,7 @@ export function recordPdfAction(
     if (candidate) {
       // Visitor initialization must precede session creation on a fresh browser.
       const visitor = getVisitorId();
+      correlationVisitor = visitor;
       const session = getSessionId();
       const href = correlatedPdfHref(destination, window.location.origin, candidate, visitor, session);
       if (href) {
@@ -79,6 +81,9 @@ export function recordPdfAction(
     ...(card?.getAttribute("data-favorites-view") ? { favorites_view: true } : {}),
   };
 
+  let correlationState: ReturnType<typeof pdfCorrelationState> = action ? "cookie_unavailable" : "untagged";
+  try { correlationState = pdfCorrelationState(action, correlationVisitor, document.cookie); } catch { /* diagnostic only */ }
+  const correlation = actionType === "download" ? { correlation_state: correlationState } : {};
   try {
     trackFp(actionType === "download" ? "download" : "publication_click", {
       publication_id: publicationId ?? null,
@@ -88,8 +93,8 @@ export function recordPdfAction(
       parsha: parsha ?? null,
       jewish_year: jewishYear ?? null,
       metadata: action
-        ? { action: actionType, entry_point: entryPoint, action_id: action, ...favorites }
-        : { action: actionType, entry_point: entryPoint, ...favorites },
+        ? { action: actionType, entry_point: entryPoint, action_id: action, ...favorites, ...correlation }
+        : { action: actionType, entry_point: entryPoint, ...favorites, ...correlation },
     });
   } catch { /* Never block the PDF link. */ }
 }
