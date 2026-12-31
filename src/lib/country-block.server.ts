@@ -50,6 +50,8 @@ const TEMPORARY_ABUSE_IPS: ReadonlySet<string> = new Set([
 // the country-wide rule without altering any existing exact-IP denials.
 export const TEMPORARY_CN_BLOCK_ENABLED = true;
 
+const SINGLE_IP_CUTOFF = Date.parse("2027-01-01T12:22:01.422Z");
+
 export function checkCountryBlock(request: Request): Response | null {
   // This header is supplied by the Lovable/Cloudflare hosting edge in production.
   // Never use browser locale, a request body or a visitor-supplied forwarded IP.
@@ -58,7 +60,7 @@ export function checkCountryBlock(request: Request): Response | null {
   const ip = request.headers.get("cf-connecting-ip");
   const temporarilyDenied = ip !== null && Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT && TEMPORARY_ABUSE_IPS.has(ip);
   const exactIpDenied = ip !== null && DENIED_ABUSE_IPS.has(ip);
-  const cloudflareIpDenied = ip === "104.28.166.238" && Date.now() < Date.parse("2027-01-01T12:22:01.422Z");
+  const cloudflareIpDenied = ip === "104.28.166.238" && Date.now() < SINGLE_IP_CUTOFF;
   if (!cloudflareIpDenied && !countryDenied && !exactIpDenied && !temporarilyDenied) return null;
 
   const path = new URL(request.url).pathname;
@@ -91,4 +93,33 @@ export function checkCountryBlock(request: Request): Response | null {
       "X-Robots-Tag": "noindex, nofollow",
     },
   });
+}
+/** One bounded write per denied request. Never store query strings or credentials. */
+export async function auditIpDenial(request: Request, gate: "origin" | "geo" | "vpn") {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1000);
+  try {
+    const ip = gate === "origin" ? request.headers.get("cf-connecting-ip") :
+      (await import("./request-telemetry.server")).getRequestTelemetry(request).ipAddress;
+    if (!ip) return;
+    const rule = gate !== "origin" ? gate + "-denial" :
+      DENIED_ABUSE_IPS.has(ip) ? "exact-ip" :
+      (TEMPORARY_ABUSE_IPS.has(ip) && Date.now() < TEMPORARY_ABUSE_DENIAL_EXPIRES_AT) ||
+      (ip === "104.28.166.238" && Date.now() < SINGLE_IP_CUTOFF)
+        ? "temporary-ip" : "country-denial";
+    const { getSupabaseAdmin } = await import("@/integrations/supabase/ext.server");
+    const { error } = await getSupabaseAdmin().from("temporary_bot_block_events").insert({
+      ip_address: ip,
+      request_path: new URL(request.url).pathname.slice(0, 500),
+      http_method: /^[A-Za-z0-9_.-]{1,32}$/.test(request.method) ? request.method : "OTHER",
+      status_code: 403,
+      rule_key: rule,
+      edge_country: request.headers.get("cf-ipcountry")?.slice(0, 10) || null,
+    }).abortSignal(controller.signal);
+    if (error) console.error("[ip-audit] insert failed");
+  } catch {
+    console.error("[ip-audit] write unavailable");
+  } finally {
+    clearTimeout(timer);
+  }
 }
