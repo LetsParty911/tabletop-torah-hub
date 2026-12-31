@@ -161,6 +161,37 @@ describe("P23 Install App button", () => {
   });
 });
 
+describe("P23 launch that starts the visit", () => {
+  it("claims the launch for the visit it started, so the next page load skips it", () => {
+    standalone = true;
+    const sid = `s-${Math.random()}`;
+    mocks.session = null as unknown as string;
+    mocks.track.mockImplementation(() => {
+      mocks.session = sid;
+    });
+    const launches = () =>
+      mocks.track.mock.calls.filter(
+        (c) =>
+          c[0] === "app_install" &&
+          (c[1] as { metadata: { action: string } }).metadata.action === "opened_from_app",
+      ).length;
+    const first = render(
+      <InstallAppProvider enabled>
+        <InstallAppButton compact />
+      </InstallAppProvider>,
+    );
+    expect(launches()).toBe(1);
+    first.unmount();
+    render(
+      <InstallAppProvider enabled>
+        <InstallAppButton compact />
+      </InstallAppProvider>,
+    );
+    expect(launches()).toBe(1);
+    mocks.track.mockImplementation(() => undefined);
+  });
+});
+
 describe("P23 reminder bar after a PDF", () => {
   it("records a calendar impression for the bar's calendar link", () => {
     render(

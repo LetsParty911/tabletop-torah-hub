@@ -14,9 +14,8 @@ const Context = createContext<ReturnType<typeof createInstallController> | null>
  * labeled guest emission verification before release.
  */
 /** One launch per visit; storage failures fall back to the in-memory claim. */
-function claimLaunch(): boolean {
-  const sessionId = peekActiveSessionId();
-  if (!sessionId) return true; // trackFp starts the visit itself
+function claimLaunch(sessionId: string | null): boolean {
+  if (!sessionId) return true;
   let storage: Storage | null = null;
   try {
     storage = window.sessionStorage;
@@ -26,11 +25,19 @@ function claimLaunch(): boolean {
   return claimCtaImpression(sessionId, "install_app:launch", storage);
 }
 
+/** P23: a home-screen launch counts once per visit, not once per page load. */
+function sendLaunch(metadata: Record<string, unknown>) {
+  const before = peekActiveSessionId();
+  if (before && !claimLaunch(before)) return;
+  trackFp("app_install", { metadata });
+  // The launch started the visit itself: claim it now so later page loads skip it.
+  if (!before) claimLaunch(peekActiveSessionId());
+}
+
 export function InstallAppProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [controller] = useState(() =>
     createInstallController((metadata) => {
-      // P23: a home-screen launch counts once per visit, not once per page load.
-      if (metadata.action === "opened_from_app" && !claimLaunch()) return;
+      if (metadata.action === "opened_from_app") return sendLaunch(metadata);
       trackFp("app_install", { metadata });
     }),
   );
