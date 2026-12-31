@@ -8,6 +8,13 @@
    From 430px: at 390px the "+ Shabbos Table" label overflowed its pill. */
 @custom-variant duo (@media (min-width: 430px) and (max-width: 639.98px));
 
+/* P26 font floor: the smallest utility (text-xs) is 13px, not 12px, so labels,
+   date lines and eyebrows stay readable for older readers. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -248,6 +255,29 @@
 .hidden-gem-print h1, .hidden-gem-print h2, .hidden-gem-print .font-serif { letter-spacing: 0; }
 .gem-hebrew { unicode-bidi: isolate; }
 @page hidden-gem-letter { size: letter; margin: 0.55in; }
+/* P26 item 20: the parsha page prints in black on white with little ink:
+   no fills, shadows or site chrome, links as plain text. */
+@media print {
+  body:has(.parsha-print-page) { background: #fff; }
+  body:has(.parsha-print-page) > header,
+  body:has(.parsha-print-page) nav,
+  body:has(.parsha-print-page) #site-footer,
+  body:has(.parsha-print-page) [role="banner"],
+  .parsha-print-page button,
+  .parsha-print-page nav[aria-label="Adjacent parshiyos"] { display: none !important; }
+  .parsha-print-page,
+  .parsha-print-page * {
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    border-color: #999 !important;
+  }
+  .parsha-print-page a { text-decoration: none; }
+  .parsha-print-page img { max-height: 1.5in; }
+  .parsha-print-page h2, .parsha-print-page h3 { break-after: avoid; }
+  .parsha-print-page li, .parsha-print-page article { break-inside: avoid; }
+}
+
 @media print {
   body:has(.hidden-gem-page) { background: var(--background); padding: 0; }
   body:has(.hidden-gem-page) nav,
@@ -282,6 +312,23 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress-bar { animation: none; width: 100%; opacity: 0.7; }
+}
+
+/* P26 item 1 (WCAG 2.4.7): one clearly visible keyboard focus ring site-wide.
+   Unlayered on purpose, so it wins over the component "outline-none + 1px ring"
+   styles that hid focus on navy buttons and pills. Bronze ring (5.3:1 on parchment)
+   outside a thin white ring that shows on navy controls; light gold inside navy areas. */
+:root { --focus-ring: #856218; }
+.dark { --focus-ring: #e8c468; }
+:where(a, button, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+:where(.bg-primary, [class*="bg-[#09213c]"]) :where(a, button, summary, [role="button"]):focus-visible {
+  outline-color: #e8c468;
+  outline-offset: -4px;
+  box-shadow: none;
 }
 
 /* A visible keyboard focus outline on every control that sets none of its own. */

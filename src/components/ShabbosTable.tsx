@@ -214,22 +214,16 @@ export type Table = ReturnType<typeof useShabbosTable>;
 
 export function TableChoice({ table, id, title, className = "" }: { table: Table; id: string; title: string; className?: string }) {
   const selected = table.ids.includes(id);
-  // A short "Added" confirms the tap; the review bar below shows the running count.
-  const [justAdded, setJustAdded] = useState(false);
-  useEffect(() => {
-    if (!justAdded) return;
-    const t = setTimeout(() => setJustAdded(false), 1600);
-    return () => clearTimeout(t);
-  }, [justAdded]);
-  useEffect(() => { if (!selected) setJustAdded(false); }, [selected]);
+  // One wording everywhere: "Add to My Shabbos Table", then "✓ Added" for as long as
+  // it stays on the table. The accessible name stays the same (a toggle with aria-pressed).
   const Icon = selected ? Check : Plus;
   return (
-    <button type="button" aria-pressed={selected} aria-label={`My Shabbos Table: ${title}`}
+    <button type="button" aria-pressed={selected} aria-label={`Add to My Shabbos Table: ${title}`}
       title={selected ? "Remove from My Shabbos Table" : "Add to My Shabbos Table"}
-      onClick={() => { if (!selected) setJustAdded(true); table.toggle(id); }}
+      onClick={() => table.toggle(id)}
       className={`flex min-h-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-semibold leading-tight ${selected ? "border-primary bg-primary text-primary-foreground" : "border-accent/45 bg-background text-primary hover:bg-accent/10"} ${className}`}>
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      {justAdded && selected ? "Added" : "Shabbos Table"}
+      {selected ? "Added" : "Add to My Shabbos Table"}
     </button>
   );
 }
@@ -305,6 +299,8 @@ function PrintCopy({ items, edition, source, autoStart = false, onAutoStart }: {
     <div className="space-y-2">
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       {progress && <p role="status" className="break-words text-sm">{progress}</p>}
+      {/* Not a live region: the status above already announces each step. */}
+      {progress && <p data-packet-wait="" className="text-sm text-muted-foreground">Putting your pages together, a few seconds.</p>}
       <button type="button" className={primary} disabled={!!progress} onClick={prepare}><Printer aria-hidden="true" className="h-4 w-4" />{progress ? "Preparing…" : "Prepare PDF to print"}</button>
     </div>
   );
@@ -469,8 +465,8 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
-          <Printer className="h-4 w-4" aria-hidden="true" />My Shabbos Table{count > 0 && ` (${count})`}
-          {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none text-primary">New</span>}
+          <Printer className="h-4 w-4" aria-hidden="true" />Open My Shabbos Table{count > 0 && ` (${count})`}
+          {showNew && <span aria-hidden="true" className="rounded-full bg-gold-decorative px-1.5 py-0.5 text-[13px] font-bold uppercase leading-none text-primary">New</span>}
         </button>
       </DialogTrigger>
       <DialogContent className="z-[80] max-h-[90dvh] w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl p-5 text-left"
@@ -483,7 +479,7 @@ export function ShabbosTable({ table, edition, showNew = false }: { table: Table
         <DialogTitle className="pr-7 font-serif text-2xl text-primary">My Shabbos Table</DialogTitle>
         <DialogDescription>{edition} · {count ? summary : "Choose what to print together."}</DialogDescription>
         {table.damaged && <p role="status" className="text-sm">Part of your saved list couldn’t be read. A copy of it was kept on this device.</p>}
-        {!count ? <p>Tap “Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
+        {!count ? <p>Tap “Add to My Shabbos Table” on any publication below. Come back here to review your list and print it together.</p> : (
           <>
             <p className="text-sm text-muted-foreground">Your packet prints in this order. Use the arrows to rearrange it.</p>
             <ol aria-label="Packet order" className="max-h-[38dvh] divide-y overflow-y-auto border-y">

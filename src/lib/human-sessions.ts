@@ -34,6 +34,7 @@ export type SessionEventRow = {
   is_internal?: boolean | null;
   as_organization?: string | null;
   ip_address?: string | null;
+  asn?: number | null;
   city?: string | null;
   region?: string | null;
   country?: string | null;
@@ -55,7 +56,7 @@ export type SessionEventRow = {
 export const CLASSIFIER_COLUMNS = [
   "event_name", "occurred_at", "path", "visitor_id", "session_id", "device_type",
   "source_group", "referrer_host", "user_agent", "is_internal", "as_organization",
-  "city", "region", "country", "metadata", "ip_address",
+  "city", "region", "country", "metadata", "ip_address", "asn",
 ] as const;
 
 /** A select list holding every classifier column plus the report's own columns. */
@@ -116,6 +117,10 @@ export type SessionAgg = {
   /** Why the session is internal / test; null for every other session. */
   internalOrigin: InternalOrigin | null;
   asOrganization: string | null;
+  /** Reporting-only corroborating evidence for the observed rotating crawler. */
+  tencentAsn: boolean;
+  networkAddresses: Set<string>;
+  servedDownload: boolean;
 };
 
 // Deliberate client actions. Passive viewer loads and server-side redirects are
@@ -193,11 +198,18 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         markedInternal: KNOWN_OWNER_QA_SESSION_IDS.has(sid),
         internalOrigin: KNOWN_OWNER_QA_SESSION_IDS.has(sid) ? "owner_confirmed_qa" : null,
         asOrganization: null,
+        tencentAsn: false,
+        networkAddresses: new Set<string>(),
+        servedDownload: false,
       };
       sessions.set(sid, session);
     }
 
     const count = row.event_count ?? 1;
+    if (row.asn === 132203) session.tencentAsn = true;
+    const address = row.ip_address?.trim().toLowerCase().replace(/^::ffff:/, "").replace(/\/(32|128)$/, "");
+    if (address) session.networkAddresses.add(address);
+    if (row.event_name === "download_served") session.servedDownload = true;
     session.events += count;
     if (!session.visitorId && vid) session.visitorId = vid;
     if (session.source === "Direct" && row.source_group?.trim()) session.source = row.source_group.trim();
@@ -409,9 +421,16 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
     const rapidPassiveStart = session.sessionStarted === true && session.source === "Direct" &&
       session.device === "desktop" && session.pageviews === 1 && session.humanSignal &&
       !session.meaningfulIntent && session.heartbeats === 0 && durationMs <= 100;
-    if (rapidPassiveStart) ruleFlagged.add(session.id);
+    // Provider alone is never enough. A rapid passive desktop session must also
+    // rotate addresses and have no deliberate action, served download or heartbeat.
+    const rotatingTencent = session.tencentAsn && session.networkAddresses.size > 1 &&
+      session.source === "Direct" && session.device === "desktop" && session.pageviews === 1 &&
+      session.humanSignal && !session.meaningfulIntent && !session.servedDownload &&
+      session.heartbeats === 0 && durationMs <= 250;
+    if (rapidPassiveStart || rotatingTencent) ruleFlagged.add(session.id);
     const label = classifySession({
       rapidPassiveStart,
+      rotatingTencent,
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),
       infrastructureNetwork: isInfrastructureOrganization(session.asOrganization),

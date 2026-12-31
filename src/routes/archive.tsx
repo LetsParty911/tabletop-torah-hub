@@ -348,7 +348,7 @@ function ArchivePage() {
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-accent">
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
-              <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
+              <span className="font-sans text-[13px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
                 {isUpdating ? "Updating matches…" : `${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${archiveTotal} in the full library`}
               </span>
               <span aria-hidden className="h-px w-8 sm:w-16 bg-accent/60" />
@@ -387,9 +387,9 @@ function ArchivePage() {
         {(archiveTotal > 0 || hasActiveFilters) && (
           <section className="parchment-frame">
             <div className="parchment-panel">
-              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search catalogue titles, publications and descriptions. This search does not read PDF text.</p>
+              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Search titles and topics: finds titles, publication names and descriptions. It does not read the words inside PDFs; for that, use “Search the words inside PDFs” below the results.</p>
               <div className="sm:hidden">
-                <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search Divrei Torah</label>
+                <label htmlFor="archive-mobile-search" className="mb-1.5 block text-xs font-semibold text-primary">Search titles and topics</label>
                 <div className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input id="archive-mobile-search" type="search" value={queryDraft}
@@ -426,7 +426,7 @@ function ArchivePage() {
               )}
               <div id="archive-mobile-filter-options" className={`${mobileFiltersOpen ? "block" : "hidden"} sm:block`}>
               <div className="mb-4 flex flex-col items-center gap-2 border-b border-accent/20 pb-4">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <span className="text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Yamim Noraim
                 </span>
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -450,7 +450,7 @@ function ArchivePage() {
 
               <div className="grid gap-3 sm:gap-4 sm:grid-cols-[1fr_1fr_2fr] items-end">
                 <label className="block text-left">
-                  <span className="block font-sans text-[11px] uppercase tracking-[0.2em] text-accent mb-1.5">
+                  <span className="block font-sans text-[13px] uppercase tracking-[0.2em] text-accent mb-1.5">
                     Jewish Year
                   </span>
                   <select
@@ -467,7 +467,7 @@ function ArchivePage() {
                   </select>
                 </label>
                 <label className="block text-left">
-                  <span className="block font-sans text-[11px] uppercase tracking-[0.2em] text-accent mb-1.5">
+                  <span className="block font-sans text-[13px] uppercase tracking-[0.2em] text-accent mb-1.5">
                     Parshas
                   </span>
                   <select
@@ -484,8 +484,8 @@ function ArchivePage() {
                   </select>
                 </label>
                 <label className="hidden text-left sm:block">
-                  <span className="block font-sans text-[11px] uppercase tracking-[0.2em] text-accent mb-1.5">
-                    Search
+                  <span className="block font-sans text-[13px] uppercase tracking-[0.2em] text-accent mb-1.5">
+                    Search titles and topics
                   </span>
                   <div className="relative">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -501,7 +501,7 @@ function ArchivePage() {
               </div>
 
               <div className="mt-4 flex flex-col items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <span className="text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Filter by audience
                 </span>
                 <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-accent/40 bg-background/70 p-1 shadow-sm">
@@ -522,7 +522,7 @@ function ArchivePage() {
                         >
                           {audienceLabel(audience)}{" "}
                           <span
-                            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                            className={`rounded-full px-1.5 py-0.5 text-[13px] font-bold leading-none tabular-nums ${
                               PUBLIC_FILTER_COUNT_TONE(active)
                             }`}
                           >
@@ -536,7 +536,7 @@ function ArchivePage() {
               </div>
 
               <div className="mt-4 flex flex-col items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <span className="text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Filter by length
                 </span>
                 <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-accent/40 bg-background/70 p-1 shadow-sm">
@@ -566,7 +566,7 @@ function ArchivePage() {
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {typeOptions.length > 0 && (
                     <label className="block text-left">
-                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <span className="mb-1 block text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                         Content type
                       </span>
                       <select
@@ -585,7 +585,7 @@ function ArchivePage() {
                   )}
                   {publicationOptions.length > 0 && (
                     <label className="block text-left">
-                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <span className="mb-1 block text-[13px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                         Publication
                       </span>
                       <select
@@ -682,7 +682,7 @@ function ArchivePage() {
                 No matches for these filters.
               </p>
               <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-                Try clearing the search or choosing a different parsha or year. Catalogue search covers titles, publication names and available descriptions; it does not search inside PDFs.
+                Try clearing the search or choosing a different parsha or year. Title search covers titles, publication names and available descriptions; to search the words inside PDFs, use “Search the words inside PDFs” below.
               </p>
               <button type="button" onClick={clearFilters}
                 className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -753,7 +753,7 @@ function ArchivePage() {
                                     </h4>
 
                                     {r.badge && (
-                                      <span className="shrink-0 rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
+                                      <span className="shrink-0 rounded-full border border-accent bg-accent/20 px-2 py-0.5 text-[13px] sm:text-xs font-semibold uppercase tracking-wide text-primary">
                                         {r.badge}
                                       </span>
                                     )}

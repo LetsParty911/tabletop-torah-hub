@@ -1,4 +1,5 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
+import { canonicalParshaRouteSlug } from "@/lib/parsha-route-alias";
 import { readingSlug } from "@/lib/reading-page";
 import { fitPageTitle } from "@/lib/page-title";
 import { getReadingCollection } from "@/integrations/supabase/reading-pages.functions";
@@ -10,6 +11,10 @@ export const Route = createFileRoute("/parsha/$slug_/$year")({
   loader: async ({ params }) => {
     const year = Number(params.year);
     if (!Number.isInteger(year)) throw notFound();
+    const canonical = canonicalParshaRouteSlug(params.slug);
+    if (canonical) {
+      throw redirect({ to: "/parsha/$slug/$year", params: { slug: canonical, year: params.year }, statusCode: 301, replace: true });
+    }
     const result = await getReadingCollection({
       data: { kind: "parsha", slug: params.slug, year },
     });

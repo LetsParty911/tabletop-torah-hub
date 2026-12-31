@@ -71,11 +71,16 @@ const CALENDAR_TITLE = "Print Divrei Torah for Shabbos";
 const CALENDAR_DETAILS = "Check the website for this week's Divrei Torah: https://torahforthetable.com/";
 const CALENDAR_ZONE = "America/New_York";
 const WEEKLY_RULE = "FREQ=WEEKLY;BYDAY=TH";
+/** Owner decision (31 Dec 2026): Thursday 8:30 PM Eastern, half an hour after the 8 PM release. */
+const REMINDER_HOUR = 20;
+const REMINDER_MINUTE = 30;
+const REMINDER_START = "T203000";
+const REMINDER_END = "T204500";
+export const WEEKLY_REMINDER_TEXT = "A reminder every Thursday at 8:30 PM Eastern, after the weekly release.";
 
-/** The Eastern civil date of the next strictly future Thursday at 9 AM.
- * The release cutoff is 8 PM; using it for this reminder could select a past
- * 9 AM on the same Thursday. Keep the existing reading-date availability gate,
- * but calculate the calendar's date independently of the release schedule.
+/** The Eastern civil date of the next strictly future Thursday at 8:30 PM.
+ * Keep the existing reading-date availability gate, but calculate the
+ * calendar's date independently of the release schedule.
  */
 function nextReminderDay(readingDate: string | null, now: number): string | null {
   if (!readingDate || !Number.isFinite(new Date(`${readingDate}T12:00:00Z`).getTime())) return null;
@@ -84,15 +89,16 @@ function nextReminderDay(readingDate: string | null, now: number): string | null
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: CALENDAR_ZONE,
     year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", hourCycle: "h23",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(instant);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((entry) => entry.type === type)?.value);
   // UTC here is only a convenient container for Eastern civil date arithmetic.
-  // The event itself carries America/New_York and a local 09:00 start.
+  // The event itself carries America/New_York and a local 20:30 start.
   const civilDay = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
   let days = (4 - civilDay.getUTCDay() + 7) % 7;
-  if (days === 0 && part("hour") >= 9) days = 7;
+  const minutes = part("hour") * 60 + part("minute");
+  if (days === 0 && minutes >= REMINDER_HOUR * 60 + REMINDER_MINUTE) days = 7;
   civilDay.setUTCDate(civilDay.getUTCDate() + days);
   return civilDay.toISOString().slice(0, 10).replace(/-/g, "");
 }
@@ -126,8 +132,8 @@ export function weeklyReminderCalendar(readingDate: string | null, now: number):
     // A fixed UID lets calendar apps update the series instead of adding a second one.
     "UID:weekly-collection@torahforthetable.com",
     `DTSTAMP:${icsTimestamp(new Date(now))}`,
-    `DTSTART;TZID=${CALENDAR_ZONE}:${day}T090000`,
-    `DTEND;TZID=${CALENDAR_ZONE}:${day}T091500`,
+    `DTSTART;TZID=${CALENDAR_ZONE}:${day}${REMINDER_START}`,
+    `DTEND;TZID=${CALENDAR_ZONE}:${day}${REMINDER_END}`,
     `RRULE:${WEEKLY_RULE}`,
     `SUMMARY:${CALENDAR_TITLE}`,
     `DESCRIPTION:${CALENDAR_DETAILS}`,
@@ -152,7 +158,7 @@ export function weeklyReminderGoogleUrl(readingDate: string | null, now: number)
     action: "TEMPLATE",
     text: CALENDAR_TITLE,
     details: CALENDAR_DETAILS,
-    dates: `${day}T090000/${day}T091500`,
+    dates: `${day}${REMINDER_START}/${day}${REMINDER_END}`,
     ctz: CALENDAR_ZONE,
     recur: `RRULE:${WEEKLY_RULE}`,
   });

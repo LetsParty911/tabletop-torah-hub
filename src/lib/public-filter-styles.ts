@@ -16,7 +16,7 @@ export function publicFilterTone(active: boolean, variant: "pill" | "segmented" 
 /** Use the full-strength, theme-aware muted foreground for control outlines,
  * not the translucent decorative accent border. */
 export const PUBLIC_FILTER_FIELD_TONE =
-  "border-muted-foreground bg-background text-foreground focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "border-muted-foreground bg-background text-foreground placeholder:text-muted-foreground focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export const PUBLIC_FILTER_COUNT_TONE = (active: boolean) =>
   active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-accent/10 text-accent-readable";

@@ -1,4 +1,6 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { parshaSummaryFor, readingLine, specialLine } from "@/lib/parsha-summaries";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { canonicalParshaRouteSlug } from "@/lib/parsha-route-alias";
 import { ArrowLeft, FileText } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DownloadToPrintButton } from "@/components/DownloadToPrintButton";
@@ -25,6 +27,10 @@ function seferForParsha(parshaKey: string): string {
 
 export const Route = createFileRoute("/parsha/$slug")({
   loader: async ({ params }) => {
+    const canonical = canonicalParshaRouteSlug(params.slug);
+    if (canonical) {
+      throw redirect({ to: "/parsha/$slug", params: { slug: canonical }, statusCode: 301, replace: true });
+    }
     const page = await getParshaSeoPage({ data: { slug: params.slug } });
     if (!page) throw notFound();
     return page;
@@ -118,9 +124,12 @@ function PermanentParshaPage() {
   const nextParsha =
     currentIndex >= 0 && currentIndex < PARSHIYOS_54.length - 1 ? PARSHIYOS_54[currentIndex + 1] : null;
   const sefer = seferForParsha(page.parsha_key);
+  const summary = parshaSummaryFor(page.slug);
+  const latestYear = page.resources.reduce((y, r) => Math.max(y, r.jewish_year ?? 0), 0) || null;
+  const summarySpecial = summary ? specialLine(summary, latestYear) : null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="parsha-print-page min-h-screen bg-background">
       <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6 sm:py-6">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">
@@ -152,6 +161,13 @@ function PermanentParshaPage() {
           <p className="mx-auto mt-2 max-w-3xl text-base leading-relaxed text-muted-foreground">
             {page.total_count > 0 ? `${page.total_count} ${page.total_count === 1 ? "selection" : "selections"} for ${page.label}. Open a PDF to read or print, or browse collections by year below.` : vorts.length > 0 ? `Explore source-based Torah insights for ${page.label} below. Printable selections will be added as they are published.` : `Printable selections for ${page.label} will appear as they are published.`}
           </p>
+          {summary && (
+            <div className="mx-auto mt-4 max-w-3xl rounded-xl border border-accent/30 bg-card/60 px-4 py-3 text-left" data-parsha-summary="">
+              <p className="text-sm font-semibold leading-relaxed text-primary">{readingLine(summary)}</p>
+              {summarySpecial && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{summarySpecial}</p>}
+              <p className="mt-2 text-base leading-relaxed text-foreground">{summary.summary}</p>
+            </div>
+          )}
         </header>
 
         <section id="parsha-printables" className="mt-4 scroll-mt-24">

@@ -21,11 +21,11 @@ const WEEKS_SHOWN = 3;
 /** Events the card counts one at a time, so they are never combined. */
 export const NEVER_COMBINED = ["publication_click", "download"] as const;
 /** Columns that must all be equal for two events to be combined. */
-// ip_address stays out: the database card function groups on the columns
-// below, and one visit keeps one address, so combining does not change it.
+// Both IP and ASN must survive compaction: one observed crawler visit can rotate addresses.
+// The database card function must carry both; older payloads safely fall back to pages.
 export const COMBINE_ON = CLASSIFIER_COLUMNS.filter(
-  (column): column is Exclude<typeof column, "occurred_at" | "metadata" | "ip_address"> =>
-    column !== "occurred_at" && column !== "metadata" && column !== "ip_address",
+  (column): column is Exclude<typeof column, "occurred_at" | "metadata"> =>
+    column !== "occurred_at" && column !== "metadata",
 );
 
 type EventRow = SessionEventRow & { event_id?: string | null };

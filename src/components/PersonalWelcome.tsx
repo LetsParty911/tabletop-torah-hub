@@ -99,10 +99,10 @@ export function PersonalWelcome({ readingDate, readingKey, publishedIds, catalog
   const news = currentSignature && verifiedSignature === currentSignature ? newPublicationsLine(additions(previous, current)) : null;
   return (
     <div className="mx-auto mb-1 max-w-xl text-center print:hidden" role="region" aria-label="Welcome">
-      <p className="min-h-[1rem] text-[11px] font-medium leading-tight text-muted-foreground sm:text-xs">
+      <p className="min-h-[1rem] text-[13px] font-medium leading-tight text-muted-foreground">
         {clock?.label ?? "Torah For The Table"}
       </p>
-      <p className="mt-0.5 font-serif text-base font-bold leading-snug text-primary sm:text-lg">
+      <p className="mt-0.5 font-serif text-sm font-semibold leading-snug text-primary sm:text-base">
         {greeting(clock, returning)}
       </p>
       {holidayCollection && <p className="text-xs text-muted-foreground sm:text-sm">{yomKippur ? "Wishing you a meaningful Yom Kippur." : "Wishing you a meaningful Yom Tov."}</p>}

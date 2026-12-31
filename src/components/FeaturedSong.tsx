@@ -93,7 +93,7 @@ export function FeaturedSongBanner() {
     >
       <img src={FEATURED_SONG.squareCoverUrl} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-lg border border-[#c49a45]/60 object-cover" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-semibold uppercase tracking-widest text-[#e0bd72]">New song · {FEATURED_SONG.parsha}</span>
+        <span className="block text-[13px] font-semibold uppercase tracking-widest text-[#e0bd72]">New song · {FEATURED_SONG.parsha}</span>
         <span className="block font-serif text-lg font-bold leading-tight">{FEATURED_SONG.title}</span>
         <span className="block text-xs text-[#fdf9f3]/80">Listen or download free</span>
       </span>

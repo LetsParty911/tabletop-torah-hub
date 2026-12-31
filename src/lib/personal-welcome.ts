@@ -56,18 +56,32 @@ export function localClock(now: Date, reference: number | null): { day: number; 
   if (!Number.isFinite(now.getTime()) || reference === null || !Number.isFinite(reference) ||
       Math.abs(now.getTime() - reference) > RENDER_TIME_LIMIT_MS) return null;
   try {
-    return { day: now.getDay(), hour: now.getHours(),
-      label: now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +
-        " · " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) };
+    // One formatter, one instant: the weekday, the hour shown in the label and the
+    // greeting's hour all come from the same parts, so they can never disagree.
+    const parts = new Intl.DateTimeFormat("en-US", {
+      weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+    }).formatToParts(now);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+    const weekday = part("weekday");
+    const day = WEEKDAYS.indexOf(weekday);
+    const hour12 = Number(part("hour"));
+    const pm = part("dayPeriod").toUpperCase() === "PM";
+    if (day < 0 || !Number.isInteger(hour12)) return null;
+    const hour = (hour12 % 12) + (pm ? 12 : 0);
+    return { day, hour,
+      label: `${weekday}, ${part("month")} ${part("day")} · ${part("hour")}:${part("minute")} ${part("dayPeriod")}` };
   } catch { return null; }
 }
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export function greeting(clock: ReturnType<typeof localClock>, returning: boolean): string {
   const end = returning ? " Welcome back!" : " We're glad you're here.";
   if (!clock) return returning ? "Welcome back! We're glad you're here." : "Welcome! We're glad you're here.";
   if (clock.day === 0) return "Shavua Tov!" + end;
   // Avoid assumptions about local candle-lighting times, especially on Friday afternoon or Saturday.
   if (clock.day === 5 && clock.hour >= 5 && clock.hour < 12) return "Good Erev Shabbos!" + end;
-  if (clock.hour < 5 || clock.hour >= 18) return "Good evening!" + end;
+  // Late night (midnight to 5 AM) gets a plain hello, never "Good evening" next to 2 AM.
+  if (clock.hour < 5) return "Hello!" + end;
+  if (clock.hour >= 18) return "Good evening!" + end;
   return (clock.hour < 12 ? "Good morning!" : "Good afternoon!") + end;
 }
 export function newPublicationsLine(count: number | null): string | null {

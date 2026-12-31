@@ -176,7 +176,7 @@ export function WeeklyEmailSignup({
       <div className="parchment-panel py-4 px-4 sm:px-6 sm:py-5 text-center">
         <div className="flex items-center justify-center gap-3 text-accent mb-2">
           <span aria-hidden className="h-px w-8 sm:w-12 bg-accent/60" />
-          <span className="font-sans text-[11px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
+          <span className="font-sans text-[13px] sm:text-xs uppercase tracking-[0.25em] sm:tracking-[0.3em]">
             Stay Updated
           </span>
           <span aria-hidden className="h-px w-8 sm:w-12 bg-accent/60" />

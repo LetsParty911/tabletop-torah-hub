@@ -1,4 +1,5 @@
 import { renameLegacySeriesText } from "./tftt-originals";
+import { readingNameFor } from "./parsha-search-aliases";
 
 /** Only the documented filename artifacts, not general title rewriting.
  * Preserve author attribution; never change uploaded filenames or catalog IDs.
@@ -15,7 +16,37 @@ const KNOWN_DISPLAY_TITLE_CORRECTIONS = [
 
 export function cleanUploadedDisplayTitle(title: string): string {
   const value = title.trim();
-  return KNOWN_DISPLAY_TITLE_CORRECTIONS.find(([old]) => old === value)?.[1] ?? value;
+  if (value.endsWith(" – " + FRANKENHUIS_AUTHOR)) return value;
+  const known = KNOWN_DISPLAY_TITLE_CORRECTIONS.find(([old]) => old === value)?.[1];
+  return known ?? tidyFilenameLikeTitle(value);
+}
+
+/** P26 item 6, display only (the stored title and the PDF never change):
+ * a title that reads like a file name ("The Dead Man Started Talking R Yehuda
+ * Zev Klein Shemos 5787") shows as "The Dead Man Started Talking — R' Yehuda Zev Klein".
+ * 1. a trailing parsha name + Jewish year is dropped (the page already says both);
+ * 2. a dash used as a separator gets even spacing (" — ");
+ * 3. a bare "R" before a closing name byline becomes "R'", after a separator. */
+export function tidyFilenameLikeTitle(title: string): string {
+  let value = title.replace(/\s+/g, " ").trim();
+  const year = value.match(/^(.*\S)\s*[—–-]?\s+5[78]\d\d$/);
+  if (year) {
+    const words = year[1]!.split(" ");
+    for (let n = Math.min(3, words.length - 2); n >= 1; n--) {
+      const tail = words.slice(-n).join(" ").replace(/^[—–-]\s*/, "");
+      if (readingNameFor(tail)) {
+        value = words.slice(0, -n).join(" ").replace(/\s*[—–-]\s*$/, "").trim();
+        break;
+      }
+    }
+  }
+  value = value
+    .replace(/\s+[—–-]\s+/g, " — ")
+    .replace(/(\p{L})-\s+(?=\p{Lu})/gu, "$1 — ")
+    .replace(/(\p{L})\s+-(?=\p{Lu})/gu, "$1 — ");
+  value = value.replace(/(^|\s—\s|\s)R\s+(?=\p{Lu}\p{Ll}+(?:\s+\p{Lu}[\p{Ll}']*){1,3}$)/u,
+    (_, before: string) => (before.trim() === "—" ? " — R' " : before === "" ? "R' " : " — R' "));
+  return value || title.trim();
 }
 
 /** Correct a known filename prefix in public metadata, not the author's PDF. */
@@ -119,6 +150,9 @@ export function frankenhuisUploadTitleError(filename: string, publicationId: str
   if (!isFrankenhuisUploadSlot(publicationId)) return null;
   const expected = suggestedPdfUploadTitle(filename, publicationId, parsha);
   if (!expected) return "The filename must contain an article title.";
+  if (expected.toLowerCase() === ("Inspired by Time – " + FRANKENHUIS_AUTHOR).toLowerCase()) {
+    return "Include the article title in the filename. Inspired by Time is the series name.";
+  }
   return title.trim() === expected ? null : "Use the filename-derived title: " + expected;
 }
 

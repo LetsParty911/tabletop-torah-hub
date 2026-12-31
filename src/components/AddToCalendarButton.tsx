@@ -1,7 +1,7 @@
 import { trackFp } from "@/lib/first-party-analytics";
 import { recordCalendarAction } from "@/lib/calendar-tracking";
 import { CalendarPlus } from "lucide-react";
-import { weeklyReminderCalendar, weeklyReminderGoogleUrl } from "@/lib/weekly-reminder";
+import { WEEKLY_REMINDER_TEXT, weeklyReminderCalendar, weeklyReminderGoogleUrl } from "@/lib/weekly-reminder";
 
 const CHOICE =
   "flex min-h-11 items-center justify-center rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -30,7 +30,7 @@ export function AddToCalendarButton({
         <span className="min-w-0">Add Thursday reminder to calendar</span>
       </summary>
       <p className="mt-2 text-sm text-muted-foreground">
-        A reminder every Thursday at 9 AM Eastern.
+        {WEEKLY_REMINDER_TEXT}
       </p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <a

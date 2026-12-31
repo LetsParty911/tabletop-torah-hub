@@ -240,7 +240,7 @@ describe("sending only the visits that matter to newcomers", () => {
 });
 
 describe("the database function", () => {
-  const sql = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.sql", "utf8");
+  const sql = readFileSync("docs/analytics-classification/2026-12-31-newcomer-card-network-evidence.sql", "utf8");
   const listed = (key: string) =>
     [...sql.match(new RegExp(`'${key}', jsonb_build_array\\(([^)]*)\\)`))![1]!.matchAll(/'(\w+)'/g)].map((m) => m[1]!);
 
@@ -263,7 +263,7 @@ describe("the database function", () => {
   it("is measured by the EXPLAIN file exactly as written", () => {
     const body = sql.split("AS $function$\n")[1]!.split("\n$function$;")[0]!;
     const statements = body.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
-    const explain = readFileSync("docs/analytics-classification/2026-12-28-newcomer-card-data.explain.sql", "utf8");
+    const explain = readFileSync("docs/analytics-classification/2026-12-31-newcomer-card-network-evidence.explain.sql", "utf8");
     expect(explain).toContain(`AS\n${statements.replaceAll("p_since", () => "$1")};`);
     expect(explain).toContain("SET LOCAL transaction_read_only = on;");
   });
@@ -290,8 +290,8 @@ const event = (n: number, extra: Record<string, unknown> = {}): FakeRow => ({
 const payload = () => ({
   version: 1,
   identities: [identity("a")],
-  profileColumns: ["device_type", "source_group", "referrer_host", "user_agent", "is_internal", "as_organization", "city", "region", "country"],
-  profiles: [["mobile", "Direct", null, "Mozilla/5.0", false, "Example Broadband", "Passaic", "New Jersey", "US"]],
+  profileColumns: ["device_type", "source_group", "referrer_host", "user_agent", "is_internal", "as_organization", "city", "region", "country", "ip_address", "asn"],
+  profiles: [["mobile", "Direct", null, "Mozilla/5.0", false, "Example Broadband", "Passaic", "New Jersey", "US", null, null]],
   rowColumns: ["event_name", "path", "visitor_id", "session_id"],
   rows: [[0, "human_signal", "/", "a", "visit", NOW - 5000, NOW - 1000, 3, null]],
 });
@@ -313,7 +313,7 @@ describe("loading the card's data", () => {
     expect(data.events).toEqual([
       {
         device_type: "mobile", source_group: "Direct", referrer_host: null, user_agent: "Mozilla/5.0", is_internal: false,
-        as_organization: "Example Broadband", city: "Passaic", region: "New Jersey", country: "US",
+        as_organization: "Example Broadband", city: "Passaic", region: "New Jersey", country: "US", ip_address: null, asn: null,
         event_name: "human_signal", path: "/", visitor_id: "a", session_id: "visit",
         occurred_at: iso(NOW - 5000), last_occurred_at: iso(NOW - 1000), event_count: 3, metadata: null,
       },
@@ -350,4 +350,16 @@ describe("loading the card's data", () => {
     expect(readPayload({ ...payload(), version: 0 })).toBeNull();
     expect(readPayload(payload())).not.toBeNull();
   });
+});
+
+it("retains address and ASN changes through newcomer compaction", () => {
+  const base = { session_id: "rot", visitor_id: "v", device_type: "desktop", source_group: "Direct", asn: 132203 };
+  const rows: Row[] = [
+    {...base, event_id: "1", event_name: "session_start", occurred_at: iso(NOW), ip_address: "192.0.2.1"},
+    {...base, event_id: "2", event_name: "page_view", occurred_at: iso(NOW+10), ip_address: "192.0.2.2"},
+    {...base, event_id: "3", event_name: "human_signal", occurred_at: iso(NOW+215), ip_address: "192.0.2.2"},
+    {...base, event_id: "4", event_name: "human_signal", occurred_at: iso(NOW+216), ip_address: "192.0.2.1"},
+  ];
+  expect(classifySessions(combine(rows)).confidence.get("rot")).toBe("suspected_automation");
+  expect(classifySessions(combine(rows)).sessions).toEqual(classifySessions(rows).sessions);
 });

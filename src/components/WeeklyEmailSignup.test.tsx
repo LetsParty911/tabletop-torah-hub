@@ -43,7 +43,8 @@ describe("homepage weekly email signup", () => {
     expect(homepage.indexOf("<WeeklyEmailSignup")).toBeGreaterThan(homepage.indexOf('id="weekly-publication-list"'));
     expect(homepage.indexOf('href="#homepage-weekly-reminders"')).toBeLessThan(filters);
     expect(homepage).toContain('id="homepage-weekly-reminders"');
-    expect(homepage).toContain("`Browse this week's ${resources.length}");
+    // P26 item 11: phones read "Browse 25 publications"; wider screens keep "this week's".
+    expect(homepage).toContain(`Browse <span className="hidden sm:inline">this week's</span> {resources.length}`);
     expect(homepage).toContain('selections"} available');
     expect(homepage).toContain("<DownloadAndPrintButtons");
     expect(countdown).not.toContain("#weekly-email-signup-top");

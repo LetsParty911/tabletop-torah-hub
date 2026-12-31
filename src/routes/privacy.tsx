@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const PRIVACY_EMAIL = "hello@torahforthetable.com";
-const LAST_UPDATED = "December 11, 2026";
+const LAST_UPDATED = "December 31, 2026";
 
 const mailLink = (
   <a
@@ -10,6 +10,17 @@ const mailLink = (
     className="text-accent underline hover:text-primary transition-colors"
   >
     {PRIVACY_EMAIL}
+  </a>
+);
+
+const microsoftPrivacyLink = (
+  <a
+    href="https://privacy.microsoft.com/privacystatement"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="text-accent underline hover:text-primary transition-colors"
+  >
+    https://privacy.microsoft.com/privacystatement
   </a>
 );
 
@@ -80,19 +91,25 @@ function PrivacyPage() {
               </p>
 
               <p>
-                We use cookies and similar technologies, including first-party analytics and Google
-                Analytics, to understand site use, maintain security, and improve the site. Analytics
-                may include device and network information, approximate location, referral
-                information, site activity, and pseudonymous identifiers. Google explains how it
-                processes information from sites that use its services at {googlePrivacyLink}.
+                We use cookies and similar technologies to understand site use, maintain security, and
+                improve the site. These include our own first-party analytics, Google Analytics and
+                Microsoft Clarity. Google Analytics and Clarity are loaded through Google Tag Manager, a
+                Google service that loads those tools and doesn't collect information of its own for us.
+                Analytics may include device and network information, approximate location, referral
+                information, site activity such as clicks, scrolling and page interactions, and a
+                pseudonymous identifier: a random ID kept in your browser that lets us count repeat
+                visits without knowing who you are. Microsoft Clarity may record how pages are used
+                (session replays and heatmaps). Google explains how it processes information from sites
+                that use its services at {googlePrivacyLink}, and Microsoft explains its practices at{" "}
+                {microsoftPrivacyLink}.
               </p>
 
               <p>
-                When you subscribe to our weekly emails, we may associate limited referral and
-                campaign information, the publication you were viewing, and the timing of your
-                recorded site visits with your subscription. We use this information to measure
-                which outreach efforts help readers discover and subscribe to our publications.
-                The subscriber acquisition record does not store browser identifiers, IP addresses,
+                When you subscribe to our weekly emails, we may note with your subscription limited
+                referral and campaign information, the publication you were viewing, and the timing of
+                your recorded site visits. We use this to measure which outreach efforts help readers
+                discover and subscribe to our publications. The subscriber record keeps only those
+                details: it does not store the browser's pseudonymous analytics ID, IP addresses,
                 fingerprints, or full referring URLs. Access is restricted to authorized administrators.
               </p>
 

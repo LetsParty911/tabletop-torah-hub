@@ -300,6 +300,8 @@ export const Route = createRootRoute({
       // Warm only the PDF/thumbnail storage connection; never prefetch PDF bytes.
       { rel: "preconnect", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co", crossOrigin: "anonymous" },
       { rel: "dns-prefetch", href: "https://kwdeyzumetmjcvtbqnzl.supabase.co" },
+      // P26: the header logo is the first thing painted on every page; fetch it early.
+      { rel: "preload", as: "image", type: "image/svg+xml", href: "/brand/f3-v2/logo-horizontal.svg?v=cloth-b", fetchPriority: "high" },
       { rel: "icon", type: "image/x-icon", href: "/brand/f3-v2/favicon.ico" },
       { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/brand/f3-v2/favicon.svg" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/brand/f3-v2/favicon-16.png" },
