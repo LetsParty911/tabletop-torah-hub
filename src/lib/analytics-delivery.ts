@@ -26,6 +26,7 @@ const PASSIVE: ReadonlySet<unknown> = new Set([
   "heartbeat",
   "section_impression",
   "publication_impression",
+  "cta_impression",
   "scroll_depth",
   "recommendation_view",
   "pdf_preview_focus",
