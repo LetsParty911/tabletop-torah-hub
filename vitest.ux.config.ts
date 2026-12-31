@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   esbuild: { jsx: "automatic" },
   test: { environment: "jsdom", include: [
-    "src/lib/pdf-thumb.test.ts", "src/components/ShabbosTable.print-copy.test.tsx", "src/components/PageShabbosTable.test.tsx", "src/lib/length-filter.test.ts", "src/lib/weekly-discovery.test.ts", "src/lib/shabbos-table-sharing.test.ts", "src/lib/feature-adoption.test.ts", "src/lib/test-traffic.test.ts", "src/lib/analytics-repair.test.ts", "src/lib/song-report.test.ts", "src/lib/song-tracker.test.ts", "src/lib/script-errors.test.ts", "src/lib/reader-adoption-repeat.test.ts", "src/lib/not-found-context.test.ts", "src/lib/engagement-report.test.ts", "src/lib/analytics-display-extras.test.ts", "src/lib/security-headers.test.ts", "src/lib/analytics-health-daily.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts", "src/components/admin/VideoEngagementSection.test.tsx", "src/components/TrafficAnalytics.min-shared-time.test.tsx", "src/lib/shabbos-table-store.test.ts", "src/components/ShabbosTable.persistence.test.tsx",
+    "src/lib/pdf-thumb.test.ts", "src/components/ShabbosTable.print-copy.test.tsx", "src/components/PageShabbosTable.test.tsx", "src/lib/length-filter.test.ts", "src/lib/weekly-discovery.test.ts", "src/lib/parsha-search-aliases.test.ts", "src/lib/public-filter-styles.test.ts", "src/lib/shabbos-table-sharing.test.ts", "src/lib/feature-adoption.test.ts", "src/lib/test-traffic.test.ts", "src/lib/analytics-repair.test.ts", "src/lib/song-report.test.ts", "src/lib/song-tracker.test.ts", "src/lib/script-errors.test.ts", "src/lib/reader-adoption-repeat.test.ts", "src/lib/not-found-context.test.ts", "src/lib/engagement-report.test.ts", "src/lib/analytics-display-extras.test.ts", "src/lib/security-headers.test.ts", "src/lib/analytics-health-daily.test.ts", "src/lib/intro-video.test.ts", "src/lib/video-engagement.test.ts", "src/lib/no-shared-request-promises.test.ts", "src/routes/api/-events.video.test.ts", "src/components/admin/VideoEngagementSection.test.tsx", "src/components/TrafficAnalytics.min-shared-time.test.tsx", "src/lib/shabbos-table-store.test.ts", "src/components/ShabbosTable.persistence.test.tsx",
     "src/lib/geo-block-rules.test.ts", "src/lib/geo-block-page.test.ts",
       "src/lib/visitor-classification-policy.test.ts",
       "src/integrations/supabase/newcomer-card.test.ts",
@@ -34,7 +34,7 @@ export default defineConfig({
     "src/integrations/supabase/report-consistency.test.ts",
     "src/lib/pdf-attribution-context.server.test.ts",
     "tools/required-test-results.test.ts",
-    "src/lib/archive-search.test.ts", "src/tests/archive.empty-state.test.tsx", "src/lib/navigation-recovery.test.ts",
+    "src/lib/archive-search.test.ts", "src/tests/archive.empty-state.test.tsx", "src/tests/archive.p22-addons.test.tsx", "src/lib/navigation-recovery.test.ts",
     "src/lib/public-spelling.test.ts", "src/lib/reader-back-link.test.ts", "src/lib/reading-collection-navigation.test.ts",
     "src/lib/pdf-action-label.test.ts", "src/lib/publication-description.test.ts",
     "src/lib/publication-discovery.test.ts",

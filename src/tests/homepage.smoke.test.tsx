@@ -357,7 +357,10 @@ describe("homepage publication and discovery smoke test with isolated data", () 
     expect(quick.getByRole("button", { name: "Deeper Learning" })).toBeTruthy();
     const reading = within(screen.getByRole("group", { name: "Quick content and reading choices" }));
     expect(quick.queryByRole("button", { name: "Brief Insights" })).toBeNull();
-    expect(screen.getByText(/Some selections suit more than one audience/)).toBeTruthy();
+    // P22 add-on: audience, length and publication each appear once; no count-explanation lines.
+    expect(screen.queryByText(/Some selections suit more than one audience/)).toBeNull();
+    expect(screen.queryByText(/Counts reflect your other filters/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "One or Two Pages" })).toBeNull();
     expect(reading.getByRole("button", { name: "Brief Insights" })).toBeTruthy();
     const firstRow = quick.getByRole("button", { name: "All" }).parentElement!;
     const secondRow = quick.getByRole("button", { name: "Deeper Learning" }).parentElement!;
@@ -741,7 +744,7 @@ it("filters exactly one- or two-page issues and restores the complete list", () 
   state.loader.resources = [1,2,3,4,5,6].map(n => example(n, "Lech-Lecha"));
   state.loader.resources[5].page_count = null;
   render(<Homepage />);
-  const short = screen.getByRole("button", { name: "One or Two Pages" });
+  const short = screen.getByRole("button", { name: "Filter by length: 1–2 Pages" });
   expect(short.textContent).toContain("(2)");
   fireEvent.click(short);
   expect(short.getAttribute("aria-pressed")).toBe("true");
@@ -765,7 +768,7 @@ it("combines an audience with a reading length instead of replacing it", () => {
   render(<Homepage />);
   const quick = within(screen.getByRole("group", { name: "Quick filters" }));
   const children = quick.getByRole("button", { name: "Children" });
-  const short = screen.getByRole("button", { name: "One or Two Pages" });
+  const short = screen.getByRole("button", { name: "Filter by length: 1–2 Pages" });
   fireEvent.click(children);
   fireEvent.click(short);
   expect(children.getAttribute("aria-pressed")).toBe("true");
@@ -808,7 +811,7 @@ it("clears active filters before navigating to a publication group", () => {
     ...[3,4,5,6].map(n => example(n, "Lech-Lecha")),
   ];
   render(<Homepage />);
-  fireEvent.click(screen.getByRole("button", { name: "One or Two Pages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Filter by length: 1–2 Pages" }));
   expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(1);
   const nav = screen.getByRole("navigation", { name: "Explore this collection" });
   expect(within(nav).getByRole("link", { name: "Other publications" }).getAttribute("href")).toBe("#weekly-additional-publications");
@@ -1183,4 +1186,19 @@ describe("existing homepage status copy is unchanged by the welcome (F-02 copy s
     await act(async () => { render(<Homepage />); });
     expect(copy()).toEqual(MAIN_STATUS_COPY[name]);
   });
+});
+
+it("shows Clear filters only after a choice and lists each length once", () => {
+  setHomepage(false);
+  state.loader.resources = [1,2,3,4,5,6].map(n => example(n, "Lech-Lecha"));
+  render(<Homepage />);
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  const lengths = within(screen.getByRole("group", { name: "Filter by length" }));
+  expect(lengths.getAllByRole("button", { name: "Filter by length: 1–2 Pages" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: /1–2 Pages|One or Two Pages/ })).toHaveLength(1);
+  fireEvent.click(lengths.getByRole("button", { name: "Filter by length: 1–2 Pages" }));
+  expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "Open PDF" })).toHaveLength(6);
 });

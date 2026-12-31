@@ -64,7 +64,7 @@ export function IntroVideoCta({ placement, className = "" }: { placement: Placem
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="min-w-0 font-serif text-sm font-semibold leading-snug sm:text-base">
             New to Torah For The Table?
-            <span className="block font-sans text-xs font-normal text-primary-foreground/85 sm:text-sm">Watch Our 90-Second Introduction.</span>
+            <span className="block text-balance font-sans text-xs font-normal text-primary-foreground/85 sm:text-sm">Watch Our 90-Second Introduction.</span>
           </p>
           <DialogPrimitive.Trigger asChild>
             <button type="button" data-testid="intro-video-open" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-gold-decorative px-4 text-sm font-semibold text-primary hover:bg-gold-decorative/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground">

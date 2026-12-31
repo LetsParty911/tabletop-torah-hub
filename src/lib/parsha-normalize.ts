@@ -1,3 +1,5 @@
+import { foldParshaSpellings } from "@/lib/parsha-search-aliases";
+
 // Shared canonical parsha-key normalization. Used by admin upload, homepage
 // filtering, and any future archive logic so storage and lookup always agree
 // on a single comparable key regardless of spelling/transliteration variant.
@@ -48,11 +50,13 @@ export function toParshaComparableKey(value: string): string {
 }
 
 /**
- * Archive text search accepts both spellings of Vayeira. This changes matching
+ * Archive text search accepts every common spelling of a reading. This changes matching
  * only; publication titles and the preferred visible spelling are untouched.
  */
 function normalizeSearchSpelling(text: string): string {
-  return text.toLowerCase().replace(/\bvayera\b/g, "vayeira").replace(/\bvayeitzei\b/g, "vayetzei").replace(/\b(?:miketz|mikketz|mikeitz|mikaitz|mikez)\b/g, "mikeitz");
+  // Every known spelling of a reading (Vayehi, Vayechy, Shemot, Ki Tisa...)
+  // folds to the site's own spelling on both sides of the comparison.
+  return foldParshaSpellings(text);
 }
 
 export function matchesParshaSearch(

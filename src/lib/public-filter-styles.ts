@@ -1,14 +1,16 @@
 /** Reader-facing filters share the same selected and unselected states.
  * Keep these tones separate from decorative gold frames and status badges. */
 export function publicFilterTone(active: boolean, variant: "pill" | "segmented" = "pill"): string {
+  // Hover states name their text colour too: the shared ghost button style
+  // would otherwise turn the label white on the pale hover background.
   if (active) {
     return variant === "pill"
-      ? "border-primary bg-primary text-primary-foreground shadow-sm"
-      : "bg-primary text-primary-foreground shadow-sm";
+      ? "border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
+      : "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground";
   }
   return variant === "pill"
-    ? "border-muted-foreground bg-background text-primary hover:border-primary hover:bg-accent/10"
-    : "text-primary hover:bg-accent/10";
+    ? "border-muted-foreground bg-background text-primary hover:border-primary hover:bg-accent/10 hover:text-primary"
+    : "text-primary hover:bg-accent/10 hover:text-primary";
 }
 
 /** Use the full-strength, theme-aware muted foreground for control outlines,

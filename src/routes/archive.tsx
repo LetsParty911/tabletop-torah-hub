@@ -19,6 +19,7 @@ import { trackFp } from "@/lib/first-party-analytics";
 import { DownloadAndPrintButtons } from "@/components/DownloadAndPrintButtons";
 import { PublicationCardTracker } from "@/components/PublicationCardTracker";
 import { PdfContentSearch } from "@/components/PdfContentSearch";
+import { parshaSpellingCorrection, suggestParshaName } from "@/lib/parsha-search-aliases";
 import { SharePublicationButton } from "@/components/SharePublicationButton";
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -243,6 +244,7 @@ function ArchivePage() {
   const pubFilter = search.pub;
   const page = search.page;
   const PAGE_SIZE = 48;
+  const PHONE_FIRST_CARDS = 20;
 
   const isUpdating = useRouterState({
     select: (s) => s.status === "pending" && s.location.pathname === "/archive",
@@ -264,6 +266,8 @@ function ArchivePage() {
   const setPubFilter = (pub: string) => setSearch({ pub });
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  // Phones show the first 20 cards of a page, then a button for the rest.
+  const [phoneShowAll, setPhoneShowAll] = useState(false);
   const [queryDraft, setQueryDraft] = useState(query);
   const lastPushedQuery = useRef(query);
   useEffect(() => {
@@ -289,6 +293,10 @@ function ArchivePage() {
 
   const filteredYears = years as ArchiveYear[];
   const pagedYears = filteredYears;
+  const cardOrder = new Map<string, number>();
+  for (const y of pagedYears) for (const reading of y.parshiyos) for (const r of reading.pdfs) cardOrder.set(`${y.year}:${reading.parshaKey}:${r.id}`, cardOrder.size);
+  const phoneHidden = (index: number | undefined) => !phoneShowAll && (index ?? 0) >= PHONE_FIRST_CARDS;
+  const phoneHiddenCount = phoneShowAll ? 0 : Math.max(0, cardOrder.size - PHONE_FIRST_CARDS);
   const onPageCount = pagedYears.reduce((count, year) => count + year.parshiyos.reduce((sum, parsha) => sum + parsha.pdfs.length, 0), 0);
 
   usePrewarmDownloads(
@@ -306,6 +314,7 @@ function ArchivePage() {
   const { page: _committedPage, ...committedFilters } = parseArchiveSearch(committedSearch as Record<string, unknown>);
   const committedQuery = committedFilters.q;
   const searchKey = JSON.stringify(committedFilters);
+  useEffect(() => setPhoneShowAll(false), [searchKey, safePage]);
   const loggedQuery = useRef<string | null>(null);
   useEffect(() => {
     const q = committedQuery.trim();
@@ -331,7 +340,7 @@ function ArchivePage() {
       <div className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-5 md:px-8 md:py-8 space-y-3 sm:space-y-5 md:space-y-6">
         <section className="rounded-xl border border-accent/30 bg-card/40 px-4 py-3 sm:px-5 sm:py-5">
           <div className="text-center">
-            <h1 className="font-serif text-[2rem] leading-[1.05] sm:text-5xl md:text-6xl font-bold tracking-tight text-primary">
+            <h1 className="font-serif text-2xl leading-tight sm:text-4xl md:text-5xl font-bold tracking-tight text-primary">
               Past Editions
             </h1>
             <p className="mt-2 font-serif italic text-base sm:text-lg text-accent max-w-2xl mx-auto">
@@ -373,8 +382,6 @@ function ArchivePage() {
             </p>
           </section>
         )}
-
-        <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
 
         {/* Filters belong to the library, not just the current result set. */}
         {(archiveTotal > 0 || hasActiveFilters) && (
@@ -624,9 +631,31 @@ function ArchivePage() {
               Updating results…
             </span>
           ) : (
-            <span>{`${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${onPageCount} on this page`}</span>
+            <span>{`${totalPdfs} ${totalPdfs === 1 ? "match" : "matches"} · ${onPageCount} on this page`}{phoneHiddenCount > 0 && <span className="sm:hidden">{` · first ${PHONE_FIRST_CARDS} shown`}</span>}</span>
           )}
         </div>
+
+        {!isUpdating && committedQuery.trim() !== "" && (() => {
+          const spelling = parshaSpellingCorrection(committedQuery);
+          if (spelling) {
+            return (
+              <p className="text-balance text-center text-sm text-muted-foreground">
+                Showing results for <strong className="font-semibold text-primary">{spelling.display}</strong>, the spelling used on this site.
+              </p>
+            );
+          }
+          const suggestion = totalPdfs === 0 ? suggestParshaName(committedQuery) : null;
+          return suggestion ? (
+            <p className="text-center text-sm text-muted-foreground">
+              Did you mean{" "}
+              <button type="button" onClick={() => { setQueryDraft(suggestion); lastPushedQuery.current = suggestion; setSearch({ q: suggestion }, true); }}
+                className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                {suggestion}
+              </button>
+              ?
+            </p>
+          ) : null;
+        })()}
 
         <div aria-busy={isUpdating}>
         {isUpdating ? (
@@ -664,7 +693,7 @@ function ArchivePage() {
         ) : (
           <div id="archive-results" className="space-y-5 sm:space-y-8 md:space-y-10">
             {pagedYears.map((y: ArchiveYear) => (
-              <section key={y.year} className="parchment-frame">
+              <section key={y.year} className={`parchment-frame${phoneHidden(cardOrder.get(`${y.year}:${y.parshiyos[0]?.parshaKey}:${y.parshiyos[0]?.pdfs[0]?.id}`)) ? " max-sm:hidden" : ""}`}>
                 <div className="parchment-panel">
                   <div className="flex items-baseline justify-between gap-4 border-b-2 border-accent/30 pb-4 mb-6">
                     <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-primary">
@@ -683,7 +712,7 @@ function ArchivePage() {
                   </div>
                   <div className="space-y-8">
                     {y.parshiyos.map((p: ArchiveParsha) => (
-                      <div key={`${y.year}-${p.parshaKey}`}>
+                      <div key={`${y.year}-${p.parshaKey}`} className={phoneHidden(cardOrder.get(`${y.year}:${p.parshaKey}:${p.pdfs[0]?.id}`)) ? "max-sm:hidden" : undefined}>
                         <h3 className="font-serif text-xl sm:text-2xl font-semibold text-primary mb-4">
                           {isYomTovReading(p.parshaKey) ? (
                             formatReadingLabel(p.parshaKey)
@@ -701,7 +730,7 @@ function ArchivePage() {
                           {p.pdfs.map((r: ArchivePdf) => (
                             <PublicationCardTracker
                               key={r.id}
-                              className="rounded-2xl border-2 border-accent/40 bg-background/60 p-4 sm:p-5 hover:border-accent hover:shadow-md transition-[color,background-color,border-color,box-shadow] duration-150 flex flex-col"
+                              className={`rounded-2xl border-2 border-accent/40 bg-background/60 p-4 sm:p-5 hover:border-accent hover:shadow-md transition-[color,background-color,border-color,box-shadow] duration-150 flex flex-col${phoneHidden(cardOrder.get(`${y.year}:${p.parshaKey}:${r.id}`)) ? " max-sm:hidden" : ""}`}
                               publication_id={r.id}
                               publication_title={r.title}
                               publication_series={r.publication ?? null}
@@ -789,6 +818,15 @@ function ArchivePage() {
 
         </div>
 
+        {!isUpdating && phoneHiddenCount > 0 && (
+          <div className="flex justify-center sm:hidden">
+            <button type="button" onClick={() => setPhoneShowAll(true)}
+              className="inline-flex min-h-11 items-center rounded-full border border-accent/45 bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-accent/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              Show {phoneHiddenCount} more on this page
+            </button>
+          </div>
+        )}
+
         {filteredYears.length > 0 && totalPages > 1 && (
           <nav aria-label="Archive pages" className="flex flex-wrap items-center justify-center gap-3">
             {safePage > 1 && (
@@ -819,6 +857,9 @@ function ArchivePage() {
             )}
           </nav>
         )}
+
+        {/* The inside-the-PDF search pilot sits after the results, not above them. */}
+        <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
 
         <BackToTop collectionId="archive-results" />
         <SiteFooter />

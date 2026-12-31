@@ -4,8 +4,9 @@
 
 
 @custom-variant dark (&:is(.dark *));
-/* Phones wide enough for the compact two-column weekly publication grid. */
-@custom-variant duo (@media (min-width: 390px) and (max-width: 639.98px));
+/* Phones wide enough for the compact two-column weekly publication grid.
+   From 430px: at 390px the "+ Shabbos Table" label overflowed its pill. */
+@custom-variant duo (@media (min-width: 430px) and (max-width: 639.98px));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -159,6 +160,21 @@
   h1, h2, h3, h4, .font-serif {
     font-family: var(--font-serif);
     letter-spacing: -0.01em;
+  }
+
+  /* P22 item 6: no lone last word on short lines. Headings, centred lines and
+     button/pill labels share their words evenly over the lines; body text only
+     avoids a single orphan word at the end. Browsers without support keep the
+     normal wrapping. Utilities (text-balance, whitespace-nowrap) still win. */
+  h1, h2, h3, h4, h5, h6, .text-center, button, summary, label, dt, dd, figcaption,
+  a.inline-flex, a.flex {
+    text-wrap: balance;
+  }
+  p, li, blockquote {
+    text-wrap: pretty;
+  }
+  .text-center :where(p, li) {
+    text-wrap: balance;
   }
 }
 

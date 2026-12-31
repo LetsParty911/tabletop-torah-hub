@@ -28,3 +28,10 @@ describe("shared reader filter appearance", () => {
     expect(PUBLIC_ARCHIVE_SEARCH_PLACEHOLDER.length).toBeLessThanOrEqual(24);
   });
 });
+
+describe("hover keeps filter labels readable", () => {
+  it.each(["pill", "segmented"] as const)("names the hover text colour for %s filters", (variant) => {
+    expect(publicFilterTone(false, variant).split(" ")).toContain("hover:text-primary");
+    expect(publicFilterTone(true, variant).split(" ")).toContain("hover:text-primary-foreground");
+  });
+});

@@ -1,6 +1,8 @@
 // Pure helpers for the homepage's live search of the weekly collection, the
 // card/list layout choice and the reader preferences kept in this browser.
 
+import { PARSHA_SPELLING_WORDS } from "@/lib/parsha-search-aliases";
+
 export type WeeklyViewMode = "card" | "list";
 export type WeeklyAudiencePref = "All" | "Children" | "Families" | "Adults";
 export type WeeklyPreferences = { view: WeeklyViewMode; audience: WeeklyAudiencePref };
@@ -12,7 +14,7 @@ export const WEEKLY_SEARCH_MAX_LENGTH = 100;
 const AUDIENCES: readonly string[] = ["All", "Children", "Families", "Adults"];
 
 // Each spelling maps to one shared form, so either spelling finds the other.
-const SPELLINGS: Readonly<Record<string, string>> = {
+const OWN_SPELLINGS: Readonly<Record<string, string>> = {
   shabbat: "shabbos", shabbes: "shabbos", shabbath: "shabbos", sabbath: "shabbos",
   midrash: "medrash", midrashim: "medrash", medrashim: "medrash",
   parasha: "parsha", parashah: "parsha", parashat: "parsha", parshah: "parsha", parshas: "parsha", parshat: "parsha",
@@ -33,6 +35,9 @@ const SPELLINGS: Readonly<Record<string, string>> = {
   stories: "story", puzzles: "puzzle", questions: "question", answers: "answer",
   kids: "children", child: "children", family: "families", adult: "adults",
 };
+// Reading names typed in other spellings (Vayehi, Shemot, Ki Tisa...) join the
+// site's own spelling; the words above win where both name a word.
+const SPELLINGS: Readonly<Record<string, string>> = { ...PARSHA_SPELLING_WORDS, ...OWN_SPELLINGS };
 
 const plain = (text: string) =>
   text.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/['’`]/g, "").replace(/\byom\s+tov\b/g, "yomtov");

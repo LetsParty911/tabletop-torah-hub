@@ -1305,7 +1305,7 @@ function Index() {
                       aria-expanded={collectionFiltersOpen}
                       aria-controls="weekly-quick-filters"
                       onClick={() => setCollectionFiltersOpen(open => !open)}
-                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex min-h-11 min-w-0 items-center justify-start gap-1.5 justify-self-start rounded-full border border-accent/50 bg-background px-3 text-left text-sm font-semibold text-primary hover:bg-accent/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>Filter</span>
@@ -1393,7 +1393,43 @@ function Index() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-foreground">Some selections suit more than one audience. You can combine an audience with a reading choice.</p>
+                    {lengthHasChoice && (
+                      <div>
+                        <p className="mb-1.5 mt-3 text-xs font-semibold text-primary">Filter by length</p>
+                        <div role="group" aria-label="Filter by length" className="flex flex-wrap justify-start gap-2">
+                          {(() => {
+                            const options = WEEKLY_LENGTH_OPTIONS.map((option) => ({ ...option,
+                              count: lengthScoped.filter((r) => matchesWeeklyLength(r.page_count, option.key)).length,
+                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesWeeklyLength(r.page_count, o.key)));
+                            return options.map((o) => {
+                              const active = lengthFilter === o.key;
+                              return (
+                                <Button variant="ghost"
+                                  key={o.key}
+                                  type="button"
+                                  aria-pressed={active}
+                                  aria-label={`Filter by length: ${o.label}`}
+                                  disabled={o.key !== "All" && o.count === 0 && !active}
+                                  title={`${o.count} matching ${o.count === 1 ? "selection" : "selections"}`}
+                                  onClick={() => {
+                                    setSelectedChooser(null);
+                                    const next = active ? "All" : o.key;
+                                    setLengthFilter(next);
+                                    trackFp("filter_change", { metadata: { filter: "length", value: next } });
+                                  }}
+                                  className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                                    publicFilterTone(active)
+                                  }`}
+                                >
+                                  {o.label} <span className="ml-1 tabular-nums">({o.count})</span>
+                                </Button>
+                              );
+                            });
+                          })()}
+                        </div>
+                      </div>
+                    )}
+
                   <p className="mb-1 mt-3 text-xs font-semibold text-primary">Quick content and reading choices</p>
                   <div role="group" aria-label="Quick content and reading choices" className="mt-2 flex flex-wrap items-center gap-2">
                     {contentTypeOptions.includes("Brief Insights") && (
@@ -1409,22 +1445,6 @@ function Index() {
                         }}>
                         {contentTypeFilter === "Brief Insights" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
                         Brief Insights <span aria-hidden="true" className="tabular-nums">({contentTypeScoped.filter((r) => matchesContentType(r, "Brief Insights")).length})</span>
-                      </Button>
-                    )}
-                    {shortReadingCount > 0 && (
-                      <Button type="button" variant="ghost" aria-label="One or Two Pages" aria-pressed={lengthFilter === "one-two"}
-                        disabled={lengthFilter !== "one-two" && !lengthScoped.some(r => isOneOrTwoPages(r.page_count))}
-                        title="Selections with exactly one or two pages"
-                        className={`min-h-11 gap-1 rounded-full border px-3 text-xs font-semibold sm:text-sm ${publicFilterTone(lengthFilter === "one-two")}`}
-                        onClick={() => {
-                          const active = lengthFilter === "one-two";
-                          setSelectedChooser(null);
-                          const next = active ? "All" : "one-two";
-                          setLengthFilter(next);
-                          trackFp("filter_change", { metadata: { filter: "length", value: next } });
-                        }}>
-                        {lengthFilter === "one-two" && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
-                        One or Two Pages <span aria-hidden="true" className="tabular-nums">({lengthScoped.filter(r => isOneOrTwoPages(r.page_count)).length})</span>
                       </Button>
                     )}
                     {CHOOSERS.filter(c => c.key === "quick" || c.key === "story").map(({ key, label, blurb }) => {
@@ -1457,16 +1477,15 @@ function Index() {
                       aria-expanded={filtersOpen}
                       aria-controls="weekly-filter-options"
                       onClick={() => setFiltersOpen((open) => !open)}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold text-primary hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold text-primary hover:bg-accent/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {filtersOpen ? "Fewer filters" : "More filters"}
                     </Button>
                     <span role="status" className="text-right text-xs tabular-nums text-muted-foreground">{favoritesOnly ? "Favorites: " : ""}{filteredResources.length === sortedResources.length ? `${filteredResources.length} ${filteredResources.length === 1 ? "selection" : "selections"}` : `${filteredResources.length} of ${sortedResources.length} selections`}</span>
-                    {(
+                    {activeFilterCount > 0 && (
                       <Button
                         variant="ghost"
-                        disabled={activeFilterCount === 0}
                         type="button"
                         onClick={() => { clearFilters(); if (preferences.audience !== "All") savePreferences({ ...preferences, audience: "All" }); }}
                         className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-primary underline underline-offset-2 hover:text-accent-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -1478,44 +1497,6 @@ function Index() {
 
 
                   <div id="weekly-filter-options" hidden={!filtersOpen} className={`${filtersOpen ? "block sm:grid" : "hidden"} mt-3 space-y-3 sm:grid-cols-2 lg:grid-cols-3 sm:items-start sm:gap-4 sm:space-y-0`}>
-                    <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Counts reflect your other filters. PDFs with an unknown page count are not counted by length.</p>
-                    {lengthHasChoice && (
-                      <div>
-                        <span className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By length</span>
-                        <div className="mt-1.5 flex flex-wrap justify-start gap-2">
-                          {(() => {
-                            const options = WEEKLY_LENGTH_OPTIONS.map((option) => ({ ...option,
-                              count: lengthScoped.filter((r) => matchesWeeklyLength(r.page_count, option.key)).length,
-                            })).filter((o) => o.key === "All" || sortedResources.some((r) => matchesWeeklyLength(r.page_count, o.key)));
-                            return options.map((o) => {
-                              const active = lengthFilter === o.key;
-                              return (
-                                <Button variant="ghost"
-                                  key={o.key}
-                                  type="button"
-                                  aria-pressed={active}
-                                  aria-label={`Filter by length: ${o.label}`}
-                                  disabled={o.key !== "All" && o.count === 0 && !active}
-                                  title={`${o.count} matching ${o.count === 1 ? "selection" : "selections"}`}
-                                  onClick={() => {
-                                    setSelectedChooser(null);
-                                    const next = active ? "All" : o.key;
-                                    setLengthFilter(next);
-                                    trackFp("filter_change", { metadata: { filter: "length", value: next } });
-                                  }}
-                                  className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-all duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                                    publicFilterTone(active)
-                                  }`}
-                                >
-                                  {o.label} <span className="ml-1 tabular-nums">({o.count})</span>
-                                </Button>
-                              );
-                            });
-                          })()}
-                        </div>
-                      </div>
-                    )}
-
                     {publicationOptions.length > 0 && (
                       <div>
                         <label htmlFor="weekly-publication-filter" className="block text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">By publication</label>
@@ -1884,7 +1865,7 @@ function Index() {
 
         <BackToTop collectionId={showCompleteCollection || resources.length === 0 ? "this-weeks-collection" : "starter-selections-heading"} />
         <WeeklyEngagementReminder weekKey={reminderWeekKey} readingDate={readingDate} />
-        <div className="text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables. <Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</div>
+        <div className="text-balance text-center text-sm text-muted-foreground">Help bring Torah to more Shabbos tables.{" "}<span className="block whitespace-nowrap sm:inline-block"><Link to="/contact" hash="contact-form" className="font-semibold text-primary underline underline-offset-2">Ask about sponsoring a week</Link>.</span></div>
         <SiteFooter />
       </div>
     </div>
