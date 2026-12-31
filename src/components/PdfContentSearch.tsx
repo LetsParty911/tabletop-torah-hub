@@ -57,8 +57,8 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
   };
   return (
     <section className="rounded-xl border border-accent/30 bg-card/40 p-4 sm:p-5" aria-labelledby="pdf-content-search-heading">
-      <h2 id="pdf-content-search-heading" className="font-serif text-lg font-semibold text-primary">Search inside our Divrei Torah</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Searches the English text of Torah For The Table Originals for Mikeitz 5787. Search by topic, name, or a few words; all words must appear on the same page. Title search and filters for the full archive are below.</p>
+      <h2 id="pdf-content-search-heading" className="font-serif text-lg font-semibold text-primary">Search the words inside PDFs</h2>
+      <p className="mt-1 text-sm text-muted-foreground">A separate tool from the title search above: this one reads the English text inside Torah For The Table Originals for Mikeitz 5787. Search by topic, name, or a few words; all words must appear on the same page.</p>
       <p className="mt-2 text-sm text-muted-foreground">
         {searchableCount === null
           ? "Replaced or withdrawn editions may be temporarily excluded from content search."
@@ -67,19 +67,19 @@ export function PdfContentSearch({ archiveSearch }: { archiveSearch: ArchiveSear
       </p>
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={submit}>
         <label className="flex-1 text-sm font-medium text-primary">
-          Search inside PDFs
+          Words to find inside PDFs
           <input type="search" className="mt-1 block min-h-11 w-full rounded-md border border-accent/40 bg-background px-3 py-2 text-foreground" value={query} maxLength={CONTENT_SEARCH_MAX_LENGTH}
             placeholder="e.g. grain famine" disabled={status === "loading"} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <button className="min-h-11 rounded-md border border-accent bg-accent/15 px-4 font-semibold text-primary disabled:opacity-60" type="submit" disabled={status === "loading" || !query.trim()}>
-          {status === "loading" ? "Searching…" : "Search content"}
+        <button className="min-h-11 rounded-md border border-accent bg-accent/15 px-4 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-[#4f5a64]" type="submit" disabled={status === "loading" || !query.trim()}>
+          {status === "loading" ? "Searching…" : "Search PDF text"}
         </button>
       </form>
       <div aria-live="polite" aria-atomic="true" className="mt-2 text-sm text-muted-foreground">
         {status === "loading" && "Searching the approved publications…"}
-        {status === "unsupported" && "Content search covers English text only. Please use the archive search for Hebrew titles."}
+        {status === "unsupported" && "Content search covers English text only. Please use the title search above for Hebrew titles."}
         {status === "invalid" && "Enter between one and eight search terms (up to 200 characters)."}
-        {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the archive search below."}
+        {status === "unavailable" && "Content search is temporarily unavailable. Please try again later or use the title search above."}
         {status === "ok" && (hits.length === 0 ? <>No content matches for “{submittedQuery}” in the searchable editions.</> :
           <>{hits.length} {hits.length === 1 ? "publication" : "publications"} matching “{submittedQuery}”</>)}
       </div>
