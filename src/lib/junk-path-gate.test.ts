@@ -70,12 +70,75 @@ describe("P36 step 2b junk-path gate", () => {
   });
 
   it("never matches a path that only has a date or only a word", () => {
+    for (const p of ["/blog/2026-09-03", "/parsha/weekly", "/news/2026-09-03-weekly"]) {
+      expect(isSitemapGluedPath(p), p).toBe(false);
+    }
+    // P36c (Daniel, 1 Jan 2027: "Block weekly1.0"): a changefreq word + decimal priority
+    // is now glue on its own, so /view/weekly0.6 moves from 404 to 410. Still blocked either way.
+    expect(isSitemapGluedPath("/view/weekly0.6")).toBe(true);
+    expect(junkPathDecision("/view/weekly0.6")).toEqual({ action: "block", status: 410 });
+  });
+});
+
+describe("P36c sitemap glue with no date (changefreq + priority only)", () => {
+  it("answers the no-date glue with 410, on its own and glued onto any path", () => {
     for (const p of [
-      "/blog/2026-09-03",
-      "/parsha/weekly",
-      "/news/2026-09-03-weekly",
-      "/view/weekly0.6",
+      // seen live in the last 14 days (home "/" and section pages have no <lastmod>)
+      "/weekly1.0",
+      "/aboutweekly0.5",
+      "/contactweekly0.5",
+      "/originalsweekly0.7",
+      "/brief-insightsweekly0.5",
+      "/divrei-torah-parshaweekly0.9",
+      // the other changefreq words, a trailing slash, a deeper path, upper case
+      "/daily0.5",
+      "/monthly0.8",
+      "/yearly0.3",
+      "/hourly1.0",
+      "/always0.1",
+      "/never0.0",
+      "/weekly1.0/",
+      "/parsha/noach/weekly0.8",
+      "/parsha/noachweekly0.8",
+      "/publication/pirchei-weeklyweekly0.6",
+      "/WEEKLY1.0",
     ]) {
+      expect(junkPathDecision(p), p).toEqual({ action: "block", status: 410 });
+      expect(isSitemapGluedPath(p), p).toBe(true);
+      expect(isJunkCrawlerPath(p), p).toBe(true);
+    }
+  });
+
+  it("ignores the query string and still blocks", () => {
+    expect(junkPathDecision("/weekly1.0?utm_source=x")).toEqual({ action: "block", status: 410 });
+    expect(isSitemapGluedPath("/aboutweekly0.5#top")).toBe(true);
+  });
+
+  it("never touches real pages or look-alikes without the decimal priority", () => {
+    for (const p of [
+      "/",
+      "/about",
+      "/contact",
+      "/originals",
+      "/brief-insights",
+      "/divrei-torah-parsha",
+      "/hidden-gems",
+      "/short-vorts",
+      "/publication/pirchei-weekly",
+      "/publication/the-weekly-dvar",
+      "/parsha/noach/5786",
+      "/yom-tov/pesach/5786",
+      "/weekly",
+      "/weekly1",
+      "/weekly10",
+      "/weekly-1.0",
+      "/daily-dose",
+      "/never-again",
+      "/weekly1.0/next",
+      `/view/${ID}`,
+      `/view/${ID}/pdf`,
+    ]) {
+      expect(junkPathDecision(p), p).toEqual({ action: "allow" });
       expect(isSitemapGluedPath(p), p).toBe(false);
     }
   });
