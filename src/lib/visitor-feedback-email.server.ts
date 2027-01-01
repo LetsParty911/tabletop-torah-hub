@@ -12,16 +12,16 @@ export function ownerEmailConfigured(env: MailEnv = process.env): boolean {
   return ownerEmailProvider(env) !== null;
 }
 export async function sendOwnerFeedbackEmail(
-  id: string, kind: "feedback" | "test", env: MailEnv = process.env, request: typeof fetch = fetch,
+  id: string, kind: "feedback" | "test" | "contact", env: MailEnv = process.env, request: typeof fetch = fetch,
 ): Promise<AlertResult> {
   const provider = ownerEmailProvider(env);
   if (!provider) return "not_configured";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
-  const subject = kind === "test" ? "TFTT — visitor feedback notification test" : "New Torah For The Table visitor feedback";
+  const subject = kind === "test" ? "TFTT — visitor feedback notification test" : kind === "contact" ? "New Torah For The Table contact message" : "New Torah For The Table visitor feedback";
   const text = kind === "test"
     ? "This is a test from the Torah For The Table website's administrator feedback controls. If you received this email, the notification reached your mailbox. No visitor data was submitted or included."
-    : "A visitor left feedback. Sign in to https://torahforthetable.com/admin to read it.";
+    : kind === "contact" ? "A visitor submitted a message. Sign in to https://torahforthetable.com/admin to read it." : "A visitor left feedback. Sign in to https://torahforthetable.com/admin to read it.";
   try {
     const token = env.SENDER_API_TOKEN!.trim();
     const response = await request("https://api.sender.net/v2/message/send", {

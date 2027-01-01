@@ -212,8 +212,15 @@ const senderNetShortLinks = createMiddleware().server(async ({ next, request }) 
   return next();
 });
 
+const ownerAlerts = createMiddleware().server(async ({ next, request }) => {
+  if (request.method !== "POST" || !request.headers.has("x-tftt-ticket") ||
+      new URL(request.url).pathname !== "/contact") return next();
+  const { drainAlerts } = await import("@/lib/owner-alerts.server");
+  return { response: await drainAlerts(request.headers.get("x-tftt-ticket") ?? "") } as never;
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
   serverFns: { fetch: serverFnFetch },
-  requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, cacheControl],
+  requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, ownerAlerts, cacheControl],
 }));
