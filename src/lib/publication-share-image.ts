@@ -13,7 +13,20 @@ type PublicationShareInput = {
   title?: string | null;
   readingLabel?: string | null;
   jewishYear?: number | null;
+  /** P40: the edition's own first-page picture (storage pdf-thumbs PNG with its verified ?v= version). */
+  editionThumbUrl?: string | null;
 };
+
+// P40: first-page pictures are 618 x 800 PNGs in the public pdf-thumbs bucket.
+// Only a URL carrying the inventory's verified version is trusted to exist.
+const EDITION_THUMB =
+  /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/pdf-thumbs\/[a-f0-9-]{36}\.png\?v=[a-f0-9]{32}$/;
+
+/** The edition's own first page, when its picture is known to exist. */
+export function editionPageShareImage(url: string | null | undefined): ShareImage | null {
+  if (!url || !EDITION_THUMB.test(url)) return null;
+  return { url, width: 618, height: 800, mime: "image/png" };
+}
 
 const BRAND_IMAGE: ShareImage = {
   url: absoluteUrl("/brand/f3-v2/social-share.jpg"),
@@ -29,6 +42,12 @@ const MI_KAAMCHA_ID = "bd544c49-a810-478d-bf5c-38b94a81bc31";
  * display WebP. Other publications use a title-specific PNG, with no extra
  * database queries or PDF storage requests. */
 export function publicationShareImages(input: PublicationShareInput): ShareImage[] {
+  const page = editionPageShareImage(input.editionThumbUrl);
+  const rest = shareImagesWithoutPage(input);
+  return page ? [page, ...rest] : rest;
+}
+
+function shareImagesWithoutPage(input: PublicationShareInput): ShareImage[] {
   const title = input.title?.trim();
   if (!title) return [BRAND_IMAGE];
 
@@ -51,7 +70,12 @@ export function publicationShareImages(input: PublicationShareInput): ShareImage
   }
   if (input.publicationId === MI_KAAMCHA_ID) {
     return [
-      { url: absoluteUrl("/publication-covers/mi-kaamcha-yisroel-logo-v1.webp"), width: 512, height: 512, mime: "image/webp" },
+      {
+        url: absoluteUrl("/publication-covers/mi-kaamcha-yisroel-logo-v1.webp"),
+        width: 512,
+        height: 512,
+        mime: "image/webp",
+      },
       titleImage,
     ];
   }
@@ -60,9 +84,13 @@ export function publicationShareImages(input: PublicationShareInput): ShareImage
   return [titleImage, BRAND_IMAGE];
 }
 
-/** Keep each image's structured properties adjacent to that image. */
+/**
+ * The preferred image only. The router keeps just ONE tag per property and keeps
+ * the LAST one it is given, so listing fallbacks here made every page show the
+ * last fallback (the brand card) instead of the preferred picture (P40).
+ */
 export function publicationShareImageMeta(images: ShareImage[], alt: string) {
-  return images.flatMap((image) => [
+  return images.slice(0, 1).flatMap((image) => [
     { property: "og:image", content: image.url },
     { property: "og:image:type", content: image.mime },
     { property: "og:image:width", content: String(image.width) },

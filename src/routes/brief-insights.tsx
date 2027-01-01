@@ -11,6 +11,7 @@ import { PARSHIYOS, formatReadingLabel, YOM_TOV_KEYS } from "@/lib/parshiyos";
 import { toParshaComparableKey } from "@/lib/parsha-normalize";
 import { isYomTovReading, readingSlug } from "@/lib/reading-page";
 import { currentBriefInsights } from "@/lib/collection-status";
+import { briefInsightsWeekNote } from "@/lib/brief-insights-note";
 
 type BriefInsightsPdf = {
   id: string;
@@ -95,6 +96,11 @@ async function loadVortsWeek(): Promise<LoaderData> {
 
   return { label, parshaKey, current: getVortsForParsha(parshaKey), publishedPdfs };
 }
+
+/**
+ * P40: a positive note for a week with no online vorts yet. Never tell a visitor
+ * that nothing is available; point to what is there.
+ */
 
 export const Route = createFileRoute("/brief-insights")({
   component: ShortVortsPage,
@@ -319,7 +325,7 @@ function ShortVortsPage() {
           <p className="mx-auto mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Short Divrei Torah to share at the Shabbos table. Read available insights here, or open a published printable edition.
           </p>
-          {current.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No online vorts are currently available for {label}. {publishedPdfs.length > 0 ? "Printable editions are listed below." : "Browse earlier printable editions in the archive."}</p>}
+          {current.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{briefInsightsWeekNote(label, publishedPdfs.length, sections.some((x) => x.vorts.length > 0))}</p>}
         </header>
 
         <div className="mt-4 text-center"><Link to="/archive" search={{ type: "Brief Insights" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline decoration-accent/60 underline-offset-4">Browse previously published printable Brief Insights</Link></div>
