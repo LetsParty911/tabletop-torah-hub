@@ -56,3 +56,49 @@ describe("P28 mobile parsha intro disclosure", () => {
     expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
   });
 });
+
+describe("P34 sharper pick images", () => {
+  const base =
+    "https://project.supabase.co/storage/v1/object/public/pdf-thumbs/a7a14e40-3509-4e68-8764-c395a5e53e59";
+  const v = "c".repeat(32);
+  it("offers 160, 360 and the original page image on wide screens", () => {
+    const withImages = R.map((r, i) =>
+      i === 0
+        ? {
+            ...r,
+            small_thumb_url: `${base}.${v}.small.webp`,
+            medium_thumb_url: `${base}.${v}.medium.webp`,
+            thumb_url: `${base}.png?v=${v}`,
+          }
+        : r,
+    );
+    const { container } = render(
+      <ReadyInMinutes
+        picks={pickWeeklySelection(withImages, "Shemos", 5787)!}
+        edition="Parshas Shemos"
+        titleOf={(r) => r.title}
+      />,
+    );
+    const image = container.querySelector("img")!;
+    expect(image.getAttribute("src")).toBe(`${base}.${v}.small.webp`);
+    expect(image.getAttribute("srcset")).toBe(
+      `${base}.${v}.small.webp 160w, ${base}.${v}.medium.webp 360w, ${base}.png?v=${v} 618w`,
+    );
+    expect(image.getAttribute("sizes")).toBe("(min-width: 640px) 280px, 24px");
+  });
+  it("keeps the single small image when no 360 px copy is confirmed", () => {
+    const withSmall = R.map((r, i) =>
+      i === 0 ? { ...r, small_thumb_url: `${base}.${v}.small.webp` } : r,
+    );
+    const { container } = render(
+      <ReadyInMinutes
+        picks={pickWeeklySelection(withSmall, "Shemos", 5787)!}
+        edition="Parshas Shemos"
+        titleOf={(r) => r.title}
+      />,
+    );
+    const image = container.querySelector("img")!;
+    expect(image.getAttribute("srcset")).toBeNull();
+    expect(image.getAttribute("sizes")).toBeNull();
+  });
+});

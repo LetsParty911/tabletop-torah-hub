@@ -18,6 +18,7 @@ export function PdfCoverThumbnail({
   coverContext = "listing",
   thumbnailUrl,
   smallThumbnailUrl,
+  mediumThumbnailUrl,
   title,
   publicationName,
   publisher,
@@ -29,6 +30,8 @@ export function PdfCoverThumbnail({
   coverContext?: ListingCoverContext;
   thumbnailUrl?: string | null;
   smallThumbnailUrl?: string | null;
+  /** Confirmed 360 px copy (P34); offered to high-density screens only with the small copy. */
+  mediumThumbnailUrl?: string | null;
   title: string;
   publicationName?: string | null;
   publisher?: string | null;
@@ -97,6 +100,8 @@ export function PdfCoverThumbnail({
         key={imageUrl}
         src={imageUrl}
         verifiedSmallSrc={usingPermanent ? null : cover.smallSrc}
+        verifiedMediumSrc={usingPermanent || !cover.smallSrc ? null : (mediumThumbnailUrl ?? null)}
+        sizes="64px"
         alt={usingPermanent ? `${cover.series?.title ?? publicationName ?? title} permanent cover` : `First page of ${title}`}
         width={64}
         height={cover.series ? 80 : 83}

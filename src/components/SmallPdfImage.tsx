@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { smallThumbnailUrl } from "@/lib/thumbnail-preview";
+import { mediumThumbnailUrl, smallThumbnailUrl, thumbnailSrcSet } from "@/lib/thumbnail-preview";
 
 /** Unconfirmed storage images use the original immediately. Bundled or verified
  * small covers fall back to their original once; no broken-image loop.
- * Recover from an SSR image error that occurred before React hydrated. */
-export function SmallPdfImage({ src, verifiedSmallSrc, onUnavailable, ...props }: Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "onError"> & {
+ * Recover from an SSR image error that occurred before React hydrated.
+ * P34: with a confirmed 360 px copy and `sizes`, high-density screens get the
+ * sharper copy through srcset; without one, only the small copy is offered. */
+export function SmallPdfImage({
+  src,
+  verifiedSmallSrc,
+  verifiedMediumSrc,
+  sizes,
+  onUnavailable,
+  ...props
+}: Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "onError" | "srcSet"> & {
   src: string;
   verifiedSmallSrc?: string | null;
+  verifiedMediumSrc?: string | null;
   onUnavailable: () => void;
 }) {
   const [failedSmall, setFailedSmall] = useState<string | null>(null);
@@ -15,6 +25,10 @@ export function SmallPdfImage({ src, verifiedSmallSrc, onUnavailable, ...props }
   const small = smallThumbnailUrl(src, verifiedSmallSrc);
   const original = Boolean(small && failedSmall === small);
   const imageSrc = original || !small ? src : small;
+  const srcSet =
+    !original && small && sizes
+      ? thumbnailSrcSet(small, mediumThumbnailUrl(src, small, verifiedMediumSrc))
+      : undefined;
 
   const handleFailure = (image: HTMLImageElement) => {
     if (image.getAttribute("src") !== imageSrc) return;
@@ -33,6 +47,8 @@ export function SmallPdfImage({ src, verifiedSmallSrc, onUnavailable, ...props }
     <img
       {...props}
       ref={imageRef}
+      sizes={srcSet ? sizes : undefined}
+      srcSet={srcSet}
       src={imageSrc}
       onError={(event) => handleFailure(event.currentTarget)}
       onLoad={(event) => {

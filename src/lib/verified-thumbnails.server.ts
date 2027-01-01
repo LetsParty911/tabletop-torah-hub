@@ -1,4 +1,9 @@
-import { thumbnailVersion, verifiedThumbnailPaths, type ThumbnailObject } from "./verified-thumbnails";
+import {
+  thumbnailVersion,
+  verifiedMediumThumbnailPaths,
+  verifiedThumbnailPaths,
+  type ThumbnailObject,
+} from "./verified-thumbnails";
 
 // The public catalogue is read on many independent page renders. A full
 // Storage listing is expensive (hundreds of KB); share it briefly per isolate.
@@ -9,6 +14,8 @@ export type ThumbnailInventory = {
   // null means the listing failed; do not mistake a failed listing for an empty bucket.
   originalIds: ReadonlySet<string> | null;
   smallPaths: Map<string, string>;
+  /** Optional 360 px copies (P34); absent until generated, then matched like smallPaths. */
+  mediumPaths?: Map<string, string>;
   originalVersions: ReadonlyMap<string, string>;
 };
 let cached: { value: ThumbnailInventory; expiresAt: number } | null = null;
@@ -25,7 +32,12 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
   // requests, because the runtime cannot settle another request's promise.
   const startedGeneration = generation;
   {
-    let result: ThumbnailInventory = { originalIds: null, smallPaths: new Map(), originalVersions: new Map() };
+    let result: ThumbnailInventory = {
+      originalIds: null,
+      smallPaths: new Map(),
+      mediumPaths: new Map(),
+      originalVersions: new Map(),
+    };
     let ttl = FAILURE_TTL_MS;
     try {
       const objects: ThumbnailObject[] = [];
@@ -42,6 +54,7 @@ export async function readThumbnailInventory(admin: any): Promise<ThumbnailInven
               return match ? [match[1]] : [];
             })),
             smallPaths: verifiedThumbnailPaths(objects),
+            mediumPaths: verifiedMediumThumbnailPaths(objects),
             originalVersions: new Map(objects.flatMap((object): [string, string][] => {
               const match = /^([a-f0-9-]{36})\.png$/.exec(object.name);
               const version = thumbnailVersion(object.metadata?.eTag);

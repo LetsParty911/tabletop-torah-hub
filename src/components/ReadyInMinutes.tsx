@@ -3,7 +3,27 @@ import { FileText } from "lucide-react";
 import { PrintCopy } from "@/components/ShabbosTable";
 import { ROLE_LABEL, ROLE_LINE, totalPages, type SelectionCandidate, type SelectionPick } from "@/lib/weekly-selection";
 
-type Pickable = SelectionCandidate & { small_thumb_url?: string | null };
+type Pickable = SelectionCandidate & {
+  small_thumb_url?: string | null;
+  medium_thumb_url?: string | null;
+  thumb_url?: string | null;
+};
+
+// P34: on wider screens the pick image fills a ~280 px wide box, far beyond the
+// 160 px small copy. Offer the confirmed 360 px copy and the original page image.
+function pickSrcSet(resource: Pickable): string | undefined {
+  if (!resource.small_thumb_url || !resource.medium_thumb_url) return undefined;
+  const parts = [`${resource.small_thumb_url} 160w`, `${resource.medium_thumb_url} 360w`];
+  if (
+    resource.thumb_url &&
+    /^https:\/\/[^/]+\/storage\/v1\/object\/public\/pdf-thumbs\/[a-f0-9-]{36}\.png(\?v=[a-f0-9]{32})?$/.test(
+      resource.thumb_url,
+    )
+  ) {
+    parts.push(`${resource.thumb_url} 618w`);
+  }
+  return parts.join(", ");
+}
 
 // Compact aliases for the approved original series; other titles may wrap.
 const SHORT_PICK_TITLE: Record<string, string> = {
@@ -30,7 +50,14 @@ export function ReadyInMinutes<T extends Pickable>({ picks, edition, titleOf }: 
         {picks.map(({ role, resource }) => (
           <li key={resource.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-accent/30 bg-background px-2 text-left sm:flex-col sm:items-stretch sm:gap-3 sm:px-3 sm:py-2">
             {resource.small_thumb_url ? (
-              <img src={resource.small_thumb_url} alt="" loading="lazy" width={56} height={72}
+              <img
+                sizes={pickSrcSet(resource) ? "(min-width: 640px) 280px, 24px" : undefined}
+                srcSet={pickSrcSet(resource)}
+                src={resource.small_thumb_url}
+                alt=""
+                loading="lazy"
+                width={56}
+                height={72}
                 className="h-8 w-6 shrink-0 rounded border border-accent/20 bg-white object-cover object-top sm:h-28 sm:w-full" />
             ) : (
               <span className="flex h-8 w-6 shrink-0 items-center justify-center rounded bg-accent/10 sm:h-28 sm:w-full" aria-hidden="true">

@@ -111,6 +111,7 @@ type Resource = {
   featured_slot: string | null;
   thumb_url?: string | null;
   small_thumb_url?: string | null;
+  medium_thumb_url?: string | null;
 };
 
 // Shared frame for permanent artwork, issue previews, and missing-cover placeholders.
@@ -119,6 +120,12 @@ const PHONE_LIST_EXPANDED_KEY = "tftt:weekly-list-expanded";
 const WEEKLY_COVER_FRAME = "h-[112px] w-[88px] sm:h-[150px] sm:w-[120px]";
 // Smaller cover for the one-line-per-publication list layout.
 const LIST_COVER_FRAME = "h-[84px] w-[66px]";
+// Displayed CSS widths of each cover frame, so srcset picks the copy a screen really needs (P34).
+const COVER_FRAME_SIZES: Record<string, string> = {
+  [WEEKLY_COVER_FRAME]: "(min-width: 640px) 120px, 88px",
+  [LIST_COVER_FRAME]: "66px",
+  "h-[140px] w-28": "112px",
+};
 
 // Stable homepage-only editorial priorities, based on recorded visitor/edition
 // engagement reviewed on 2026-12-10. Never change ownership, archive order or IDs.
@@ -138,10 +145,23 @@ function additionalPriority(r: Resource): number {
 }
 
 // Listing cover links to publication details; the primary Open PDF button is the deliberate PDF action.
-function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile = false, seriesCover = false, eager = false, origin, frame }: {
+function StarterThumb({
+  src,
+  smallSrc,
+  mediumSrc,
+  alt,
+  title,
+  resourceId,
+  compactOnMobile = false,
+  seriesCover = false,
+  eager = false,
+  origin,
+  frame,
+}: {
   frame?: string | undefined;
   src: string;
   smallSrc?: string | null;
+  mediumSrc?: string | null;
   alt: string;
   title: string;
   resourceId: string;
@@ -172,6 +192,8 @@ function StarterThumb({ src, smallSrc, alt, title, resourceId, compactOnMobile =
         key={src}
         src={src}
         verifiedSmallSrc={smallSrc}
+        verifiedMediumSrc={smallSrc ? mediumSrc : null}
+        sizes={COVER_FRAME_SIZES[sizeClass]}
         alt={alt}
         width={112}
         height={seriesCover ? 140 : 145}
@@ -935,6 +957,7 @@ function Index() {
         eager={isTfttOriginal(r)}
         seriesCover={Boolean(cover.series)}
         smallSrc={isMiKaamcha ? null : cover.smallSrc}
+        mediumSrc={isMiKaamcha || !cover.smallSrc ? null : (r.medium_thumb_url ?? null)}
         src={src}
         alt={cover.series ? `${cover.series.title} permanent cover` : isMiKaamcha ? "Mi Ka'amcha Yisroel permanent cover" : `Cover for ${displayTitle(r)} for ${r.parsha_key ?? displayedParshaKey ?? "this week"}`}
         title={displayTitle(r)}
