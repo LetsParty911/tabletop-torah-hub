@@ -87,7 +87,11 @@ describe("Cloudflare robot group", () => {
     infrastructureNetwork: true,
   };
   it("matches the signature on any landing page", () => {
-    expect(isCloudflareChrome152Group(evidence({ ...base, landingPath: "/view/11111111-1111-4111-8111-111111111111" }))).toBe(true);
+    expect(
+      isCloudflareChrome152Group(
+        evidence({ ...base, landingPath: "/view/11111111-1111-4111-8111-111111111111" }),
+      ),
+    ).toBe(true);
     expect(isCloudflareChrome152Group(evidence({ ...base, landingPath: "/parsha/vayechi" }))).toBe(
       true,
     );
@@ -163,7 +167,9 @@ describe("labelBotPattern", () => {
       ),
     ).toBe("quick_click_no_signal");
     expect(labelBotPattern(evidence({ userAgent: "python-requests/2.31" }))).toBe("declared_agent");
-    expect(labelBotPattern(evidence({ landingPath: "/view/11111111-1111-4111-8111-111111111111" }))).toBe("home_pdf_landing");
+    expect(
+      labelBotPattern(evidence({ landingPath: "/view/11111111-1111-4111-8111-111111111111" })),
+    ).toBe("home_pdf_landing");
     expect(labelBotPattern(evidence({ infrastructureNetwork: true }))).toBe("cloud_network");
     expect(labelBotPattern(evidence({ device: "mobile", landingPath: "/archive" }))).toBe(
       "other_unqualified",
@@ -198,12 +204,21 @@ describe("P36b malformed_view_path", () => {
     expect(isMalformedViewVisit(e)).toBe(true);
     expect(labelBotPattern(e)).toBe("malformed_view_path");
   });
+  it("P36c: labels a no-date glued landing (/weekly1.0) even with a human signal", () => {
+    const e = evidence({ landingPath: "/weekly1.0", humanSignal: true });
+    expect(isMalformedViewVisit(e)).toBe(true);
+    expect(labelBotPattern(e)).toBe("malformed_view_path");
+  });
   it("labels a glued page later in the session", () => {
-    expect(isMalformedViewVisit(evidence({ pagePaths: ["/", `/view/${ID}2026-09-03weekly0.6`] }))).toBe(true);
+    expect(
+      isMalformedViewVisit(evidence({ pagePaths: ["/", `/view/${ID}2026-09-03weekly0.6`] })),
+    ).toBe(true);
   });
   it("labels other broken /view/ addresses only without a human signal", () => {
     expect(isMalformedViewVisit(evidence({ landingPath: "/view/nope" }))).toBe(true);
-    expect(isMalformedViewVisit(evidence({ landingPath: "/view/nope", humanSignal: true }))).toBe(false);
+    expect(isMalformedViewVisit(evidence({ landingPath: "/view/nope", humanSignal: true }))).toBe(
+      false,
+    );
   });
   it("leaves a real publication visit alone", () => {
     const e = evidence({ landingPath: `/view/${ID}`, pagePaths: [`/view/${ID}/pdf`] });

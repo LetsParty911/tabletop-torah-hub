@@ -47,11 +47,18 @@ export function isSitemapGluedViewPath(path: string | null | undefined): boolean
 const SITEMAP_GLUED_SUFFIX =
   /\d{4}-\d{2}-\d{2}(?:T[0-9:.+\-Z]*)?(?:always|hourly|daily|weekly|monthly|yearly|never)(?:0(?:\.\d+)?|1(?:\.0+)?)\/?$/i;
 
-/** Sitemap-crawler glue on any path (the /view/ form included). */
+// P36c: sitemap entries with no <lastmod> (the home page and the section pages) glue to
+// <loc> + <changefreq> + <priority> only, e.g. /weekly1.0 (the home page "/" + weekly + 1.0),
+// /aboutweekly0.5, /originalsweekly0.7, or glued onto a deeper path (/parsha/noach/weekly0.8).
+// A changefreq word followed straight by a decimal priority at the very end of the address;
+// no real page address ends this way (checked against the route list and the live sitemap).
+const SITEMAP_BARE_SUFFIX = /(?:always|hourly|daily|weekly|monthly|yearly|never)[01]\.\d+\/?$/i;
+
+/** Sitemap-crawler glue on any path (the /view/ form and the no-date form included). */
 export function isSitemapGluedPath(path: string | null | undefined): boolean {
   const p = pathOnly(path);
   if (!p) return false;
-  return SITEMAP_GLUED_SUFFIX.test(p) || isSitemapGluedViewPath(p);
+  return SITEMAP_GLUED_SUFFIX.test(p) || SITEMAP_BARE_SUFFIX.test(p) || isSitemapGluedViewPath(p);
 }
 
 /** Addresses no reader reaches by a link on the site: broken /view/ ids and sitemap glue. */
@@ -69,7 +76,7 @@ export type JunkPathDecision =
 
 /**
  * P36 step 2b gate: what the site does with a request path before the app loads.
- * - Sitemap glue (any path): 410 Gone, so crawlers drop the address.
+ * - Sitemap glue (any path, with or without the <lastmod> date): 410 Gone, so crawlers drop the address.
  * - A /view/ link that is a real publication id plus trailing punctuation from a chat app:
  *   302 to the clean address, so a real reader still gets the page.
  * - Any other /view/ address that is not exactly one publication UUID: 404.
