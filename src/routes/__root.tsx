@@ -46,8 +46,10 @@ function safeSessionStorage(): Storage | null {
   }
 }
 import { getSafePostLoginRedirect, POST_LOGIN_REDIRECT_KEY } from "@/lib/auth-redirect";
+import { installPdfEngagementTracking } from "@/lib/analytics";
 
-// GTM is now the sole analytics path. GA4 is loaded via GTM (container GTM-WMVV6CJ7).
+// GTM loads GA4 (container GTM-WMVV6CJ7). Site events reach GA4 through the
+// Google tag GTM loads (see GA4_DIRECT_EVENTS in lib/analytics).
 const GTM_CONTAINER_ID = "GTM-WMVV6CJ7";
 const GTM_IDLE_FALLBACK_MS = 8000;
 
@@ -75,6 +77,11 @@ function GoogleAnalytics() {
       })
       .catch(() => { if (active) setInternalStatus("pending"); });
     return () => { active = false; };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) return;
+    return installPdfEngagementTracking();
   }, [isAdmin]);
 
   useEffect(() => {
