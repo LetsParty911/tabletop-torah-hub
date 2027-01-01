@@ -153,7 +153,7 @@ describe("2026-10-16 passive cloud-infrastructure sessions", () => {
   });
 
   it("does not qualify a passive Microsoft PDF-viewer load as deliberate readership", () => {
-    const org = { as_organization: "Microsoft Corporation", device_type: "desktop", source_group: "Direct", path: "/view/pdf" };
+    const org = { as_organization: "Microsoft Corporation", device_type: "desktop", source_group: "Direct", path: "/view/11111111-1111-4111-8111-111111111111/pdf" };
     const r = classifySessions([
       ev("ms-auto-viewer", "session_start", 0, org),
       ev("ms-auto-viewer", "page_view", 16, org),
@@ -402,7 +402,7 @@ describe("P36 bot patterns", () => {
   });
 
   it("moves two quick clicks with no human signal from a cloud network to uncertain", () => {
-    const home = { ...desk, user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36", as_organization: "Shenzhen Tencent Computer Systems Company Limited", path: "/view/abc" };
+    const home = { ...desk, user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36", as_organization: "Shenzhen Tencent Computer Systems Company Limited", path: "/view/11111111-1111-4111-8111-111111111111" };
     const rows = [
       ev("q1", "page_view", 0, home),
       ev("q1", "publication_click", 1_000, home),
@@ -414,7 +414,7 @@ describe("P36 bot patterns", () => {
   });
 
   it("keeps two quick clicks on a home network counted", () => {
-    const home = { ...desk, as_organization: "Comcast Cable", path: "/view/abc" };
+    const home = { ...desk, as_organization: "Comcast Cable", path: "/view/11111111-1111-4111-8111-111111111111" };
     const rows = [
       ev("h2", "page_view", 0, home),
       ev("h2", "publication_click", 1_000, home),
@@ -442,3 +442,27 @@ describe("P36 bot patterns", () => {
     expect(result.patterns.get("r1")).not.toBe("cloudflare_chrome152_group");
   });
 });
+
+describe("P36b sitemap-crawler visits to broken /view/ addresses", () => {
+  const ID = "f650a03e-fd8c-4731-b74e-72adcefa0877";
+  const desk = { device_type: "desktop", source_group: "Direct", referrer_host: null, as_organization: "Comcast Cable" };
+
+  it("sets the glued-address session aside and labels it", () => {
+    const glued = { ...desk, path: `/view/${ID}2026-09-03weekly0.6` };
+    const rows = [ev("sm1", "session_start", 0, glued), ev("sm1", "page_view", 0, glued), ev("sm1", "heartbeat", 30_000, glued)];
+    const result = classifySessions(rows);
+    expect(result.confidence.get("sm1")).toBe("suspected_automation");
+    expect(result.humanIds.has("sm1")).toBe(false);
+    expect(result.patterns.get("sm1")).toBe("malformed_view_path");
+    expect(result.patternCounts.malformed_view_path).toBe(1);
+  });
+
+  it("keeps a real reader of the same publication counted", () => {
+    const ok = { ...desk, path: `/view/${ID}` };
+    const rows = [ev("ok1", "page_view", 0, ok), ev("ok1", "human_signal", 3_000, ok), ev("ok1", "pdf_open", 8_000, ok)];
+    const result = classifySessions(rows);
+    expect(result.humanIds.has("ok1")).toBe(true);
+    expect(result.patterns.has("ok1")).toBe(false);
+  });
+});
+

@@ -1,4 +1,5 @@
 import { isInfrastructureOrganization, normalizeOrganization } from "./traffic-confidence";
+import { isMalformedViewPath, isSitemapGluedViewPath } from "./malformed-view-path";
 
 // P36 Bot control: reporting-only bot pattern labels.
 //
@@ -12,6 +13,7 @@ import { isInfrastructureOrganization, normalizeOrganization } from "./traffic-c
 // No country, city or provider is excluded by name.
 
 export type BotPattern =
+  | "malformed_view_path"
   | "cloudflare_chrome152_group"
   | "quick_click_no_signal"
   | "declared_agent"
@@ -20,6 +22,7 @@ export type BotPattern =
   | "other_unqualified";
 
 export const BOT_PATTERNS: readonly BotPattern[] = [
+  "malformed_view_path",
   "cloudflare_chrome152_group",
   "quick_click_no_signal",
   "declared_agent",
@@ -29,6 +32,7 @@ export const BOT_PATTERNS: readonly BotPattern[] = [
 ];
 
 export const BOT_PATTERN_LABELS: Record<BotPattern, string> = {
+  malformed_view_path: "Broken publication addresses (sitemap crawler)",
   cloudflare_chrome152_group: "Cloudflare robot group (Windows Chrome 152)",
   quick_click_no_signal: "Quick clicks with no human signal",
   declared_agent: "Declared robots and assistants",
@@ -38,6 +42,8 @@ export const BOT_PATTERN_LABELS: Record<BotPattern, string> = {
 };
 
 export const BOT_PATTERN_EXPLANATIONS: Record<BotPattern, string> = {
+  malformed_view_path:
+    "Asks for a /view/ address that is not one publication id, e.g. the id with the sitemap's date, 'weekly' and priority glued on. No link on the site leads there.",
   cloudflare_chrome152_group:
     "One exact Windows Chrome 152 signature arriving through Cloudflare's network, with no referrer and no human signal.",
   quick_click_no_signal:
@@ -117,7 +123,20 @@ export type BotPatternEvidence = {
   clickTimes: number[];
   firstAt: number;
   durationMs: number;
+  /** Every page path of the visit (landing included). */
+  pagePaths?: readonly string[];
 };
+
+/**
+ * Counts (P36b): a visit to a broken /view/ address. The sitemap-glued form
+ * (id + date + "weekly" + priority) is a robot whatever else it does; any
+ * other broken /view/ address counts as a robot only without a human signal.
+ */
+export function isMalformedViewVisit(e: BotPatternEvidence): boolean {
+  const paths = [e.landingPath, ...(e.pagePaths ?? [])];
+  if (paths.some((p) => isSitemapGluedViewPath(p))) return true;
+  return !e.humanSignal && paths.some((p) => isMalformedViewPath(p));
+}
 
 /**
  * Counts: the Cloudflare robot group signature. Exact browser string, Cloudflare
@@ -169,6 +188,7 @@ function isHomePdfLanding(e: BotPatternEvidence): boolean {
 
 /** One label per set-aside session; first match wins. */
 export function labelBotPattern(e: BotPatternEvidence): BotPattern {
+  if (isMalformedViewVisit(e)) return "malformed_view_path";
   if (isCloudflareChrome152Group(e)) return "cloudflare_chrome152_group";
   if (isQuickClickNoSignal(e)) return "quick_click_no_signal";
   if (isDeclaredAgent(e.userAgent)) return "declared_agent";

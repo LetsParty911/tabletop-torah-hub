@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { isTestSiteRequest } from "@/lib/test-traffic";
+import { isMalformedViewPath } from "@/lib/malformed-view-path";
 import { getRequestTelemetry, isAutomatedAgent } from "@/lib/request-telemetry.server";
 
 // Legacy raw page_views ingest.
@@ -67,6 +68,10 @@ export const Route = createFileRoute("/api/track-view")({
           // Pathname only — never a query string.
           const path = (rawPath.split("?")[0] ?? "").slice(0, 300) || "/";
           if (isAdminPath(path)) {
+            return new Response(null, { status: 204 });
+          }
+          // P36b: broken /view/ addresses come only from sitemap crawlers.
+          if (isMalformedViewPath(path)) {
             return new Response(null, { status: 204 });
           }
 

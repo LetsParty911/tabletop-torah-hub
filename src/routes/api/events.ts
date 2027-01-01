@@ -6,6 +6,7 @@ import { canonicalInstallMetadata } from "@/lib/pwa-install-controller";
 import { storeEventRows } from "@/lib/analytics-store.server";
 import { isShulPosterSource } from "@/lib/source-group";
 import { isTestSiteRequest } from "@/lib/test-traffic";
+import { isMalformedViewPath } from "@/lib/malformed-view-path";
 import {
   classifyIntroVideoTraffic, isIntroVideoSchemaBehind, toIntroVideoRow, toLegacyIntroVideoRows, type IntroVideoRow,
 } from "@/lib/intro-video";
@@ -192,6 +193,9 @@ export const Route = createFileRoute("/api/events")({
             const rawPath = str("path", 400) ?? "/";
             const path = (rawPath.split("?")[0] ?? "/").slice(0, 300);
             if (isAdminPath(path)) continue;
+            // P36b: broken /view/ addresses come only from sitemap crawlers; never store them
+            // (no row = no count and no first-visit alert).
+            if (isMalformedViewPath(path)) continue;
 
             const occurredAt = str("occurred_at", 40);
             const occurred =
