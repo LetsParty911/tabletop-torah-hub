@@ -245,7 +245,7 @@ describe("legacy public redirects", () => {
   });
   it("retains both request middleware handlers in their original order", () => {
     const source = readFileSync("src/start.ts", "utf8");
-    expect(source).toContain("countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate");
+    expect(source).toContain("countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, junkPathGate, vpnGate");
     expect(source).toContain("getLegacyPublicRedirect(request.url, request.method)");
   });
 });

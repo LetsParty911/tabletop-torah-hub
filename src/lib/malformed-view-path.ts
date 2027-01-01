@@ -40,3 +40,52 @@ export function isSitemapGluedViewPath(path: string | null | undefined): boolean
   if (!p || !isMalformedViewPath(p)) return false;
   return SITEMAP_GLUED.test(p);
 }
+
+// Any address with a sitemap <lastmod> + <changefreq> + <priority> glued on its end,
+// e.g. /parsha/matos-masei/57862026-07-09weekly0.8. All three fields must be present,
+// so no real page address can match.
+const SITEMAP_GLUED_SUFFIX =
+  /\d{4}-\d{2}-\d{2}(?:T[0-9:.+\-Z]*)?(?:always|hourly|daily|weekly|monthly|yearly|never)(?:0(?:\.\d+)?|1(?:\.0+)?)\/?$/i;
+
+/** Sitemap-crawler glue on any path (the /view/ form included). */
+export function isSitemapGluedPath(path: string | null | undefined): boolean {
+  const p = pathOnly(path);
+  if (!p) return false;
+  return SITEMAP_GLUED_SUFFIX.test(p) || isSitemapGluedViewPath(p);
+}
+
+/** Addresses no reader reaches by a link on the site: broken /view/ ids and sitemap glue. */
+export function isJunkCrawlerPath(path: string | null | undefined): boolean {
+  return isMalformedViewPath(path) || isSitemapGluedPath(path);
+}
+
+// Trailing characters a chat or email app adds after a shared link (")", ".", ",", quotes, spaces).
+const SHARED_SUFFIX = /(?:[/*_~.,;:!?)\]>'"\s]|%(?:20|22|27|29|2c|2e|3e|5d|60|c2%a0))+$/i;
+
+export type JunkPathDecision =
+  | { action: "allow" }
+  | { action: "redirect"; location: string }
+  | { action: "block"; status: 404 | 410 };
+
+/**
+ * P36 step 2b gate: what the site does with a request path before the app loads.
+ * - Sitemap glue (any path): 410 Gone, so crawlers drop the address.
+ * - A /view/ link that is a real publication id plus trailing punctuation from a chat app:
+ *   302 to the clean address, so a real reader still gets the page.
+ * - Any other /view/ address that is not exactly one publication UUID: 404.
+ * - Everything else: allowed (valid /view/<uuid>, all other pages, real crawlers on valid URLs).
+ */
+export function junkPathDecision(rawPathname: string): JunkPathDecision {
+  const p = pathOnly(rawPathname);
+  if (!p) return { action: "allow" };
+  if (isSitemapGluedPath(p)) return { action: "block", status: 410 };
+  const raw = (rawPathname.split(/[?#]/)[0] ?? "").trim();
+  if (!/^\/view(?:\/|$)/i.test(raw) || /^\/view\/?$/i.test(raw)) return { action: "allow" };
+  if (VALID_VIEW.test(raw)) return { action: "allow" };
+  const cleaned = raw.replace(SHARED_SUFFIX, "");
+  if (cleaned !== raw && VALID_VIEW.test(cleaned)) {
+    return { action: "redirect", location: cleaned.replace(/\/$/, "").toLowerCase() };
+  }
+  if (!isMalformedViewPath(p)) return { action: "allow" };
+  return { action: "block", status: 404 };
+}

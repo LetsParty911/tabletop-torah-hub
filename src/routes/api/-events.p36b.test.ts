@@ -97,4 +97,13 @@ describe("P36b ingest: broken /view/ addresses are never stored", () => {
     ]);
     expect([...stored.keys()].sort()).toEqual(["home", "real", "real-pdf"]);
   });
+
+  it("step 2b: drops sitemap glue on any path, keeps real parsha pages", async () => {
+    const stored = await post([
+      { ...base, event_id: "parsha-glued", event_name: "page_view", path: "/parsha/matos-masei/57862026-07-09weekly0.8" },
+      { ...base, event_id: "archive-glued", event_name: "session_start", path: "/archive2026-12-01daily1.0" },
+      { ...base, event_id: "parsha", event_name: "page_view", path: "/parsha/matos-masei/5786" },
+    ]);
+    expect([...stored.keys()]).toEqual(["parsha"]);
+  });
 });

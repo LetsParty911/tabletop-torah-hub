@@ -1,5 +1,5 @@
 import { isInfrastructureOrganization, normalizeOrganization } from "./traffic-confidence";
-import { isMalformedViewPath, isSitemapGluedViewPath } from "./malformed-view-path";
+import { isMalformedViewPath, isSitemapGluedPath } from "./malformed-view-path";
 
 // P36 Bot control: reporting-only bot pattern labels.
 //
@@ -134,7 +134,7 @@ export type BotPatternEvidence = {
  */
 export function isMalformedViewVisit(e: BotPatternEvidence): boolean {
   const paths = [e.landingPath, ...(e.pagePaths ?? [])];
-  if (paths.some((p) => isSitemapGluedViewPath(p))) return true;
+  if (paths.some((p) => isSitemapGluedPath(p))) return true;
   return !e.humanSignal && paths.some((p) => isMalformedViewPath(p));
 }
 
