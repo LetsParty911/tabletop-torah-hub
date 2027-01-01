@@ -386,3 +386,59 @@ describe("Dec 31 rotating Tencent reporting-only rule", () => {
     expect(classifySessions(rotating(215,{is_internal:true})).confidence.get("rot")).toBe("internal_test");
   });
 });
+
+describe("P36 bot patterns", () => {
+  const CHROME152 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
+  const desk = { device_type: "desktop", source_group: "Direct", referrer_host: null };
+
+  it("sets aside the Cloudflare Chrome 152 group and labels it", () => {
+    const cf = { ...desk, user_agent: CHROME152, as_organization: "Cloudflare, Inc.", path: "/parsha/vayechi" };
+    const rows = [ev("cf1", "session_start", 0, cf), ev("cf1", "page_view", 0, cf)];
+    const result = classifySessions(rows);
+    expect(result.confidence.get("cf1")).toBe("suspected_automation");
+    expect(result.humanIds.has("cf1")).toBe(false);
+    expect(result.patterns.get("cf1")).toBe("cloudflare_chrome152_group");
+    expect(result.patternCounts.cloudflare_chrome152_group).toBe(1);
+  });
+
+  it("moves two quick clicks with no human signal from a cloud network to uncertain", () => {
+    const home = { ...desk, user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36", as_organization: "Shenzhen Tencent Computer Systems Company Limited", path: "/view/abc" };
+    const rows = [
+      ev("q1", "page_view", 0, home),
+      ev("q1", "publication_click", 1_000, home),
+      ev("q1", "publication_click", 2_000, home),
+    ];
+    const result = classifySessions(rows);
+    expect(result.confidence.get("q1")).toBe("uncertain");
+    expect(result.patterns.get("q1")).toBe("quick_click_no_signal");
+  });
+
+  it("keeps two quick clicks on a home network counted", () => {
+    const home = { ...desk, as_organization: "Comcast Cable", path: "/view/abc" };
+    const rows = [
+      ev("h2", "page_view", 0, home),
+      ev("h2", "publication_click", 1_000, home),
+      ev("h2", "publication_click", 2_000, home),
+    ];
+    expect(classifySessions(rows).humanIds.has("h2")).toBe(true);
+  });
+
+  it("keeps one quick click counted", () => {
+    const rows = [ev("one", "publication_click", 0, { ...desk, as_organization: "Hot-Net internet services Ltd.", path: "/publication/x" })];
+    const result = classifySessions(rows);
+    expect(result.humanIds.has("one")).toBe(true);
+    expect(result.patterns.has("one")).toBe(false);
+  });
+
+  it("does not touch a reader with a human signal", () => {
+    const cf = { ...desk, user_agent: CHROME152, as_organization: "Cloudflare, Inc.", path: "/" };
+    const rows = [
+      ev("r1", "page_view", 0, cf),
+      ev("r1", "human_signal", 4_000, cf),
+      ev("r1", "publication_click", 9_000, cf),
+    ];
+    const result = classifySessions(rows);
+    expect(result.confidence.get("r1")).not.toBe("suspected_automation");
+    expect(result.patterns.get("r1")).not.toBe("cloudflare_chrome152_group");
+  });
+});

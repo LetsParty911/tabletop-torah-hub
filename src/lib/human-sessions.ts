@@ -20,6 +20,16 @@ import {
   type TrafficConfidence,
 } from "./traffic-confidence";
 import { isOpenPdfClick } from "./open-pdf-clicks";
+import {
+  emptyBotPatternCounts,
+  isCloudflareChrome152Group,
+  isCloudNetwork,
+  isQuickClickNoSignal,
+  labelBotPattern,
+  type BotPattern,
+  type BotPatternCounts,
+  type BotPatternEvidence,
+} from "./bot-patterns";
 
 export type SessionEventRow = {
   event_name: string | null;
@@ -121,6 +131,13 @@ export type SessionAgg = {
   tencentAsn: boolean;
   networkAddresses: Set<string>;
   servedDownload: boolean;
+  /** First recorded browser signature (P36 pattern labels). */
+  userAgent?: string | null;
+  /** Path of the earliest event that carried one (P36 pattern labels). */
+  landingPath?: string | null;
+  landingAt?: number;
+  /** Times of publication clicks and downloads (P36 quick-click rule). */
+  clickTimes?: number[];
 };
 
 // Deliberate client actions. Passive viewer loads and server-side redirects are
@@ -201,6 +218,10 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
         tencentAsn: false,
         networkAddresses: new Set<string>(),
         servedDownload: false,
+        userAgent: null,
+        landingPath: null,
+        landingAt: 0,
+        clickTimes: [],
       };
       sessions.set(sid, session);
     }
@@ -215,6 +236,12 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     if (session.source === "Direct" && row.source_group?.trim()) session.source = row.source_group.trim();
     if (session.device === "unknown" && row.device_type?.trim()) session.device = row.device_type.trim();
     if (!session.asOrganization && row.as_organization?.trim()) session.asOrganization = row.as_organization.trim();
+    if (!session.userAgent && row.user_agent?.trim()) session.userAgent = row.user_agent.trim();
+    const rowPath = row.path?.trim();
+    if (rowPath && time && (!session.landingAt || time < session.landingAt)) {
+      session.landingPath = rowPath;
+      session.landingAt = time;
+    }
 
     // Server-verified internal/test device marker (signed HttpOnly cookie).
     if (row.is_internal === true) {
@@ -254,6 +281,9 @@ export function buildSessions(rows: SessionEventRow[], options: ClassifyOptions 
     }
 
     const name = row.event_name ?? "";
+    if ((name === "publication_click" || name === "download") && time) {
+      for (let i = 0; i < Math.min(count, 50); i += 1) session.clickTimes!.push(time);
+    }
     if (name === "page_view") {
       session.pageviews += count;
       if (row.path?.trim()) session.pagePaths.add(row.path.trim());
@@ -364,7 +394,33 @@ export type SessionClassification = {
   /** Sessions rejected by the Open PDF burst rule, for diagnostics. */
   openPdfBursts: Set<string>;
   rapidPublicationBursts: Set<string>;
+  /** P36: one bot pattern per set-aside session (not counted and not internal/test). */
+  patterns: Map<string, BotPattern>;
+  patternCounts: BotPatternCounts;
 };
+
+/** P36: the evidence the bot pattern rules read, built from one session. */
+export function botPatternEvidence(session: SessionAgg): BotPatternEvidence {
+  const durationMs = Math.max(0, session.lastAt - session.firstAt);
+  return {
+    userAgent: session.userAgent ?? null,
+    organizationIsCloudflare: /cloudflare/.test(session.asOrganization?.toLowerCase() ?? ""),
+    infrastructureNetwork: isCloudNetwork(session.asOrganization),
+    privacyRelay: isMobileRelayOrganization(session.asOrganization),
+    referrerHost: session.referrerHost,
+    landingPath: session.landingPath ?? null,
+    device: session.device,
+    humanSignal: session.humanSignal,
+    heartbeats: session.heartbeats,
+    scrollSignals: session.scrollSignals,
+    meaningfulIntent: session.meaningfulIntent,
+    pageviews: session.pageviews,
+    distinctPagePaths: session.pagePaths.size,
+    clickTimes: session.clickTimes ?? [],
+    firstAt: session.firstAt,
+    durationMs,
+  };
+}
 
 export type ClassifyOptions = {
   /** Extra deliberate actions a single report recognises (e.g. song plays). */
@@ -382,6 +438,8 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
   const humanIds = new Set<string>();
   const openPdfBursts = new Set<string>();
   const rapidPublicationBursts = new Set<string>();
+  const patterns = new Map<string, BotPattern>();
+  const patternCounts = emptyBotPatternCounts();
 
   for (const session of list) {
     const suspectedEmailScanner = isSuspiciousEmailScannerOrigin(session.referrerHost, session.asOrganization);
@@ -428,9 +486,15 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
       session.humanSignal && !session.meaningfulIntent && !session.servedDownload &&
       session.heartbeats === 0 && durationMs <= 250;
     if (rapidPassiveStart || rotatingTencent) ruleFlagged.add(session.id);
+    const evidence = botPatternEvidence(session);
+    const cloudflareRobotGroup = isCloudflareChrome152Group(evidence);
+    const quickClickNoSignal = isQuickClickNoSignal(evidence);
+    if (cloudflareRobotGroup || quickClickNoSignal) ruleFlagged.add(session.id);
     const label = classifySession({
       rapidPassiveStart,
       rotatingTencent,
+      cloudflareRobotGroup,
+      quickClickNoSignal,
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),
       infrastructureNetwork: isInfrastructureOrganization(session.asOrganization),
@@ -450,7 +514,23 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
     counts[label] += 1;
     if (label === "internal_test") internalOrigins[session.internalOrigin ?? "owner_confirmed_qa"] += 1;
     if (isHeadlineConfidence(label)) humanIds.add(session.id);
+    else if (label !== "internal_test") {
+      const pattern = labelBotPattern(evidence);
+      patterns.set(session.id, pattern);
+      patternCounts[pattern] += 1;
+    }
   }
 
-  return { sessions, confidence, counts, internalOrigins, humanIds, ruleFlagged, openPdfBursts, rapidPublicationBursts };
+  return {
+    sessions,
+    confidence,
+    counts,
+    internalOrigins,
+    humanIds,
+    ruleFlagged,
+    openPdfBursts,
+    rapidPublicationBursts,
+    patterns,
+    patternCounts,
+  };
 }

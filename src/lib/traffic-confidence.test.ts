@@ -151,3 +151,13 @@ describe("narrow email security scanner confidence", () => {
     expect(classifySession({ ...base, infrastructureNetwork: true, meaningfulIntent: true })).toBe("likely_human");
   });
 });
+
+describe("classifySession P36 rules", () => {
+  it("sends the Cloudflare robot group to suspected automation even with intent", () => {
+    expect(classifySession({ ...base, cloudflareRobotGroup: true, meaningfulIntent: true })).toBe("suspected_automation");
+  });
+
+  it("keeps quick clicks with no signal out of the headline as uncertain", () => {
+    expect(classifySession({ ...base, quickClickNoSignal: true, meaningfulIntent: true })).toBe("uncertain");
+  });
+});
