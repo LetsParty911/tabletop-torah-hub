@@ -23,6 +23,7 @@ import { isOpenPdfClick } from "./open-pdf-clicks";
 import {
   emptyBotPatternCounts,
   isCloudflareChrome152Group,
+  isMalformedViewVisit,
   isCloudNetwork,
   isQuickClickNoSignal,
   labelBotPattern,
@@ -419,6 +420,7 @@ export function botPatternEvidence(session: SessionAgg): BotPatternEvidence {
     clickTimes: session.clickTimes ?? [],
     firstAt: session.firstAt,
     durationMs,
+    pagePaths: [...session.pagePaths],
   };
 }
 
@@ -488,12 +490,14 @@ export function classifySessions(rows: SessionEventRow[], options: ClassifyOptio
     if (rapidPassiveStart || rotatingTencent) ruleFlagged.add(session.id);
     const evidence = botPatternEvidence(session);
     const cloudflareRobotGroup = isCloudflareChrome152Group(evidence);
+    const malformedViewVisit = isMalformedViewVisit(evidence);
     const quickClickNoSignal = isQuickClickNoSignal(evidence);
-    if (cloudflareRobotGroup || quickClickNoSignal) ruleFlagged.add(session.id);
+    if (cloudflareRobotGroup || quickClickNoSignal || malformedViewVisit) ruleFlagged.add(session.id);
     const label = classifySession({
       rapidPassiveStart,
       rotatingTencent,
       cloudflareRobotGroup,
+      malformedViewVisit,
       quickClickNoSignal,
       internal: session.internalTestTraffic,
       flaggedAutomation: ruleFlagged.has(session.id),

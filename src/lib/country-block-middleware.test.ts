@@ -81,7 +81,7 @@ describe("real Start registration", () => {
   });
 
   it("serves a visitor with no location headers", async () => {
-    expect((await run(new Request("https://torahforthetable.com/view/id/pdf"))).status).toBe(200);
+    expect((await run(new Request("https://torahforthetable.com/view/f650a03e-fd8c-4731-b74e-72adcefa0877/pdf"))).status).toBe(200);
     expect(mocks.endpoint).toHaveBeenCalledOnce();
   });
 });

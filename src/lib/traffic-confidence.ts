@@ -41,6 +41,8 @@ export type ConfidenceInput = {
   quickClickNoSignal?: boolean;
   /** P36: the exact Cloudflare Windows Chrome 152 robot-group signature (see bot-patterns.ts). */
   cloudflareRobotGroup?: boolean;
+  /** P36b: visit to a broken /view/ address (sitemap crawler). */
+  malformedViewVisit?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
   corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
@@ -256,7 +258,7 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
  */
 export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.internal) return "internal_test";
-  if (input.ownerExcludedNetwork || input.rotatingTencent || input.cloudflareRobotGroup) return "suspected_automation";
+  if (input.ownerExcludedNetwork || input.rotatingTencent || input.cloudflareRobotGroup || input.malformedViewVisit) return "suspected_automation";
 
   // Headless email-link scanners can execute JS, scroll, and click publications.
   // Preserve the events for auditing, but do not call these sessions human.

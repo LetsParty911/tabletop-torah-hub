@@ -5,6 +5,7 @@ import { getSenderNetRedirectTarget } from "@/lib/sender-net-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { serverFnFetch } from "@/lib/server-fn-fetch";
 import { applyDocumentSecurityHeaders } from "@/lib/security-headers";
+import { junkPathDecision } from "@/lib/malformed-view-path";
 import { beginPdfTiming, endPdfTiming, recordPdfTiming, withPdfTimings } from "@/lib/pdf-middleware-timing";
 
 // First gate for every request reaching Start: exact abuse-IP denials and the
@@ -212,6 +213,42 @@ const senderNetShortLinks = createMiddleware().server(async ({ next, request }) 
   return next();
 });
 
+// P36 step 2b: sitemap-crawler junk and broken /view/ ids are answered here,
+// before the app loads, so they never render a page, send analytics or raise a
+// visit alert. Valid addresses (real readers and real crawlers) pass untouched.
+export const junkPathGate = createMiddleware().server(async ({ next, request }) => {
+  if (request.method !== "GET" && request.method !== "HEAD") return next();
+  let decision;
+  try {
+    decision = junkPathDecision(new URL(request.url).pathname);
+  } catch {
+    return next();
+  }
+  if (decision.action === "allow") return next();
+  if (decision.action === "redirect") {
+    return {
+      response: new Response(null, {
+        status: 302,
+        headers: {
+          Location: decision.location,
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex",
+        },
+      }),
+    } as never;
+  }
+  return {
+    response: new Response(request.method === "HEAD" ? null : "Not found", {
+      status: decision.status,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=3600",
+        "X-Robots-Tag": "noindex",
+      },
+    }),
+  } as never;
+});
+
 const ownerAlerts = createMiddleware().server(async ({ next, request }) => {
   if (request.method !== "POST" || !request.headers.has("x-tftt-ticket") ||
       new URL(request.url).pathname !== "/contact") return next();
@@ -222,5 +259,5 @@ const ownerAlerts = createMiddleware().server(async ({ next, request }) => {
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
   serverFns: { fetch: serverFnFetch },
-  requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, vpnGate, geoBlock, maintenanceTraffic, ownerAlerts, cacheControl],
+  requestMiddleware: [countryGate, dotOrgRedirect, legacyPublicLinks, senderNetShortLinks, junkPathGate, vpnGate, geoBlock, maintenanceTraffic, ownerAlerts, cacheControl],
 }));
