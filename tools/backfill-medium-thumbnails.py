@@ -40,7 +40,8 @@ key = os.environ.get("EXT_SUPABASE_SERVICE_ROLE_KEY")
 if not url or not key:
     raise SystemExit("External admin credentials unavailable; no writes")
 session = requests.Session()
-session.headers.update({"apikey": key, "Authorization": "Bearer " + key})
+session.headers.update({"apikey": key, "Authorization": "Bearer " + key,
+                        "Accept-Encoding": "gzip, deflate"})
 
 
 def listing():
@@ -129,7 +130,8 @@ with manifest.open("a", newline="") as handle:
             skipped["existing"] += 1
             continue
         response.raise_for_status()
-        public = requests.get(f"{url}/storage/v1/object/public/{BUCKET}/{path}", timeout=30)
+        public = requests.get(f"{url}/storage/v1/object/public/{BUCKET}/{path}",
+                              headers={"Accept-Encoding": "gzip, deflate"}, timeout=30)
         check = "ok" if public.status_code == 200 and public.content == data else f"mismatch {public.status_code}"
         writer.writerow([pid, version, path, len(data), size[0], size[1],
                          datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), check])
