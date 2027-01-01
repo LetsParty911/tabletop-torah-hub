@@ -9,6 +9,7 @@ import VisitorActivitySection from "@/components/admin/VisitorActivitySection";
 import AdminReports from "@/components/admin/AdminReports";
 import OwnerSummary from "@/components/admin/OwnerSummary";
 import TrafficQualityPanel from "@/components/admin/TrafficQualityPanel";
+import BotsByPatternCard from "@/components/admin/BotsByPatternCard";
 import AnalyticsHealthPanel from "@/components/admin/AnalyticsHealthPanel";
 import CampaignLinkBuilder from "@/components/admin/CampaignLinkBuilder";
 import WhatsAppLinksPanel from "@/components/admin/WhatsAppLinksPanel";
@@ -89,9 +90,10 @@ function Overview({ data, accessToken, openDetail }: { data: ReportData; accessT
   const { report, comparison } = data;
   const m = report.metrics;
   const story = m.people === 0 ? "There has not been enough qualified reader activity to summarize this period." : `${m.people} qualified ${m.people === 1 ? "browser ID" : "browser IDs"} visited; ${m.usedTorah} had recorded Torah-use activity, with ${m.countedPdfOpens} counted PDF attempted opens across ${m.countedUniquePdfs} distinct PDFs (${m.openPdfClicks} Open PDF clicks; ${m.pdfOpens} Automatic desktop viewer loads not counted).`;
-  if (m.sessions === 0) return <div className="space-y-8"><TrafficQualityPanel report={report} /><EmptyState /><OpenPdfClicksPanel data={data} /><ReportsSection accessToken={accessToken} /></div>;
+  if (m.sessions === 0) return <div className="space-y-8"><TrafficQualityPanel report={report} /><BotsByPatternCard data={report.botPatterns} /><EmptyState /><OpenPdfClicksPanel data={data} /><ReportsSection accessToken={accessToken} /></div>;
   return <div className="space-y-8">
     <TrafficQualityPanel report={report} />
+    <BotsByPatternCard data={report.botPatterns} />
     <section><p className="font-serif text-xl leading-relaxed text-foreground">{story}</p><p className="mt-2 text-sm text-muted-foreground">{comparison ? <>Compared with the prior matching period: {comparison.people} qualified browser IDs and {comparison.countedPdfOpens} counted PDF attempted opens.</> : (comparisonUnavailableText(data.comparisonBasis) ?? "No earlier collection to compare with yet.")}</p></section>
 
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">

@@ -12,9 +12,18 @@ A visit is counted when it is `high_confidence_human` or `likely_human`.
 1. Owner devices, the owner-confirmed test visit, builder QA networks and editor
    preview: internal, not counted.
 2. Microsoft Corporation in Des Moines, Iowa, US (the owner's exclusion), on any device: not counted.
+   The same for the Cloudflare robot group (P36): the exact Windows Chrome
+   152.0.0.0 browser string on Cloudflare's network, with no referrer and no
+   human signal (1,378 sessions Dec 18 - Jan 1, none with a referrer or a human
+   signal).
 3. Email-scanner referrer on a cloud network: not counted.
 4. Open PDF burst (10+ different taps inside 1 second, no human signal, visit of
    3 seconds or less): not counted.
+   Quick clicks with no signal (P36), from a cloud or datacenter network
+   (privacy relays excepted): 2+ clicks in a visit of 5 seconds or less on at
+   most 2 pages, or 5+ clicks inside 10 seconds, with no human signal, no
+   heartbeat and no scrolling: not counted (uncertain). One fast click, and fast
+   clicks on home and phone networks, still count.
 5. A deliberate action (tap, download, search, sign-up and so on): counted.
 6. Cloud hosting networks without an action: not counted, except a phone behind a
    Cloudflare or Fastly privacy relay with a human signal, scrolling, a
@@ -25,8 +34,20 @@ A visit is counted when it is `high_confidence_human` or `likely_human`.
    seconds: counted.
 10. Anything else: not counted.
 
-No country, region or browser is excluded, apart from rule 2. VPN and mobile
+No country, region or browser is excluded, apart from rule 2 (the Chrome 152
+signature counts only together with the Cloudflare network, no referrer and no
+human signal). VPN and mobile
 carrier networks are judged like any other.
+
+## Bot patterns (P36)
+
+Every visit that is not counted and not internal gets one label, the first that
+fits: Cloudflare robot group, quick clicks with no signal, declared robot or
+tool (the browser string says so), PDF landing from a home network (desktop, no
+referrer, 1 second or less), cloud network, other. The admin analytics page
+shows them per New York day in the "Bots by pattern" card. Labels only describe
+visits already set aside; they never change a count by themselves
+(`src/lib/bot-patterns.ts`).
 
 ## Loading events
 

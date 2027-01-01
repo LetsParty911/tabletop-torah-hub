@@ -37,6 +37,10 @@ export type ConfidenceInput = {
   rotatingTencent?: boolean;
   /** At least 20 publication clicks within five seconds without human signal or heartbeat. */
   rapidPublicationBurst?: boolean;
+  /** P36: quick clicks with no human signal, heartbeat or scrolling (see bot-patterns.ts). */
+  quickClickNoSignal?: boolean;
+  /** P36: the exact Cloudflare Windows Chrome 152 robot-group signature (see bot-patterns.ts). */
+  cloudflareRobotGroup?: boolean;
   /** A real mobile reader behind a privacy relay, shown by several kinds of activity. */
   corroboratedMobileRelay?: boolean;
   /** An explicit human_signal event was recorded. */
@@ -236,10 +240,12 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
 /**
  * Classification order matters:
  * 1. internal always wins;
- * 2. the owner's excluded network location is set aside;
+ * 2. the owner's excluded network location and the Cloudflare robot group
+ *    signature (P36) are set aside;
  * 3. a narrowly observed email-scanner origin cannot qualify from simulated
  *    clicks or scrolling (passive = suspected, interactive = uncertain);
- * 4. an impossible Open PDF or rapid publication-click burst is uncertain;
+ * 4. an impossible Open PDF or rapid publication-click burst, or a quick click
+ *    with no human signal, heartbeat or scrolling (P36), is uncertain;
  * 5. deliberate actions protect other sessions, including cloud networks;
  * 6. on known cloud/security infrastructure without a deliberate action, a
  *    corroborated mobile privacy-relay reader is likely human; automation
@@ -250,14 +256,15 @@ export const CONFIDENCE_EXPLANATIONS: Record<TrafficConfidence, string> = {
  */
 export function classifySession(input: ConfidenceInput): TrafficConfidence {
   if (input.internal) return "internal_test";
-  if (input.ownerExcludedNetwork || input.rotatingTencent) return "suspected_automation";
+  if (input.ownerExcludedNetwork || input.rotatingTencent || input.cloudflareRobotGroup) return "suspected_automation";
 
   // Headless email-link scanners can execute JS, scroll, and click publications.
   // Preserve the events for auditing, but do not call these sessions human.
   if (input.suspectedEmailScanner)
     return input.meaningfulIntent || input.humanSignal ? "uncertain" : "suspected_automation";
 
-  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst) return "uncertain";
+  if (input.openPdfBurst || input.rapidPassiveStart || input.rapidPublicationBurst || input.quickClickNoSignal)
+    return "uncertain";
 
   if (input.meaningfulIntent) return input.humanSignal ? "high_confidence_human" : "likely_human";
 

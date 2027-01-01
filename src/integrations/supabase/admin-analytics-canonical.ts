@@ -51,6 +51,7 @@ import {
   CLASSIFIER_COLUMNS,
   withClassifierColumns,
 } from "@/lib/human-sessions";
+import { BOT_PATTERN_EXPLANATIONS, BOT_PATTERN_LABELS, BOT_PATTERNS, summarizeBotPatternsByDay } from "@/lib/bot-patterns";
 import { missingColumnName } from "@/lib/missing-column";
 import { qualifyNewcomers } from "@/lib/newcomer-qualification";
 import { loadNewcomerData, publishingWeekStart } from "@/lib/newcomer-data.server";
@@ -714,6 +715,17 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       markedInternalSessions,
       internalOrigins: classified.internalOrigins,
       internalOriginLabels: INTERNAL_ORIGIN_LABELS,
+    },
+    // P36: every set-aside session carries one bot pattern; a daily card
+    // shows them side by side (New York days, newest first).
+    botPatterns: {
+      order: BOT_PATTERNS,
+      labels: BOT_PATTERN_LABELS,
+      explanations: BOT_PATTERN_EXPLANATIONS,
+      totals: classified.patternCounts,
+      byDay: summarizeBotPatternsByDay(
+        [...classified.patterns].map(([id, pattern]) => ({ firstAt: allSessions.get(id)?.firstAt ?? 0, pattern })),
+      ),
     },
     recentStories,
     raw: { sessions: canonical.rawSessions, visitors: canonical.rawUniqueVisitors },
