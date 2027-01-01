@@ -266,6 +266,7 @@ export function ReadingCollectionView({
                       jewishYear={resource.jewish_year ?? null}
                       title={resource.publication_name || resource.title}
                       parsha={resource.parsha_key}
+                      placement="reading_library_item"
                     />
                   </div>
                 </div>

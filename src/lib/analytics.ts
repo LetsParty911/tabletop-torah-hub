@@ -1,11 +1,63 @@
-// GTM-only analytics helper. Pushes clean events to window.dataLayer so GTM
-// (container GTM-WMVV6CJ7) is the sole analytics path. No direct gtag calls.
+// Analytics helper. Pushes clean events to window.dataLayer for GTM
+// (container GTM-WMVV6CJ7), which loads GA4 (Google tag G-18CZTJF2FS).
+//
+// P30: GTM has no GA4 event tags for the site's own events, so those events
+// are also queued for GA4 with a gtag() "event" command on the same
+// dataLayer (see GA4_DIRECT_EVENTS). Only the Google tag that GTM loads reads
+// that queue, so GA4 receives them exactly where GTM runs today: never on
+// admin routes, never on internal devices. No gtag.js is loaded here.
 //
 // Admin routes are excluded: GTM is not loaded there, and this helper also
 // short-circuits on all admin UI routes as a defense in depth measure so
 // events never fire from admin UIs.
 
 type EventParams = Record<string, unknown>;
+
+/** GA4 property configured by GTM's Google tag (GTM-WMVV6CJ7, tag 3). */
+export const GA4_MEASUREMENT_ID = "G-18CZTJF2FS";
+
+/**
+ * Events the site sends straight to GA4 (P30, owner choice "Fix in code").
+ *
+ * Double-count guard: every dataLayer push for these events carries
+ * `ga4_direct: true`. If a GA4 event tag is ever added in GTM for one of
+ * them, its trigger must exclude `ga4_direct equals true`, or the name must be
+ * removed from this list; otherwise GA4 would count that event twice.
+ */
+export const GA4_DIRECT_EVENTS: ReadonlySet<string> = new Set([
+  "pdf_view",
+  "pdf_engagement",
+  "share_whatsapp",
+  "copy_link",
+  "newsletter_signup_submit",
+  "contact_submit",
+  "whats_new_popup_shown",
+  "whats_new_popup_dismissed",
+  "whats_new_popup_link_click",
+]);
+
+/** GA4 accepts flat string/number/boolean parameters only. */
+function ga4Params(params: EventParams): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (key === "event" || key === "send_to") continue;
+    if (typeof value === "string") out[key] = value.slice(0, 100);
+    else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean") {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/** Queue one gtag() "event" command; the Google tag loaded by GTM sends it. */
+function queueGa4Event(dataLayer: unknown[], name: string, params: EventParams): void {
+  // gtag.js only accepts real Arguments objects from the queue.
+  function gtag(..._args: unknown[]): void {
+    // eslint-disable-next-line prefer-rest-params
+    dataLayer.push(arguments);
+  }
+  gtag("event", name, { ...ga4Params(params), send_to: GA4_MEASUREMENT_ID });
+}
 
 function isAdminPath(): boolean {
   if (typeof window === "undefined") return true;
@@ -32,12 +84,15 @@ export function trackEvent(name: string, params: EventParams = {}): void {
     }
 
     const dataLayer = w.dataLayer!;
+    const direct = GA4_DIRECT_EVENTS.has(name);
     dataLayer.push({
       event: name,
       page_path: window.location?.pathname ?? "",
       page_location: window.location?.href ?? "",
       ...params,
+      ...(direct ? { ga4_direct: true } : {}),
     });
+    if (direct) queueGa4Event(dataLayer, name, params);
   } catch {
     // swallow — analytics must never break the UI
   }
@@ -101,4 +156,36 @@ export function pdfEventParams(input: {
   }
   if (input.sourceName) out.source_name = input.sourceName;
   return out;
+}
+
+const PDF_LINK_PATH = /^\/view\/([0-9a-f-]{20,})(?:\/[^?#]*)?$/i;
+
+/**
+ * P30: pdf_engagement, a click on any link to a PDF (/view/<id>, /view/<id>/pdf).
+ * Replaces GTM tag "pdf_engagement", whose measurement ID has a typo
+ * (G-18CZJF2FS) so it never reached GA4. Returns a cleanup function.
+ */
+export function installPdfEngagementTracking(): () => void {
+  if (typeof document === "undefined") return () => {};
+  const onClick = (event: MouseEvent) => {
+    try {
+      const target = event.target as Element | null;
+      const link = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      const match = PDF_LINK_PATH.exec(url.pathname);
+      if (!match) return;
+      trackEvent("pdf_engagement", {
+        file_id: match[1],
+        file_name: url.pathname,
+        link_url: url.href,
+        link_text: (link.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 100),
+      });
+    } catch {
+      // analytics must never break navigation
+    }
+  };
+  document.addEventListener("click", onClick, true);
+  return () => document.removeEventListener("click", onClick, true);
 }

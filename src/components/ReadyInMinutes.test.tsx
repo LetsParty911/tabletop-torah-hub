@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({ Link: (p: { children: unknown; "aria-label"?: string }) => <a href="#" aria-label={p["aria-label"]}>{p.children as never}</a> }));
-vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn() }));
+vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), trackCtaClick: vi.fn() }));
 vi.mock("@/integrations/supabase/api.functions", () => ({}));
 
 import { ReadyInMinutes } from "./ReadyInMinutes";

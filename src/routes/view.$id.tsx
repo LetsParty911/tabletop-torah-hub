@@ -406,6 +406,7 @@ function ViewPdf() {
             parsha={pdf.parsha_key}
             jewishYear={pdf.jewish_year ?? null}
             variant="inline"
+            placement="pdf_viewer"
           />
         </div>
         <PageShabbosTable key={pdf.id} pdfId={pdf.id} />

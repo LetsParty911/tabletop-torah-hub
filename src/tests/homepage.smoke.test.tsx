@@ -81,7 +81,7 @@ vi.mock("@/components/FeaturedAudioBookCard", () => ({
 }));
 vi.mock("@/hooks/use-prewarm-downloads", () => ({ usePrewarmDownloads: () => undefined }));
 vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
-vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), getSessionId: vi.fn(() => null) }));
+vi.mock("@/lib/first-party-analytics", () => ({ trackFp: vi.fn(), trackCtaClick: vi.fn(), getSessionId: vi.fn(() => null) }));
 
 import { Route } from "../routes/index";
 import { requestPersonalView } from "@/lib/weekly-navigation";

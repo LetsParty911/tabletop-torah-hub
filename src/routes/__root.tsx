@@ -46,8 +46,10 @@ function safeSessionStorage(): Storage | null {
   }
 }
 import { getSafePostLoginRedirect, POST_LOGIN_REDIRECT_KEY } from "@/lib/auth-redirect";
+import { installPdfEngagementTracking } from "@/lib/analytics";
 
-// GTM is now the sole analytics path. GA4 is loaded via GTM (container GTM-WMVV6CJ7).
+// GTM loads GA4 (container GTM-WMVV6CJ7). Site events reach GA4 through the
+// Google tag GTM loads (see GA4_DIRECT_EVENTS in lib/analytics).
 const GTM_CONTAINER_ID = "GTM-WMVV6CJ7";
 const GTM_IDLE_FALLBACK_MS = 8000;
 
@@ -75,6 +77,11 @@ function GoogleAnalytics() {
       })
       .catch(() => { if (active) setInternalStatus("pending"); });
     return () => { active = false; };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) return;
+    return installPdfEngagementTracking();
   }, [isAdmin]);
 
   useEffect(() => {
@@ -371,13 +378,15 @@ function PwaRegistrar() {
 function PageViewTracker() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Query-only navigation can carry a new campaign while pathname stays "/".
-  // React to the URL as well so the canonical stream records that arrival.
-  const locationHref = useRouterState({ select: (s) => s.location.href });
+  // React to the query as well so the canonical stream records that arrival.
+  // A hash-only change (an in-page anchor such as #homepage-weekly-reminders)
+  // is not a new page and must not record a second page_view.
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   useEffect(() => {
     captureAttribution(pathname);
     trackPageView(pathname);
     trackRouteView(pathname);
-  }, [pathname, locationHref]);
+  }, [pathname, searchStr]);
 
   useEffect(() => startHeartbeat(), []);
   useEffect(() => startHumanSignalWatcher(), []);

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { trackCtaClick } from "@/lib/first-party-analytics";
 
 type Props = {
   collectionId: string;
+  /** Recorded with the cta_click event (e.g. "homepage", "archive"). */
+  placement?: string;
 };
 
-export function BackToTop({ collectionId }: Props) {
+export function BackToTop({ collectionId, placement = "unknown" }: Props) {
   const [collectionScrolled, setCollectionScrolled] = useState(false);
   const [footerVisible, setFooterVisible] = useState(false);
 
@@ -46,6 +49,7 @@ export function BackToTop({ collectionId }: Props) {
 
   const scrollToTop = () => {
     if (typeof window === "undefined") return;
+    trackCtaClick("back_to_top", placement);
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 

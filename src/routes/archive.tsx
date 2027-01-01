@@ -803,6 +803,7 @@ function ArchivePage() {
                                     title={r.title}
                                     parsha={p.parshaKey}
                                     year={y.year}
+                                    placement="archive"
                                   />
                                 </div>
                               </div>
@@ -863,7 +864,7 @@ function ArchivePage() {
         {/* The inside-the-PDF search pilot sits after the results, not above them. */}
         <PdfContentSearch archiveSearch={stripArchiveDefaults(search)} />
 
-        <BackToTop collectionId="archive-results" />
+        <BackToTop collectionId="archive-results" placement="archive" />
         <SiteFooter />
       </div>
     </div>

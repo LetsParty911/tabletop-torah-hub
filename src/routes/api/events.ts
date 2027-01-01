@@ -72,6 +72,7 @@ export const ALLOWED_EVENTS = new Set([
   "app_install",
   "calendar_reminder",
   "cta_impression",
+  "cta_click",
   "song_impression",
   "song_page_view",
   "song_select",
