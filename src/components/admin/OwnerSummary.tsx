@@ -206,6 +206,7 @@ export default function OwnerSummary({
 
       <Block title="What they did">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label={PDF_REPORTING.redirects} value={m.pdfRedirectsIssued} note="File request validated; not proof of transfer or reading" />
           <Stat
             label="Engaged"
             value={m.engagedSessions}
@@ -239,8 +240,8 @@ export default function OwnerSummary({
           <Stat
             label="Automatic desktop viewer loads"
             value={m.pdfOpens}
-            note="Embedded preview loaded (automatic)"
-            onClick={() => openDetail("pdfOpens", "Automatic desktop viewer loads", "Every embedded PDF-preview load in this period. Not a button click.")}
+            note="In-page previews · automatic, not deliberate opens"
+            onClick={() => openDetail("pdfOpens", "In-page previews", "Every embedded PDF-preview load in this period. Not a button click.")}
           />
           <Stat
             label="Download actions (historical)"
@@ -265,7 +266,6 @@ export default function OwnerSummary({
             value={m.downloadActionsUnmatched}
             note="Requested, but no matching redirect recorded"
           />
-          <Stat label={PDF_REPORTING.redirects} value={m.pdfRedirectsIssued} note="File request validated; not proof of transfer or reading" />
           <Stat label="PDF route failures" value={m.pdfRouteFailures} note="Tagged Open PDF requests returning 404 or 500" />
           <Stat label="PDF requests diagnosed" value={m.pdfRouteTracked} note="New tracking only; older opens have no route result" />
           <Stat label="Chooser used" value={m.chooserSelections} note="Guided choices made" />
@@ -383,7 +383,7 @@ export default function OwnerSummary({
                 <p className="font-medium text-foreground">{publication.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {publication.impressions} shown → {publication.clicks} selected →{" "}
-                  {publication.pdfOpens} Automatic desktop viewer loads · historical: {publication.downloadActions} download actions,{" "}
+                  {publication.pdfOpens} In-page previews · historical: {publication.downloadActions} download actions,{" "}
                   {publication.downloadsServed} redirects issued (not confirmed downloads)
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">

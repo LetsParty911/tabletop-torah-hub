@@ -29,6 +29,7 @@ export function comparisonSentence(data: Pick<ReportData, "comparisonWindow" | "
   const w = data.comparisonWindow;
   if (!w) return "No earlier period to compare with yet.";
   const span = `${etTime(w.start)} – ${etTime(w.end)} ET`;
+  if (basis?.basis === "prior_week_elapsed") return `Same elapsed time from the previous week’s Sunday midnight in New York: ${span}.`;
   if (basis?.basis && basis.basis !== "immediately_preceding_equal_period") {
     return `“vs before” compares with the same elapsed time of the previous collection${basis.baseline ? ` (${basis.baseline})` : ""}: ${span}.`;
   }
