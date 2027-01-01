@@ -217,3 +217,20 @@ export function buildChangeObservations(changes: ChangeInput[]): string[] {
   }
   return out.slice(0, 3);
 }
+
+/** Week starts Sunday ET. Match elapsed milliseconds, not a fixed UTC offset.
+ * If the prior DST week is too short, keep current data and omit comparison. */
+export function weekToDatePair(now: Date) {
+  const day = newYorkDayKey(now);
+  const sunday = addDaysToDayKey(day, -new Date(day + "T12:00Z").getUTCDay());
+  const start = startOfNewYorkDay(sunday);
+  const prior = startOfNewYorkDay(priorWeekDayKey(sunday));
+  const elapsed = now.getTime() - Date.parse(start);
+  const priorEnd = Date.parse(prior) + elapsed;
+  return {
+    current: { start, end: now.toISOString(), label: "Week to date · " + formatWindowLabel(start, now.toISOString()) },
+    previous: elapsed > 0 && priorEnd <= Date.parse(start)
+      ? { start: prior, end: new Date(priorEnd).toISOString() }
+      : null,
+  };
+}

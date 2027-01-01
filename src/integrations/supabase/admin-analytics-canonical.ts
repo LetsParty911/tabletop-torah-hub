@@ -57,6 +57,7 @@ import { missingColumnName } from "@/lib/missing-column";
 import { qualifyNewcomers } from "@/lib/newcomer-qualification";
 import { loadNewcomerData, publishingWeekStart } from "@/lib/newcomer-data.server";
 import {
+  weekToDatePair,
   buildChangeObservations,
   buildObservations,
   formatDayLabel,
@@ -393,7 +394,7 @@ export function summarizeCanonical(rows: EventRow[], priorVisitors = new Set<str
   };
 }
 
-export type AnalyticsReportRange = "1h" | "4h" | "24h" | "today" | "yesterday" | "collection" | "7d" | "30d" | "custom";
+export type AnalyticsReportRange = "week" | "1h" | "4h" | "24h" | "today" | "yesterday" | "collection" | "7d" | "30d" | "custom";
 
 type ReportDetail = {
   sessionId: string;
@@ -788,7 +789,7 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     z
       .object({
         accessToken: z.string().min(10),
-        range: z.enum(["1h", "4h", "24h", "today", "yesterday", "collection", "7d", "30d", "custom"]).optional(),
+        range: z.enum(["week", "1h", "4h", "24h", "today", "yesterday", "collection", "7d", "30d", "custom"]).optional(),
         customStart: z.string().datetime().optional(),
         customEnd: z.string().datetime().optional(),
       })
@@ -809,12 +810,13 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
     }));
     const windows = buildCollectionWindows((pdfResult.data ?? []) as CollectionUpload[]);
     const range = data.range ?? "collection";
-    const window = reportWindow(range, windows[0] ?? null, { start: data.customStart, end: data.customEnd });
+    const week = range === "week" ? weekToDatePair(new Date()) : null;
+    const window = week?.current ?? reportWindow(range, windows[0] ?? null, { start: data.customStart, end: data.customEnd });
     // R3: a collection is compared with the previous collection over the same
     // elapsed time since its first upload; with no baseline it is unavailable.
     // Clock ranges keep the immediately preceding equal period.
     const matched = range === "collection" && windows[0] ? matchedCollectionComparison(windows, 0) : null;
-    const priorWindow: { start: string; end: string } | null = matched
+    const priorWindow: { start: string; end: string } | null = week ? week.previous : matched
       ? (matched.available ? matched.prior : null)
       : priorReportWindow(range, window);
     const [fetchedRows, fetchedPriorRows] = await Promise.all([
@@ -830,7 +832,7 @@ export const adminAnalyticsReport = createServerFn({ method: "POST" })
       fetchPriorVisitors(visitorIds(rows), window.start),
       priorWindow ? fetchPriorVisitors(visitorIds(priorRows), priorWindow.start) : Promise.resolve(new Set<string>()),
     ]);
-    const comparisonBasis = matched
+    const comparisonBasis = week ? { available: Boolean(priorWindow), basis: "prior_week_elapsed" as const } : matched
       ? matched.available
         ? { available: true as const, basis: matched.basis, baseline: matched.baselineParsha, baselineKey: matched.baselineKey, commonElapsedMs: matched.commonElapsedMs, capped: matched.capped, currentComparableWindow: matched.current }
         : { ...matched }
