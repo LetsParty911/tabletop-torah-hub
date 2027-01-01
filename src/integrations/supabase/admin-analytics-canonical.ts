@@ -2,6 +2,7 @@ import { summarizeFeatureAdoption, summarizeInstallCalendar } from "@/lib/featur
 import { buildCollectionWindowsR3, comparisonUnavailableText, findCollectionIndex, matchedCollectionComparison, type CollectionUpload, type CollectionWindowR3 } from "@/lib/collection-windows";
 import { summarizePdfReachByDevice } from "@/lib/pdf-device-reach";
 import { summarizePdfDeliveryStages } from "@/lib/pdf-delivery-stages";
+import { buildPdfLifecycle, type LifecycleRow } from "@/lib/pdf-lifecycle";
 import { publicationPdfActivity, type PdfCatalogEntry } from "@/lib/publication-pdf-activity";
 import { repairPublicationIdentity } from "@/lib/pdf-title-repair";
 import { summarizeBundleDownloads } from "@/lib/bundle-reporting";
@@ -761,6 +762,8 @@ export function buildAnalyticsReport(rows: EventRow[], priorVisitors: Set<string
       byDevice: summarizePdfReachByDevice(keptSessions, keptRows, pdfAccess.sessionsWithAccess),
       // Requests, redirects, automatic loads and assembled print copies, kept apart.
       stages: summarizePdfDeliveryStages(keptSessions, keptRows, returning),
+      // P42: lifecycle stages paired by action ID, retries collapsed (kept, non-internal sessions only).
+      lifecycle: buildPdfLifecycle(keptRows as unknown as LifecycleRow[]),
       byKind: pdfAccess.byKind,
       possibleLegacyOverlapRedirects: pdfAccess.possibleLegacyOverlapRedirects,
       legacyDownloadRequestsWithoutActionId: pdfAccess.legacyDownloadRequestsWithoutActionId,

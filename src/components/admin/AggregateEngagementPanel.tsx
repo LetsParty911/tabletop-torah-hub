@@ -21,7 +21,7 @@ export default function AggregateEngagementPanel({ report, rangeLabel }: { repor
     ["Qualified sessions",report.qualifiedSessions],
     ["Homepage viewed",f.homepage],
     ["Then clicked a publication",f.clicked],
-    ["Then viewer opened or PDF redirect issued",f.accessed],
+    ["Then the on-page viewer loaded or the server sent the file (a redirect, not a read)",f.accessed],
     ["Then requested download of that publication",f.requestedDownload],
   ] as const;
   return <section aria-label="Aggregate engagement" className="space-y-6 border-t border-border pt-6">

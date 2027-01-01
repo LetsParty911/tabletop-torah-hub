@@ -1,6 +1,7 @@
 import PublicationPdfActivity from "./PublicationPdfActivity";
 import PdfHeadlineNumbers from "./PdfHeadlineNumbers";
 import PdfDeliveryStages from "./PdfDeliveryStages";
+import PdfLifecycle from "./PdfLifecycle";
 import type { adminAnalyticsReport } from "@/integrations/supabase/admin-analytics-canonical";
 import { csvCell } from "@/lib/open-pdf-clicks";
 import { formatCountRate } from "@/lib/admin-analytics-display";
@@ -38,6 +39,7 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
   const showSeries = seriesAddsInfo(access.byPublication.map((p) => ({ title: p.title, series: p.series })));
   const byDevice = (access as { byDevice?: typeof access.byDevice }).byDevice ?? [];
   const stages = (access as { stages?: typeof access.stages }).stages;
+  const lifecycle = (access as { lifecycle?: typeof access.lifecycle }).lifecycle;
   return (
     <section className="space-y-4">
       {showRanking && <PublicationPdfActivity {...data.report.publicationActivity} windowStart={data.windowStart} windowEnd={data.windowEnd} />}
@@ -95,6 +97,7 @@ export default function CountedPdfOpens({ data, showRanking = true }: { data: Re
           </div>
         )}
         {stages && <PdfDeliveryStages stages={stages} windowStart={data.windowStart} />}
+        {lifecycle && <PdfLifecycle lifecycle={lifecycle} />}
         {(access.possibleLegacyOverlapRedirects > 0 || access.legacyDownloadRequestsWithoutActionId > 0) && (
           <p className="text-xs text-muted-foreground">
             Historical measurement warning: {access.legacyDownloadRequestsWithoutActionId} explicit download requests lack an action ID; {access.possibleLegacyOverlapRedirects} nearby server redirects with possible overlap are excluded from the headline, not treated as proven matches.

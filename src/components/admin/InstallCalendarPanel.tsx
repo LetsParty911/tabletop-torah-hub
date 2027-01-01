@@ -124,8 +124,13 @@ export function InstallCalendarView({
         <ul className="mt-1 list-disc pl-5">
           <li>{startLine("Google Calendar taps", since.googleTaps)}</li>
           <li>{startLine("Install App taps and steps", since.installTaps)}</li>
-          <li>{startLine("Apple/Outlook calendar file taps", since.calendarChoices)}</li>
+          <li>
+            {since.calendarChoices || !since.calendarButtonSeen
+              ? startLine("Apple/Outlook calendar file taps", since.calendarChoices)
+              : `Apple/Outlook calendar file taps: none yet (calendar button measured since ${easternTime(since.calendarButtonSeen)})`}
+          </li>
           <li>{startLine("Times the buttons were seen", since.impressions)}</li>
+          <li>{startLine("Times the calendar button was seen", since.calendarButtonSeen)}</li>
           <li>
             {startLine("Visits from the link inside the calendar event", since.calendarReturns)}
           </li>
