@@ -335,6 +335,24 @@ describe("P23 historic and current coverage", () => {
     expect(r.ranges.today.totals.install).toMatchObject({ tapRate: 0, taps: 1 });
     expect(r.ranges.today.rawRecords).toBe(6);
   });
+  it("P42: dates the calendar button from its own first impression, not the older Install App card", () => {
+    const rows = [
+      // the Install App card was already live on 28 Dec
+      row("old", "session_start", "2026-12-28T14:00:00Z", { is_new_visitor: true }),
+      row("old", "cta_impression", "2026-12-28T14:00:00Z", {
+        metadata: { feature: "install_app", placement: "header" },
+      }),
+      // the calendar button's first impression: 31 Dec 3:52 PM New York time
+      row("new", "session_start", "2026-12-31T20:52:00Z", { is_new_visitor: true }),
+      row("new", "cta_impression", "2026-12-31T20:52:00Z", {
+        metadata: { feature: "calendar_reminder", placement: "homepage" },
+      }),
+    ];
+    const r = report(rows);
+    expect(r.trackingSince.impressions).toBe("2026-12-28T14:00:00.000Z");
+    expect(r.trackingSince.calendarButtonSeen).toBe("2026-12-31T20:52:00.000Z");
+    expect(r.trackingSince.calendarChoices).toBeNull();
+  });
   it("a browser new yesterday can return today", () => {
     const days = report([
       ...visit("one", "2026-12-30T14:00:00Z"),

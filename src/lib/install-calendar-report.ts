@@ -263,6 +263,11 @@ export function buildInstallCalendarReport(
       (k) => k.feature === "install_seen" || (k.feature === "calendar" && k.step === "seen"),
     ),
     calendarReturns: firstOf(isCal("return")),
+    // P42: the calendar button's own first impression. The combined
+    // "impressions" date above starts with the older Install App card, so a
+    // "since 24 Dec" calendar comparison was wrong: the calendar button has
+    // only been measured since its first impression.
+    calendarButtonSeen: firstOf(isCal("seen")),
   };
 
   const ranges = songRanges(now);
