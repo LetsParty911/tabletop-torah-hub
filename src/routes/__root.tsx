@@ -4,6 +4,7 @@ import { Menu, Search, X, ChevronDown } from "lucide-react";
 import { SongMiniBar, SongPlayerProvider, useSongControls } from "@/components/SongPlayer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HeaderSearchToggle } from "@/components/HeaderSearchToggle";
+import { MobileSearchToggle } from "@/components/MobileSearchToggle";
 import { InstallAppButton, InstallAppProvider } from "@/components/InstallAppButton";
 
 import { Button } from "@/components/ui/button";
@@ -402,6 +403,7 @@ function SiteNav() {
   const locationHref = useRouterState({ select: (s) => s.location.href });
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
+  const mobileSearchTrigger = useRef<HTMLButtonElement>(null);
   const mobilePanel = useRef<HTMLDivElement>(null);
   const isAdmin =
     pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/admin-analytics";
@@ -478,7 +480,7 @@ function SiteNav() {
           const wasSearchOpen = searchOpen;
           setMobileOpen(false);
           setSearchOpen(false);
-          if (wasSearchOpen) searchTrigger.current?.focus();
+          if (wasSearchOpen) (searchTrigger.current?.offsetParent ? searchTrigger : mobileSearchTrigger).current?.focus();
           else menuTrigger.current?.focus();
         }
       }}
@@ -534,6 +536,13 @@ function SiteNav() {
             <HeaderSearchToggle ref={searchTrigger} open={searchOpen} onToggle={() => setSearchOpen((open) => !open)} />
           </div>
 
+          {/* P40: search one tap away on phones, not inside the menu. */}
+          <MobileSearchToggle
+            ref={mobileSearchTrigger}
+            open={searchOpen}
+            onToggle={() => { setMobileOpen(false); setSearchOpen((open) => !open); }}
+          />
+
           <Button
             ref={menuTrigger}
             variant="ghost"
@@ -541,7 +550,7 @@ function SiteNav() {
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
-            onClick={() => { setMobileOpen((open) => !open); if (mobileOpen) menuTrigger.current?.focus(); }}
+            onClick={() => { setSearchOpen(false); setMobileOpen((open) => !open); if (mobileOpen) menuTrigger.current?.focus(); }}
             className="inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 text-primary hover:bg-transparent hover:text-primary lg:hidden"
           >
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-background transition-colors hover:bg-accent/10">
@@ -557,7 +566,7 @@ function SiteNav() {
           </Button>
         </div>
 
-        {searchOpen && <div className="hidden border-t border-accent/15 pt-3 lg:block"><SearchForm /></div>}
+        {searchOpen && <div id="site-search-panel" className="border-t border-accent/15 pt-3"><SearchForm /></div>}
 
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent

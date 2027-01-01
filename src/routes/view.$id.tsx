@@ -117,6 +117,7 @@ export const Route = createFileRoute("/view/$id")({
       title: loaderData?.pdf?.title,
       readingLabel: parshaLabel,
       jewishYear: loaderData?.pdf?.jewish_year,
+      editionThumbUrl: loaderData?.pdf?.thumb_url,
     });
     const image = shareImages[0].url;
 
