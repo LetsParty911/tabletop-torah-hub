@@ -14,7 +14,7 @@ import { pdfDisplayTitle } from "@/lib/pdf-display-title";
 import { safePublicationDescription } from "@/lib/publication-description";
 import { publicationFilterName } from "@/lib/publication-filter";
 import { readThumbnailInventory } from "@/lib/verified-thumbnails.server";
-import { verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
+import { verifiedMediumThumbnailUrl, verifiedSmallThumbnailUrl } from "@/lib/verified-thumbnails";
 import { CatalogueFailure, failureKind, retryRead, optionalRead } from "@/lib/weekly-reliability";
 import { weeklyDiagnostic } from "@/lib/weekly-diagnostics.server";
 
@@ -32,6 +32,7 @@ export type ArchivePdfAll = {
   badge: string | null;
   thumb_url: string | null;
   small_thumb_url?: string | null;
+  medium_thumb_url?: string | null;
 };
 
 export type ArchiveParshaAll = { parshaKey: string; pdfs: ArchivePdfAll[] };
@@ -269,6 +270,13 @@ export const listArchiveAll = createServerFn({ method: "GET" })
         ...pdf,
         thumb_url: pdfThumbUrl(row.id, row.publication_id, inventory?.originalVersions.get(row.id)),
         small_thumb_url: verifiedSmallThumbnailUrl(row.thumb_url, row.id, verifiedThumbnails),
+        medium_thumb_url: verifiedSmallThumbnailUrl(row.thumb_url, row.id, verifiedThumbnails)
+          ? verifiedMediumThumbnailUrl(
+              row.thumb_url,
+              row.id,
+              inventory?.mediumPaths ?? new Map<string, string>(),
+            )
+          : null,
       });
     }
 

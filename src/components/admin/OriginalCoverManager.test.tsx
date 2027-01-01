@@ -9,11 +9,13 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(async (_args: unknown) => ({ ok: true, error: null })),
   renderCover: vi.fn(async (_file: File) => "png-data"),
   renderSmall: vi.fn(async (_png: string) => "webp-data"),
+  renderMedium: vi.fn(async (_png: string) => "medium-webp-data"),
 }));
 vi.mock("@/integrations/supabase/api.functions", () => ({ adminUploadPdfThumb: mocks.upload }));
 vi.mock("@/lib/pdf-thumb", () => ({
   renderManualCoverBase64: mocks.renderCover,
   renderSmallThumbBase64: mocks.renderSmall,
+  renderMediumThumbBase64: mocks.renderMedium,
 }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -42,7 +44,13 @@ describe("original series manual cover management", () => {
     fireEvent.change(input, { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: "Save cover for " + title }));
     await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith({
-      data: { accessToken: "test-token", id: rows[4].id, pngBase64: "png-data", smallWebpBase64: "webp-data" },
+        data: {
+          accessToken: "test-token",
+          id: rows[4].id,
+          pngBase64: "png-data",
+          smallWebpBase64: "webp-data",
+          mediumWebpBase64: "medium-webp-data",
+        },
     }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Cover saved"));
   });

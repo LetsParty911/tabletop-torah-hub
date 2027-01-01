@@ -21,11 +21,15 @@ function CoverControl({ accessToken, title, target }: {
     setBusy(true);
     setStatus(null);
     try {
-      const { renderManualCoverBase64, renderSmallThumbBase64 } = await import("@/lib/pdf-thumb");
+      const { renderManualCoverBase64, renderSmallThumbBase64, renderMediumThumbBase64 } =
+        await import("@/lib/pdf-thumb");
       const pngBase64 = await renderManualCoverBase64(file);
       if (!pngBase64) throw new Error("Choose a valid PDF, PNG, JPEG or WebP file (up to 20 MB).");
       const smallWebpBase64 = await renderSmallThumbBase64(pngBase64);
-      const result = await adminUploadPdfThumb({ data: { accessToken, id: target.id, pngBase64, smallWebpBase64 } });
+      const mediumWebpBase64 = await renderMediumThumbBase64(pngBase64);
+      const result = await adminUploadPdfThumb({
+        data: { accessToken, id: target.id, pngBase64, smallWebpBase64, mediumWebpBase64 },
+      });
       if (!result.ok) throw new Error(result.error || "Thumbnail upload failed.");
       setStatus({ ok: true, message: "Cover saved. The issue thumbnail updates after the cache refreshes; permanent promotional artwork is unchanged." });
       setFile(null);

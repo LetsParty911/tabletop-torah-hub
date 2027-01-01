@@ -393,6 +393,7 @@ async function buildResources(
     getCanonicalByPdfId(admin, rows),
   ]);
   const smallPaths = inventory.smallPaths;
+  const mediumPaths = inventory.mediumPaths ?? new Map<string, string>();
   const displayTitle = (r: any): string => pdfDisplayTitle(r.title, tfttOriginalSeriesById(r.publication_id)?.title ?? canonical.get(r.id as string)?.name, r.publication_id);
   const orderFor = (title: string): number => {
     const v = orderMap.get(sortTitleKey(title));
@@ -437,6 +438,14 @@ async function buildResources(
         // Each published PDF has its own automatically uploaded first-page preview.
         thumb_url: pdfThumbUrl(r.id as string, (r.publication_id as string | null) ?? null, inventory.originalVersions.get(r.id)),
         small_thumb_url: smallPaths.has(r.id) ? pdfThumbUrl(r.id, r.publication_id)?.replace(`${r.id}.png`, smallPaths.get(r.id) ?? `${r.id}.png`) : null,
+        // Sharper copy for high-density screens; only with a confirmed small copy (P34).
+        medium_thumb_url:
+          smallPaths.has(r.id) && mediumPaths.has(r.id)
+            ? pdfThumbUrl(r.id, r.publication_id)?.replace(
+                `${r.id}.png`,
+                mediumPaths.get(r.id) ?? `${r.id}.png`,
+              )
+            : null,
       };
     }),
   );
@@ -1636,13 +1645,21 @@ export const adminUploadPdf = createServerFn({ method: "POST" })
 // The image is rendered in the admin browser (pdf.js) and stored in the public
 // `pdf-thumbs` bucket as `<pdf id>.png`, overwriting any previous preview.
 export const adminUploadPdfThumb = createServerFn({ method: "POST" })
-  .inputValidator((input: { accessToken: string; id: string; pngBase64: string; smallWebpBase64?: string | null }) =>
+  .inputValidator(
+    (input: {
+      accessToken: string;
+      id: string;
+      pngBase64: string;
+      smallWebpBase64?: string | null;
+      mediumWebpBase64?: string | null;
+    }) =>
     z
       .object({
         accessToken: z.string().min(10),
         id: z.string().uuid(),
         pngBase64: z.string().min(10).max(6000000),
         smallWebpBase64: z.string().min(10).max(200000).nullable().optional(),
+          mediumWebpBase64: z.string().min(10).max(200000).nullable().optional(),
       })
       .parse(input),
   )
@@ -1680,9 +1697,36 @@ export const adminUploadPdfThumb = createServerFn({ method: "POST" })
     } catch {
       smallStored = false;
     }
+    // P34: optional 360 px copy for high-density screens, same immutable version.
+    let mediumStored = false;
+    try {
+      if (data.mediumWebpBase64) {
+        const medium = Buffer.from(data.mediumWebpBase64, "base64");
+        const { MEDIUM_THUMB_MAX_BYTES, mediumDerivativePath } =
+          await import("@/lib/verified-thumbnails");
+        if (
+          medium.length <= MEDIUM_THUMB_MAX_BYTES &&
+          medium.toString("ascii", 0, 4) === "RIFF" &&
+          medium.toString("ascii", 8, 12) === "WEBP"
+        ) {
+          const { createHash } = await import("node:crypto");
+          const version = createHash("md5").update(buf).digest("hex");
+          const result = await admin.storage
+            .from("pdf-thumbs")
+            .upload(mediumDerivativePath(data.id, version), medium, {
+              contentType: "image/webp",
+              upsert: false,
+              cacheControl: "31536000",
+            });
+          mediumStored = !result.error;
+        }
+      }
+    } catch {
+      mediumStored = false;
+    }
     const { clearVerifiedThumbnailCache } = await import("@/lib/verified-thumbnails.server");
     clearVerifiedThumbnailCache();
-    return { ok: true, error: null, smallStored };
+    return { ok: true, error: null, smallStored, mediumStored };
   });
 
 

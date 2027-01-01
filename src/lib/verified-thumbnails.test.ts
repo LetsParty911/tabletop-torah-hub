@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { derivativePath, verifiedThumbnailPaths, verifiedSmallThumbnailUrl } from "./verified-thumbnails";
+import {
+  derivativePath,
+  mediumDerivativePath,
+  verifiedMediumThumbnailPaths,
+  verifiedMediumThumbnailUrl,
+  verifiedThumbnailPaths,
+  verifiedSmallThumbnailUrl,
+} from "./verified-thumbnails";
 const id = "8c7e8593-cebf-4bf4-b53c-ad41691cd3c9";
 const old = "a".repeat(32), current = "b".repeat(32);
 const original = (version: string) => ({ name: `${id}.png`, metadata: { eTag: `"${version}"` } });
@@ -33,5 +40,36 @@ describe("optimized archive thumbnail URLs", () => {
     expect(verifiedSmallThumbnailUrl(source, id, new Map([[id, `another.${current}.small.webp`]]))).toBeNull();
     expect(verifiedSmallThumbnailUrl(source.replace("https:", "http:"), id, available)).toBeNull();
     expect(verifiedSmallThumbnailUrl(source + "?format=png", id, available)).toBeNull();
+  });
+});
+describe("P34 sharper 360 px copies", () => {
+  const medium = (version: string, size = 40000) => ({
+    name: mediumDerivativePath(id, version),
+    metadata: { size, mimetype: "image/webp" },
+  });
+  const source = `https://project.supabase.co/storage/v1/object/public/pdf-thumbs/${id}.png`;
+  it("uses the same immutable version naming as the small copy", () => {
+    expect(mediumDerivativePath(id, current)).toBe(`${id}.${current}.medium.webp`);
+  });
+  it("activates only a copy that matches the current original, within 96 KiB", () => {
+    expect(verifiedMediumThumbnailPaths([original(current)]).size).toBe(0);
+    expect(verifiedMediumThumbnailPaths([original(current), medium(old)]).size).toBe(0);
+    expect(verifiedMediumThumbnailPaths([original(current), medium(current)]).get(id)).toBe(
+      mediumDerivativePath(id, current),
+    );
+    expect(verifiedMediumThumbnailPaths([original(current), medium(current, 98305)]).size).toBe(0);
+  });
+  it("never mixes small and medium inventories", () => {
+    expect(verifiedThumbnailPaths([original(current), medium(current)]).size).toBe(0);
+    expect(verifiedMediumThumbnailPaths([original(current), small(current)]).size).toBe(0);
+  });
+  it("builds the public URL only for a verified medium path", () => {
+    expect(
+      verifiedMediumThumbnailUrl(source, id, new Map([[id, mediumDerivativePath(id, current)]])),
+    ).toBe(source.replace(`${id}.png`, mediumDerivativePath(id, current)));
+    expect(
+      verifiedMediumThumbnailUrl(source, id, new Map([[id, derivativePath(id, current)]])),
+    ).toBeNull();
+    expect(verifiedMediumThumbnailUrl(source, id, new Map())).toBeNull();
   });
 });
