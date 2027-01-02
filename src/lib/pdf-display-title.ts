@@ -16,6 +16,7 @@ const KNOWN_DISPLAY_TITLE_CORRECTIONS = [
 
 export function cleanUploadedDisplayTitle(title: string): string {
   const value = title.trim();
+  if (value.endsWith(" – " + FRANKENHUIS_AUTHOR)) return value;
   const known = KNOWN_DISPLAY_TITLE_CORRECTIONS.find(([old]) => old === value)?.[1];
   return known ?? tidyFilenameLikeTitle(value);
 }
@@ -67,11 +68,39 @@ export function isNissiUploadSlot(publicationId: string | null | undefined): boo
   return !!publicationId && NISSI_UPLOAD_SLOT_IDS.has(publicationId);
 }
 
+export const FRANKENHUIS_PUBLICATION_ID = "7de3b276-6bb4-4279-92ec-4c0b715310f7";
+export const FRANKENHUIS_AUTHOR = "R' Yehoshua Frankenhuis";
+
+export function isFrankenhuisUploadSlot(publicationId: string | null | undefined): boolean {
+  return publicationId === FRANKENHUIS_PUBLICATION_ID;
+}
+
+export function usesFilenameSuggestedTitle(publicationId: string | null | undefined): boolean {
+  return isNissiUploadSlot(publicationId) || isFrankenhuisUploadSlot(publicationId);
+}
+
+/** Strip only boundary metadata, not occurrences inside the article heading. */
+function frankenhuisFilenameTitle(stem: string, selectedParsha: string): string {
+  const byline = /(?:^|[\s—–-]+)(?:R['’]?|Rabbi)\s+Yehoshua\s+Frankenhuis$/i;
+  let heading = stem.replace(byline, "").trim();
+  const parsha = selectedParsha.trim().replace(/[.*+?^{}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const metadata = parsha ? "(?:" + parsha + "|5\\d{3}|20\\d{2})" : "(?:5\\d{3}|20\\d{2})";
+  const start = new RegExp("^" + metadata + "(?:[\\s—–-]+|$)", "i");
+  const end = new RegExp("(?:^|[\\s—–-]+)" + metadata + "$", "i");
+  let previous: string;
+  do {
+    previous = heading;
+    heading = heading.replace(start, "").replace(end, "").replace(byline, "").trim();
+  } while (heading !== previous);
+  return heading ? heading + " – " + FRANKENHUIS_AUTHOR : "";
+}
+
 /** Recurring upload slots keep stable labels, while readers see each PDF title. */
 const INDIVIDUAL_TITLED_SERIES = new Set([
   "4d5f000c-6e90-4d58-aa9f-fd73fc005115",
   "c3fa24ef-b7a8-42d1-a237-480bc24cba57",
   ...NISSI_UPLOAD_SLOT_IDS,
+  FRANKENHUIS_PUBLICATION_ID,
 ]);
 
 export function usesIndividualPdfTitle(publicationId: string | null | undefined): boolean {
@@ -103,6 +132,7 @@ export function suggestedPdfUploadTitle(
   selectedParsha: string,
 ): string {
   const stem = filename.replace(/\.pdf$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  if (isFrankenhuisUploadSlot(publicationId)) return frankenhuisFilenameTitle(stem, selectedParsha);
   if (!isNissiUploadSlot(publicationId)) return stem;
   const byline = stem.match(/^(.+?)\s+[—–-]\s+Nissi\s+Merenstein$/i);
   if (!byline) return stem;
@@ -113,6 +143,17 @@ export function suggestedPdfUploadTitle(
     heading = trailingParsha[1]!.trim();
   }
   return heading + " — Nissi Merenstein";
+}
+
+/** A Frankenhuis upload is filename-authoritative, including the exact byline. */
+export function frankenhuisUploadTitleError(filename: string, publicationId: string | null | undefined, parsha: string, title: string): string | null {
+  if (!isFrankenhuisUploadSlot(publicationId)) return null;
+  const expected = suggestedPdfUploadTitle(filename, publicationId, parsha);
+  if (!expected) return "The filename must contain an article title.";
+  if (expected.toLowerCase() === ("Inspired by Time – " + FRANKENHUIS_AUTHOR).toLowerCase()) {
+    return "Include the article title in the filename. Inspired by Time is the series name.";
+  }
+  return title.trim() === expected ? null : "Use the filename-derived title: " + expected;
 }
 
 export function pdfDisplayTitle(

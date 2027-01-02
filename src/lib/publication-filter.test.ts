@@ -99,3 +99,17 @@ describe("current Nissi catalogue IDs", () => {
     expect(weeklyPublicationFilterName({ ...poetry, title: "" })).toBe(poetry.publication_name);
   });
 });
+
+describe("Frankenhuis publication facets", () => {
+  const author = "R' Yehoshua Frankenhuis";
+  const id = "7de3b276-6bb4-4279-92ec-4c0b715310f7";
+  it("groups registered and historic articles while showing the individual weekly title", () => {
+    const title = "Inspired by Time – " + author;
+    const r = {publication_id: id, title};
+    expect(publicationFilterName(r)).toBe(author);
+    expect(weeklyPublicationFilterName(r)).toBe(title);
+    expect(publicationFilterName({title, publication_id: null})).toBe(author);
+    expect(publicationFilterName({title: "A story about Frankenhuis"})).toBeNull();
+    expect(publicationFilterName({title, publication: "Toras Avigdor"})).toBe("Toras Avigdor");
+  });
+});

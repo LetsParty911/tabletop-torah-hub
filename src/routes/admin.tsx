@@ -1,4 +1,4 @@
-import { isNissiUploadSlot, linkedIndividualChecklistPublicationId, suggestedPdfUploadTitle, usesIndividualPdfTitle } from "@/lib/pdf-display-title";
+import { frankenhuisUploadTitleError, isFrankenhuisUploadSlot, usesFilenameSuggestedTitle, linkedIndividualChecklistPublicationId, suggestedPdfUploadTitle, usesIndividualPdfTitle } from "@/lib/pdf-display-title";
 import { originalPublicationError, requiredOriginalSeries } from "@/lib/original-upload-validation";
 import { publicationQualityError } from "@/lib/publication-quality";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -725,7 +725,7 @@ function AdminPage() {
     const pub = canonicalPubs.find((p) => p.id === id);
     if (!pub) return;
     // Individual titles are suggested from the uploaded filename for these slots.
-    setTitle(isNissiUploadSlot(id) && file
+    setTitle(usesFilenameSuggestedTitle(id) && file
       ? suggestedPdfUploadTitle(file.name, id, parshaKey)
       : usesIndividualPdfTitle(id) ? "" : pub.name);
     setUploadAudience(pub.default_audience ?? "");
@@ -874,7 +874,7 @@ function AdminPage() {
   ) => {
     e?.preventDefault();
     if (!accessToken || !file || busy) return;
-    const associationError = originalPublicationError(title, publicationId);
+    const associationError = frankenhuisUploadTitleError(file.name, publicationId, parshaKey, title) ?? originalPublicationError(title, publicationId);
     if (associationError) {
       setMsg({ kind: "error", text: associationError });
       setUploadResult(null);
@@ -1519,6 +1519,10 @@ function AdminPage() {
               onParshaChange={(value) => {
                 setParshaKey(value);
                 setParshaUserTouched(true);
+                if (file && isFrankenhuisUploadSlot(publicationId) &&
+                    title === suggestedPdfUploadTitle(file.name, publicationId, parshaKey)) {
+                  setTitle(suggestedPdfUploadTitle(file.name, publicationId, value));
+                }
               }}
               canonicalPubs={canonicalPubs}
               titleFreeText={titleFreeText}
@@ -1552,7 +1556,7 @@ function AdminPage() {
                   setFile(null);
                   return;
                 }
-                if (!title.trim() || isNissiUploadSlot(publicationId)) {
+                if (!title.trim() || usesFilenameSuggestedTitle(publicationId)) {
                   setTitle(suggestedPdfUploadTitle(picked.name, publicationId, parshaKey));
                 }
                 try {
